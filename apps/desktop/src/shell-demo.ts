@@ -24,7 +24,7 @@ import type { Cents, ExtractionResult } from '@bollette/core';
 import type { ISODate, ModuleKind, Store, TransferPurpose, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
-import { loadingRobin } from './loading';
+import { afterRobin, loadingRobin } from './loading';
 import { assessFolder, folderActions } from './folder-data';
 import { renderFolderStatus } from './folder-status';
 import type { FolderActions } from './folder-status';
@@ -2806,7 +2806,10 @@ export async function showShellDemo(
       return;
     }
     void import('./movements-data').then(async (m) => {
-      const page = await m.loadMovementsPage(io).catch((): 'failed' => 'failed');
+      const page = await afterRobin(
+        content,
+        m.loadMovementsPage(io).catch((): 'failed' => 'failed'),
+      );
       if (mine !== movementsTurn || !content.isConnected) return;
       content.inert = false;
       // Only the last drawing of a reload takes the focus (as `afterAction`).
@@ -2859,7 +2862,7 @@ export async function showShellDemo(
   const showReview = (outlet: HTMLElement): void => {
     const mine = (reviewTurn += 1);
     outlet.replaceChildren(el('h1', '', 'Da rivedere'), loadingRobin('Carico i documenti…'));
-    reviewDocs().then(
+    afterRobin(outlet, reviewDocs()).then(
       (docs) => {
         // A newer reading is on its way, or the person left the page meanwhile.
         if (mine !== reviewTurn) return;
@@ -2914,7 +2917,7 @@ export async function showShellDemo(
   const showGuide = (outlet: HTMLElement, slug: string | undefined): void => {
     outlet.replaceChildren(el('h1', '', 'Guida'), loadingRobin('Carico la guida…'));
     const hash = location.hash;
-    guidePages().then(
+    afterRobin(outlet, guidePages()).then(
       (pages) => {
         // Another page opened meanwhile: this one is not drawn over it.
         if (location.hash === hash) renderGuide(outlet, slug, pages);
@@ -2962,7 +2965,10 @@ export async function showShellDemo(
           if (found !== undefined) knownPeople = found;
           const users = knownPeople;
           // One more than shown, to know whether there are others.
-          return operations(logShown + 1, logFilter).then((list) => ({ list, users }));
+          return afterRobin(outlet, operations(logShown + 1, logFilter)).then((list) => ({
+            list,
+            users,
+          }));
         })
         .then(
           ({ list, users }) => {

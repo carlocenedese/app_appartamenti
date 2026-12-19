@@ -1,8 +1,12 @@
 /*
- * R577: the robin that reads a sheet while a page loads (loading.ts). It has the box of the
- * sleeping robin of an empty list (review.css), so the page does not jump when the list is empty.
- * The sheet is a scroll with no end: each peck writes a line, the sheet goes up by one line
- * and winds into the roll at its top, so the loop has no seam. It appears only after 0.3s: a quick load shows nothing.
+ * R577: the robin of a page that loads (loading.ts). It has the box of the sleeping robin of an
+ * empty list (review.css), so the page does not jump. It appears only after 0.3s: a quick load
+ * shows nothing.
+ *
+ * While the page reads there is the body of the bird only. An orange ball turns around it, on the
+ * circle that passes through the middle of the beak; a white ball, the eye itself, turns inside
+ * it, on the circle that passes through the place of the eye. At rest (no turn) both are where
+ * the logo has them.
  */
 .loading-robin {
   display: flex;
@@ -14,7 +18,7 @@
   animation: loading-robin-in 0.4s ease-out 0.3s both;
 }
 .loading-robin > svg {
-  width: 96px;
+  width: 64px;
   height: 64px;
 }
 .loading-robin svg * {
@@ -23,49 +27,83 @@
 .loading-robin .ink {
   fill: var(--simbolo-inchiostro);
 }
-.loading-robin .breast {
+.loading-robin .accent {
   fill: var(--simbolo-accento);
 }
-.loading-robin .paper,
-.loading-robin .sheet {
+.loading-robin .paper {
   fill: var(--neutri-superficie);
 }
-.loading-robin .sheet,
-.loading-robin .line {
-  stroke: var(--simbolo-inchiostro);
+/* The landing (loading.ts) is a transition from the turn of the moment to no turn. */
+.loading-robin .orbit {
+  transform-origin: 19.2px 16px;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
-/*
- * One peck every 1.8s, drawn with the basics of animation: the bird leans back before it pecks
- * (anticipation), goes down fast and comes back slowly past its rest (follow-through), flattens a
- * little on the hit (squash), and the tail moves late (overlapping action).
- */
-.loading-robin .bird {
-  transform-origin: 19.2px 22.4px;
-  animation: loading-robin-peck 1.8s infinite;
+.loading-robin .orbit-accent {
+  animation: loading-robin-orbit 2.6s linear infinite;
 }
+/* The eye wanders: the other way, slower, and not at one speed. */
+.loading-robin .orbit-white {
+  animation: loading-robin-orbit 3.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite reverse;
+}
+/* The rest of the bird is closed on the edge it grows from. */
 .loading-robin .tail {
   transform-origin: 14.72px 16px;
-  animation: loading-robin-tail 1.8s ease-in-out infinite;
+  transform: scaleX(0);
 }
-.loading-robin .eye {
-  transform-origin: 21.76px 13.12px;
-  animation: loading-robin-blink 1.8s linear infinite;
+.loading-robin .legs {
+  transform-origin: 19.2px 21.57px;
+  transform: scaleY(0);
 }
-/* At rest the hidden line sits inside the gap: its round cap draws no dot. */
-.loading-robin .line-new {
-  stroke-dasharray: 5.1 8;
-  animation: loading-robin-write 1.8s ease-out infinite;
+.loading-robin .branch {
+  transform-origin: 19.84px 24.96px;
+  transform: scaleX(0);
 }
-.loading-robin .lines {
-  animation: loading-robin-scroll 1.8s ease-in-out infinite;
+.loading-robin .breast {
+  transform-origin: 25.6px 16px;
+  transform: scale(0);
 }
-/* The roll turns while the sheet goes up: its mark crosses it, and it swells a little. */
-.loading-robin .turn {
-  animation: loading-robin-turn 1.8s ease-in-out infinite;
+.loading-robin .belly {
+  transform-origin: 19.2px 16px;
+  transform: scale(0);
 }
-.loading-robin .roll {
-  transform-origin: 37.75px 10.1px;
-  animation: loading-robin-roll 1.8s ease-in-out infinite;
+.loading-robin .pupil {
+  transform-origin: 21.952px 13.12px;
+  transform: scale(0);
+}
+.loading-robin .body {
+  transform-origin: 19.2px 16px;
+}
+/*
+ * «Ready»: the ball becomes the beak (the `animate` of the drawing, 0.28s), and the bird comes
+ * out in a chain, each part a little after the one it touches: the orange goes from the beak into
+ * the breast, the white opens next to it; the tail and the pupil pass their size and come back.
+ */
+.loading-robin.ready .pupil {
+  transform: none;
+  transition: transform 0.22s cubic-bezier(0.34, 1.6, 0.64, 1);
+}
+.loading-robin.ready .tail {
+  transform: none;
+  transition: transform 0.34s cubic-bezier(0.34, 1.4, 0.64, 1) 0.05s;
+}
+.loading-robin.ready .breast {
+  transform: none;
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) 0.14s;
+}
+.loading-robin.ready .belly {
+  transform: none;
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) 0.24s;
+}
+.loading-robin.ready .legs {
+  transform: none;
+  transition: transform 0.2s ease-out 0.12s;
+}
+.loading-robin.ready .branch {
+  transform: none;
+  transition: transform 0.24s ease-out 0.26s;
+}
+.loading-robin.ready .body {
+  animation: loading-robin-land 0.3s ease-out;
 }
 @keyframes loading-robin-in {
   from {
@@ -75,120 +113,28 @@
     opacity: 1;
   }
 }
-@keyframes loading-robin-peck {
-  0% {
-    transform: translateX(0) rotate(0) scale(1);
-    animation-timing-function: ease-in-out;
-  }
-  20% {
-    transform: translateX(0) rotate(-6deg) scale(0.98, 1.02);
-    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
-  }
-  33% {
-    transform: translateX(1.2px) rotate(15deg) scale(1.04, 0.95);
-    animation-timing-function: ease-out;
-  }
-  41% {
-    transform: translateX(1.2px) rotate(13deg) scale(1);
-    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
-  }
-  64% {
-    transform: translateX(0) rotate(-2.5deg) scale(1);
-    animation-timing-function: ease-in-out;
-  }
-  80% {
-    transform: translateX(0) rotate(0.8deg) scale(1);
-    animation-timing-function: ease-in-out;
-  }
-  92%,
-  100% {
-    transform: translateX(0) rotate(0) scale(1);
+@keyframes loading-robin-orbit {
+  to {
+    transform: rotate(360deg);
   }
 }
-@keyframes loading-robin-tail {
-  0%,
-  12% {
-    transform: rotate(0);
-  }
-  26% {
-    transform: rotate(5deg);
-  }
+@keyframes loading-robin-land {
   40% {
-    transform: rotate(-9deg);
-  }
-  58% {
-    transform: rotate(5deg);
-  }
-  76% {
-    transform: rotate(-2deg);
-  }
-  92%,
-  100% {
-    transform: rotate(0);
+    transform: scale(1.04);
   }
 }
-@keyframes loading-robin-blink {
-  0%,
-  26%,
-  44%,
-  100% {
-    transform: scaleY(1);
-  }
-  32%,
-  38% {
-    transform: scaleY(0.15);
-  }
-}
-@keyframes loading-robin-write {
-  0%,
-  33% {
-    stroke-dashoffset: 6;
-  }
-  46%,
-  100% {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes loading-robin-scroll {
-  0%,
-  50% {
-    transform: translateY(0);
-  }
-  88%,
-  100% {
-    transform: translateY(-3px);
-  }
-}
-@keyframes loading-robin-turn {
-  0%,
-  50% {
-    transform: translateY(0);
-  }
-  88%,
-  100% {
-    transform: translateY(-3.2px);
-  }
-}
-@keyframes loading-robin-roll {
-  0%,
-  50%,
-  92%,
-  100% {
-    transform: scale(1);
-  }
-  70% {
-    transform: scale(1.03, 1.14);
-  }
-}
-/* Reduced motion: the still bird, the written sheet and the text. */
+/* Reduced motion: the whole bird, still, and the text (loading.ts draws the beak). */
 @media (prefers-reduced-motion: reduce) {
-  .loading-robin .bird,
-  .loading-robin .tail,
-  .loading-robin .eye,
-  .loading-robin .line-new,
-  .loading-robin .lines,
-  .loading-robin .turn,
-  .loading-robin .roll {
+  .loading-robin .orbit,
+  .loading-robin .body {
     animation: none;
+  }
+  .loading-robin .tail,
+  .loading-robin .legs,
+  .loading-robin .branch,
+  .loading-robin .breast,
+  .loading-robin .belly,
+  .loading-robin .pupil {
+    transform: none;
   }
 }

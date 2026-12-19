@@ -1,9 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import { loadingRobin } from '../src/loading';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadingRobin, robinSettled } from '../src/loading';
 import css from '../src/loading.css?raw';
 
-// R577: the robin that reads a sheet while a page loads.
+// R577: two balls turn around the body of the robin; when the page is ready they become the robin.
 describe('loadingRobin', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    document.body.replaceChildren();
+  });
+
   it('keeps the text for screen readers and hides the drawing from them', () => {
     const node = loadingRobin('Carico i documenti…');
     const status = node.querySelector('[role="status"]');
@@ -19,15 +25,82 @@ describe('loadingRobin', () => {
     expect(css).not.toMatch(/#[0-9a-f]{3,6}/i);
     expect(css).toContain('var(--simbolo-inchiostro)');
     expect(css).toContain('var(--simbolo-accento)');
+    expect(css).toContain('var(--neutri-superficie)');
   });
 
-  it('waits before it appears and stands still with reduced motion', () => {
+  it('turns the white ball that is the eye, and an orange ball that ends as the beak', () => {
+    const node = loadingRobin('Carico il registro…');
+    const eye = node.querySelector('.orbit-white circle');
+    // The eye of the logo, to the hundredth: at the end nothing has to change shape.
+    expect([eye?.getAttribute('cx'), eye?.getAttribute('cy'), eye?.getAttribute('r')]).toEqual([
+      '21.76',
+      '13.12',
+      '1.408',
+    ]);
+    const morph = node.querySelector('.orbit-accent path animate');
+    const [ball, beak] = (morph?.getAttribute('values') ?? '').split(';');
+    expect(ball).toBe(node.querySelector('.orbit-accent path')?.getAttribute('d'));
+    // The beak of the logo, corner by corner.
+    for (const corner of ['24.64 12.8', '29.76 14.72', '24.96 16.64'])
+      expect(beak).toContain(corner);
+  });
+
+  it('waits before it appears and is the whole robin, still, with reduced motion', () => {
     expect(css).toMatch(/\.loading-robin \{[^}]*animation: [^;]* 0\.3s both/);
-    const cut = css.indexOf('@media (prefers-reduced-motion: reduce)');
-    const reduced = /\{([^{}]*)\{\s*animation: none/.exec(css.slice(cut))?.[1] ?? '';
-    // Every part that moves is named there: a weaker selector would lose to the rule that moves it.
-    const moving = [...css.slice(0, cut).matchAll(/(\.loading-robin \.[\w-]+) \{[^}]*animation:/g)];
-    expect(moving.length).toBeGreaterThan(4);
-    for (const [, selector] of moving) expect(reduced).toContain(selector);
+    const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(reduced).toMatch(/\.loading-robin \.orbit[^{]*\{[^}]*animation: none/);
+    for (const part of ['tail', 'legs', 'branch', 'breast', 'belly', 'pupil']) {
+      expect(reduced).toMatch(new RegExp(`\\.loading-robin \\.${part}[,\\s][^}]*transform: none`));
+    }
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const still = loadingRobin('Carico i documenti…');
+    expect(still.querySelector('.orbit-accent path')?.getAttribute('d')).toContain('29.76 14.72');
+    expect(still.querySelector('animate')).toBeNull();
+  });
+});
+
+describe('robinSettled', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    document.body.replaceChildren();
+  });
+
+  it('does not wait without a robin, or with one not yet seen', () => {
+    const outlet = document.createElement('div');
+    expect(robinSettled(outlet)).toBeUndefined();
+    outlet.append(loadingRobin('Carico i documenti…'));
+    // No style here: the robin has not appeared, as in a quick load.
+    expect(robinSettled(outlet)).toBeUndefined();
+  });
+
+  it('brings the balls to their place, makes the robin, then lets the page draw', async () => {
+    vi.useFakeTimers();
+    const outlet = document.createElement('div');
+    document.body.append(outlet);
+    const node = loadingRobin('Carico i documenti…');
+    outlet.append(node);
+    const real = window.getComputedStyle.bind(window);
+    vi.stubGlobal('getComputedStyle', (element: Element) =>
+      element === node
+        ? { opacity: '1' }
+        : element.classList.contains('orbit')
+          ? { transform: 'matrix(0, 1, -1, 0, 0, 0)' }
+          : real(element),
+    );
+    const settled = robinSettled(outlet);
+    expect(settled).toBeInstanceOf(Promise);
+    const orbit = node.querySelector<SVGElement>('.orbit-accent');
+    // From a quarter turn, the short way back to the place of the beak.
+    expect(orbit?.style.transform).toBe('rotate(0deg)');
+    expect(orbit?.style.animation).toContain('none');
+    expect(node.classList.contains('ready')).toBe(false);
+    let drawn = false;
+    void settled?.then(() => (drawn = true));
+    await vi.advanceTimersByTimeAsync(300);
+    expect(node.classList.contains('ready')).toBe(true);
+    expect(drawn).toBe(false);
+    await vi.advanceTimersByTimeAsync(650);
+    expect(drawn).toBe(true);
   });
 });
