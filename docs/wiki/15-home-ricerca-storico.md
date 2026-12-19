@@ -2,7 +2,7 @@
 
 # Home, Cerca, Storico e Impostazioni
 
-Queste sono le pagine che usi ogni giorno per orientarti: la Home dice cosa c'è da fare, «Cerca» trova bollette, inquilini e importi, «Storico» mostra gli anni passati di un appartamento, «Impostazioni» raccoglie le scelte del gruppo e di questo computer.
+Queste sono le pagine che usi ogni giorno per orientarti: la Home dice cosa c'è da fare, «Guida» spiega come si fa, «Cerca» trova bollette, inquilini e importi, «Storico» mostra gli anni passati di un appartamento, «Impostazioni» raccoglie le scelte del gruppo e di questo computer.
 
 ## La Home
 
@@ -27,7 +27,7 @@ Una cosa è «in ritardo» solo quando ha la data passata; il resto è «da fare
 
 ### Gli appartamenti
 
-Sotto «Cose da fare» c'è una scheda per ogni appartamento, con «Tutto a posto», oppure il numero di cose da fare («2 cose da fare», «In ritardo · 2 cose da fare»). Se tieni il puntatore sopra questa scritta, Robin ti dice quali sono, una per riga, per esempio «Scadenze: 1 da pagare» e «Da rivedere: 2 documenti». Lo stesso vale per le schede e la tabella della pagina «Appartamenti». Su ogni scheda c'è anche il «Saldo di cassa» (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)). Tutta la scheda è un collegamento: premila per aprire l'appartamento. Sopra le schede, se ci sono affitti, trovi «Affitti: 3 su 4 in regola»: è un collegamento: con un solo appartamento porta alla sua sezione «Affitti e pagamenti», altrimenti alla pagina «Appartamenti».
+Sotto «Cose da fare» c'è una scheda per ogni appartamento, con «Tutto a posto», oppure il numero di cose da fare («2 cose da fare», «In ritardo · 2 cose da fare»). Se tieni il puntatore sopra questa scritta, Robin ti dice quali sono, una per riga, per esempio «Scadenze: 1 in ritardo» e «Da rivedere: 2 documenti». Lo stesso vale per le schede e la tabella della pagina «Appartamenti». Su ogni scheda c'è anche il «Saldo di cassa» (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)). Tutta la scheda è un collegamento: premila per aprire l'appartamento. Sopra le schede, se ci sono affitti, trovi «Affitti: 3 su 4 in regola»: è un collegamento: con un solo appartamento porta alla sua sezione «Affitti e pagamenti», altrimenti alla pagina «Appartamenti».
 
 ### Le bollette dell'anno in corso
 
@@ -48,6 +48,18 @@ In alto, il selettore «Appartamento» ti fa passare a un appartamento o a «Tut
 Se questo computer conosce due o più gruppi (vedi «Cartelle dei gruppi» in Impostazioni), sotto il marchio c'è il selettore «Gruppo» con il nome del gruppo aperto. Sceglierne un altro è come premere «Apri»: Robin controlla la cartella e, se va bene, si riapre su quel gruppo. Se non va, un messaggio dice perché e il gruppo aperto resta lo stesso. Con la barra a sole icone o nascosta il selettore non si vede: usa Impostazioni.
 
 Il pulsante in alto nella barra ne cambia la grandezza: «Riduci a icone», poi «Nascondi la barra», poi «Mostra la barra». Lo stesso passo si fa con la scorciatoia: ⌃⌘S su Mac, Ctrl \ su Windows. Quando la finestra è stretta, la barra piena si mostra a sole icone; i nomi compaiono al passaggio del mouse. La scelta resta salvata su questo computer.
+
+## La Guida
+
+Quando serve: vuoi sapere come si fa una cosa senza uscire da Robin.
+
+«Guida», in basso nella barra laterale, apre queste pagine. La prima pagina ha tre parti, in quest'ordine:
+
+- «Come si fa»: una scheda per ogni pagina, raggruppate per argomento. Premi una scheda per leggere la pagina.
+- «Domande frequenti»: gli argomenti sono chiusi. Premi un argomento per vedere le sue domande, poi una domanda per leggere la risposta. Aprire un argomento o una domanda chiude quello aperto prima.
+- «Voci correlate»: i collegamenti alle pagine più usate.
+
+Dentro una pagina, «Guida» in alto a sinistra ti riporta alla prima. Con la tastiera, argomenti e domande si raggiungono con Tab e si aprono con Invio o con la barra spaziatrice.
 
 ## Cerca
 
