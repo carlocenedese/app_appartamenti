@@ -234,6 +234,21 @@ Dopo le schermate, così ogni etichetta citata nella Guida inglese è quella che
 7. **Guida inglese.** (a) Chi rilegge: A user1 a campione per pagina (consigliato), B user2 o un madrelingua, C nessuno. (b) Pagina inglese mancante: A quella italiana con un avviso (consigliato), B la pagina non compare. (c) Va bene che una PR non passi i test se cambia la Guida italiana senza quella inglese? A sì (consigliato), B solo un avviso.
 8. **Lingua al primo avvio.** A: sempre italiano finché non si cambia in «Aspetto» (consigliato: è ciò che è stato chiesto). B: segue la lingua del computer.
 
+## Risposte di user1 (20 dicembre 2026)
+
+user1 ha preso tutte le scelte consigliate («Sì, tutte consigliate»):
+
+1. Importi e date restano `€ 1.234,56` e `12/11/2026`; i nomi dei mesi in inglese.
+2. Rifiuti e motivi del core tradotti a schermo per codice; il core resta in italiano per la riga di comando.
+3. Le righe di «Cronologia» restano in italiano, come sono salvate.
+4. Traduce l'agente; user1 approva prima il glossario e guarda ogni fase.
+5. IMU, TARI, F24, cedolare secca e i nomi delle cartelle restano in italiano; conguaglio, caparra e giroconto si traducono.
+6. «Lingua» compare nell'app installata solo quando tutte le schermate sono pronte; prima solo in sviluppo e con `?prova`.
+7. Guida in inglese: user1 la rilegge a campione; se una pagina inglese manca si vede quella italiana con un avviso; un test blocca la PR che cambia la pagina italiana senza quella inglese.
+8. Al primo avvio la lingua è l'italiano, finché non si cambia in «Aspetto».
+
+Resta da chiedere a user1: la modifica della riga di `CLAUDE.md` sull'interfaccia in italiano (fase 0) e quando partire.
+
 ## Che cosa non comprende
 
 - Excel, documenti per gli inquilini e moduli Word in inglese; nessun cambio a `python/`.

@@ -34,7 +34,7 @@ import type { SignKind } from './signs';
 import { told } from './toast';
 import type { Toast } from './toast';
 import { infoTip } from './info-tip';
-import { day, el, monthName } from './view-util';
+import { day, el, monthName, robinBox } from './view-util';
 
 export interface MovementsInput {
   rows: readonly MovementRow[];
@@ -266,7 +266,11 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
   problem.setAttribute('role', 'alert');
 
   if (rows.length === 0) {
-    outlet.replaceChildren(...notice, el('p', 'muted', 'Nessun movimento da rivedere qui.'));
+    // Nothing to do: Robin sleeps, as in «Documenti» (R573).
+    outlet.replaceChildren(
+      ...notice,
+      robinBox('sleep', el('p', 'muted', 'Nessun movimento da rivedere qui.')),
+    );
     return;
   }
 

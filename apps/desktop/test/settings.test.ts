@@ -81,8 +81,19 @@ describe('«Impostazioni» (plan 55)', () => {
     expect(button('Soglie proprie: soglie di Alfa').textContent).toBe('Soglie proprie');
     // No side menu (16 Dec 2026): the cards one after the other.
     expect(outlet.querySelector('nav')).toBeNull();
+    // How to add a person is in the «i» beside the title of the card, not under the list (R573).
+    const people = [...outlet.querySelectorAll<HTMLElement>('.settings-cards > section')].find(
+      (c) => c.querySelector('h2')?.textContent === 'Persone del gruppo',
+    );
+    expect(infoText(people ?? outlet, 'Informazioni su Persone del gruppo')).toBe(
+      'Per aggiungere una persona, condividi la cartella del gruppo: aprendo Robin sceglierà «Apri una cartella di Robin». Non servono password.',
+    );
+    expect(people?.querySelector('.title-info > h2 + .legend-host')).not.toBeNull();
+    expect(people?.querySelector(':scope > .setting-help')).toBeNull();
     expect(
-      [...outlet.querySelectorAll('.settings-cards > section > h2')].map((h) => h.textContent),
+      [...outlet.querySelectorAll('.settings-cards > section')].map(
+        (c) => c.querySelector('h2')?.textContent,
+      ),
     ).toEqual([
       'Cartelle dei gruppi',
       'Persone del gruppo',
