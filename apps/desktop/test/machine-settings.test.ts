@@ -28,7 +28,7 @@ describe('machine settings', () => {
     const settings = {
       folder: '/Dropbox/Gruppo',
       userId: 'u-1',
-      language: 'it',
+      language: 'it' as const,
       theme: 'system' as const,
       pendingWorkspace: { folder: '/Dropbox/Altro', workspaceId: 'ws-1', userId: 'u-2' },
     };
@@ -53,6 +53,18 @@ describe('machine settings', () => {
       textSize: 'large',
     });
     expect(await loadMachineSettings(memoryBackend('{"folder":"/x","textSize":"huge"}'))).toEqual({
+      folder: '/x',
+    });
+  });
+
+  it('keeps the language and reads an unknown one as no choice, keeping the rest (plan 106)', async () => {
+    expect(await loadMachineSettings(memoryBackend('{"language":"en"}'))).toEqual({
+      language: 'en',
+    });
+    expect(await loadMachineSettings(memoryBackend('{"folder":"/x","language":"fr"}'))).toEqual({
+      folder: '/x',
+    });
+    expect(await loadMachineSettings(memoryBackend('{"folder":"/x","language":7}'))).toEqual({
       folder: '/x',
     });
   });

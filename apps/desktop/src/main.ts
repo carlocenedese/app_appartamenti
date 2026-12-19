@@ -2,11 +2,15 @@ import { CORE_VERSION } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
 import { bootView, once } from './boot';
 import type { BootView } from './boot';
+import { language, setLanguage, startLanguage } from './i18n';
 import type { TauriStore } from './tauri-store';
+
+// The two texts of this file are written here in both languages, not in a catalogue: they are
+// needed before anything else is loaded (plan 106).
 
 /** The line the window shows: the app name and the version of the calculation engine. */
 export function renderVersion(): string {
-  return `Robin, motore ${CORE_VERSION}`;
+  return language() === 'en' ? `Robin, engine ${CORE_VERSION}` : `Robin, motore ${CORE_VERSION}`;
 }
 
 /** Writes the version line into `element`, replacing what it showed before. */
@@ -33,7 +37,10 @@ const seedFiles = import.meta.glob<unknown>('../../../python/seed-profiles/*.jso
 function failed(): void {
   const line = document.createElement('p');
   line.setAttribute('role', 'alert');
-  line.textContent = "Non è stato possibile aprire Robin. Chiudi e riapri l'app.";
+  line.textContent =
+    language() === 'en'
+      ? 'Robin could not be opened. Close the app and open it again.'
+      : "Non è stato possibile aprire Robin. Chiudi e riapri l'app.";
   (document.querySelector('main') ?? document.body).replaceChildren(line);
 }
 
@@ -103,7 +110,22 @@ function mount(view: BootView): void {
 }
 
 // The view of this window (plan 97): the installed app opens the first start, which checks the
-// saved folder and opens the frame on it.
+// saved folder and opens the frame on it. The language comes first (plan 106): the views pick
+// their texts as they are loaded, so none is imported before it is known.
 if (typeof document !== 'undefined') {
-  mount(bootView({ dev: import.meta.env.DEV, tauri: isTauri(), hash: location.hash }));
+  void startLanguage({
+    dev: import.meta.env.DEV,
+    tauri: isTauri(),
+    search: location.search,
+    saved: async () => {
+      const settings = await import('./machine-settings');
+      return (await settings.loadMachineSettings(settings.tauriSettingsBackend)).language;
+    },
+  }).then((chosen) => {
+    setLanguage(chosen);
+    document.documentElement.lang = chosen;
+    const element = document.getElementById('version');
+    if (element !== null) showVersion(element);
+    mount(bootView({ dev: import.meta.env.DEV, tauri: isTauri(), hash: location.hash }));
+  });
 }

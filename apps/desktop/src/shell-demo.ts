@@ -53,6 +53,8 @@ import type { ModulesData } from './modules-data';
 import { loadHistory, renderHistory } from './history';
 import type { HistoryState } from './history';
 import { renderHome } from './home';
+import { changeLanguage, language, searchWithLanguage } from './i18n';
+import type { Language } from './i18n';
 import type { HomeState } from './home';
 import { loadHomeData } from './home-data';
 import type { HomeData } from './home-data';
@@ -1114,7 +1116,8 @@ export async function showShellDemo(
         trial === undefined ? 'Apri la cartella di prova' : 'Torna ai dati fissi',
       );
       // Another address: the page is loaded again, with the other data.
-      other.href = `${location.pathname}${trial === undefined ? '?prova' : ''}${plainHash(route)}`;
+      // `?lingua=en` of the development browser stays (plan 106).
+      other.href = `${location.pathname}${searchWithLanguage(trial === undefined ? '?prova' : '', language())}${plainHash(route)}`;
       text.append(
         el(
           'p',
@@ -1420,7 +1423,21 @@ export async function showShellDemo(
   const showSettings = (outlet: HTMLElement): void => {
     const mine = (settingsTurn += 1);
     const appearance = el('section');
-    renderAppearanceCard(appearance, { settings: tauriSettingsBackend, theme });
+    renderAppearanceCard(appearance, {
+      settings: tauriSettingsBackend,
+      theme,
+      // «Lingua» (plan 106): development builds only, until every screen is translated.
+      ...(dev
+        ? {
+            onLanguage: (next: Language) =>
+              changeLanguage(next, {
+                tauri: isTauri(),
+                save: (chosen) => updateMachineSettings(tauriSettingsBackend, { language: chosen }),
+                location,
+              }),
+          }
+        : {}),
+    });
     const extras: ExtraCard[] = [{ id: 'aspetto', card: appearance }];
     // «Aggiorna» of the banners leads here: the updates panel, inside the app only.
     if (isTauri()) {

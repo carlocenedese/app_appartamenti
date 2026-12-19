@@ -201,4 +201,55 @@ describe('renderAppearanceCard', () => {
       'Non è stato possibile salvare la scelta: vale fino alla chiusura di Robin.',
     );
   });
+
+  it('«Lingua» is not there unless asked for (the installed app, plan 106)', () => {
+    const card = document.createElement('section');
+    renderAppearanceCard(card, {
+      settings: memorySettings(),
+      theme: watchTheme(root, fakeMedia(false)),
+    });
+    expect(card.textContent).not.toContain('Lingua');
+    expect(card.querySelector('input[name="language"]')).toBeNull();
+  });
+
+  it('«Lingua»: Italiano and English, Italian checked, the choice handed over and nothing else saved', async () => {
+    const card = document.createElement('section');
+    const settings = memorySettings('{"folder":"/x"}');
+    const chosen: string[] = [];
+    renderAppearanceCard(card, {
+      settings,
+      theme: watchTheme(root, fakeMedia(false)),
+      onLanguage: (next) => Promise.resolve(void chosen.push(next)),
+    });
+    const legends = [...card.querySelectorAll('fieldset')].map(
+      (f) => f.querySelector('legend')?.textContent,
+    );
+    expect(legends).toEqual(['Tema', 'Dimensione del testo', 'Lingua']);
+    const languages = card.querySelectorAll('fieldset')[2] as HTMLElement;
+    expect([...languages.querySelectorAll('label')].map((l) => l.textContent)).toEqual([
+      'Italiano',
+      'English',
+    ]);
+    expect(radio(languages, 'it').checked).toBe(true);
+    radio(languages, 'en').checked = true;
+    radio(languages, 'en').dispatchEvent(new Event('change'));
+    await flush();
+    expect(chosen).toEqual(['en']);
+    expect(settings.text).toBe('{"folder":"/x"}');
+    expect(card.querySelector('[role="alert"]')?.textContent).toBe('');
+  });
+
+  it('«Lingua» says so when the choice cannot be saved', async () => {
+    const card = document.createElement('section');
+    renderAppearanceCard(card, {
+      settings: memorySettings(),
+      theme: watchTheme(root, fakeMedia(false)),
+      onLanguage: () => Promise.reject(new Error('/percorso/segreto')),
+    });
+    radio(card, 'en').dispatchEvent(new Event('change'));
+    await flush();
+    expect(card.querySelector('[role="alert"]')?.textContent).toBe(
+      'Non è stato possibile salvare la lingua. Riprova tra poco.',
+    );
+  });
 });
