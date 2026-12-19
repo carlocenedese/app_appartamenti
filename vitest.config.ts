@@ -10,6 +10,8 @@ export default defineConfig({
     projects: [
       'packages/*',
       'apps/*',
+      // The screens in English (plan 106): a second project on the same app.
+      'apps/desktop/vitest.en.config.ts',
       {
         test: {
           name: 'scripts',
