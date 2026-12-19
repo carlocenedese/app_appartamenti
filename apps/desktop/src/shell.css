@@ -693,9 +693,20 @@ body:has(.shell) {
 .setting-problem:empty {
   display: none;
 }
+/* The buttons of a setting row (Impostazioni; the updates panel under the first start too). */
+.setting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-8);
+}
 /* «Aggiornamenti» (updates.ts, R574), in Impostazioni and under the first start. */
 .updates > .setting {
   flex-wrap: wrap;
+}
+/* In the narrow card of the first start the buttons go under the text, never beside a crushed one. */
+.updates .setting-text {
+  flex-basis: 200px;
 }
 .updates-status:not(:empty)::before {
   content: ' · ';
