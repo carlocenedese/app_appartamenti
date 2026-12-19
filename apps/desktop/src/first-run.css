@@ -348,6 +348,3 @@
 .shell.first-run .updates h2 {
   font-size: var(--tipo-titolo-2);
 }
-.first-run .updates p:empty {
-  display: none;
-}

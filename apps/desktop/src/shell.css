@@ -750,6 +750,25 @@ body:has(.shell) {
   outline: 2px solid var(--fuoco);
   outline-offset: 2px;
 }
+/* Windows high contrast drops backgrounds: the track is a border, filled when on. */
+@media (forced-colors: active) {
+  .shell .switch {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+  .shell .switch::before {
+    top: 1px;
+    left: 1px;
+    background: CanvasText;
+  }
+  .shell .switch:checked {
+    background: Highlight;
+  }
+  .shell .switch:checked::before {
+    left: 17px;
+    background: HighlightText;
+  }
+}
 .shell .switch:disabled {
   opacity: 0.42;
   cursor: default;

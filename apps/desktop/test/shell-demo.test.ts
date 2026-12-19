@@ -161,6 +161,17 @@ describe('showShellDemo', () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain('Cartella di prova'));
   });
 
+  it('applies the text size of this computer as the frame starts (R574)', async () => {
+    delete document.documentElement.dataset.textSize;
+    hoisted.saved = JSON.stringify({ textSize: 'large' });
+    history.replaceState(null, '', '/#/home');
+    await showShellDemo(true);
+    expect(document.documentElement.dataset.textSize).toBe('large');
+    hoisted.saved = JSON.stringify({});
+    await showShellDemo(true);
+    expect(document.documentElement.dataset.textSize).toBe('normal');
+  });
+
   it('the invented Home shows a cash balance on every card (#35)', async () => {
     history.replaceState(null, '', '/?stati#/home');
     await showShellDemo(true);
