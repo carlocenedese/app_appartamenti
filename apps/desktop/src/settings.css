@@ -23,16 +23,27 @@
 .settings-cards .setting-help {
   overflow-wrap: anywhere;
 }
-.settings-status,
 .settings-you {
+  flex: none;
   display: flex;
   align-items: center;
   gap: var(--spazio-8);
   color: var(--testo-secondario);
   font-size: var(--tipo-piccolo);
 }
-.settings-you {
+/* A title with the button of its card at the right (R574). */
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spazio-12);
+}
+/* The sign of the folder in use; empty in the other rows, so the names stay in line. */
+.settings-sign {
   flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
 }
 .settings-levels {
   display: grid;
