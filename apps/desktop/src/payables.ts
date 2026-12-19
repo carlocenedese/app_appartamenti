@@ -435,7 +435,24 @@ export function formPanel(input: {
 }
 
 /** A panel of an item; without a row, the one of a new item. */
-type PanelOf = (state: Ready, row: PayableRow | undefined, onClose: () => void) => HTMLElement;
+type PanelOf = (
+  state: Ready,
+  row: PayableRow | undefined,
+  onClose: () => void,
+  adding?: Adding,
+) => HTMLElement;
+/**
+ * «Aggiungi voce» (R573): the type chosen, the apartment chosen so far, and `onKind`, which shows
+ * the fields of another type (the IMU of a year and an item typed by hand are two forms).
+ */
+interface Adding {
+  kind: AddKind;
+  apartmentId?: string;
+  onKind: (kind: AddKind, apartmentId: string) => void;
+}
+type AddKind = PayableKind | 'imu';
+/** The types of «Aggiungi voce», in the order of the menu. */
+const ADD_KINDS: readonly AddKind[] = ['imu', ...HAND_KINDS];
 type Open = (panelOf: PanelOf, row: PayableRow | undefined, opener: HTMLElement) => void;
 
 /** A new item is not paid: the list goes where it shows, whatever was filtered before. */
@@ -450,23 +467,27 @@ const where = (row: PayableRow): string =>
   row.apartments.length === 0 ? 'Appartamento non più nel gruppo' : list(row.apartments);
 
 /** «Aggiungi voce» and «Modifica»: every field, because a change sends them all. */
-const itemPanel: PanelOf = (state, row, onClose) => {
+const itemPanel: PanelOf = (state, row, onClose, adding) => {
   const { actions } = state;
   const now = row?.edit;
   const flat = selectField(
     'voce-appartamento',
     'Appartamento',
     state.apartments.map((a) => [a.id, a.name] as const),
-    now?.apartmentId ?? state.apartments[0]?.id ?? '',
+    now?.apartmentId ?? adding?.apartmentId ?? state.apartments[0]?.id ?? '',
     { required: true },
   );
   const kind = selectField(
     'voce-tipo',
     'Tipo',
-    HAND_KINDS.map((k) => [k, KINDS[k][0]] as const),
-    now?.kind ?? 'registro',
+    (adding === undefined ? HAND_KINDS : ADD_KINDS).map((k) => [k, KINDS[k][0]] as const),
+    now?.kind ?? (adding === undefined || adding.kind === 'imu' ? 'registro' : adding.kind),
     { required: true },
   );
+  // «IMU» is another form: nothing of this one is sent with it.
+  kind.node.addEventListener('change', () => {
+    if (kind.node.value === 'imu') adding?.onKind('imu', flat.node.value);
+  });
   const due = dateField(
     'voce-scadenza',
     'Scadenza',
@@ -510,9 +531,9 @@ const itemPanel: PanelOf = (state, row, onClose) => {
   return formPanel({
     title: row === undefined ? 'Aggiungi voce' : `Modifica · ${payableTitle(row)}`,
     about: [
-      'Una voce scritta a mano: registro, bollo, cedolare, F24 o altro. Condominio e TARI arrivano dai loro documenti; l’IMU si inserisce con «IMU dell’anno».',
+      'Una voce scritta a mano: IMU, registro, bollo, cedolare, F24 o altro. Con il tipo «IMU» compaiono le rate dell’anno. Condominio e TARI arrivano dai loro documenti.',
     ],
-    fields: [flat.wrap, kind.wrap, due.wrap, amount.wrap, year.wrap, voice.wrap, repeatWrap],
+    fields: [kind.wrap, flat.wrap, due.wrap, amount.wrap, year.wrap, voice.wrap, repeatWrap],
     // The core takes away no item that is paid.
     ...(row === undefined || row.paidOn !== undefined
       ? {}
@@ -522,6 +543,8 @@ const itemPanel: PanelOf = (state, row, onClose) => {
       // Every field is read: each says what is wrong with it.
       const [dueDate, expected, taxYear] = [due.read(), amount.read(), year.read()];
       if (dueDate === null || expected === null || taxYear === null) return undefined;
+      // The IMU has its own form and its own write: never sent as an item typed by hand.
+      if (kind.node.value === 'imu') return undefined;
       const fields: PayableFields = {
         apartmentId: flat.node.value,
         kind: kind.node.value as PayableKind,
@@ -645,15 +668,29 @@ const f24Panel: PanelOf = (state, row, onClose) => {
  * on the F24. Nothing is computed: no total split into rates, no due date proposed. The group of
  * the F24 is an id of the records: the screen shows the apartments in it, never its name.
  */
-const imuPanel: PanelOf = (state, row, onClose) => {
+const imuPanel: PanelOf = (state, row, onClose, adding) => {
   const nameOf = new Map(state.apartments.map((a) => [a.id, a.name]));
   const flat = selectField(
     'imu-appartamento',
     'Appartamento',
     state.apartments.map((a) => [a.id, a.name] as const),
-    row?.imu?.apartmentIds.find((id) => nameOf.has(id)) ?? state.apartments[0]?.id ?? '',
+    row?.imu?.apartmentIds.find((id) => nameOf.has(id)) ??
+      adding?.apartmentId ??
+      state.apartments[0]?.id ??
+      '',
     { required: true },
   );
+  // From «Aggiungi voce» (R573): the type, which leads back to the fields of the other types.
+  const kind = selectField(
+    'voce-tipo',
+    'Tipo',
+    ADD_KINDS.map((k) => [k, KINDS[k][0]] as const),
+    'imu',
+    { required: true },
+  );
+  kind.node.addEventListener('change', () => {
+    adding?.onKind(kind.node.value as AddKind, flat.node.value);
+  });
   const readYear = (): string | null => {
     const text = yearInput.value.trim();
     return sayYear(/^\d{4}$/.test(text) ? '' : 'Scrivi un anno di quattro cifre, come 2026.')
@@ -810,7 +847,7 @@ const imuPanel: PanelOf = (state, row, onClose) => {
   yearInput.addEventListener('change', fill);
 
   const panel = formPanel({
-    title: 'IMU dell’anno',
+    title: adding === undefined ? 'IMU dell’anno' : 'Aggiungi voce',
     // What it overwrites and what cannot be undone stay in sight (R542).
     intro:
       'Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Cronologia.',
@@ -819,7 +856,7 @@ const imuPanel: PanelOf = (state, row, onClose) => {
       // The limit of the undo (R543).
       'Con un F24 già assegnato alle rate, non si annulla un cambio del numero di rate né di con chi è pagata, salvo l’ingresso in un gruppo la cui rata era già pagata prima.',
     ],
-    fields: [flat.wrap, yearWrap, body, effects],
+    fields: [...(adding === undefined ? [] : [kind.wrap]), flat.wrap, yearWrap, body, effects],
     remove: {
       label: 'Togli l’IMU dell’anno',
       run: () =>
@@ -891,6 +928,26 @@ const imuPanel: PanelOf = (state, row, onClose) => {
   take = panel.querySelector('.form-remove');
   fill();
   return panel;
+};
+
+/**
+ * «Aggiungi voce» (R573): one button for every type. The type chosen shows its own form in place
+ * of the other, with the apartment chosen so far; the keyboard stays on the type.
+ */
+const addPanel: PanelOf = (state, _row, onClose) => {
+  const show = (kind: AddKind, apartmentId?: string): HTMLElement => {
+    const panel = (kind === 'imu' ? imuPanel : itemPanel)(state, undefined, onClose, {
+      kind,
+      ...(apartmentId === undefined ? {} : { apartmentId }),
+      onKind: (next, flat) => {
+        const other = show(next, flat);
+        panel.replaceWith(other);
+        other.querySelector<HTMLElement>('#voce-tipo')?.focus();
+      },
+    });
+    return panel;
+  };
+  return show('registro');
 };
 
 const amountPanel: PanelOf = (state, row, onClose) => {
@@ -1216,7 +1273,7 @@ export function renderPayables(outlet: HTMLElement, state: PayablesState): void 
         `Nessuna voce. Le rate di condominio e TARI compaiono qui quando sono registrate${
           state.apartments.length === 0
             ? '.'
-            : '; quelle dell’IMU quando le inserisci con «IMU dell’anno».'
+            : '; quelle dell’IMU quando le inserisci con «Aggiungi voce», tipo «IMU».'
         }`,
       ),
     );
@@ -1240,13 +1297,10 @@ export function renderPayables(outlet: HTMLElement, state: PayablesState): void 
   }
   // An item belongs to an apartment: without one there is nothing to add.
   if (state.apartments.length > 0) {
-    const imu = el('button', 'btn btn-secondary', 'IMU dell’anno');
-    imu.type = 'button';
-    imu.addEventListener('click', () => open(imuPanel, undefined, imu));
     const add = el('button', 'btn btn-primary', 'Aggiungi voce');
     add.type = 'button';
-    add.addEventListener('click', () => open(itemPanel, undefined, add));
-    tools.append(imu, add);
+    add.addEventListener('click', () => open(addPanel, undefined, add));
+    tools.append(add);
   }
   outlet.replaceChildren(head, slot, ...parts);
   if (state.focusTitle === true) heading.focus();

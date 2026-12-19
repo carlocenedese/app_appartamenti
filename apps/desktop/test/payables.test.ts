@@ -358,7 +358,7 @@ describe('renderPayables', () => {
     expect(outlet.querySelector('table')).toBeNull();
     expect(outlet.querySelector('.chip-toggle')).toBeNull();
     expect(texts('p.muted')).toContain(
-      'Nessuna voce. Le rate di condominio e TARI compaiono qui quando sono registrate; quelle dell’IMU quando le inserisci con «IMU dell’anno».',
+      'Nessuna voce. Le rate di condominio e TARI compaiono qui quando sono registrate; quelle dell’IMU quando le inserisci con «Aggiungi voce», tipo «IMU».',
     );
   });
 
@@ -564,15 +564,15 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(panel?.querySelector('.settle-head .title-info h2 + .legend-host')).not.toBeNull();
     expect(panel?.querySelector(':scope > .field-help')).toBeNull();
     expect(infoText(panel ?? outlet, 'Informazioni su Aggiungi voce')).toBe(
-      'Una voce scritta a mano: registro, bollo, cedolare, F24 o altro. Condominio e TARI arrivano dai loro documenti; l’IMU si inserisce con «IMU dell’anno».',
+      'Una voce scritta a mano: IMU, registro, bollo, cedolare, F24 o altro. Con il tipo «IMU» compaiono le rate dell’anno. Condominio e TARI arrivano dai loro documenti.',
     );
     panel
       ?.querySelector('.info-button')
       ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(outlet.querySelector('.payable-panel')).not.toBeNull();
     expect([...outlet.querySelectorAll('.payable-panel label')].map((l) => l.textContent)).toEqual([
-      'Appartamento *',
       'Tipo *',
+      'Appartamento *',
       'Scadenza *',
       'Importo',
       'Anno di riferimento',
@@ -681,7 +681,8 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
   it('«Togli l’IMU dell’anno» is there only for an IMU that is', () => {
     const actions = actionsOf();
     renderPayables(outlet, ready(ROWS, { actions }));
-    [...outlet.querySelectorAll('button')].find((b) => b.textContent === 'IMU dell’anno')?.click();
+    add()?.click();
+    type('voce-tipo', 'imu');
     const take = outlet.querySelector<HTMLButtonElement>('.form-remove');
     expect(take?.hidden).toBe(false);
     take?.click();
@@ -901,10 +902,13 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect([actions.edit.mock.calls.length, onView.mock.calls.length]).toEqual([1, 0]);
   });
 
-  const imuButton = () =>
-    [...outlet.querySelectorAll<HTMLButtonElement>('.page-head button')].find(
-      (b) => b.textContent === 'IMU dell’anno',
-    );
+  // R573: the IMU of a year is a type of «Aggiungi voce».
+  const imuButton = () => ({
+    click: () => {
+      add()?.click();
+      type('voce-tipo', 'imu');
+    },
+  });
   const labels = () =>
     [...outlet.querySelectorAll('.payable-panel label')].map((l) => l.textContent);
   const pressable = (label: string) =>
@@ -914,6 +918,60 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
   const pressIn = (label: string) => pressable(label)?.click();
   const options = (id: string) =>
     [...input(id).querySelectorAll('option')].map((o) => [o.value, o.textContent]);
+
+  it('«Aggiungi voce» is the only button; the type «IMU» shows the fields of the IMU (R573)', async () => {
+    const actions = actionsOf('IMU salvata.');
+    renderPayables(outlet, ready(ROWS, { actions }));
+    expect(texts('.page-head button.btn')).toEqual(['Aggiungi voce']);
+    add()?.click();
+    expect(options('voce-tipo').map(([value]) => value)).toEqual([
+      'imu',
+      'registro',
+      'bollo',
+      'cedolare',
+      'f24',
+      'altro',
+    ]);
+    type('voce-appartamento', 'a3');
+    type('voce-tipo', 'imu');
+    // The same panel, with the fields of the IMU; the keyboard stays on the type.
+    expect(outlet.querySelectorAll('.payable-panel')).toHaveLength(1);
+    expect(panelTitle()).toBe('Aggiungi voce');
+    expect(document.activeElement).toBe(input('voce-tipo'));
+    expect([input('voce-tipo').value, input('imu-appartamento').value]).toEqual(['imu', 'a3']);
+    expect(labels().slice(0, 4)).toEqual(['Tipo *', 'Appartamento *', 'Anno *', 'Pagato con']);
+    expect(outlet.querySelector('.payable-panel > .field-help')?.textContent).toBe(
+      'Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Cronologia.',
+    );
+    type('imu-anno', '2031');
+    type('imu-rata-1-importo', '120,00');
+    await submit();
+    // The write of the IMU, never the one of an item typed by hand.
+    expect(actions.add).not.toHaveBeenCalled();
+    expect(actions.imu).toHaveBeenCalledExactlyOnceWith({
+      apartmentId: 'a3',
+      apartment: 'Vicolo del Pozzo 7',
+      year: '2031',
+      group: 'g3',
+      rates: [{ expected: 12000 }],
+    });
+  });
+
+  it('another type brings back the fields of an item; «Modifica» offers no IMU (R573)', () => {
+    renderPayables(outlet, ready(ROWS));
+    press('Tutte');
+    imuButton().click();
+    type('imu-appartamento', 'a3');
+    type('voce-tipo', 'bollo');
+    expect(panelTitle()).toBe('Aggiungi voce');
+    expect([input('voce-tipo').value, input('voce-appartamento').value]).toEqual(['bollo', 'a3']);
+    expect(document.activeElement).toBe(input('voce-tipo'));
+    expect(outlet.querySelector('#imu-anno')).toBeNull();
+    choose('F24', 'Modifica');
+    expect(options('voce-tipo').map(([value]) => value)).not.toContain('imu');
+    choose('IMU · rata 2/2 2026', 'Modifica l’IMU');
+    expect(outlet.querySelector('#voce-tipo')).toBeNull();
+  });
 
   it('«Modifica l’IMU» shows the IMU that is there, and sends what was changed (plan 51)', async () => {
     const actions = actionsOf('IMU salvata.');
@@ -1025,13 +1083,13 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     const actions = actionsOf();
     const onView = vi.fn();
     renderPayables(outlet, ready(ROWS, { actions, onView, view: { filter: 'paid', kind: '' } }));
-    imuButton()?.click();
+    imuButton().click();
     // The year of today; nothing proposed: no amount, no due date, one rate.
     expect([input('imu-appartamento').value, input('imu-anno').value]).toEqual(['a1', '2026']);
     // That pair is there: its rates show, and go when the year changes.
     expect(input('imu-rata-2-scadenza').value).toBe('16/12/2026');
     type('imu-anno', '2027');
-    expect(labels()).toHaveLength(6);
+    expect(labels()).toHaveLength(7);
     expect(pressable('Togli l’ultima rata')?.disabled).toBe(true);
     expect(
       ['imu-rata-1-importo', 'imu-rata-1-scadenza', 'imu-totale'].map((id) => input(id).value),
@@ -1056,7 +1114,7 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(errorOf('imu-anno')).toBe('Scrivi un anno di quattro cifre, come 2026.');
     expect(actions.imu).not.toHaveBeenCalled();
     type('imu-anno', '2028');
-    expect(labels()).toHaveLength(8);
+    expect(labels()).toHaveLength(9);
     type('imu-anno', '2027');
     type('imu-rata-1-importo', '500,00');
     type('imu-rata-1-scadenza', '');
@@ -1077,24 +1135,24 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
   it('an apartment paid with the F24 of another has as many rates as that one (plan 51)', async () => {
     const actions = actionsOf();
     renderPayables(outlet, ready(ROWS, { actions }));
-    imuButton()?.click();
+    imuButton().click();
     type('imu-appartamento', 'a3');
     // Its own group of the year before first; the other one by its apartments.
     expect(options('imu-gruppo')).toEqual([
       ['g3', 'Un F24 solo per questo appartamento'],
       ['g', 'Lo stesso F24 di Via dei Tigli 4 e un appartamento non più nel gruppo'],
     ]);
-    expect(labels()).toHaveLength(6);
+    expect(labels()).toHaveLength(7);
     // Three rates typed: the group has two, and two stay.
     pressIn('Aggiungi una rata');
     pressIn('Aggiungi una rata');
-    expect(labels()).toHaveLength(10);
+    expect(labels()).toHaveLength(11);
     type('imu-gruppo', 'g');
     // A slip in the year keeps the choice made.
     type('imu-anno', '202');
     type('imu-anno', '2026');
     expect(input('imu-gruppo').value).toBe('g');
-    expect(labels()).toHaveLength(8);
+    expect(labels()).toHaveLength(9);
     expect(texts('.payable-panel [aria-live]')).toContain('Rate: 2, quante ne ha lo stesso F24.');
     expect(outlet.querySelector<HTMLElement>('.imu-count')?.hidden).toBe(true);
     type('imu-gruppo', 'g3');
@@ -1132,7 +1190,7 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
       { apartmentId: 'a3', year: '2026', group: 'a1', rates: [{}] },
     ] as ImuYearView[];
     renderPayables(outlet, ready(ROWS, { imuYears }));
-    imuButton()?.click();
+    imuButton().click();
     expect(options('imu-gruppo')).toEqual([
       ['g', 'Lo stesso F24 di un appartamento non più nel gruppo'],
       ['a1', 'Lo stesso F24 di Vicolo del Pozzo 7'],
