@@ -740,6 +740,38 @@ class GenericIdentifiersTest(ExtractTestCase):
         self.assertEqual(self.identifiers("Codice POD: IT 001 E 00000000"),
                          [{"kind": "pod", "value": "IT001E00000000"}])
 
+    def test_pod_followed_by_numbers(self) -> None:
+        for line in ("POD IT001E00000000 3 kW", "IT001E00000000 2.700 kWh",
+                     "POD IT001E00000000 3,0 kW", "POD IT 001 E 00000000 3 kW"):
+            self.assertEqual(self.identifiers(line), [{"kind": "pod", "value": "IT001E00000000"}],
+                             line)
+        self.assertEqual(self.identifiers("POD IT001E000000003"), [])
+
+    def test_pdr_followed_by_numbers(self) -> None:
+        for line in ("PDR 00000000000000 1.234 Smc", "PDR 0000 0000 0000 00 1.234 Smc"):
+            self.assertEqual(self.identifiers(line), [{"kind": "pdr", "value": "00000000000000"}],
+                             line)
+
+    def test_pdr_label_above_value(self) -> None:
+        self.assertEqual(
+            self.identifiers("Punto di riconsegna (PDR)", "00000000000000"),
+            [{"kind": "pdr", "value": "00000000000000"}],
+        )
+        # Only at the start of the next line, and only right under the label.
+        self.assertEqual(self.identifiers("Codice PDR", "Fattura 00000000000000"), [])
+        self.assertEqual(self.identifiers("PDR", "Riga", "00000000000000"), [])
+
+    def test_pdr_after_remi(self) -> None:
+        self.assertEqual(
+            self.identifiers("PDR/REMI 34512345 00000000000000"),
+            [{"kind": "pdr", "value": "00000000000000"}],
+        )
+        self.assertEqual(self.identifiers("REMI 34512345 00000000000000"), [])
+        self.assertEqual(self.identifiers("PDR 34512345 00000000000000"), [])
+
+    def test_spaced_pdr_only_in_groups_of_four(self) -> None:
+        self.assertEqual(self.identifiers("PDR 0000000 0000000"), [])
+
     def test_pdr_with_its_label(self) -> None:
         for line in ("PDR 00000000000000", "Punto di riconsegna (PDR): 00000000000000",
                      "Codice PDR n. 0000 0000 0000 00", "punto di riconsegna 00000000000000"):
@@ -775,7 +807,7 @@ class GenericIdentifiersTest(ExtractTestCase):
             {"kind": "pod", "pattern": "Fornitura (IT[0-9]{3}E[0-9]{8})"},
         ])
         self.assertEqual(
-            self.identifiers("Fornitura IT001E00000000", "Altro POD IT001E00000001",
+            self.identifiers("Fornitura IT001E00000000", "Altro POD IT000E00000001",
                              "PDR 00000000000000", profile=profile),
             [{"kind": "pod", "value": "IT001E00000000"},
              {"kind": "pdr", "value": "00000000000000"}],

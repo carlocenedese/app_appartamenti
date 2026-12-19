@@ -19,7 +19,7 @@ import type {
   TenantEdit,
   TenantEditChoices,
 } from './apartment-new-data';
-import { PERIOD_OF_STAYS } from './apartment-new-data';
+import { CODES_IN_USE, PERIOD_OF_STAYS } from './apartment-new-data';
 import { amountField, fieldOf, formPanel, selectField, textInput } from './payables';
 import type { Field } from './payables';
 import { parseDate } from './review-model';
@@ -1202,18 +1202,29 @@ export function apartmentEditPanel(
         confirm.focus();
         return;
       }
-      return guard.run({
-        ...(v.address === undefined ? {} : { address: v.address }),
-        ...(v.cadastre === undefined ? {} : { cadastre: v.cadastre }),
-        locatore: v.locatore,
-        rooms: all,
-        startMonth: Number(v.startMonth),
-        ...(v.condo === undefined ? {} : { condoStartMonth: Number(v.condo) }),
-        condoDifferenceTo: v.difference,
-        ...(kept.length === saved.length ? {} : { supplyCodes: kept }),
-        contract: { type: v.type, start: v.start, end: v.end, settlement: v.settlement },
-        confirmed: confirm.checked,
-      });
+      return guard
+        .run({
+          ...(v.address === undefined ? {} : { address: v.address }),
+          ...(v.cadastre === undefined ? {} : { cadastre: v.cadastre }),
+          locatore: v.locatore,
+          rooms: all,
+          startMonth: Number(v.startMonth),
+          ...(v.condo === undefined ? {} : { condoStartMonth: Number(v.condo) }),
+          condoDifferenceTo: v.difference,
+          ...(kept.length === saved.length
+            ? {}
+            : { removedCodes: saved.filter((c) => !kept.includes(c)) }),
+          contract: { type: v.type, start: v.start, end: v.end, settlement: v.settlement },
+          confirmed: confirm.checked,
+        })
+        .then((out) => {
+          // A code a linked utility uses stays: the list shows it again (the message names it).
+          if (!out.ok && out.text.includes(CODES_IN_USE)) {
+            kept = [...saved];
+            drawCodes();
+          }
+          return out;
+        });
     },
     actions,
     onClose,

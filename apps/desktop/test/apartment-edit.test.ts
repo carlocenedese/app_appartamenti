@@ -454,7 +454,7 @@ describe('the codes of the utilities in «Modifica» (R571)', () => {
   it('takes the last one away, and keeps one a shared utility uses', async () => {
     const { t, id } = await withFlat();
     await saveApartment(t.store, { id, supplyCodes: [POD] }, t.userId, t.clock, t.newId);
-    expect((await saveApartmentEdit(io(t), id, edit({ supplyCodes: [] }))).ok).toBe(true);
+    expect((await saveApartmentEdit(io(t), id, edit({ removedCodes: [POD] }))).ok).toBe(true);
     expect(await codesOf(t, id)).toBeUndefined();
     await saveApartment(t.store, { id, supplyCodes: [POD] }, t.userId, t.clock, t.newId);
     await commitChange(
@@ -481,11 +481,62 @@ describe('the codes of the utilities in «Modifica» (R571)', () => {
       t.clock,
       t.newId,
     );
-    expect(await saveApartmentEdit(io(t), id, edit({ supplyCodes: [] }))).toEqual({
+    expect(await saveApartmentEdit(io(t), id, edit({ removedCodes: [POD] }))).toEqual({
       ok: false,
-      text: 'Un codice è di un’utenza collegata all’appartamento: resta finché l’utenza lo usa.',
+      text: `Il codice ${POD} è di un’utenza collegata all’appartamento: resta finché l’utenza lo usa.`,
     });
     expect(await codesOf(t, id)).toEqual([POD]);
+
+    // On screen, the refused code comes back in the list.
+    const choices = await editChoices(t.store, id);
+    if (choices === undefined) throw new Error('no choices');
+    const outlet = document.createElement('div');
+    document.body.replaceChildren(outlet);
+    outlet.append(
+      apartmentEditPanel(
+        choices,
+        { ...apartmentEditActions(io(t), id), toast: vi.fn(), reload: vi.fn() },
+        vi.fn(),
+      ),
+    );
+    outlet.querySelector<HTMLButtonElement>(`button[aria-label="Togli il codice ${POD}"]`)?.click();
+    expect(outlet.querySelectorAll('ul[aria-label="Codici delle utenze"] li')).toHaveLength(0);
+    [...outlet.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Salva le modifiche')
+      ?.click();
+    await vi.waitFor(() =>
+      expect(outlet.querySelectorAll('ul[aria-label="Codici delle utenze"] li')).toHaveLength(1),
+    );
+  });
+
+  it('keeps a code learned while the panel was open (another computer)', async () => {
+    const { t, id } = await withFlat();
+    await saveApartment(t.store, { id, supplyCodes: [POD] }, t.userId, t.clock, t.newId);
+    const choices = await editChoices(t.store, id);
+    if (choices === undefined) throw new Error('no choices');
+    const toast = vi.fn();
+    const outlet = document.createElement('div');
+    document.body.replaceChildren(outlet);
+    outlet.append(
+      apartmentEditPanel(
+        choices,
+        { ...apartmentEditActions(io(t), id), toast, reload: vi.fn() },
+        vi.fn(),
+      ),
+    );
+    // Learned meanwhile, after the panel drew its list.
+    await saveApartment(t.store, { id, supplyCodes: [POD, PDR] }, t.userId, t.clock, t.newId);
+    outlet.querySelector<HTMLButtonElement>(`button[aria-label="Togli il codice ${POD}"]`)?.click();
+    [...outlet.querySelectorAll('button')]
+      .find((b) => b.textContent === 'Salva le modifiche')
+      ?.click();
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenLastCalledWith(
+        'Modifiche salvate. Si annullano da Cronologia.',
+        expect.any(Array),
+      ),
+    );
+    expect(await codesOf(t, id)).toEqual([PDR]);
   });
 });
 

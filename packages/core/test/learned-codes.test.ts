@@ -6,6 +6,7 @@ import {
   SupplierProfileSchema,
   cents,
   codesToLearn,
+  forgetLearnedCodes,
   hashBytes,
   importBill,
   loadAll,
@@ -171,7 +172,7 @@ describe('learning the codes on confirmation (R571)', () => {
   });
 
   it('keeps the wrong-folder check: a code not among the known ones goes to a person', async () => {
-    const { store, clock } = await setup([apartment('apt-1', ['IT001E00000001'])]);
+    const { store, clock } = await setup([apartment('apt-1', ['IT000E00000001'])]);
     const path = recordPath('supplierProfile', 'prof-luce');
     const profile = SupplierProfileSchema.parse(await store.readJson(path));
     await store.writeJsonAtomic(path, { ...profile, status: 'confermato' });
@@ -180,7 +181,7 @@ describe('learning the codes on confirmation (R571)', () => {
       status: 'da-rivedere',
       codes: ['apartment-codes'],
     });
-    const known = await bill('b', 2, [{ kind: 'pod', value: 'IT001E00000001' }]);
+    const known = await bill('b', 2, [{ kind: 'pod', value: 'IT000E00000001' }]);
     expect(await importBill(store, input(known, 'auto'), 'user1', clock, ids('b'))).toMatchObject({
       status: 'registrata-automaticamente',
     });
@@ -275,12 +276,12 @@ describe('learning the codes on confirmation (R571)', () => {
 
 describe('undoing a confirmation takes back the codes it added (R571)', () => {
   it('only those: older codes, codes of a later confirmation and its bill stay', async () => {
-    const { store, clock } = await setup([apartment('apt-1', ['IT001E00000001'])]);
+    const { store, clock } = await setup([apartment('apt-1', ['IT000E00000001'])]);
     const a = await bill('a', 1, [{ kind: 'pod', value: POD }]);
     const b = await bill('b', 2, [{ kind: 'pdr', value: PDR }]);
     await importBill(store, input(a, 'manual'), 'user1', clock, ids('a'));
     await importBill(store, input(b, 'manual'), 'user1', clock, ids('b'));
-    expect(await codesOf(store)).toEqual(['IT001E00000001', POD, PDR]);
+    expect(await codesOf(store)).toEqual(['IT000E00000001', POD, PDR]);
     // A change of the apartment in between does not block the undo.
     expect(
       await saveApartment(store, { id: 'apt-1', locatore: 'user2' }, 'user1', clock, ids('s')),
@@ -288,7 +289,7 @@ describe('undoing a confirmation takes back the codes it added (R571)', () => {
 
     const undone = await undoBillImport(store, a.result.fileHash, 'user1', clock, ids('u'));
     expect(undone).toMatchObject({ status: 'undone' });
-    expect(await codesOf(store)).toEqual(['IT001E00000001', PDR]);
+    expect(await codesOf(store)).toEqual(['IT000E00000001', PDR]);
     const bills = (await loadAll(store, 'bill', BillSchema)).records;
     expect(bills.map((x) => x.id)).toEqual(['b-1']);
     const last = (await readJournal(store)).operations.at(-1);
@@ -298,7 +299,36 @@ describe('undoing a confirmation takes back the codes it added (R571)', () => {
     });
     // Again: nothing more to take back.
     await undoBillImport(store, a.result.fileHash, 'user1', clock, ids('v'));
-    expect(await codesOf(store)).toEqual(['IT001E00000001', PDR]);
+    expect(await codesOf(store)).toEqual(['IT000E00000001', PDR]);
+  });
+
+  it('keeps a code a later confirmation learned again', async () => {
+    const { store, clock } = await setup();
+    const a = await bill('a', 1);
+    const b = await bill('b', 2);
+    await importBill(store, input(a, 'manual'), 'user1', clock, ids('a'));
+    // Taken away by hand, then learned again from bill B.
+    await saveApartment(store, { id: 'apt-1', supplyCodes: null }, 'user1', clock, ids('s'));
+    await importBill(store, input(b, 'manual'), 'user1', clock, ids('b'));
+    expect(await codesOf(store)).toEqual([POD]);
+    await undoBillImport(store, a.result.fileHash, 'user1', clock, ids('u'));
+    expect(await codesOf(store)).toEqual([POD]);
+    // Undoing B, whose learning is the live one, takes it.
+    await undoBillImport(store, b.result.fileHash, 'user1', clock, ids('v'));
+    expect(await codesOf(store)).toBeUndefined();
+  });
+
+  it('reads nothing when no registration was undone', async () => {
+    const { store, clock } = await setup();
+    let reads = 0;
+    const counting = Object.assign(Object.create(store) as MemoryStore, {
+      list: async (dir: string) => {
+        reads += 1;
+        return store.list(dir);
+      },
+    });
+    expect(await forgetLearnedCodes(counting, [], 'user1', clock, ids('u'))).toEqual([]);
+    expect(reads).toBe(0);
   });
 
   it('keeps a code a live supply of the apartment uses', async () => {

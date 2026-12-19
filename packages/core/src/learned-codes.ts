@@ -112,17 +112,32 @@ export async function forgetLearnedCodes(
   clock: () => string,
   newId: () => string,
 ): Promise<string[]> {
+  if (registrationIds.length === 0) return [];
   const wanted = new Set(registrationIds.map(learnId));
-  const learned = (await readJournal(store)).operations.filter(
-    (o) => o.kind === CODES_KIND && wanted.has(o.id),
-  );
-  const written: string[] = [];
-  for (const op of learned) {
+  const { operations } = await readJournal(store);
+  const undone = new Set(operations.flatMap((o) => (o.undoes === undefined ? [] : [o.undoes])));
+  const taughtBy = (op: (typeof operations)[number]): string[] => {
     const change = op.changes[0];
     const before = (change?.before as Apartment | undefined)?.supplyCodes ?? [];
-    const taught = ((change?.after as Apartment | undefined)?.supplyCodes ?? []).filter(
+    return ((change?.after as Apartment | undefined)?.supplyCodes ?? []).filter(
       (c) => !before.some((b) => sameCode(b, c)),
     );
+  };
+  const written: string[] = [];
+  for (const [at, op] of operations.entries()) {
+    if (op.kind !== CODES_KIND || !wanted.has(op.id)) continue;
+    // A code a later confirmation learned again, still in force, is that one's to take back.
+    const relearned = operations
+      .slice(at + 1)
+      .filter(
+        (o) =>
+          o.kind === CODES_KIND &&
+          o.id.startsWith('codes-') &&
+          o.apartmentId === op.apartmentId &&
+          !undone.has(o.id),
+      )
+      .flatMap(taughtBy);
+    const taught = taughtBy(op).filter((c) => !relearned.some((r) => sameCode(r, c)));
     const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
       (a) => a.id === op.apartmentId,
     );

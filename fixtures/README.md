@@ -51,7 +51,7 @@ qui tra apici inversi, con una nota: la revisione deve verificare che sia davver
 | POD                                 | `IT001E12345678`                    |
 | PDR                                 | `12345678901234`                    |
 | POD di prova (inventato, R571)      | `IT001E00000000`                    |
-| POD di prova (inventato, R571)      | `IT001E00000001`                    |
+| POD di prova (inventato, R571)      | `IT000E00000001`                    |
 | PDR di prova (inventato, R571)      | `00000000000000`                    |
 | Codice di registrazione RLI         | `TXX24T123456000AA`                 |
 | Codice di registrazione (inventato) | `CODICE-PROVA-0001`                 |
