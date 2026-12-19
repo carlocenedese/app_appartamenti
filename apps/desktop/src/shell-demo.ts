@@ -2782,7 +2782,8 @@ export async function showShellDemo(
       });
     }
     outlet.replaceChildren(head, names, slot, excluded, reviewTabs('movimenti'), content);
-    if (!kept) content.append(loadingRobin('Carico i movimenti…'));
+    const robin = loadingRobin('Carico i movimenti…');
+    if (!kept) content.append(robin);
     // The old list cannot be used while the new one is read: its rows may be confirmed already.
     content.inert = kept;
     const scroller = content.closest('.shell-content');
@@ -2807,7 +2808,7 @@ export async function showShellDemo(
     }
     void import('./movements-data').then(async (m) => {
       const page = await afterRobin(
-        content,
+        robin,
         m.loadMovementsPage(io).catch((): 'failed' => 'failed'),
       );
       if (mine !== movementsTurn || !content.isConnected) return;
@@ -2861,8 +2862,9 @@ export async function showShellDemo(
   let reviewTurn = 0;
   const showReview = (outlet: HTMLElement): void => {
     const mine = (reviewTurn += 1);
-    outlet.replaceChildren(el('h1', '', 'Da rivedere'), loadingRobin('Carico i documenti…'));
-    afterRobin(outlet, reviewDocs()).then(
+    const robin = loadingRobin('Carico i documenti…');
+    outlet.replaceChildren(el('h1', '', 'Da rivedere'), robin);
+    afterRobin(robin, reviewDocs()).then(
       (docs) => {
         // A newer reading is on its way, or the person left the page meanwhile.
         if (mine !== reviewTurn) return;
@@ -2915,9 +2917,10 @@ export async function showShellDemo(
   let logFilter: LogFilter = NO_FILTER;
   // «Guida» (R528): the pages of docs/wiki, loaded the first time the guide is opened.
   const showGuide = (outlet: HTMLElement, slug: string | undefined): void => {
-    outlet.replaceChildren(el('h1', '', 'Guida'), loadingRobin('Carico la guida…'));
+    const robin = loadingRobin('Carico la guida…');
+    outlet.replaceChildren(el('h1', '', 'Guida'), robin);
     const hash = location.hash;
-    afterRobin(outlet, guidePages()).then(
+    afterRobin(robin, guidePages()).then(
       (pages) => {
         // Another page opened meanwhile: this one is not drawn over it.
         if (location.hash === hash) renderGuide(outlet, slug, pages);
@@ -2934,7 +2937,8 @@ export async function showShellDemo(
   };
   // «Cronologia»: the journal, read each time the page is shown.
   const showNotifications = (outlet: HTMLElement): void => {
-    outlet.replaceChildren(el('h1', '', 'Cronologia'), loadingRobin('Carico il registro…'));
+    const robin = loadingRobin('Carico il registro…');
+    outlet.replaceChildren(el('h1', '', 'Cronologia'), robin);
     const filterControls = (): Element[] => [
       ...outlet.querySelectorAll('.log-filters button, .log-filters select'),
     ];
@@ -2965,7 +2969,7 @@ export async function showShellDemo(
           if (found !== undefined) knownPeople = found;
           const users = knownPeople;
           // One more than shown, to know whether there are others.
-          return afterRobin(outlet, operations(logShown + 1, logFilter)).then((list) => ({
+          return afterRobin(robin, operations(logShown + 1, logFilter)).then((list) => ({
             list,
             users,
           }));

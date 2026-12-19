@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadingRobin, robinSettled } from '../src/loading';
+import { afterRobin, loadingRobin, robinSettled } from '../src/loading';
 import css from '../src/loading.css?raw';
 
 // R577: two balls turn around the body of the robin; when the page is ready they become the robin.
@@ -66,35 +66,44 @@ describe('robinSettled', () => {
     document.body.replaceChildren();
   });
 
-  it('does not wait without a robin, or with one not yet seen', () => {
-    const outlet = document.createElement('div');
-    expect(robinSettled(outlet)).toBeUndefined();
-    outlet.append(loadingRobin('Carico i documenti…'));
-    // No style here: the robin has not appeared, as in a quick load.
-    expect(robinSettled(outlet)).toBeUndefined();
-  });
-
-  it('brings the balls to their place, makes the robin, then lets the page draw', async () => {
-    vi.useFakeTimers();
-    const outlet = document.createElement('div');
-    document.body.append(outlet);
+  /** A robin on the page, seen as `opacity` and with its balls a quarter turn away. */
+  const shown = (opacity: string): HTMLElement => {
     const node = loadingRobin('Carico i documenti…');
-    outlet.append(node);
+    document.body.append(node);
     const real = window.getComputedStyle.bind(window);
     vi.stubGlobal('getComputedStyle', (element: Element) =>
       element === node
-        ? { opacity: '1' }
+        ? { opacity }
         : element.classList.contains('orbit')
           ? { transform: 'matrix(0, 1, -1, 0, 0, 0)' }
           : real(element),
     );
-    const settled = robinSettled(outlet);
+    return node;
+  };
+
+  it('does not wait for a robin not seen yet, or with reduced motion', () => {
+    // No style at all: a robin that is not on the page any more.
+    expect(robinSettled(loadingRobin('Carico i documenti…'))).toBeUndefined();
+    // A quick load: the robin has only begun to appear.
+    expect(robinSettled(shown('0.3'))).toBeUndefined();
+    const seen = shown('1');
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    expect(robinSettled(seen)).toBeUndefined();
+    expect(seen.classList.contains('ready')).toBe(false);
+  });
+
+  it('brings the balls to their place, makes the robin, then lets the page draw', async () => {
+    vi.useFakeTimers();
+    const node = shown('1');
+    const settled = robinSettled(node);
     expect(settled).toBeInstanceOf(Promise);
     const orbit = node.querySelector<SVGElement>('.orbit-accent');
     // From a quarter turn, the short way back to the place of the beak.
     expect(orbit?.style.transform).toBe('rotate(0deg)');
     expect(orbit?.style.animation).toContain('none');
     expect(node.classList.contains('ready')).toBe(false);
+    // A second reading that ends meanwhile joins the same ending: the bird is not made twice.
+    expect(robinSettled(node)).toBe(settled);
     let drawn = false;
     void settled?.then(() => (drawn = true));
     await vi.advanceTimersByTimeAsync(300);
@@ -102,5 +111,32 @@ describe('robinSettled', () => {
     expect(drawn).toBe(false);
     await vi.advanceTimersByTimeAsync(650);
     expect(drawn).toBe(true);
+  });
+});
+
+describe('afterRobin', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    document.body.replaceChildren();
+  });
+
+  it('gives what was read at once when there is nothing to end', async () => {
+    await expect(afterRobin(loadingRobin('Carico la guida…'), Promise.resolve(7))).resolves.toBe(7);
+  });
+
+  it('gives what was read after the ending of its own robin, and an error at once', async () => {
+    vi.useFakeTimers();
+    const node = loadingRobin('Carico i documenti…');
+    document.body.append(node);
+    vi.stubGlobal('getComputedStyle', () => ({ opacity: '1', transform: 'none' }));
+    let read: number | undefined;
+    void afterRobin(node, Promise.resolve(7)).then((value) => (read = value));
+    await vi.advanceTimersByTimeAsync(900);
+    expect(read).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(read).toBe(7);
+    const failed = afterRobin(loadingRobin('Carico i documenti…'), Promise.reject(new Error('no')));
+    await expect(failed).rejects.toThrow('no');
   });
 });

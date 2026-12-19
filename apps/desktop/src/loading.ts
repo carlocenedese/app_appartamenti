@@ -38,14 +38,18 @@ function turnOf(orbit: Element): number {
   return (Math.atan2(b, a) * 180) / Math.PI;
 }
 
+/** The endings under way: a second reading that ends on the same robin waits for the first. */
+const endings = new WeakMap<HTMLElement, Promise<void>>();
+
 /**
- * The page under `root` is ready: the robin that waits there ends as the whole bird, and the
- * promise says when the page may be drawn. Nothing to wait (`undefined`) without a robin, with one
- * not seen yet (a quick load) or with reduced motion.
+ * The page of `node` (a `loadingRobin`) is ready: it ends as the whole bird, and the promise says
+ * when the page may be drawn. Nothing to wait (`undefined`) with a robin not seen yet (a quick
+ * load), one no longer on the page, or with reduced motion.
  */
-export function robinSettled(root: ParentNode): Promise<void> | undefined {
-  const node = root.querySelector<HTMLElement>('.loading-robin');
-  if (node === null || reducedMotion()) return undefined;
+export function robinSettled(node: HTMLElement): Promise<void> | undefined {
+  const under = endings.get(node);
+  if (under !== undefined) return under;
+  if (reducedMotion()) return undefined;
   if (!(Number(getComputedStyle(node).opacity) > 0.5)) return undefined;
   const orbits = [...node.querySelectorAll<SVGElement>('.orbit')];
   // Each ball stops turning where it is, then goes to its place by the short way.
@@ -60,16 +64,19 @@ export function robinSettled(root: ParentNode): Promise<void> | undefined {
     orbit.style.transition = '';
     orbit.style.transform = 'rotate(0deg)';
   }
-  return new Promise((resolve) => {
+  const ending = new Promise<void>((resolve) => {
     setTimeout(() => {
       node.classList.add('ready');
-      node.querySelector<SVGAnimationElement>('animate')?.beginElement();
+      // Not every engine of the tests has the animations of SVG.
+      (node.querySelector('animate') as Partial<SVGAnimationElement> | null)?.beginElement?.();
       setTimeout(resolve, BIRD_MS);
     }, LANDING_MS);
   });
+  endings.set(node, ending);
+  return ending;
 }
 
-/** `reading`, and then the end of the robin under `root` (loading.ts): for a `then` of a page. */
-export function afterRobin<T>(root: ParentNode, reading: Promise<T>): Promise<T> {
-  return reading.then((value) => robinSettled(root)?.then(() => value) ?? value);
+/** `reading`, and then the ending of `robin`, the one shown for it: for a `then` of a page. */
+export function afterRobin<T>(robin: HTMLElement, reading: Promise<T>): Promise<T> {
+  return reading.then((value) => robinSettled(robin)?.then(() => value) ?? value);
 }

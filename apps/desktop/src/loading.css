@@ -45,7 +45,7 @@
 .loading-robin .orbit-white {
   animation: loading-robin-orbit 3.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite reverse;
 }
-/* The rest of the bird is closed on the edge it grows from. */
+/* The rest of the bird is closed on the point it grows from (the branch, on its middle). */
 .loading-robin .tail {
   transform-origin: 14.72px 16px;
   transform: scaleX(0);
