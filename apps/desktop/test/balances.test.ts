@@ -238,6 +238,12 @@ describe('«Saldo tra conti» (plan 46)', () => {
     renderBalances(outlet, ready({ cards: [], accounts: [ACCOUNTS[1], ACCOUNTS[2]] }));
     expect(outlet.querySelector('.balance-card')).toBeNull();
     expect(outlet.textContent).toContain('Servono almeno due appartamenti');
+    // Robin confused above the sentence, in the colours of the logo (R573).
+    const box = outlet.querySelector('.card.empty-state');
+    expect(box?.querySelector('.robin-confused')?.getAttribute('aria-hidden')).toBe('true');
+    expect(box?.querySelector('p')?.textContent).toBe(
+      'Servono almeno due appartamenti per avere un saldo tra conti.',
+    );
     // Two accounts of one apartment: no repayment between them.
     expect(outlet.querySelector('.page-head .btn')).toBeNull();
   });

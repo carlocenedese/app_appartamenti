@@ -205,10 +205,14 @@
   padding: var(--spazio-40);
   text-align: center;
 }
-.robin-sleep {
+.robin-sleep,
+.robin-confused {
   width: 64px;
   height: 64px;
   background: var(--robin-dorme) center / contain no-repeat;
+}
+.robin-confused {
+  background-image: var(--robin-confuso);
 }
 
 /* A field in error is not «letto con sicurezza» any more: the check gives way to the error. */
@@ -216,10 +220,15 @@
   visibility: hidden;
 }
 
-/* The heads of «Documenti» and «Movimenti» are as high as a title and a line (R542): the tabs under
-   them stay where they are. */
+/* The heads of «Documenti» and «Movimenti» are as high as a title (R542, R573), with the chip and
+   the «i» or without: the tabs under them stay where they are. */
 .review-head .page-head-text {
-  min-height: calc(var(--tipo-titolo-1) * 1.08 + var(--spazio-4) + var(--tipo-corpo) * 1.45);
+  min-height: calc(var(--tipo-titolo-1) * 1.08);
+}
+/* The chip of what waits (R573) keeps a space from the title, also after the «i». */
+.review-count {
+  margin-left: var(--spazio-4);
+  cursor: default;
 }
 /* «Perché va confermata» (R543): a quiet link under the lines, as wide as its words. */
 .banner-text .btn-link {

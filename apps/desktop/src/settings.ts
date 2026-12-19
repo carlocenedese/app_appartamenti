@@ -323,7 +323,12 @@ function forgetPanel(
 
 function peopleCard(state: Ready): HTMLElement {
   const card = el('section', 'card');
-  card.append(el('h2', '', 'Persone del gruppo'));
+  // How a person is added: in the «i» beside the title (R573).
+  card.append(
+    withInfo(el('h2', '', 'Persone del gruppo'), 'persone-info', [
+      'Per aggiungere una persona, condividi la cartella del gruppo: aprendo Robin sceglierà «Apri una cartella di Robin». Non servono password.',
+    ]),
+  );
   for (const person of state.view.people) {
     // R566: a button that changes it where the folder can be written; else beside the name, hidden.
     const avatar =
@@ -343,13 +348,6 @@ function peopleCard(state: Ready): HTMLElement {
     }
     card.append(row);
   }
-  card.append(
-    el(
-      'p',
-      'setting-help',
-      'Per aggiungere una persona, condividi la cartella del gruppo: aprendo Robin sceglierà «Apri una cartella di Robin». Non servono password.',
-    ),
-  );
   return card;
 }
 

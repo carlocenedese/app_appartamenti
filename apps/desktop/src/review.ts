@@ -18,7 +18,7 @@ import {
 import type { FieldName, ReviewField } from './review-model';
 import { told } from './toast';
 import type { Toast } from './toast';
-import { el } from './view-util';
+import { el, robinBox } from './view-util';
 import { infoTip, withInfo } from './info-tip';
 import { rowMenu } from './row-menu';
 
@@ -60,55 +60,80 @@ const COUNT = [
   'Cinque voci aspettano',
 ];
 
+/**
+ * The chip beside the title (R573): how many wait, in the look of the counter of the sidebar. Its
+ * sentence shows on hover and is what a screen reader reads (a `title` is not read from the
+ * keyboard); the digits alone are hidden from it.
+ */
+function countChip(count: number, sentence: string): HTMLElement {
+  const chip = el('span', 'counter review-count');
+  chip.title = sentence;
+  const digits = el('span', '', String(count));
+  digits.setAttribute('aria-hidden', 'true');
+  chip.append(digits, el('span', 'visually-hidden', sentence));
+  return chip;
+}
+
 function heading(count: number): HTMLElement {
   // The height of the head of «Movimenti» too (review-head): the tabs do not move (R542).
   const head = el('header', 'page-head review-head');
   const text = el('div', 'page-head-text');
-  text.append(el('h1', '', 'Da rivedere'));
-  text.append(
-    el(
-      'p',
-      'muted',
-      count === 0
-        ? 'Niente da rivedere.'
-        : count === 1
+  const title = el('div', 'title-info');
+  title.append(el('h1', '', 'Da rivedere'));
+  // Nothing waits: no chip, the card under the tabs says it.
+  if (count > 0) {
+    title.append(
+      countChip(
+        count,
+        count === 1
           ? 'Una voce aspetta la tua conferma: finché non la confermi, non entra nei dati.'
           : `${COUNT[count - 2] ?? `${String(count)} voci aspettano`} la tua conferma: finché non confermi, non entrano nei dati.`,
-    ),
-  );
+      ),
+    );
+  }
+  text.append(title);
   head.append(text);
   return head;
 }
 
 /**
  * The head of «Da rivedere · Movimenti»: its title with the «i» of the page (R542), as high as the
- * head of «Documenti», which keeps a line with its count, so the tabs under them do not move.
+ * head of «Documenti», so the tabs under them do not move. The chip of what waits comes with
+ * `setMovementsCount`, when the list is read.
  */
 export function movementsHead(title: HTMLElement): HTMLElement {
   const head = el('header', 'page-head review-head');
   const text = el('div', 'page-head-text');
-  // What waits stays in sight, as in «Documenti»; the fixed note is in the «i» (R543).
+  // The fixed note is in the «i» (R543).
   text.append(
     withInfo(title, 'movimenti-info', [
       'Robin ignora le categorie della banca («Affitti incassati», «Bonifici ricevuti») e usa solo la classificazione che confermi.',
     ]),
-    el(
-      'p',
-      'muted',
-      'I movimenti che aspettano la tua conferma: finché non li confermi, non entrano nei dati.',
-    ),
   );
   head.append(text);
   return head;
 }
 
+/** The chip of a head of «Movimenti» (R573): the movements waiting in the list; none, no chip. */
+export function setMovementsCount(head: HTMLElement, count: number): void {
+  head.querySelector('.review-count')?.remove();
+  if (count === 0) return;
+  head
+    .querySelector('.title-info')
+    ?.append(
+      countChip(
+        count,
+        count === 1
+          ? 'Un movimento aspetta la tua conferma: finché non lo confermi, non entra nei dati.'
+          : `${String(count)} movimenti aspettano la tua conferma: finché non li confermi, non entrano nei dati.`,
+      ),
+    );
+}
+
 function empty(): HTMLElement {
-  const box = el('section', 'card empty-state');
   // Nothing to do: Robin sleeps (user1, 18 December 2026).
-  const robin = el('span', 'robin-sleep');
-  robin.setAttribute('aria-hidden', 'true');
-  box.append(
-    robin,
+  return robinBox(
+    'sleep',
     el('h2', '', 'Niente da rivedere'),
     el(
       'p',
@@ -116,7 +141,6 @@ function empty(): HTMLElement {
       'Le bollette nuove arrivano dalla cartella Da_smistare di ogni appartamento: Robin le legge quando si apre.',
     ),
   );
-  return box;
 }
 
 /** An option of a select (happy-dom, the test DOM, has no `Option` constructor). */

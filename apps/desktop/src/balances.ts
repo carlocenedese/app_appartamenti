@@ -14,7 +14,7 @@ import type { HomeState } from './home';
 import { amountField, dateField, formPanel, selectField } from './payables';
 import type { ActionOutcome } from './settlement-data';
 import { withInfo } from './info-tip';
-import { button, day, el } from './view-util';
+import { button, day, el, robinBox } from './view-util';
 
 export interface BalanceActions {
   repay: (fields: RepaymentFields) => Promise<ActionOutcome>;
@@ -225,7 +225,13 @@ export function renderBalances(outlet: HTMLElement, state: BalancesState): void 
     parts.push(pending);
   }
   if (state.cards.length === 0) {
-    parts.push(el('p', 'muted', 'Servono almeno due appartamenti per avere un saldo tra conti.'));
+    // Nothing to compare: Robin confused, in the colours of the logo (R573).
+    parts.push(
+      robinBox(
+        'confused',
+        el('p', 'muted', 'Servono almeno due appartamenti per avere un saldo tra conti.'),
+      ),
+    );
   } else {
     parts.push(...state.cards.map((c) => cardOf(c, state.actions.open)));
   }

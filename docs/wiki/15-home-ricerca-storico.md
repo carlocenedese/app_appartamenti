@@ -136,7 +136,7 @@ L'elenco si aggiorna solo con le azioni di Robin: se cambi a mano la cartella o 
 
 ### Persone del gruppo
 
-L'elenco dice chi c'è e quando ha fatto l'ultima modifica; «Sei tu» segna questo computer. Per aggiungere una persona, condividi la cartella del gruppo: aprendo Robin sceglierà «Apri una cartella di Robin». Non servono password.
+L'elenco dice chi c'è e quando ha fatto l'ultima modifica; «Sei tu» segna questo computer. Come aggiungere una persona lo dice la «i» accanto al titolo: condividi la cartella del gruppo: aprendo Robin sceglierà «Apri una cartella di Robin». Non servono password.
 
 ### Cambiare l'immagine
 
