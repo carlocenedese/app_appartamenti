@@ -23,36 +23,48 @@ const pages: GuidePage[] = [
 pages.sort((a, b) => a.slug.localeCompare(b.slug));
 
 describe('renderGuide (R528)', () => {
-  it('opens on the questions, then the pages of how things are done', () => {
+  it('opens on how things are done, then the questions by topic, then the related pages (R575)', () => {
     const outlet = document.createElement('div');
     renderGuide(outlet, undefined, pages);
     expect(outlet.querySelector('h1')?.textContent).toBe('Guida');
-    expect([...outlet.querySelectorAll('h2')].map((h) => h.textContent)).toEqual([
-      'Domande frequenti',
+    expect([...outlet.querySelectorAll('section.guide > h2')].map((h) => h.textContent)).toEqual([
       'Come si fa',
+      'Domande frequenti',
+      'Voci correlate',
     ]);
-    // The questions in groups: each group a real heading, its questions as accordions under it
-    // (16 Dec 2026); the related pages last.
-    const faq = outlet.querySelector('section.guide');
-    expect(
-      [...(faq?.children ?? [])].map(
-        (n) => `${n.tagName} ${n.querySelector('summary')?.textContent ?? n.textContent}`,
-      ),
-    ).toEqual([
+    const [, faq, related] = [...outlet.querySelectorAll('section.guide')];
+    // Each topic of the questions an accordion, closed: its name a heading in the summary, with
+    // the chevron; its questions inside it, accordions as before.
+    const shape = (n: Element): string =>
+      `${n.tagName} ${n.querySelector('summary')?.textContent ?? n.textContent}`;
+    expect([...(faq?.children ?? [])].map(shape)).toEqual([
       'H2 Domande frequenti',
-      'H3 Bollette',
-      'DETAILS Dove metto una bolletta?',
-      'H3 Aggiornamenti',
-      'DETAILS Come aggiorno?',
-      'H3 Voci correlate',
-      'UL Bollette',
+      'DETAILS Bollette',
+      'DETAILS Aggiornamenti',
     ]);
+    const topic = faq?.querySelector('details.guide-group');
+    expect(topic?.hasAttribute('open')).toBe(false);
+    // Not the group of the questions: opening a question must not close its own topic.
+    expect(topic?.getAttribute('name')).toBe('argomenti');
+    expect(topic?.querySelector(':scope > summary > h3')?.textContent).toBe('Bollette');
+    expect(
+      topic?.querySelector(':scope > summary > .icon-chevron-down')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+    expect([...(topic?.children ?? [])].slice(1).map(shape)).toEqual([
+      'DETAILS Dove metto una bolletta?',
+    ]);
+    for (const q of outlet.querySelectorAll('details.guide-question')) {
+      expect(q.parentElement?.matches('details.guide-group')).toBe(true);
+    }
     // Each question closed, its answer inside it.
     const question = outlet.querySelector('details.guide-question');
     expect(question?.hasAttribute('open')).toBe(false);
     expect(question?.getAttribute('name')).toBe('domande');
     expect(question?.querySelector('summary')?.textContent).toBe('Dove metto una bolletta?');
     expect(question?.querySelector('p a')?.getAttribute('href')).toBe('#/guida/05-bollette');
+    // The related pages last, in the open: inside no accordion.
+    expect([...(related?.children ?? [])].map(shape)).toEqual(['H2 Voci correlate', 'UL Bollette']);
+    expect(related?.querySelector('details')).toBeNull();
     // «Come si fa» by topic, in the order of the pages.
     expect([...outlet.querySelectorAll('.guide-topic h3')].map((h) => h.textContent)).toEqual([
       'Primi passi',
