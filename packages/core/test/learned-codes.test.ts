@@ -170,6 +170,22 @@ describe('learning the codes on confirmation (R571)', () => {
     });
   });
 
+  it('keeps the wrong-folder check: a code not among the known ones goes to a person', async () => {
+    const { store, clock } = await setup([apartment('apt-1', ['IT001E00000001'])]);
+    const path = recordPath('supplierProfile', 'prof-luce');
+    const profile = SupplierProfileSchema.parse(await store.readJson(path));
+    await store.writeJsonAtomic(path, { ...profile, status: 'confermato' });
+    const doc = await bill('a', 1);
+    expect(await importBill(store, input(doc, 'auto'), 'user1', clock, ids('a'))).toMatchObject({
+      status: 'da-rivedere',
+      codes: ['apartment-codes'],
+    });
+    const known = await bill('b', 2, [{ kind: 'pod', value: 'IT001E00000001' }]);
+    expect(await importBill(store, input(known, 'auto'), 'user1', clock, ids('b'))).toMatchObject({
+      status: 'registrata-automaticamente',
+    });
+  });
+
   it('learns from a corrected reading too, for the apartment confirmed', async () => {
     const { store, clock } = await setup([apartment('apt-1'), apartment('apt-2')]);
     const doc = await bill('a', 1);
