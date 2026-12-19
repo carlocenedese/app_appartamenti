@@ -16,6 +16,7 @@ import './taxes.css';
 import './search.css';
 import './settings.css';
 import './guide.css';
+import './loading.css';
 // «Robin è pronto» (01d) after the steps of «Inizia da zero» is drawn from here.
 import './first-run.css';
 import { ExtractionResultSchema, liveUsers, rentParts, setupCounts } from '@bollette/core';
@@ -23,6 +24,7 @@ import type { Cents, ExtractionResult } from '@bollette/core';
 import type { ISODate, ModuleKind, Store, TransferPurpose, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
+import { loadingRobin } from './loading';
 import { assessFolder, folderActions } from './folder-data';
 import { renderFolderStatus } from './folder-status';
 import type { FolderActions } from './folder-status';
@@ -2773,7 +2775,7 @@ export async function showShellDemo(
       });
     }
     outlet.replaceChildren(head, names, slot, excluded, reviewTabs('movimenti'), content);
-    if (!kept) content.append(el('p', 'muted', 'Carico i movimenti…'));
+    if (!kept) content.append(loadingRobin('Carico i movimenti…'));
     // The old list cannot be used while the new one is read: its rows may be confirmed already.
     content.inert = kept;
     const scroller = content.closest('.shell-content');
@@ -2845,7 +2847,7 @@ export async function showShellDemo(
   let reviewTurn = 0;
   const showReview = (outlet: HTMLElement): void => {
     const mine = (reviewTurn += 1);
-    outlet.replaceChildren(el('h1', '', 'Da rivedere'), el('p', 'muted', 'Carico i documenti…'));
+    outlet.replaceChildren(el('h1', '', 'Da rivedere'), loadingRobin('Carico i documenti…'));
     reviewDocs().then(
       (docs) => {
         // A newer reading is on its way, or the person left the page meanwhile.
@@ -2899,7 +2901,7 @@ export async function showShellDemo(
   let logFilter: LogFilter = NO_FILTER;
   // «Guida» (R528): the pages of docs/wiki, loaded the first time the guide is opened.
   const showGuide = (outlet: HTMLElement, slug: string | undefined): void => {
-    outlet.replaceChildren(el('h1', '', 'Guida'), el('p', 'muted', 'Carico la guida…'));
+    outlet.replaceChildren(el('h1', '', 'Guida'), loadingRobin('Carico la guida…'));
     const hash = location.hash;
     guidePages().then(
       (pages) => {
@@ -2918,7 +2920,7 @@ export async function showShellDemo(
   };
   // «Cronologia»: the journal, read each time the page is shown.
   const showNotifications = (outlet: HTMLElement): void => {
-    outlet.replaceChildren(el('h1', '', 'Cronologia'), el('p', 'muted', 'Carico il registro…'));
+    outlet.replaceChildren(el('h1', '', 'Cronologia'), loadingRobin('Carico il registro…'));
     const filterControls = (): Element[] => [
       ...outlet.querySelectorAll('.log-filters button, .log-filters select'),
     ];

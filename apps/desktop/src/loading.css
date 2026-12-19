@@ -1,0 +1,158 @@
+/*
+ * R573: the robin that reads a sheet while a page loads (loading.ts). It has the box of the
+ * sleeping robin of an empty list (review.css), so the page does not jump when the list is empty.
+ * The sheet has no end: each peck writes a line and the sheet scrolls up by one line, so the
+ * loop has no seam. It appears only after 0.3s: a quick load shows nothing.
+ */
+.loading-robin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spazio-12);
+  padding: var(--spazio-40);
+  text-align: center;
+  animation: loading-robin-in 0.4s ease-out 0.3s both;
+}
+.loading-robin > svg {
+  width: 96px;
+  height: 64px;
+}
+.loading-robin svg * {
+  transform-box: view-box;
+}
+.loading-robin .ink {
+  fill: var(--simbolo-inchiostro);
+}
+.loading-robin .breast {
+  fill: var(--simbolo-accento);
+}
+.loading-robin .paper,
+.loading-robin .sheet {
+  fill: var(--neutri-superficie);
+}
+.loading-robin .sheet,
+.loading-robin .line {
+  stroke: var(--simbolo-inchiostro);
+}
+/*
+ * One peck every 2.4s, drawn with the basics of animation: the bird leans back before it pecks
+ * (anticipation), goes down fast and comes back slowly past its rest (follow-through), flattens a
+ * little on the hit (squash), and the tail moves late (overlapping action).
+ */
+.loading-robin .bird {
+  transform-origin: 19.2px 22.4px;
+  animation: loading-robin-peck 2.4s infinite;
+}
+.loading-robin .tail {
+  transform-origin: 14.72px 16px;
+  animation: loading-robin-tail 2.4s ease-in-out infinite;
+}
+.loading-robin .eye {
+  transform-origin: 21.76px 13.12px;
+  animation: loading-robin-blink 2.4s linear infinite;
+}
+.loading-robin .line-new {
+  stroke-dasharray: 5.1;
+  animation: loading-robin-write 2.4s ease-out infinite;
+}
+.loading-robin .lines {
+  animation: loading-robin-scroll 2.4s ease-in-out infinite;
+}
+@keyframes loading-robin-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes loading-robin-peck {
+  0% {
+    transform: rotate(0) scale(1);
+    animation-timing-function: ease-in-out;
+  }
+  20% {
+    transform: rotate(-6deg) scale(0.98, 1.02);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  33% {
+    transform: rotate(15deg) scale(1.04, 0.95);
+    animation-timing-function: ease-out;
+  }
+  41% {
+    transform: rotate(13deg) scale(1);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  64% {
+    transform: rotate(-2.5deg) scale(1);
+    animation-timing-function: ease-in-out;
+  }
+  80% {
+    transform: rotate(0.8deg) scale(1);
+    animation-timing-function: ease-in-out;
+  }
+  92%,
+  100% {
+    transform: rotate(0) scale(1);
+  }
+}
+@keyframes loading-robin-tail {
+  0%,
+  12% {
+    transform: rotate(0);
+  }
+  26% {
+    transform: rotate(5deg);
+  }
+  40% {
+    transform: rotate(-9deg);
+  }
+  58% {
+    transform: rotate(5deg);
+  }
+  76% {
+    transform: rotate(-2deg);
+  }
+  92%,
+  100% {
+    transform: rotate(0);
+  }
+}
+@keyframes loading-robin-blink {
+  0%,
+  26%,
+  44%,
+  100% {
+    transform: scaleY(1);
+  }
+  32%,
+  38% {
+    transform: scaleY(0.15);
+  }
+}
+@keyframes loading-robin-write {
+  0%,
+  33% {
+    stroke-dashoffset: 5.1;
+  }
+  46%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes loading-robin-scroll {
+  0%,
+  50% {
+    transform: translateY(0);
+  }
+  88%,
+  100% {
+    transform: translateY(-3px);
+  }
+}
+/* Reduced motion: the still bird, the written sheet and the text. */
+@media (prefers-reduced-motion: reduce) {
+  .loading-robin svg * {
+    animation: none;
+  }
+}
