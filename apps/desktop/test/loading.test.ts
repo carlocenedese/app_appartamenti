@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadingRobin } from '../src/loading';
 import css from '../src/loading.css?raw';
 
-// R573: the robin that reads a sheet while a page loads.
+// R577: the robin that reads a sheet while a page loads.
 describe('loadingRobin', () => {
   it('keeps the text for screen readers and hides the drawing from them', () => {
     const node = loadingRobin('Carico i documenti…');

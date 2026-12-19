@@ -1,5 +1,5 @@
 /**
- * R573: what a page shows while it reads: the bird of the logo that reads a sheet, and the text.
+ * R577: what a page shows while it reads: the bird of the logo that reads a sheet, and the text.
  * The drawing is decorative; the text is the status for screen readers.
  */
 import drawing from './assets/robin-reading.svg?raw';

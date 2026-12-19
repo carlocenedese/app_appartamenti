@@ -1,5 +1,5 @@
 /*
- * R573: the robin that reads a sheet while a page loads (loading.ts). It has the box of the
+ * R577: the robin that reads a sheet while a page loads (loading.ts). It has the box of the
  * sleeping robin of an empty list (review.css), so the page does not jump when the list is empty.
  * The sheet is a scroll with no end: each peck writes a line, the sheet goes up by one line
  * and winds into the roll at its top, so the loop has no seam. It appears only after 0.3s: a quick load shows nothing.
