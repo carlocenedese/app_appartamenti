@@ -1284,9 +1284,7 @@ describe('renderFirstRun: opening a folder', () => {
     renderFirstRun(root, input({ updater }));
     await screen('Sola lettura');
     await vi.waitFor(() =>
-      expect(root.querySelector('.updates-status')?.textContent).toBe(
-        'Stai usando la versione più recente.',
-      ),
+      expect(root.querySelector('.updates-status')?.textContent).toBe("è l'ultima versione"),
     );
     expect(buttonNamed('Controlla ora')).toBeDefined();
     buttonNamed('Ricontrolla').click();

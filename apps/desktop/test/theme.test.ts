@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { SettingsBackend } from '../src/machine-settings';
-import { renderAppearanceCard, watchTheme } from '../src/theme';
+import { renderAppearanceCard, setTextSize, watchTheme } from '../src/theme';
+import { infoText } from './helpers/info';
 
 function fakeMedia(matches: boolean) {
   let listeners: (() => void)[] = [];
@@ -78,13 +79,46 @@ describe('renderAppearanceCard', () => {
     theme.set('dark');
     renderAppearanceCard(card, { settings: memorySettings(), theme });
     expect(card.querySelector('h2')?.textContent).toBe('Aspetto');
-    expect([...card.querySelectorAll('label')].map((l) => l.textContent)).toEqual([
-      'Chiaro',
-      'Scuro',
-      'Come il computer',
-    ]);
+    expect(
+      [...card.querySelectorAll('fieldset')].map((f) => f.querySelector('legend')?.textContent),
+    ).toEqual(['Tema', 'Dimensione del testo']);
+    expect(
+      [...(card.querySelector('fieldset')?.querySelectorAll('label') ?? [])].map(
+        (l) => l.textContent,
+      ),
+    ).toEqual(['Chiaro', 'Scuro', 'Come il computer']);
     expect(radio(card, 'dark').checked).toBe(true);
     expect(card.querySelector('fieldset legend')?.textContent).toBe('Tema');
+    // What the theme is for goes behind the «i» beside «Tema» (R574).
+    expect(infoText(card, 'Informazioni su Tema')).toBe(
+      'Vale solo per questo computer. «Come il computer» segue il tema di macOS o Windows.',
+    );
+    expect(card.querySelector('.setting-help')).toBeNull();
+  });
+
+  it('«Dimensione del testo»: four sizes, «Normale» unless chosen, applied at once and saved (R574)', async () => {
+    const card = document.createElement('section');
+    const settings = memorySettings('{"folder":"/x","theme":"dark"}');
+    renderAppearanceCard(card, { settings, theme: watchTheme(root, fakeMedia(false)), root });
+    const sizes = card.querySelectorAll('fieldset')[1] as HTMLElement;
+    expect([...sizes.querySelectorAll('label')].map((l) => l.textContent)).toEqual([
+      'Piccolo',
+      'Normale',
+      'Grande',
+      'Molto grande',
+    ]);
+    expect(radio(sizes, 'normal').checked).toBe(true);
+    // Its own group: choosing a size leaves the theme checked.
+    expect(radio(sizes, 'large').name).not.toBe(radio(card, 'dark').name);
+    radio(sizes, 'large').checked = true;
+    radio(sizes, 'large').dispatchEvent(new Event('change'));
+    expect(root.dataset.textSize).toBe('large');
+    await flush();
+    expect(JSON.parse(settings.text)).toEqual({ folder: '/x', theme: 'dark', textSize: 'large' });
+    // Drawn again, the card shows the size in force.
+    setTextSize(root, 'xlarge');
+    renderAppearanceCard(card, { settings, theme: watchTheme(root, fakeMedia(false)), root });
+    expect(radio(card, 'xlarge').checked).toBe(true);
   });
 
   it('applies the choice at once and saves it without losing the other settings', async () => {

@@ -244,7 +244,7 @@ import { renderSettings } from './settings';
 import type { ExtraCard, GroupActions, GroupRow, SettingsState } from './settings';
 import { loadSettingsPage, saveImuTolerance, saveRate, saveThresholds } from './settings-data';
 import type { SettingsData } from './settings-data';
-import { renderAppearanceCard, watchTheme } from './theme';
+import { renderAppearanceCard, setTextSize, watchTheme } from './theme';
 import { createToaster } from './toast';
 import type { Toast } from './toast';
 import { el } from './view-util';
@@ -598,6 +598,7 @@ export async function showShellDemo(
     window.matchMedia('(prefers-color-scheme: dark)'),
   );
   theme.set(settings.theme ?? 'light');
+  setTextSize(document.documentElement, settings.textSize ?? 'normal');
   // The size of the side bar, kept for this computer (R478); outside the app it lasts the visit.
   let sidebar = settings.sidebar ?? 'full';
   // One save of this computer's settings after the other (side bar, steps of «Inizia da zero»),

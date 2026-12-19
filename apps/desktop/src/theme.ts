@@ -5,6 +5,7 @@
  */
 import { updateMachineSettings } from './machine-settings';
 import type { MachineSettings, SettingsBackend } from './machine-settings';
+import { withInfo } from './info-tip';
 import { el } from './view-util';
 
 export type ThemeChoice = NonNullable<MachineSettings['theme']>;
@@ -45,53 +46,92 @@ export function watchTheme(root: HTMLElement, media: DarkSchemeQuery): ThemeWatc
   };
 }
 
-const CHOICES: readonly (readonly [ThemeChoice, string])[] = [
+/** «Dimensione del testo» (R574): tokens.css multiplies every size of type by its scale. */
+export type TextSize = NonNullable<MachineSettings['textSize']>;
+export function setTextSize(root: HTMLElement, size: TextSize): void {
+  root.dataset.textSize = size;
+}
+
+const THEMES: readonly (readonly [ThemeChoice, string])[] = [
   ['light', 'Chiaro'],
   ['dark', 'Scuro'],
   ['system', 'Come il computer'],
 ];
+const SIZES: readonly (readonly [TextSize, string])[] = [
+  ['small', 'Piccolo'],
+  ['normal', 'Normale'],
+  ['large', 'Grande'],
+  ['xlarge', 'Molto grande'],
+];
 
-/** The «Aspetto» card of the settings (screen 18): the change is immediate, then saved. */
+/** The «Aspetto» card of the settings (screen 18): a change is immediate, then saved. */
 export function renderAppearanceCard(
   card: HTMLElement,
-  input: { settings: SettingsBackend; theme: ThemeWatch },
+  input: { settings: SettingsBackend; theme: ThemeWatch; root?: HTMLElement },
 ): void {
   card.classList.add('card', 'appearance');
-  const text = el('div', 'setting-text');
-  text.append(
-    el('p', 'setting-name', 'Tema'),
-    el(
-      'p',
-      'setting-help',
-      'Vale solo per questo computer. «Come il computer» segue il tema di macOS o Windows.',
-    ),
-  );
-  const group = el('fieldset', 'segmented');
-  group.append(el('legend', 'visually-hidden', 'Tema'));
+  const root = input.root ?? document.documentElement;
   const problem = el('p', 'setting-problem');
   problem.setAttribute('role', 'alert');
-
-  for (const [value, label] of CHOICES) {
-    const option = el('label');
-    const radio = el('input');
-    radio.type = 'radio';
-    radio.name = 'theme';
-    radio.value = value;
-    radio.checked = input.theme.choice === value;
-    radio.addEventListener('change', () => {
-      input.theme.set(value);
-      problem.textContent = '';
-      updateMachineSettings(input.settings, { theme: value }).catch(() => {
-        // A fixed message: the error may hold paths.
-        problem.textContent =
-          'Non è stato possibile salvare la scelta: vale fino alla chiusura di Robin.';
+  /** A row: its name and a segmented control; a choice is applied, then saved for this computer. */
+  const row = <T extends string>(
+    name: string,
+    group: string,
+    choices: readonly (readonly [T, string])[],
+    current: T,
+    apply: (value: T) => void,
+    patch: (value: T) => MachineSettings,
+    title: HTMLElement = el('p', 'setting-name', name),
+  ): HTMLElement => {
+    const control = el('fieldset', 'segmented');
+    control.append(el('legend', 'visually-hidden', name));
+    for (const [value, label] of choices) {
+      const option = el('label');
+      const radio = el('input');
+      radio.type = 'radio';
+      radio.name = group;
+      radio.value = value;
+      radio.checked = current === value;
+      radio.addEventListener('change', () => {
+        apply(value);
+        problem.textContent = '';
+        updateMachineSettings(input.settings, patch(value)).catch(() => {
+          // A fixed message: the error may hold paths.
+          problem.textContent =
+            'Non è stato possibile salvare la scelta: vale fino alla chiusura di Robin.';
+        });
       });
-    });
-    option.append(radio, el('span', '', label));
-    group.append(option);
-  }
-
-  const row = el('div', 'setting');
-  row.append(text, group);
-  card.replaceChildren(el('h2', '', 'Aspetto'), row, problem);
+      option.append(radio, el('span', '', label));
+      control.append(option);
+    }
+    const text = el('div', 'setting-text');
+    text.append(title);
+    const line = el('div', 'setting');
+    line.append(text, control);
+    return line;
+  };
+  const size = SIZES.find(([value]) => value === root.dataset.textSize)?.[0] ?? 'normal';
+  card.replaceChildren(
+    el('h2', '', 'Aspetto'),
+    row(
+      'Tema',
+      'theme',
+      THEMES,
+      input.theme.choice,
+      (value) => input.theme.set(value),
+      (theme) => ({ theme }),
+      withInfo(el('p', 'setting-name', 'Tema'), 'tema-info', [
+        'Vale solo per questo computer. «Come il computer» segue il tema di macOS o Windows.',
+      ]),
+    ),
+    row(
+      'Dimensione del testo',
+      'text-size',
+      SIZES,
+      size,
+      (value) => setTextSize(root, value),
+      (textSize) => ({ textSize }),
+    ),
+    problem,
+  );
 }

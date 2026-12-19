@@ -254,7 +254,7 @@
   height: 32px;
   border-radius: var(--raggio-piccolo);
   background: var(--neutri-incavo);
-  font-size: 14px;
+  font-size: calc(14px * var(--scala-testo));
   font-weight: var(--peso-forte);
 }
 /* R572: the image of the apartment, the size it has on the «Appartamenti» cards (user1). */
