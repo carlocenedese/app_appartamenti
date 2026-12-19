@@ -1,6 +1,7 @@
 /**
- * «Guida» (R528), the entry over the account row: the questions asked most, then the pages of how
- * things are done, from docs/wiki. One page at a time under the way back to the guide.
+ * «Guida» (R528), the entry over the account row: the pages of how things are done, then the
+ * questions asked most, then the related pages (R575), from docs/wiki. One page at a time under the
+ * way back to the guide.
  */
 import { renderMarkdown } from './guide-markdown';
 import { el } from './view-util';
@@ -46,37 +47,6 @@ export function renderGuide(
   if (slug !== undefined) {
     nodes.push(el('p', 'muted', 'Questa pagina della guida non c’è: ecco l’indice.'));
   }
-  const questions = pages.find((p) => p.slug.startsWith(QUESTIONS));
-  if (questions !== undefined) {
-    const box = el('section', 'guide');
-    // Its own title is the section's; its groups (`##`, 16 Dec 2026) are headings, each question
-    // (`###`) closed with its answer opening under it, up to the related pages, open at the end.
-    let open: HTMLElement = box;
-    for (const node of renderMarkdown(questions.text, linkTo)) {
-      if (node.tagName === 'H1') {
-        box.append(el('h2', '', node.textContent ?? ''));
-      } else if (node.tagName === 'H3') {
-        const question = el('details', 'guide-question');
-        // An accordion (user1, «Fai accordion per le FAQ»): opening one closes the open one.
-        question.setAttribute('name', 'domande');
-        const summary = el('summary');
-        const mark = el('span', 'icon icon-chevron-down');
-        mark.setAttribute('aria-hidden', 'true');
-        summary.append(...node.childNodes, mark);
-        question.append(summary);
-        box.append(question);
-        open = question;
-      } else if (node.tagName === 'H2') {
-        box.append(
-          el('h3', node.textContent === RELATED ? '' : 'guide-group', node.textContent ?? ''),
-        );
-        open = box;
-      } else {
-        open.append(node);
-      }
-    }
-    nodes.push(box);
-  }
   const how = el('section', 'guide');
   how.append(el('h2', '', 'Come si fa'));
   // One group per topic, in the order of the pages (user1: «Raggruppa il come si fa per topic»).
@@ -100,5 +70,56 @@ export function renderGuide(
     list.append(li);
   }
   nodes.push(how);
+  const questions = pages.find((p) => p.slug.startsWith(QUESTIONS));
+  if (questions !== undefined) {
+    // Its own title is the section's; each topic (`##`) an accordion of its questions (`###`),
+    // each question an accordion of its answer. The related pages are their own section, last and
+    // in the open (R575).
+    let section = el('section', 'guide');
+    let open: HTMLElement = section;
+    nodes.push(section);
+    for (const node of renderMarkdown(questions.text, linkTo)) {
+      if (node.tagName === 'H1') {
+        section.append(el('h2', '', node.textContent ?? ''));
+      } else if (node.tagName === 'H2' && node.textContent === RELATED) {
+        section = el('section', 'guide');
+        section.append(el('h2', '', RELATED));
+        open = section;
+        nodes.push(section);
+      } else if (node.tagName === 'H2') {
+        // Its own name, not the questions': opening a question must not close its topic.
+        const topic = accordion('guide-group', 'argomenti');
+        topic.summary.prepend(el('h3', '', node.textContent ?? ''));
+        section.append(topic.details);
+        open = topic.details;
+      } else if (node.tagName === 'H3') {
+        const question = accordion('guide-question', 'domande');
+        question.summary.prepend(...node.childNodes);
+        // Inside its topic; a question before any topic stays in the section.
+        (open.matches('.guide-question') ? (open.parentElement ?? section) : open).append(
+          question.details,
+        );
+        open = question.details;
+      } else {
+        open.append(node);
+      }
+    }
+  }
   outlet.replaceChildren(...nodes);
+}
+
+/** A closed `details` with the chevron in its summary; opening one closes the open one of `name`. */
+function accordion(
+  className: string,
+  name: string,
+): { details: HTMLElement; summary: HTMLElement } {
+  const details = el('details', className);
+  // An accordion (user1, «Fai accordion per le FAQ»): opening one closes the open one.
+  details.setAttribute('name', name);
+  const summary = el('summary');
+  const mark = el('span', 'icon icon-chevron-down');
+  mark.setAttribute('aria-hidden', 'true');
+  summary.append(mark);
+  details.append(summary);
+  return { details, summary };
 }
