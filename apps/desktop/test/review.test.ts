@@ -117,7 +117,7 @@ describe('renderReview', () => {
     expect(head.querySelector('.page-head-text p')).toBeNull();
     expect(head.querySelector('.review-count')).toBeNull();
     setMovementsCount(head, 3);
-    const chip = head.querySelector<HTMLElement>('.title-info > .counter.review-count');
+    const chip = head.querySelector<HTMLElement>('.title-info > .review-count');
     expect(chip?.title).toBe(
       '3 movimenti aspettano la tua conferma: finché non li confermi, non entrano nei dati.',
     );
@@ -141,8 +141,8 @@ describe('renderReview', () => {
     expect(reviewCss).toMatch(
       /\.field-input::placeholder \{[^}]*color: var\(--testo-secondario\);[^}]*opacity: 1;/,
     );
-    // Its height is the one of the head of Documenti, a title (review.css).
-    expect(reviewCss).toMatch(/\.review-head \.page-head-text \{[^}]*min-height/);
+    // Both are as high as the button of Movimenti, there or not (review.css).
+    expect(reviewCss).toMatch(/\.review-head \{[^}]*min-height: var\(--pulsante-altezza\)/);
   });
 
   it('says there is nothing to review', () => {

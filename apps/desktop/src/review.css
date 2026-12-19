@@ -220,10 +220,10 @@
   visibility: hidden;
 }
 
-/* The heads of «Documenti» and «Movimenti» are as high as a title (R542, R573), with the chip and
-   the «i» or without: the tabs under them stay where they are. */
-.review-head .page-head-text {
-  min-height: calc(var(--tipo-titolo-1) * 1.08);
+/* The heads of «Documenti» and «Movimenti» are as high as a button (R542, R573), with «Importa
+   estratto conto», the chip and the «i» or without: the tabs under them stay where they are. */
+.review-head {
+  min-height: var(--pulsante-altezza);
 }
 /* The chip of what waits (R573) keeps a space from the title, also after the «i». */
 .review-count {

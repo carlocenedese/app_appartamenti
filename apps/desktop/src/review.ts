@@ -61,12 +61,12 @@ const COUNT = [
 ];
 
 /**
- * The chip beside the title (R573): how many wait, in the look of the counter of the sidebar. Its
+ * The chip beside the title (R573): how many wait, in the look of the counter of the sidebar (shell.css). Its
  * sentence shows on hover and is what a screen reader reads (a `title` is not read from the
  * keyboard); the digits alone are hidden from it.
  */
 function countChip(count: number, sentence: string): HTMLElement {
-  const chip = el('span', 'counter review-count');
+  const chip = el('span', 'review-count');
   chip.title = sentence;
   const digits = el('span', '', String(count));
   digits.setAttribute('aria-hidden', 'true');
