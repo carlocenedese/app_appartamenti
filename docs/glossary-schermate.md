@@ -1,8 +1,9 @@
 # Glossario delle schermate in inglese
 
 Questo documento fissa le parole inglesi che una persona legge sulle schermate di Robin e nella
-Guida (piano 106, `docs/plans/2026-12-19-piano-106-inglese-schermate.md`). È una proposta: user1 la
-approva prima che parta qualsiasi traduzione.
+Guida (piano 106, `docs/plans/2026-12-19-piano-106-inglese-schermate.md`). user1 l'ha approvato il
+20 dicembre 2026, con tutte le scelte A della sezione «Scelte da confermare» e le quattro proposte
+di «Restano in italiano».
 
 È diverso da `docs/glossary.md`. Quello fissa i nomi usati nel codice (`settlement`, `deposit`).
 Questo sceglie le parole per le persone. Dove le due scelte sono diverse, la nota lo dice.
