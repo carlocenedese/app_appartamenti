@@ -1,0 +1,400 @@
+# Glossario delle schermate in inglese
+
+Questo documento fissa le parole inglesi che una persona legge sulle schermate di Robin e nella
+Guida (piano 106, `docs/plans/2026-12-19-piano-106-inglese-schermate.md`). user1 l'ha approvato il
+20 dicembre 2026, con tutte le scelte A della sezione «Scelte da confermare» e le quattro proposte
+di «Restano in italiano».
+
+È diverso da `docs/glossary.md`. Quello fissa i nomi usati nel codice (`settlement`, `deposit`).
+Questo sceglie le parole per le persone. Dove le due scelte sono diverse, la nota lo dice.
+
+Regola generale: una parola italiana ha una sola parola inglese, usata in tutte le schermate e
+nella Guida. Dove una parola italiana ha due sensi, ci sono due righe, e la nota dice dove vale
+ciascuna.
+
+Inglese britannico, semplice, adatto a chi non è madrelingua: «instalment», «cheque», «colour»;
+frasi corte, niente modi di dire.
+
+## Scelte da confermare
+
+Solo i termini dove c'è una scelta vera. La tabella sotto usa già l'opzione consigliata (A).
+
+| N.  | Italiano                      | A (consigliata)            | B                              | Perché A                                                                                                                                                |
+| --- | ----------------------------- | -------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | conguaglio                    | Settlement                 | Year-end adjustment            | Una parola sola: sta sulla scheda e in «Reopen the settlement». Il periodo non finisce sempre a fine anno.                                              |
+| 2   | caparra                       | Deposit                    | Security deposit               | Più corta; nell'app non c'è un altro «deposit». «Deposit returned», «Deposit withheld».                                                                 |
+| 3   | giroconto                     | Internal transfer          | Transfer between own accounts  | Corta, va bene al plurale e in «Confirm the internal transfer». B si usa una volta nella Guida per spiegarla.                                           |
+| 4   | condominio (importi e scheda) | Building fees              | Service charges                | Si capisce senza conoscere il termine britannico. Limite: la scheda ha anche fornitori e contatti («Building fees · Suppliers»); B ha lo stesso limite. |
+| 5   | proprietario                  | Owner                      | Landlord                       | Robin è usato dai proprietari; «Landlord» resta per «locatore», chi firma il contratto.                                                                 |
+| 6   | Da rivedere                   | To review                  | Review                         | Segue «To do», «To confirm», «To check». Nelle frasi si gira: «Send back for review», «Nothing to review».                                              |
+| 7   | Cronologia / Storico          | History / Past periods     | Activity log / History         | «History» è la parola attesa per l'elenco delle operazioni; «Storico» mostra i periodi passati di un appartamento.                                      |
+| 8   | utenza                        | Utility                    | Supply                         | «Utilities» e «utility bill» sono le parole più note; «supply» si confonde con «supplier».                                                              |
+| 9   | annualità                     | Lease year                 | Rental year                    | Dice che l'anno è quello del contratto (da ottobre a settembre), non l'anno solare. Uguale a `docs/glossary.md`.                                        |
+| 10  | quota                         | Share                      | Portion                        | Parola comune: «Tenants' share», «Owner's share», «IMU share».                                                                                          |
+| 11  | registrare (un dato in Robin) | Record («Robin recorded…») | Register («Robin registered…») | «Registration» resta solo per il contratto all'Agenzia delle Entrate e la sua imposta: due parole, due cose.                                            |
+| 12  | forfait                       | Flat-rate contribution     | Monthly expenses payment       | Dice che è una cifra fissa. Non «service charge», che in B della scelta 4 sarebbe il condominio.                                                        |
+| 13  | Moduli                        | Forms                      | Letters                        | Sono documenti da compilare e firmare. Non «Modules» (nome del codice) e non «Documents» (sono i PDF di «Da rivedere»).                                 |
+| 14  | Incassato / Da incassare      | Received / To receive      | Collected / To collect         | Più semplice per chi non è madrelingua. Resta distinto da «Paid» (pagata da noi) e «Paid in full» (saldato).                                            |
+| 15  | movimento                     | Transaction                | Movement                       | È la parola delle banche in inglese. Uguale a `docs/glossary.md`.                                                                                       |
+
+## Tono
+
+- **Maiuscole:** solo la prima lettera di titoli, schede e pulsanti («Due dates and payments»,
+  «Add bill»), più i nomi propri e le sigle (Robin, IMU, F24, Excel, PDF).
+- **Pulsanti:** corti, all'imperativo, senza punto: «Confirm», «Add item», «Mark as paid».
+  L'articolo si tiene dove l'italiano lo ha e la frase resta corta («Reopen the settlement»).
+- **Tu:** la persona è «you» («Choose who you are.»). Mai «the user».
+- **Robin:** parla di sé con il suo nome dove l'italiano lo fa: «Robin ha registrato…» →
+  «Robin recorded…», «Robin non riesce a leggere questo file.» → «Robin cannot read this file.»
+- **Niente punti esclamativi**, niente «please», niente «oops» o «sorry»: si dice che cosa è
+  successo e che cosa fare.
+- **Forme intere negli avvisi** («cannot», «do not»); le contrazioni vanno bene solo nella Guida.
+- **Informazioni dietro la «i»:** come in italiano, la spiegazione sta nell'aiuto (`infoTip`); sulla
+  schermata restano i dati e ciò che avvisa mentre si agisce.
+- **Stati:** una o due parole, uguali nell'icona, nella legenda e nella Guida.
+- **Frasi con numeri:** una frase intera per lingua, con il suo plurale («1 bill», «2 bills»); mai
+  pezzi tradotti a parte e poi uniti.
+- **Virgolette nella Guida:** da decidere nella fase 8. Oggi le etichette si citano tra «» e un test
+  le confronta con il codice; la proposta è tenere «» anche in inglese.
+
+## Restano in italiano
+
+Decisione di user1 del 20 dicembre 2026 (risposta 5 del piano 106). La prima volta su una pagina
+l'inglese può aggiungere la spiegazione tra parentesi; poi il termine sta da solo.
+
+| Termine                 | Spiegazione da usare la prima volta        | Note                                                                |
+| ----------------------- | ------------------------------------------ | ------------------------------------------------------------------- |
+| IMU                     | IMU (property tax)                         |                                                                     |
+| TARI                    | TARI (waste tax)                           |                                                                     |
+| F24                     | F24 (tax payment form)                     |                                                                     |
+| cedolare secca          | cedolare secca (flat-rate tax on rent)     | Minuscola e senza corsivo; a inizio riga «Cedolare secca».          |
+| `Da_smistare`           | `Da_smistare` (files to sort)              | Nome di cartella: sempre com'è sul disco.                           |
+| `Riservato_proprietari` | `Riservato_proprietari` (owners only)      | Con le sue sottocartelle `Estratti_conto`, `Excel`, `Tasse`.        |
+| `_archivio`             | `_archivio` (archive, Robin does not read) | Anche `Vecchie_archivio`.                                           |
+| `_app`                  | `_app` (Robin's own data)                  |                                                                     |
+| Nomi dei file generati  | nessuna                                    | Excel, ricevute, moduli: come sono sul disco.                       |
+| Righe di «Cronologia»   | nessuna                                    | Il riepilogo resta com'è salvato (risposta 3); il resto è inglese.  |
+| Testi scritti da voi    | nessuna                                    | Nomi di appartamenti, inquilini, fornitori, note, motivi.           |
+| Robin                   | nessuna                                    | Il nome dell'app non si traduce. L'uccello dell'immagine è «robin». |
+
+Proposte in più, da confermare insieme al glossario (non erano nella risposta 5):
+
+| Termine                        | Proposta                                               | Perché                                                    |
+| ------------------------------ | ------------------------------------------------------ | --------------------------------------------------------- |
+| Lista operazioni               | resta italiano: “Lista operazioni” (transaction list)  | È il nome del file sul sito della banca: va cercato così. |
+| Foglio, Particella, Subalterno | restano italiani, sotto il titolo «Land registry data» | Sono le parole scritte sui documenti del catasto.         |
+| Imposta di registro            | si traduce: «Registration tax»                         | Non è una sigla; in inglese si capisce.                   |
+| bollo                          | si traduce: «Stamp duty»                               |                                                           |
+
+Formati (risposta 1): importi `€ 1.234,56` e `- € 63,00`; date `12/11/2026`; nei campi il
+suggerimento `gg/mm/aaaa` diventa `dd/mm/yyyy`; mesi in inglese («November 2026»); elenchi
+«A, B and C».
+
+## Cornice e navigazione
+
+| Italiano               | English                  | Nota                                                                                                                                                                                           |
+| ---------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home                   | Home                     |                                                                                                                                                                                                |
+| Da rivedere            | To review                | Scelta 6. Titolo della pagina e voce della barra.                                                                                                                                              |
+| Documenti              | Documents                | Scheda di «Da rivedere»: i PDF letti.                                                                                                                                                          |
+| Movimenti              | Transactions             | Scheda di «Da rivedere». Scelta 15.                                                                                                                                                            |
+| Appartamenti           | Apartments               | Non «flats»: «apartment» è più internazionale.                                                                                                                                                 |
+| Appartamento           | Apartment                |                                                                                                                                                                                                |
+| Banca e fisco          | Bank and taxes           | Titolo del gruppo nella barra.                                                                                                                                                                 |
+| Scadenze e pagamenti   | Due dates and payments   |                                                                                                                                                                                                |
+| Saldo tra conti        | Balance between accounts |                                                                                                                                                                                                |
+| Tasse e stime          | Taxes and estimates      |                                                                                                                                                                                                |
+| Cronologia             | History                  | Scelta 7. L'elenco delle operazioni fatte.                                                                                                                                                     |
+| Guida                  | Guide                    |                                                                                                                                                                                                |
+| Impostazioni           | Settings                 |                                                                                                                                                                                                |
+| Affitti e pagamenti    | Rents and payments       | Scheda dell'appartamento.                                                                                                                                                                      |
+| Bollette               | Bills                    | Scheda dell'appartamento.                                                                                                                                                                      |
+| Conguaglio             | Settlement               | Scelta 1. Scheda dell'appartamento e parola nelle frasi. Nella Guida, la prima volta: «settlement of expenses».                                                                                |
+| Inquilini              | Tenants                  |                                                                                                                                                                                                |
+| Condominio             | Building fees            | Scelta 4. Scheda dell'appartamento e, nelle frasi, gli importi pagati all'amministratore. «Condominio · Fornitori» → «Building fees · Suppliers»; «Apri il condominio» → «Open building fees». |
+| Moduli                 | Forms                    | Scelta 13.                                                                                                                                                                                     |
+| Excel                  | Excel                    | Nome del programma: non si traduce.                                                                                                                                                            |
+| Storico                | Past periods             | Scelta 7. Da non confondere con «History».                                                                                                                                                     |
+| Tutti gli appartamenti | All apartments           | Scelta in alto.                                                                                                                                                                                |
+| Cerca                  | Search                   |                                                                                                                                                                                                |
+| Riduci a icone         | Collapse to icons        | La barra laterale.                                                                                                                                                                             |
+| Vai al contenuto       | Skip to content          | Frase abituale per chi usa la tastiera.                                                                                                                                                        |
+| Cose da fare           | To do                    | Titolo della Home.                                                                                                                                                                             |
+| Tutto a posto          | All in order             |                                                                                                                                                                                                |
+| Sola lettura           | Read-only                |                                                                                                                                                                                                |
+
+## Parole e pulsanti comuni
+
+| Italiano   | English    | Nota                                                                       |
+| ---------- | ---------- | -------------------------------------------------------------------------- |
+| Annulla    | Cancel     | Senso 1: il pulsante che chiude un riquadro senza salvare.                 |
+| Annulla    | Undo       | Senso 2: disfa un'operazione già fatta (messaggio in basso, «Cronologia»). |
+| Salva      | Save       |                                                                            |
+| Conferma   | Confirm    |                                                                            |
+| Modifica   | Edit       |                                                                            |
+| Aggiungi   | Add        | «Add bill», «Add item», «Add tenant»: senza articolo.                      |
+| Togli      | Remove     | Toglie da un elenco. Mai «Delete»: Robin non cancella dal disco.           |
+| Rimuovi    | Remove     | Stessa parola di «Togli»: in inglese non serve distinguerle.               |
+| Chiudi     | Close      | Vale per un riquadro e per «Close the settlement».                         |
+| Apri       | Open       |                                                                            |
+| Cambia     | Change     | «Change the note», «Change apartment».                                     |
+| Scegli     | Choose     | Non «Select» e non «Pick».                                                 |
+| Crea       | Create     |                                                                            |
+| Importa    | Import     |                                                                            |
+| Prepara    | Prepare    | Prepara un Excel, un messaggio, un modulo.                                 |
+| Riprova    | Try again  |                                                                            |
+| Registra   | Record     | Scelta 11. «Record a payment». Mai «Register».                             |
+| Segna      | Mark as    | «Mark as paid», «Mark as sent». Per «Segna un saldo» vedi «Conguaglio».    |
+| Ricorda    | Remember   | La casella che crea una regola.                                            |
+| Filtra     | Filter     |                                                                            |
+| Importo    | Amount     |                                                                            |
+| Periodo    | Period     |                                                                            |
+| Anno       | Year       | L'anno solare. Per l'anno del contratto vedi «annualità».                  |
+| Tipo       | Type       |                                                                            |
+| Stato      | Status     | Non «State».                                                               |
+| Motivo     | Reason     |                                                                            |
+| Voce       | Item       | Riga di un elenco (scadenze, tasse). «Aggiungi voce» → «Add item».         |
+| Differenza | Difference |                                                                            |
+| Riepilogo  | Summary    |                                                                            |
+| Altro      | Other      |                                                                            |
+
+## Stati
+
+Ogni stato ha una parola sola. Le quattro parole vicine («rivedere», «confermare», «verificare»,
+«controllare») hanno quattro verbi inglesi diversi.
+
+| Italiano                       | English                  | Nota                                                                         |
+| ------------------------------ | ------------------------ | ---------------------------------------------------------------------------- |
+| Da confermare                  | To confirm               |                                                                              |
+| Da verificare                  | To verify                | Un dato che Robin non può decidere da solo.                                  |
+| Da controllare                 | To check                 |                                                                              |
+| Ricontrolla                    | Check again              | Pulsante.                                                                    |
+| Da classificare                | To classify              |                                                                              |
+| da fare                        | to do                    |                                                                              |
+| Pagata                         | Paid                     | Una bolletta, una rata o una scadenza pagata da voi.                         |
+| Saldato                        | Paid in full             | Un conguaglio pagato del tutto. Non «Settled»: si confonde con «Settlement». |
+| Incassato                      | Received                 | Scelta 14. Denaro arrivato da un inquilino.                                  |
+| Da incassare                   | To receive               |                                                                              |
+| Parziale                       | Partial                  |                                                                              |
+| Da restituire                  | To refund                |                                                                              |
+| Da pagare                      | To pay                   |                                                                              |
+| Versato in più                 | Overpaid                 |                                                                              |
+| In regola                      | Up to date               | Gli inquilini hanno pagato ciò che dovevano.                                 |
+| In scadenza                    | Due soon                 |                                                                              |
+| In ritardo                     | Late                     |                                                                              |
+| In attesa di pagamento         | Awaiting payment         |                                                                              |
+| Importo diverso                | Different amount         |                                                                              |
+| Scaduta senza addebito         | Overdue, no debit found  |                                                                              |
+| Addebitata due volte           | Charged twice            |                                                                              |
+| Doppione                       | Duplicate                |                                                                              |
+| Fuori conguaglio               | Outside the settlement   | Opzione e stato di una bolletta.                                             |
+| In linea                       | On track                 | In «Tasse e stime».                                                          |
+| Discrepanza                    | Discrepancy              | In «Tasse e stime».                                                          |
+| Provvisorio                    | Provisional              |                                                                              |
+| Periodo in corso               | Current period           |                                                                              |
+| periodo chiuso                 | closed period            |                                                                              |
+| Riaperto, da chiudere di nuovo | Reopened, to close again |                                                                              |
+| Da inviare                     | To send                  |                                                                              |
+| inviato                        | sent                     |                                                                              |
+| fidato                         | trusted                  | Un fornitore le cui bollette si registrano da sole.                          |
+| da confermare una volta        | to confirm once          | Un fornitore non ancora fidato.                                              |
+| sempre da confermare           | always to confirm        | Gli F24 e ciò che Robin non registra mai da solo.                            |
+
+## Home e appartamenti
+
+| Italiano                       | English            | Nota                                                                     |
+| ------------------------------ | ------------------ | ------------------------------------------------------------------------ |
+| Aggiungi appartamento          | Add apartment      |                                                                          |
+| proprietario                   | owner              | Scelta 5.                                                                |
+| locatore                       | landlord           | Chi firma il contratto e paga le tasse sull'affitto. Diverso da «owner». |
+| Indirizzo                      | Address            |                                                                          |
+| dati catastali                 | land registry data | I tre campi restano in italiano (vedi «Restano in italiano»).            |
+| camera                         | room               |                                                                          |
+| Utenze                         | Utilities          | Scelta 8.                                                                |
+| utenza                         | utility            | Una fornitura (luce, gas, acqua).                                        |
+| Codici delle utenze            | Utility codes      | I codici che legano una bolletta all'appartamento.                       |
+| Luce                           | Electricity        | Non «Light» e non «Power».                                               |
+| Conto                          | Account            | Il conto in banca dell'appartamento.                                     |
+| Saldo di cassa                 | Cash balance       | Entrate meno uscite confermate sul conto.                                |
+| Le bollette dell’anno in corso | This year's bills  |                                                                          |
+| Carica foto                    | Upload photo       | Immagine di una persona, di un appartamento o di un fornitore.           |
+| Iniziale                       | Initial            | La prima lettera del nome come immagine.                                 |
+| pettirosso                     | robin              | L'uccello dell'immagine, minuscolo. «Robin» maiuscolo è l'app.           |
+
+## Inquilini, affitti e caparra
+
+| Italiano                      | English                          | Nota                                                                                                                      |
+| ----------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| inquilino                     | tenant                           |                                                                                                                           |
+| Scheda inquilino              | Tenant details                   |                                                                                                                           |
+| Contratto                     | Contract                         | Non «Lease» da solo: «lease year» è già l'annualità.                                                                      |
+| Registrazione del contratto   | Contract registration            | «Registration» vale solo per il contratto all'Agenzia delle Entrate e per la sua imposta («Registration tax»). Scelta 11. |
+| Affitto al mese               | Rent per month                   |                                                                                                                           |
+| canone                        | rent                             | Stessa parola di «affitto».                                                                                               |
+| Forfait spese al mese         | Flat-rate contribution per month | Scelta 12.                                                                                                                |
+| forfait                       | flat-rate contribution           | Cifra fissa al mese per le spese, pagata con l'affitto.                                                                   |
+| presenza                      | stay                             | I mesi in cui un inquilino abita nell'appartamento. Nel codice è `tenancy`.                                               |
+| Subentro                      | Tenant change                    | Un inquilino ne sostituisce un altro. Nel codice è `takeover`, poco chiaro.                                               |
+| Registra un subentro          | Record a tenant change           |                                                                                                                           |
+| Registra un pagamento         | Record a payment                 |                                                                                                                           |
+| incasso                       | money received                   | Scelta 14. Nelle frasi; negli stati si usa «Received».                                                                    |
+| Gli inquilini sono in regola? | Are the tenants up to date?      |                                                                                                                           |
+| Caparra                       | Deposit                          | Scelta 2.                                                                                                                 |
+| Caparra attesa                | Expected deposit                 |                                                                                                                           |
+| Caparra restituita            | Deposit returned                 | Per la caparra si dice «returned»; per il conguaglio «refunded».                                                          |
+| Caparra trattenuta            | Deposit withheld                 |                                                                                                                           |
+| trattenuta                    | deduction                        | «Aggiungi una trattenuta» → «Add a deduction».                                                                            |
+| Prospetto della caparra       | Deposit statement                | Il conto della caparra da restituire. Diverso da «bank statement».                                                        |
+| Tasso legale                  | Statutory interest rate          |                                                                                                                           |
+| interessi legali              | statutory interest               |                                                                                                                           |
+
+## Bollette e documenti da rivedere
+
+| Italiano                        | English                     | Nota                                                                                        |
+| ------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------- |
+| bolletta                        | bill                        | Nella Guida, la prima volta, «utility bill».                                                |
+| Aggiungi bolletta               | Add bill                    |                                                                                             |
+| Data di emissione               | Issue date                  |                                                                                             |
+| Scadenza                        | Due date                    | La data entro cui pagare.                                                                   |
+| Numero fattura                  | Invoice number              |                                                                                             |
+| Scegli i mesi                   | Choose the months           | I mesi a cui la bolletta appartiene.                                                        |
+| Nota di credito                 | Credit note                 |                                                                                             |
+| Non condivisa con gli inquilini | Not shared with tenants     |                                                                                             |
+| Collega il PDF                  | Link the PDF                | Lega un PDF a una bolletta già scritta.                                                     |
+| Documento                       | Document                    | Il pulsante che apre il PDF.                                                                |
+| Conferma la proposta            | Confirm the proposal        |                                                                                             |
+| proposta                        | proposal                    | Ciò che Robin ha letto e propone di registrare.                                             |
+| Perché va confermata            | Why it needs confirming     |                                                                                             |
+| Non è questa bolletta           | Not this bill               |                                                                                             |
+| Scegli la versione              | Choose the version          | Due letture dello stesso file.                                                              |
+| Registra da solo                | Record automatically        | L'interruttore di un fornitore fidato.                                                      |
+| fornitori fidati                | trusted suppliers           |                                                                                             |
+| Registra le N                   | Record all N                | Il pulsante che registra insieme le bollette dei fornitori fidati; con una sola è «Record». |
+| Niente da rivedere              | Nothing to review           |                                                                                             |
+| File da sistemare               | Files to fix                |                                                                                             |
+| Apri la cartella Da_smistare    | Open the Da_smistare folder | Il nome della cartella resta com'è.                                                         |
+| Contano nel conguaglio          | Count in the settlement     |                                                                                             |
+| consumi                         | consumption                 | «Soglie dei consumi» → «Consumption thresholds».                                            |
+
+## Banca: movimenti, estratti e giroconti
+
+| Italiano               | English                    | Nota                                                                                                    |
+| ---------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------- |
+| movimento              | transaction                | Scelta 15. Una riga dell'estratto conto.                                                                |
+| estratto conto         | bank statement             |                                                                                                         |
+| addebito               | debit                      | Denaro uscito dal conto.                                                                                |
+| accredito              | credit                     | Denaro entrato nel conto.                                                                               |
+| bonifico               | bank transfer              | Verso un'altra persona. Diverso da «internal transfer».                                                 |
+| uscita                 | outgoing                   | Un addebito senza bolletta né rata. Al plurale «outgoings».                                             |
+| spesa                  | expense                    |                                                                                                         |
+| commissione            | bank fee                   |                                                                                                         |
+| controparte            | counterparty               | Chi ha pagato o ricevuto.                                                                               |
+| Abbina                 | Match                      | Lega un movimento a una bolletta o a una rata.                                                          |
+| riconciliazione        | reconciliation             | Nella Guida; sulla schermata si usa «Match».                                                            |
+| Classifica             | Classify                   |                                                                                                         |
+| Assegna                | Assign                     | A una tassa o a un inquilino.                                                                           |
+| Escludi con motivo     | Exclude with reason        |                                                                                                         |
+| Movimento escluso      | Excluded transaction       |                                                                                                         |
+| Privato                | Private                    | Motivo di esclusione.                                                                                   |
+| Riporta in Da rivedere | Send back for review       | Si gira la frase: non «Move back to To review».                                                         |
+| Regole ricordate       | Remembered rules           |                                                                                                         |
+| giroconto              | internal transfer          | Scelta 3. Denaro tra due conti vostri.                                                                  |
+| Dal conto              | From account               |                                                                                                         |
+| Al conto               | To account                 |                                                                                                         |
+| Scopo                  | Purpose                    | Di un giroconto.                                                                                        |
+| Restituzione tra conti | Repayment between accounts | Un conto rende denaro a un altro: conta in «Balance between accounts».                                  |
+| Registra restituzione  | Record repayment           | In «Saldo tra conti». Stessa parola di «Repayment between accounts»; «refund» è solo per gli inquilini. |
+| Mutuo                  | Mortgage                   |                                                                                                         |
+| saldo                  | balance                    | Senso 1: quanto c'è o chi deve a chi. Per il senso 2 vedi «Conguaglio».                                 |
+
+## Scadenze, tasse e stime
+
+| Italiano                       | English                       | Nota                                            |
+| ------------------------------ | ----------------------------- | ----------------------------------------------- |
+| Aggiungi voce                  | Add item                      |                                                 |
+| Segna pagata                   | Mark as paid                  |                                                 |
+| rata                           | instalment                    | Con una «l»: inglese britannico.                |
+| acconto                        | advance payment               | Il primo pagamento di una tassa o di una spesa. |
+| Ripeti                         | Repeat                        | Ripete la voce ogni anno.                       |
+| Tasse                          | Taxes                         |                                                 |
+| Cedolare secca                 | Cedolare secca                | Resta in italiano.                              |
+| Imposta di registro e proroghe | Registration tax and renewals | Proposta: vedi «Restano in italiano».           |
+| Stima                          | Estimate                      |                                                 |
+| Stima di inizio anno           | Start-of-year estimate        |                                                 |
+| stima tua                      | your estimate                 |                                                 |
+| Pagato finora                  | Paid so far                   |                                                 |
+| Ancora previsto                | Still expected                |                                                 |
+| Contribuente                   | Taxpayer                      |                                                 |
+| Tolleranza dell’F24 dell’IMU   | Tolerance for the IMU F24     |                                                 |
+| Esporta per il commercialista  | Export for the accountant     |                                                 |
+
+## Condominio e fornitori
+
+| Italiano                        | English                        | Nota                                                                             |
+| ------------------------------- | ------------------------------ | -------------------------------------------------------------------------------- |
+| Amministratore                  | Building manager               | Non «Administrator», che fa pensare a un computer.                               |
+| Esercizio                       | Financial year                 | L'anno dei conti del condominio. Diverso da «Year» e da «Lease year».            |
+| preventivo                      | budget                         |                                                                                  |
+| Consuntivo                      | Final accounts                 | I conti veri a fine esercizio.                                                   |
+| Totale dell’unità               | Total for the unit             | Il totale dell'appartamento nel documento.                                       |
+| Quota conduttore                | Tenants' share                 | Scelta 10.                                                                       |
+| Quota della proprietà nell’anno | Owner's share for the year     |                                                                                  |
+| quota                           | share                          | Scelta 10.                                                                       |
+| a carico di                     | charged to                     | «Differenza del condominio a carico di» → «Building fees difference charged to». |
+| straordinaria                   | extraordinary                  | Una spesa fuori dal preventivo.                                                  |
+| Fornitori                       | Suppliers                      |                                                                                  |
+| Utenze (dalle bollette)         | Utilities (from the bills)     |                                                                                  |
+| Manutenzione e altri contatti   | Maintenance and other contacts |                                                                                  |
+| rubrica                         | contacts                       |                                                                                  |
+
+## Conguaglio, Excel e Storico
+
+| Italiano                        | English                         | Nota                                                                |
+| ------------------------------- | ------------------------------- | ------------------------------------------------------------------- |
+| periodo di conguaglio           | settlement period               |                                                                     |
+| Chiudi il conguaglio            | Close the settlement            |                                                                     |
+| Riapri il conguaglio            | Reopen the settlement           |                                                                     |
+| Conguaglio restituito           | Settlement refunded             |                                                                     |
+| Caparra e conguaglio insieme    | Deposit and settlement together |                                                                     |
+| Segna un saldo                  | Record a balance payment        | «Saldo», senso 2: il pagamento che chiude un conto, dopo l'acconto. |
+| Segna saldato                   | Mark as paid in full            |                                                                     |
+| Residuo                         | Remaining                       | Quanto manca ancora.                                                |
+| Forfait incassato               | Flat-rate contribution received |                                                                     |
+| Bollette incluse, per tipologia | Bills included, by type         |                                                                     |
+| annualità                       | lease year                      | Scelta 9.                                                           |
+| Confronta due annualità         | Compare two lease years         |                                                                     |
+| Importa annualità conclusa      | Import a finished lease year    |                                                                     |
+| Excel per gli inquilini         | Excel for the tenants           |                                                                     |
+| Messaggio agli inquilini        | Message to the tenants          | Il testo del messaggio resta in italiano: lo leggono gli inquilini. |
+| Segna inviato                   | Mark as sent                    |                                                                     |
+
+## Moduli
+
+| Italiano   | English     | Nota                                                            |
+| ---------- | ----------- | --------------------------------------------------------------- |
+| modulo     | form        | Scelta 13. Il documento Word resta nella lingua dell'inquilino. |
+| modello    | template    | Il file Word dei proprietari con i segnaposto.                  |
+| segnaposto | placeholder |                                                                 |
+
+## Impostazioni, cartella e aggiornamenti
+
+| Italiano                       | English                 | Nota                                                                       |
+| ------------------------------ | ----------------------- | -------------------------------------------------------------------------- |
+| Aspetto                        | Appearance              |                                                                            |
+| Gruppo                         | Group                   | Le persone che condividono una cartella di Robin.                          |
+| Persone del gruppo             | People in the group     |                                                                            |
+| Cartelle dei gruppi            | Group folders           |                                                                            |
+| cartella del gruppo            | group folder            |                                                                            |
+| cartella di prova              | trial folder            | Dati inventati per provare. Non «test folder», che fa pensare a un errore. |
+| Apri una cartella di Robin     | Open a Robin folder     |                                                                            |
+| Cerca la cartella spostata     | Find the moved folder   | Qui «Cerca» è «Find», non «Search»: si sceglie una cartella.               |
+| Aggiorna i dati della cartella | Refresh the folder data | «Aggiorna», senso 1: rilegge i dati.                                       |
+| Ripara                         | Repair                  |                                                                            |
+| Cartella e moduli              | Folder and forms        |                                                                            |
+| Regole e controlli             | Rules and checks        |                                                                            |
+| Aggiornamenti                  | Updates                 |                                                                            |
+| Aggiorna                       | Update                  | «Aggiorna», senso 2: installa una versione nuova.                          |
+| Controlla ora                  | Check now               |                                                                            |
+| Installa e riavvia             | Install and restart     |                                                                            |
+| Come si fa                     | How to                  | Nella Guida.                                                               |
+| Voci correlate                 | Related pages           | Nella Guida.                                                               |
