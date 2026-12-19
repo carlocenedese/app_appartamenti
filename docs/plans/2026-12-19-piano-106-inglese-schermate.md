@@ -247,7 +247,7 @@ user1 ha preso tutte le scelte consigliate («Sì, tutte consigliate»):
 7. Guida in inglese: user1 la rilegge a campione; se una pagina inglese manca si vede quella italiana con un avviso; un test blocca la PR che cambia la pagina italiana senza quella inglese.
 8. Al primo avvio la lingua è l'italiano, finché non si cambia in «Aspetto».
 
-user1 ha poi approvato anche la modifica della riga di `CLAUDE.md` sull'interfaccia e il glossario delle schermate (`docs/glossary-schermate.md`), e ha detto di partire («Subito»): la Fase 0 è in R578.
+user1 ha poi approvato anche la modifica della riga di `CLAUDE.md` sull'interfaccia e il glossario delle schermate (`docs/glossary-schermate.md`): la Fase 0 è in R578.
 
 ## Che cosa non comprende
 
