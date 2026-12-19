@@ -381,6 +381,10 @@ Ogni stato ha una parola sola. Le quattro parole vicine («rivedere», «conferm
 | Italiano                       | English                 | Nota                                                                       |
 | ------------------------------ | ----------------------- | -------------------------------------------------------------------------- |
 | Aspetto                        | Appearance              |                                                                            |
+| Tema                           | Theme                   | Fase 0 (R578), da confermare. «Chiaro» Light, «Scuro» Dark.                |
+| Come il computer               | Same as the computer    | Fase 0 (R578), da confermare.                                              |
+| Dimensione del testo           | Text size               | Fase 0 (R578), da confermare. Small, Normal, Large, Very large.            |
+| Lingua                         | Language                | Fase 0 (R578), da confermare. Le scelte: «Italiano», «English».            |
 | Gruppo                         | Group                   | Le persone che condividono una cartella di Robin.                          |
 | Persone del gruppo             | People in the group     |                                                                            |
 | Cartelle dei gruppi            | Group folders           |                                                                            |
