@@ -122,6 +122,8 @@ const NEW_APARTMENT = [
   'apartment.create',
   'apartment.edit',
   'tenant.edit',
+  // R571: the codes of the utilities a confirmed bill taught the apartment, or its undo took back.
+  'apartment.codes',
 ];
 /** A statement imported from «Da rivedere · Movimenti» (plan 71): undone with its movements. */
 const STATEMENT_IMPORT = 'statement.import';

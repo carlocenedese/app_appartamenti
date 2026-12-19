@@ -44,6 +44,7 @@ export * from './proposal';
 export * from './confirmation';
 export * from './supply-link';
 export * from './supply-store';
+export * from './learned-codes';
 export * from './users';
 export * from './seed-profiles';
 export * from './workspace';

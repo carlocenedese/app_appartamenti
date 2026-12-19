@@ -727,6 +727,100 @@ class StatusTest(ExtractTestCase):
         self.assertValid(result)
 
 
+class GenericIdentifiersTest(ExtractTestCase):
+    """R571 (user1, 19 Dec 2026, «A: read POD/PDR always»): POD and PDR read on every bill."""
+
+    def identifiers(self, *lines, profile=None):
+        items = STANDARD + [(72, 300 + 20 * i, line) for i, line in enumerate(lines)]
+        return extract(self.doc(items), [profile or light_profile()], AT)["identifiers"]
+
+    def test_pod_with_and_without_spaces(self) -> None:
+        self.assertEqual(self.identifiers("POD IT001E00000000"),
+                         [{"kind": "pod", "value": "IT001E00000000"}])
+        self.assertEqual(self.identifiers("Codice POD: IT 001 E 00000000"),
+                         [{"kind": "pod", "value": "IT001E00000000"}])
+
+    def test_pod_followed_by_numbers(self) -> None:
+        for line in ("POD IT001E00000000 3 kW", "IT001E00000000 2.700 kWh",
+                     "POD IT001E00000000 3,0 kW", "POD IT 001 E 00000000 3 kW"):
+            self.assertEqual(self.identifiers(line), [{"kind": "pod", "value": "IT001E00000000"}],
+                             line)
+        self.assertEqual(self.identifiers("POD IT001E000000003"), [])
+        self.assertEqual(self.identifiers("POD IT001E 0000 0000 3 kW"),
+                         [{"kind": "pod", "value": "IT001E00000000"}])
+
+    def test_pdr_followed_by_numbers(self) -> None:
+        for line in ("PDR 00000000000000 1.234 Smc", "PDR 0000 0000 0000 00 1.234 Smc"):
+            self.assertEqual(self.identifiers(line), [{"kind": "pdr", "value": "00000000000000"}],
+                             line)
+
+    def test_pdr_label_above_value(self) -> None:
+        self.assertEqual(
+            self.identifiers("Punto di riconsegna (PDR)", "00000000000000"),
+            [{"kind": "pdr", "value": "00000000000000"}],
+        )
+        # Only at the start of the next line, and only right under the label.
+        self.assertEqual(self.identifiers("Codice PDR", "Fattura 00000000000000"), [])
+        self.assertEqual(self.identifiers("PDR", "Riga", "00000000000000"), [])
+        # Only under a bare label: a table heading or a label with a value of its own is not one.
+        self.assertEqual(self.identifiers("Consumi PDR", "12345678901234 Smc"), [])
+        self.assertEqual(self.identifiers("PDR: n.d.", "00000000000000"), [])
+        self.assertEqual(self.identifiers("PDR:", "00000000000000"),
+                         [{"kind": "pdr", "value": "00000000000000"}])
+
+    def test_pdr_after_remi(self) -> None:
+        self.assertEqual(
+            self.identifiers("PDR/REMI 34512345 00000000000000"),
+            [{"kind": "pdr", "value": "00000000000000"}],
+        )
+        self.assertEqual(self.identifiers("REMI 34512345 00000000000000"), [])
+        self.assertEqual(self.identifiers("PDR 34512345 00000000000000"), [])
+
+    def test_spaced_pdr_only_in_groups_of_four(self) -> None:
+        self.assertEqual(self.identifiers("PDR 0000000 0000000"), [])
+
+    def test_pdr_with_its_label(self) -> None:
+        for line in ("PDR 00000000000000", "Punto di riconsegna (PDR): 00000000000000",
+                     "Codice PDR n. 0000 0000 0000 00", "punto di riconsegna 00000000000000"):
+            self.assertEqual(self.identifiers(line), [{"kind": "pdr", "value": "00000000000000"}],
+                             line)
+
+    def test_no_bare_or_foreign_numbers(self) -> None:
+        self.assertEqual(self.identifiers(
+            "Codice 00000000000000",
+            "Fattura n. 00000000000000",
+            "IBAN IT60 X054 2811 1010 0000 0123 456",
+            "IT60X0542811101000000123456",
+            "Codice fiscale RSSMRA80A01H501U",
+            "PDR 000000000000000",
+            "Rif. IT001E000000001",
+        ), [])
+
+    def test_both_once_even_on_two_pages(self) -> None:
+        doc = self.doc(
+            STANDARD + [(72, 300, "POD IT001E00000000 PDR 00000000000000")],
+            [(72, 100, "POD IT001E00000000"), (72, 400, FILLER)],
+        )
+        result = extract(doc, [light_profile()], AT)
+        self.assertEqual(result["identifiers"], [
+            {"kind": "pod", "value": "IT001E00000000"},
+            {"kind": "pdr", "value": "00000000000000"},
+        ])
+        self.assertEqual(result["profileRev"], 3)
+        self.assertValid(result)
+
+    def test_a_profile_identifier_wins(self) -> None:
+        profile = light_profile(identifiers=[
+            {"kind": "pod", "pattern": "Fornitura (IT[0-9]{3}E[0-9]{8})"},
+        ])
+        self.assertEqual(
+            self.identifiers("Fornitura IT001E00000000", "Altro POD IT000E00000001",
+                             "PDR 00000000000000", profile=profile),
+            [{"kind": "pod", "value": "IT001E00000000"},
+             {"kind": "pdr", "value": "00000000000000"}],
+        )
+
+
 class SameLineWholeTest(ExtractTestCase):
     """Ruling R73 item 1: `same-line` is high only when the value starts its cell."""
 

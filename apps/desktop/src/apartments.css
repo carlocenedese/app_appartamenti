@@ -279,6 +279,23 @@
 .new-room-tenant {
   grid-column: 1 / -1;
 }
+/* R571: the codes of the utilities, one per row with «Togli». */
+.new-codes {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.new-codes li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spazio-12);
+  font-variant-numeric: tabular-nums;
+}
 .new-rooms,
 .new-units {
   display: flex;
