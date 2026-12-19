@@ -65,15 +65,15 @@ describe('the language in the address (development browser)', () => {
     expect(languageOfSearch('')).toBe('it');
   });
 
-  it('writes the language keeping the rest of the query', () => {
+  it('writes the language leaving the rest of the query as it is written', () => {
     expect(searchWithLanguage('', 'en')).toBe('?lingua=en');
-    expect(new URLSearchParams(searchWithLanguage('?prova&passo=2', 'en')).has('prova')).toBe(true);
-    expect(languageOfSearch(searchWithLanguage('?prova&passo=2', 'en'))).toBe('en');
+    expect(searchWithLanguage('', 'it')).toBe('');
+    expect(searchWithLanguage('?prova', 'it')).toBe('?prova');
+    expect(searchWithLanguage('?prova', 'en')).toBe('?prova&lingua=en');
+    expect(searchWithLanguage('?prova&lingua=en', 'it')).toBe('?prova');
+    expect(searchWithLanguage('?prova&lingua=en', 'en')).toBe('?prova&lingua=en');
+    expect(searchWithLanguage('?lingua=en&prova&passo=2', 'it')).toBe('?prova&passo=2');
     expect(searchWithLanguage('?lingua=en', 'it')).toBe('');
-    expect(new URLSearchParams(searchWithLanguage('?prova&lingua=en', 'it')).has('prova')).toBe(
-      true,
-    );
-    expect(languageOfSearch(searchWithLanguage('?prova&lingua=en', 'it'))).toBe('it');
   });
 });
 

@@ -5,6 +5,8 @@ afterEach(() => {
   history.replaceState(null, '', '/');
   document.documentElement.removeAttribute('lang');
   document.body.replaceChildren();
+  vi.doUnmock('../src/shell-demo');
+  vi.doUnmock('../src/first-run');
 });
 
 /** main.ts as the window loads it, at `address`; the modules it loaded, once the language is set. */
@@ -14,6 +16,9 @@ async function start(address: string) {
   line.id = 'version';
   document.body.replaceChildren(line);
   vi.resetModules();
+  // Whatever the address, main.ts starts no view here: nothing runs after the assertions.
+  vi.doMock('../src/shell-demo', () => ({ showShellDemo: () => Promise.resolve() }));
+  vi.doMock('../src/first-run', () => ({ renderFirstRun: () => ({ stop: () => undefined }) }));
   const main = await import('../src/main');
   await vi.waitFor(() => expect(document.documentElement.lang).not.toBe(''));
   return { main, line, i18n: await import('../src/i18n') };

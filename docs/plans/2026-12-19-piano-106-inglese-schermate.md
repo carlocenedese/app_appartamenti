@@ -215,7 +215,8 @@ Dopo le schermate, così ogni etichetta citata nella Guida inglese è quella che
 ### Per ogni fase
 
 - [ ] Test `test/en/…` che falliscono, poi cataloghi e viste; l'elenco del test di guardia si accorcia.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` da solo; i file di test toccati anche con `TZ=America/Los_Angeles` e `TZ=Pacific/Auckland`.
+- [ ] Nei cataloghi le frasi sono proprietà (`count: (n: number) => …`), mai metodi abbreviati (`count(n) { … }`): con un metodo abbreviato `tsc` non controlla che `en` abbia gli stessi argomenti di `it`.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` da solo e dalla radice (`pnpm --filter desktop test` salta `test/en`); i file di test toccati anche con `TZ=America/Los_Angeles` e `TZ=Pacific/Auckland`.
 - [ ] Guida italiana: una riga su «Lingua» nella pagina delle Impostazioni (Fase 0); nelle altre fasi la Guida italiana non cambia.
 - [ ] Revisore distinto, fino a 5 giri; voce in `docs/progress.md`.
 

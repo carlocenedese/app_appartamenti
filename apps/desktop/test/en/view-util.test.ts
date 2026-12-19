@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { formatEuro } from '@bollette/core';
 import type { Cents } from '@bollette/core';
+import { TEXT } from '../../src/view-util.text';
 import { DATE_LOCALE, day, list, monthName, monthOnly } from '../../src/view-util';
 
 describe('formats in English (plan 106, answer 1)', () => {
   it('months are named in English', () => {
     expect(monthOnly('2026-01')).toBe('January');
     expect(monthName('2026-11')).toBe('November 2026');
+    expect(monthOnly('2026-12')).toBe('December');
+    expect(TEXT.months).toHaveLength(12);
     expect(monthOnly('2026-13')).toBe('2026-13');
   });
 

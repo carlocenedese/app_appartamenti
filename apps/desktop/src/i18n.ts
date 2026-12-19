@@ -29,13 +29,14 @@ export function languageOfSearch(search: string): Language {
   return new URLSearchParams(search).get('lingua') === 'en' ? 'en' : 'it';
 }
 
-/** The same address query with `next` in it: `?prova` and the rest stay. */
+/** The same address query with `next` in it: `?prova` and the rest stay as they are written. */
 export function searchWithLanguage(search: string, next: Language): string {
-  const query = new URLSearchParams(search);
-  if (next === 'it') query.delete('lingua');
-  else query.set('lingua', next);
-  const text = query.toString();
-  return text === '' ? '' : `?${text}`;
+  const pairs = search
+    .replace(/^\?/, '')
+    .split('&')
+    .filter((pair) => pair !== '' && pair.split('=')[0] !== 'lingua');
+  if (next !== 'it') pairs.push(`lingua=${next}`);
+  return pairs.length === 0 ? '' : `?${pairs.join('&')}`;
 }
 
 /**

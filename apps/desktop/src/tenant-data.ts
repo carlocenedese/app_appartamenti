@@ -20,6 +20,7 @@ import {
   addMonths,
   annualitaOf,
   formatEuro,
+  MONTH_NAMES,
   lastDayOfMonth,
   loadAll,
   loadDepositReturn,
@@ -51,7 +52,6 @@ import { stayDocuments, unsignedStays } from './tenant-folder-data';
 import type { StayDocuments } from './tenant-folder-data';
 import { filesToFixOf, pageToDo, tenantsView } from './tenants-data';
 import type { Situation, TenantLine } from './tenants-data';
-import { list, monthName } from './view-util';
 
 /** A month of a tenant: `after` is a month after they left. */
 export interface MonthTile {
@@ -109,14 +109,18 @@ export interface TenantPage {
  * (not a rule, R425). Robin sends nothing.
  */
 export function reminderText(name: string, months: TenantReminder['months']): string {
-  const each = months.map((m) => `${monthName(m.month)} (${formatEuro(m.amount)})`);
+  // Italian whatever the language of the screens (plan 106): the message is for the tenant.
+  const each = months.map(
+    (m) =>
+      `${MONTH_NAMES[Number(m.month.slice(5, 7)) - 1] ?? m.month} ${m.month.slice(0, 4)} (${formatEuro(m.amount)})`,
+  );
   const total = months.reduce((sum, m) => sum + m.amount, 0) as Cents;
   const one = months.length === 1;
   return [
     `Ciao ${firstName(name)},`,
     one
       ? `non mi risulta ancora arrivato l’affitto di ${each.join('')}.`
-      : `non mi risultano ancora arrivati gli affitti di ${list(each)}, in tutto ${formatEuro(total)}.`,
+      : `non mi risultano ancora arrivati gli affitti di ${each.slice(0, -1).join(', ')} e ${each.at(-1) ?? ''}, in tutto ${formatEuro(total)}.`,
     `Puoi controllare? Se ${one ? 'l’hai già pagato' : 'li hai già pagati'}, mandami la ricevuta del bonifico.`,
     'Grazie!',
   ].join('\n');
