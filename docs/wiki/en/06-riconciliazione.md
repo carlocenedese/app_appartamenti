@@ -46,7 +46,7 @@ When: a bank transfer from a tenant arrives and Robin is not sure which months i
 
 What happens next: the message says «Bank transfer recorded for Inquilino Uno.» with «Undo». If a month turns out to be already paid or the tenant was not there, the message adds «Check April 2026: already paid.» The bank transfer disappears from the list. A confirmation can change the other proposals: the list is read again by itself.
 
-**Example.** A bank transfer of 410,00 € from Inquilino Due. Robin proposes April 2026. Press «Choose the months», check that «April 2026» is chosen and press «Confirm the proposal». The next time, the same payer is matched by itself.
+**Example.** A bank transfer of € 410,00 from Inquilino Due. Robin proposes April 2026. Press «Choose the months», check that «April 2026» is chosen and press «Confirm the proposal». The next time, the same payer is matched by itself.
 
 Money received that is not rent (for example a supplier giving you some money back) also has the «Classify» button: see [Outgoings and internal transfers](07-uscite-e-giroconti.md).
 

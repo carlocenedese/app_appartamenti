@@ -148,7 +148,7 @@ When a bill has the same type and the same start and end months as another, Robi
 
 A TARI notice for two apartments goes into the `Da_smistare` of one of the two. The utilities on the notice must be linked to the apartments (see [Apartments and utilities](02-appartamenti-e-utenze.md)). Robin creates an instalment for each apartment, with its share (more instalments if the notice is split into stretches of months). If the notice waits in «To review», choose the apartment and press «Confirm». The PDF of a TARI notice stays in `Da_smistare`.
 
-**Example.** A notice for January–April 2026 of 186,00 €, with `UTENZA-A` at 100,75 € and `UTENZA-B` at 85,25 €. It gives one instalment for Appartamento A and one for Appartamento B.
+**Example.** A notice for January–April 2026 of € 186,00, with `UTENZA-A` at € 100,75 and `UTENZA-B` at € 85,25. It gives one instalment for Appartamento A and one for Appartamento B.
 
 ## Undo a bill
 

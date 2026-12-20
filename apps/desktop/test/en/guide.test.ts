@@ -102,12 +102,13 @@ describe('the English guide (R597)', () => {
     }
   });
 
-  it('the pages of docs/wiki: in English each one that is translated', async () => {
+  it('the pages of docs/wiki: every one in English', async () => {
     const pages = await guidePages();
     expect(pages[0]?.slug).toBe('00-domande-frequenti');
-    expect(pages.some((p) => p.lang === 'en')).toBe(true);
+    expect(pages.length).toBeGreaterThan(10);
     for (const page of pages) {
-      expect(page.text.includes('<!-- FONTE: '), page.slug).toBe(page.lang === 'en');
+      expect(page.lang, page.slug).toBe('en');
+      expect(page.text, page.slug).toContain('<!-- FONTE: ');
     }
   });
 });

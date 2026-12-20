@@ -7,7 +7,7 @@ After reconciliation, what is left are the outgoings Robin cannot classify and t
 
 ## Classify an outgoing
 
-When: a row has the «To classify» status and the «Classify» button. For example a hardware shop expense of 40,00 € on the account of Appartamento A.
+When: a row has the «To classify» status and the «Classify» button. For example a hardware shop expense of € 40,00 on the account of Appartamento A.
 
 1. Press «Classify» in the row. The «Classify the transaction» panel opens under the row, with date, amount and account of the transaction. The «i» next to the title says what classification does.
 2. Choose the «Type»: «Utilities», «Taxes», «Building fees», «Mortgage» or «Other». Robin puts the one it proposes at the top. «Mortgage» is the mortgage instalment: an owner's expense, which counts as «Other» and waits for no bill.
@@ -79,15 +79,15 @@ When: a movement of money without a bank transaction, for example in cash.
 
 What happens next: the message is «Repayment recorded. It can be undone from History.» and the balance goes down at once. An internal transfer read from a bank statement is confirmed in «To review»: recorded here as well it would count twice.
 
-**Example.** `user1` gives 50,00 € in cash: «From account» of Appartamento A, «To account» of Appartamento B, «Amount» 50,00, «Date» 01/08/2026.
+**Example.** `user1` gives € 50,00 in cash: «From account» of Appartamento A, «To account» of Appartamento B, «Amount» 50,00, «Date» 01/08/2026.
 
 ### If you wrote the repayment by hand and then the bank statement arrives
 
-When: you recorded by hand a repayment of 300,00 € from Appartamento B to Appartamento A (for example on 3 March) and then the bank statement brings the real bank transfer.
+When: you recorded by hand a repayment of € 300,00 from Appartamento B to Appartamento A (for example on 3 March) and then the bank statement brings the real bank transfer.
 
 You don't have to do anything. The next time it opens, Robin links the bank transfer to your repayment by itself, if it is between the same accounts, in the same direction, for the same amount and no more than 5 days from the date you wrote (a bank transfer of 5 March is linked, one of 20 March is not). The money counts only once. The repayment keeps its date and its purpose: if you had chosen «Repayment between accounts» and «Mortgage» was remembered for that pair, what you wrote applies. If the bank statement has more than one possible bank transfer, Robin does not choose: the internal transfer proposal stays, with the warning.
 
-If before the link there were already your repayment and an internal transfer Robin had recorded by itself for the same bank transfer (the balance counted 600,00 € instead of 300,00 €), the next time it opens Robin joins them: the double internal transfer disappears and the balance goes back to 300,00 €. An internal transfer you confirmed yourself is not touched.
+If before the link there were already your repayment and an internal transfer Robin had recorded by itself for the same bank transfer (the balance counted € 600,00 instead of € 300,00), the next time it opens Robin joins them: the double internal transfer disappears and the balance goes back to € 300,00. An internal transfer you confirmed yourself is not touched.
 
 To unlink: in «History» press «⋯» on the row «Riconciliati i giroconti…» and choose «Undo». The repayment goes back to being by hand, without the transactions, and those go back to «To review». To remove the repayment completely, undo its row in the same way.
 

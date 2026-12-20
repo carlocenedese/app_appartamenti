@@ -126,7 +126,7 @@ In the closed period press «Record a balance payment», choose the tenant and w
 
 ### I kept the whole deposit: what do I do?
 
-Open the page of the tenant who leaves, press «See the statement» and then «Deposit withheld». Robin records the return at 0,00 € and marks the settlement for the part the deposit covers; a single «Undo» removes everything. The button is there only when the balance is zero or to receive. See [Deposit and Word forms](11-caparra-e-moduli.md).
+Open the page of the tenant who leaves, press «See the statement» and then «Deposit withheld». Robin records the return at € 0,00 and marks the settlement for the part the deposit covers; a single «Undo» removes everything. The button is there only when the balance is zero or to receive. See [Deposit and Word forms](11-caparra-e-moduli.md).
 
 ## Search and past periods
 

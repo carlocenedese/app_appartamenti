@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -202,28 +202,34 @@ describe('the English pages of docs/wiki/en, against their Italian ones (R597)',
   });
 
   it('the questions: the same 7 groups and 33 questions', () => {
-    if (!existsSync(join(wiki, 'en', '00-domande-frequenti.md'))) return;
     const faq = read('en', '00-domande-frequenti.md');
     expect([...faq.matchAll(/^## /gm)]).toHaveLength(8);
     expect([...faq.matchAll(/^### /gm)]).toHaveLength(33);
     expect(faq).toMatch(/^<!-- FONTE: [0-9a-f]{16} -->\n\n# .+\n\n## /);
   });
 
-  it('quote between «» only words the English screens show, or a known exception', () => {
+  it('quote between «» or in bold only words the English screens show, or a known exception', () => {
     const src = join(wiki, '../../apps/desktop/src');
     // The English half of each catalogue, its strings split over lines joined again.
     const english = readdirSync(src)
       .filter((n) => n.endsWith('.text.ts'))
       .map((n) => readFileSync(join(src, n), 'utf8'))
-      .map((t) => t.slice(Math.max(0, t.indexOf('\n  en: {'))).replace(/' \+\s*'/g, ''))
-      .join('\n');
+      .flatMap((t) =>
+        // Each `en: {` block up to its closing brace, two spaces in.
+        [...t.matchAll(/\n {2}en: \{/g)].map((m) => t.slice(m.index, t.indexOf('\n  },', m.index))),
+      )
+      .join('\n')
+      .replace(/' \+\s*'/g, '');
     // A phrase with a name or a number: the template with its pieces in order.
     const templates = [...english.matchAll(/`((?:\\.|[^`\\])*)`/g)]
       .map((m) => (m[1] ?? '').split(/\$\{(?:[^{}]|\{[^{}]*\})*\}/))
       .filter((parts) => parts.length > 1 && parts.join('').length >= 6)
       .map(
         (parts) =>
-          new RegExp(parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*?'), 's'),
+          new RegExp(
+            `^${parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*?')}$`,
+            's',
+          ),
       );
     const shownByScreens = (label: string): boolean =>
       english.includes(label) ||
@@ -241,7 +247,9 @@ describe('the English pages of docs/wiki/en, against their Italian ones (R597)',
     const wrong: string[] = [];
     for (const name of englishPages) {
       const text = read('en', name).replace(/<!--[\s\S]*?-->/g, '');
-      for (const [, label = ''] of text.matchAll(/«([^«»]+)»/g)) {
+      // «Quoted» labels, and the **bold** ones of the steps.
+      for (const [, quoted, bold] of text.matchAll(/«([^«»]+)»|\*\*([^*]+)\*\*/g)) {
+        const label = quoted ?? bold ?? '';
         if (!shownByScreens(label) && !NOT_LABELS.has(label)) wrong.push(`${name}: «${label}»`);
       }
     }
@@ -277,10 +285,7 @@ const NOT_LABELS = new Set([
   'Conguaglio provvisorio: voci in attesa 2',
   'Generato il',
   "dopo la chiusura c'è un conguaglio supplementare",
-  // The names of split periods, from the core in Italian (phase 7 translates them).
-  '2026-27, fino a marzo',
-  'fino a maggio',
-  'solo aprile',
+  // The names of split periods (the screens build them from parts).
   'from April',
   // Phrases written out with example numbers, months or names.
   '(+ € 0,80)',
@@ -306,6 +311,24 @@ const NOT_LABELS = new Set([
   '…Choose the moved folder of the group.',
   '€ 410,00 = 1 month of rent and flat-rate contribution of Inquilino Uno',
   '€ 50,00 left: choose another month.',
+  '2 apartments, 3 tenants, past periods from 2025-26',
+  '2026-27, from April',
+  '2026-27, until March',
+  'April only',
+  '3 bills recorded.',
+  'Closed period: to change it, reopen it from Settlement.',
+  'The 2025-26 settlement is closed: to change what counted, reopen it from Settlement 2025-26.',
+  'The settlement 2025-26 is closed: the bill just added counts in its supplementary settlement. To reopen it: Settlement 2025-26.',
+  'Three things to do. One is late.',
+  // Bold: contract types, signs on buttons, a path through two tabs, the Guide's own words.
+  '1+1',
+  '3+2',
+  '4+4',
+  '‹',
+  '›',
+  'Settings › Group folders',
+  'Example.',
+  'Several rents together.',
   // A field and its choice, as the panel shows them together.
   'What: Deposit',
   // Signs on buttons and the Guide's own headings.
