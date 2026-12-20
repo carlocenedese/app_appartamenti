@@ -39,6 +39,8 @@ import type {
 import type { CopyOutcome } from './taxes-data';
 import { infoTip, withInfo } from './info-tip';
 import { el, list } from './view-util';
+import { TEXT } from './taxes.text';
+import { TEXT as INFO } from './info-tip.text';
 
 /** The writes of the page: the frame knows the year shown and the day. */
 export interface TaxActions {
@@ -75,7 +77,7 @@ export interface TaxActions {
   reload: () => void;
 }
 
-const AGAIN = 'Non è stato possibile: riprova.';
+const AGAIN = TEXT.again;
 
 type Ready = {
   kind: 'ready';
@@ -97,40 +99,18 @@ type Ready = {
 };
 export type TaxesState = { kind: 'loading' } | Extract<HomeState, { kind: 'error' }> | Ready;
 
-const VOCI: Record<TaxVoice, string> = {
-  cedolare: 'Cedolare secca',
-  imu: 'IMU',
-  registro: 'Imposta di registro e proroghe',
-  tari: 'TARI',
-  condominio: 'Condominio, quota proprietario',
-};
+const VOCI: Record<TaxVoice, string> = TEXT.voci;
 
 /** One shape, one meaning (signs.ts): other than expected is the half circle, not the triangle. */
 const STATES = {
-  'in-linea': ['ok', 'In linea'],
-  discrepanza: ['partial', 'Discrepanza'],
-  confermata: ['ok-soft', 'Differenza confermata'],
-  'da-verificare': ['todo', 'Da verificare'],
+  'in-linea': ['ok', TEXT.states['in-linea']],
+  discrepanza: ['partial', TEXT.states.discrepanza],
+  confermata: ['ok-soft', TEXT.states.confermata],
+  'da-verificare': ['todo', TEXT.states['da-verificare']],
 } as const satisfies Record<TaxRowState, Signed>;
 
 /** Why the core cannot compare a voce, in words: one for each of its reasons. */
-const REASONS: Record<TaxReason, string> = {
-  'missing-estimate': 'manca la stima di inizio anno di almeno un appartamento',
-  'imu-mixed-taxpayers': 'un gruppo di F24 dell’IMU comprende appartamenti di contribuenti diversi',
-  'imu-expected-missing': 'manca l’importo atteso di una rata dell’IMU',
-  'imu-to-check':
-    'un F24 dell’IMU è da controllare: non ancora contabilizzato, diverso dall’atteso, o senza l’importo atteso della sua rata',
-  'imu-year-open': 'l’IMU dell’anno si confronta quando ogni rata ha il suo F24',
-  'assumed-payment': 'un pagamento è solo presunto: manca l’estratto che lo conferma',
-  'stale-assignment': 'un pagamento assegnato a questa voce non è più valido',
-  'unassigned-tax-movement': 'un’uscita «Tasse» dell’anno non è assegnata a una voce',
-  'no-expected-source': 'nessuna scadenza con questo anno in Scadenze e pagamenti',
-  'expected-amount-missing': 'una voce di Scadenze e pagamenti non ha l’importo',
-  'payable-paid-outside': 'una scadenza risulta pagata con un movimento assegnato altrove',
-  'payable-and-payment':
-    'una scadenza e un pagamento assegnato alla stessa voce potrebbero essere lo stesso denaro',
-  'owner-share-to-check': 'l’importo della quota del proprietario resta sempre da verificare',
-};
+const REASONS: Record<TaxReason, string> = TEXT.reasons;
 
 /** A difference with its sign: «+ € 67,00», «- € 63,00», «€ 0,00». */
 export const signed = (amount: Cents): string => `${amount > 0 ? '+ ' : ''}${formatEuro(amount)}`;
@@ -144,21 +124,17 @@ export function stateReasons(row: TaxLine): string[] {
 export function lineDetail(row: TaxLine): string[] {
   const lines: string[] = [];
   if (row.annualDifference !== undefined) {
-    lines.push(`F24 dell’anno rispetto al totale annuo atteso: ${signed(row.annualDifference)}`);
+    lines.push(TEXT.annual(signed(row.annualDifference)));
   }
-  if (row.note !== undefined) lines.push(`Nota: ${row.note}`);
+  if (row.note !== undefined) lines.push(TEXT.note(row.note));
   if (row.proposals.length > 0) {
-    lines.push(
-      `stima proposta dai contratti, da confermare: ${row.proposals
-        .map((p) => `${p.apartment} ${formatEuro(p.amount)}`)
-        .join(', ')}`,
-    );
+    lines.push(TEXT.proposed(row.proposals.map((p) => `${p.apartment} ${formatEuro(p.amount)}`)));
   }
   return lines;
 }
 
 const moreOrLess = (value: Cents): string =>
-  `${formatEuro(Math.abs(value) as Cents)} ${value > 0 ? 'più' : 'meno'}`;
+  TEXT.moreOrLess(formatEuro(Math.abs(value) as Cents), value > 0);
 
 /**
  * What a discrepancy says above the table (R518, answer 22 of user1): the figures of the core side
@@ -170,28 +146,22 @@ export function discrepancyText(row: TaxLine): string {
   const parts: string[] = [];
   const causes = row.causes ?? [];
   if (causes.includes('estimate') && row.difference !== undefined) {
-    const figures = [
-      ...(row.estimate === undefined ? [] : [`stima ${formatEuro(row.estimate)}`]),
-      ...(row.paid === undefined ? [] : [`pagato ${formatEuro(row.paid)}`]),
-      ...(row.expected === undefined || row.expected === 0
-        ? []
-        : [`ancora previsto ${formatEuro(row.expected)}`]),
-    ];
-    parts.push(
-      `${figures.length === 0 ? '' : `${figures.join(', ')}: `}${moreOrLess(row.difference)} della stima`,
+    const figures = TEXT.figures(
+      row.estimate === undefined ? undefined : formatEuro(row.estimate),
+      row.paid === undefined ? undefined : formatEuro(row.paid),
+      row.expected === undefined || row.expected === 0 ? undefined : formatEuro(row.expected),
     );
+    parts.push(TEXT.ofEstimate(figures, moreOrLess(row.difference)));
   }
   if (causes.includes('annual-total') && row.annualDifference !== undefined) {
-    parts.push(
-      `gli F24 dell’anno sono ${moreOrLess(row.annualDifference)} del totale annuo atteso`,
-    );
+    parts.push(TEXT.ofAnnual(moreOrLess(row.annualDifference)));
   }
-  const said = parts.length === 0 ? 'diversa dall’atteso' : parts.join('; ');
-  return `${VOCI[row.voce]}: ${said}. Va bene così, o c’è da cambiare qualcosa?`;
+  const said = parts.length === 0 ? TEXT.unexpected : parts.join('; ');
+  return TEXT.discrepancy(VOCI[row.voce], said);
 }
 
 const amount = (value: Cents | undefined): HTMLElement =>
-  value === undefined ? dash('Importo non disponibile') : el('span', 'amount', formatEuro(value));
+  value === undefined ? dash(TEXT.notAvailable) : el('span', 'amount', formatEuro(value));
 
 /**
  * A write with no panel: the button waits, the toast says, a write of data reads the page again
@@ -236,12 +206,8 @@ function estimatePanel(
         label: flat.name,
         zero: true,
         help: [
-          has === undefined
-            ? 'Vuoto: nessuna stima per questo appartamento.'
-            : 'Vuoto: la stima si toglie. Zero è una stima.',
-          proposal === undefined
-            ? ''
-            : `I contratti propongono ${formatEuro(proposal.amount)}: scrivilo tu, se ti torna.`,
+          has === undefined ? TEXT.emptyNone : TEXT.emptyRemoves,
+          proposal === undefined ? '' : TEXT.proposal(formatEuro(proposal.amount)),
         ]
           .filter((text) => text !== '')
           .join(' '),
@@ -250,12 +216,10 @@ function estimatePanel(
   });
   return formPanel({
     allOptional: true,
-    title: `Stima di inizio anno: ${VOCI[row.voce]}, ${state.year}`,
-    about: [
-      'Quanto pensi di pagare nell’anno per questa voce, appartamento per appartamento: Robin lo confronta con quanto hai pagato e quanto è ancora previsto. Per confrontare la voce serve la stima di ogni appartamento; zero è una stima. Va nel registro delle modifiche: si annulla da Cronologia.',
-    ],
+    title: TEXT.estimateTitle(VOCI[row.voce], state.year),
+    about: [TEXT.estimateAbout],
     fields: fields.map((f) => f.field.wrap),
-    submit: 'Salva',
+    submit: TEXT.save,
     run: () => {
       // Every field is read: each says what is wrong with it.
       const read = fields.map((f) => f.field.read());
@@ -292,28 +256,18 @@ function confirmPanel(
   onClose: () => void,
 ): HTMLElement {
   const change = row.state === 'confermata';
-  const note = textField(
-    'conferma-nota',
-    'Nota',
-    'Perché la differenza ti torna: resta nei dati con la conferma.',
-    row.note,
-  );
+  const note = textField('conferma-nota', TEXT.noteLabel, TEXT.noteHelp, row.note);
   return formPanel({
-    title: `${change ? 'Cambia la nota' : 'Conferma la differenza'}: ${VOCI[row.voce]}, ${state.year}`,
+    title: TEXT.confirmTitle(change, VOCI[row.voce], state.year),
     // What confirming does stays in sight (R542).
     ...(change
       ? {}
       : {
-          intro:
-            'Dici che questa differenza la conosci: la riga diventa «Differenza confermata» e l’avviso sparisce.',
+          intro: TEXT.confirmIntro,
         }),
-    about: [
-      change
-        ? 'La nota resta con la conferma della differenza. Va nel registro delle modifiche: si annulla da Cronologia.'
-        : 'Se la differenza cambia, Robin avvisa di nuovo. Va nel registro delle modifiche: si annulla da Cronologia.',
-    ],
+    about: [TEXT.confirmAbout(change)],
     fields: [note.wrap],
-    submit: change ? 'Salva la nota' : 'Conferma la differenza',
+    submit: TEXT.confirmSubmit(change),
     run: () => {
       const text = note.read();
       const flat = view.apartments[0];
@@ -336,12 +290,12 @@ const toAssign = (d: TaxDebit): boolean => d.parts.length === 0 && d.other === u
 export function assignedText(debit: TaxDebit): string {
   const parts = debit.parts.map((p) => `${VOCI[p.voce]} ${p.year} ${formatEuro(p.amount)}`);
   const all = [
-    ...(debit.imu ? ['rata IMU'] : []),
+    ...(debit.imu ? [TEXT.imuRate] : []),
     ...parts,
-    ...(debit.other === undefined ? [] : [`altro: ${debit.other}`]),
+    ...(debit.other === undefined ? [] : [TEXT.otherPart(debit.other)]),
   ];
-  if (all.length === 0) return 'da assegnare';
-  return `${all.join(', ')}${debit.stale ? ' (non più valida)' : ''}`;
+  if (all.length === 0) return TEXT.toAssign;
+  return `${all.join(', ')}${debit.stale ? TEXT.noLongerValid : ''}`;
 }
 
 /** «Assegna»: the parts of a «Tasse» debit, each a voce, a year and an amount. */
@@ -362,18 +316,18 @@ function assignPanel(
     const n = String(parts.length + 1);
     const voce = selectField(
       `parte-${n}-voce`,
-      `Parte ${n}: voce`,
-      [['', 'Scegli la voce'], ...PART_VOCI.map((v) => [v, VOCI[v]] as const)],
+      TEXT.part(n, 'voce'),
+      [['', TEXT.chooseVoce], ...PART_VOCI.map((v) => [v, VOCI[v]] as const)],
       now?.voce ?? '',
       { required: true },
     );
     const year = yearField(`parte-${n}-anno`, now === undefined ? undefined : Number(now.year), {
-      label: `Parte ${n}: anno di riferimento`,
-      help: 'L’anno della tassa, non del pagamento.',
+      label: TEXT.part(n, 'year'),
+      help: TEXT.yearHelp,
       required: true,
     });
     const field = amountField(`parte-${n}-importo`, true, now?.amount, {
-      label: `Parte ${n}: importo`,
+      label: TEXT.part(n, 'amount'),
     });
     const line = el('div', 'tax-part');
     line.append(voce.wrap, year.wrap, field.wrap);
@@ -385,13 +339,13 @@ function assignPanel(
   else for (const part of debit.parts) partOf(part);
   const count = el('p', 'field-help');
   count.setAttribute('aria-live', 'polite');
-  const add = el('button', 'btn btn-small btn-secondary', 'Aggiungi una parte');
+  const add = el('button', 'btn btn-small btn-secondary', TEXT.addPart);
   add.type = 'button';
-  const remove = el('button', 'btn btn-small btn-secondary', 'Togli l’ultima parte');
+  const remove = el('button', 'btn btn-small btn-secondary', TEXT.removePart);
   remove.type = 'button';
   const told = (): void => {
     remove.disabled = parts.length < 2;
-    count.textContent = `Parti: ${String(parts.length)}.`;
+    count.textContent = TEXT.parts(parts.length);
   };
   add.addEventListener('click', () => {
     partOf();
@@ -420,37 +374,29 @@ function assignPanel(
           `quota-${String(i + 1)}`,
           false,
           debit.shares.find((s) => s.apartmentId === a.id)?.amount,
-          { label: `Parte non IMU di ${a.name}` },
+          { label: TEXT.nonImuOf(a.name) },
         ),
       }));
   const wrong = el('p', 'field-error');
   wrong.setAttribute('role', 'alert');
   if (debit.imu) {
-    body.append(
-      el(
-        'p',
-        'field-help',
-        'Di quale appartamento sono le parti scritte sopra: insieme devono fare il loro totale. Finché non lo scrivi, la parte non IMU resta fuori dal saldo tra conti.',
-      ),
-      ...flats.map((f) => f.field.wrap),
-      wrong,
-    );
+    body.append(el('p', 'field-help', TEXT.sharesHelp), ...flats.map((f) => f.field.wrap), wrong);
   }
   const what = selectField(
     'uscita-paga',
-    'Che cosa paga',
+    TEXT.pays,
     [
-      ['tassa', 'Cedolare secca o imposta di registro'],
-      ['altro', 'Altro'],
+      ['tassa', TEXT.taxOption],
+      ['altro', TEXT.other],
     ],
     debit.other === undefined ? 'tassa' : 'altro',
   );
   const why = textInput(debit.other ?? '', () => {
     if (why.value.trim() !== '') reason.say('');
   });
-  const reason = fieldOf('uscita-motivo', 'Che cosa paga, in breve', why, {
+  const reason = fieldOf('uscita-motivo', TEXT.paysShort, why, {
     required: true,
-    help: 'Come «bollo» o «diritti di segreteria». Non conta in nessuna voce.',
+    help: TEXT.paysHelp,
   });
   const show = (): void => {
     const isOther = what.node.value === 'altro';
@@ -460,20 +406,12 @@ function assignPanel(
   what.node.addEventListener('change', show);
   show();
   return formPanel({
-    title: `${debit.imu ? 'Dividi l’F24' : 'Assegna l’uscita'} del ${screenDate(debit.date)}, ${whole}`,
+    title: TEXT.assignTitle(debit.imu, screenDate(debit.date), whole),
     intro: [
-      debit.imu
-        ? `Questo F24 paga una rata dell’IMU. Se paga anche cedolare secca o imposta di registro, scrivi qui solo quelle parti: insieme devono fare meno di ${whole}. Il resto è la rata: Robin lo confronta di nuovo con il suo importo atteso, e la rata può cambiare stato in «Scadenze e pagamenti».`
-        : `A quale tassa va questa uscita: cedolare secca o imposta di registro, e di quale anno. Se ne paga più di una, una parte per ciascuna: insieme devono fare ${whole}.`,
-      !debit.f24
-        ? ''
-        : debit.parts.length === 0
-          ? 'Se questo F24 paga anche l’IMU, assegnalo prima alla sua rata in «Scadenze e pagamenti»: con le parti scritte qui non si può più.'
-          : 'Se questo F24 paga anche l’IMU, prima togli l’assegnazione: poi lo assegni alla sua rata in «Scadenze e pagamenti».',
-      debit.parts.length === 0 && debit.other === undefined
-        ? ''
-        : '«Salva» mette la scelta al posto di quella di prima.',
-      'Robin conta ogni parte nel «Pagato finora» della sua voce e del suo anno. Va nel registro delle modifiche: si annulla da Cronologia.',
+      TEXT.assignIntro(debit.imu, whole),
+      !debit.f24 ? '' : TEXT.imuFirst(debit.parts.length > 0),
+      debit.parts.length === 0 && debit.other === undefined ? '' : TEXT.replaces,
+      TEXT.counted,
     ]
       .filter((text) => text !== '')
       .join(' '),
@@ -482,19 +420,19 @@ function assignPanel(
     ...(debit.parts.length === 0 && debit.other === undefined
       ? {}
       : {
-          remove: { label: 'Togli l’assegnazione', run: () => state.actions.unassign(debit) },
+          remove: { label: TEXT.unassign, run: () => state.actions.unassign(debit) },
         }),
-    submit: 'Salva',
+    submit: TEXT.save,
     run: () => {
       if (!debit.imu && what.node.value === 'altro') {
         const text = why.value.trim();
-        return reason.say(text === '' ? 'Scrivi che cosa paga.' : '')
+        return reason.say(text === '' ? TEXT.writePays : '')
           ? state.actions.assign(debit, [], { other: text })
           : undefined;
       }
       // Every field is read: each says what is wrong with it.
       const read = parts.map((p) => ({
-        voce: p.voce.say(p.voce.node.value === '' ? 'Scegli la voce.' : '')
+        voce: p.voce.say(p.voce.node.value === '' ? TEXT.chooseVoceError : '')
           ? (p.voce.node.value as TaxPart['voce'])
           : null,
         year: p.year.read(),
@@ -514,7 +452,7 @@ function assignPanel(
         list.reduce((sum, x) => sum + x.amount, 0);
       wrong.textContent =
         shares.length > 0 && total(shares) !== total(good)
-          ? `Gli importi per appartamento devono fare insieme ${formatEuro(total(good) as Cents)}, come le parti.`
+          ? TEXT.sharesSum(formatEuro(total(good) as Cents))
           : '';
       if (wrong.textContent !== '') {
         flats[0]?.field.wrap.querySelector('input')?.focus();
@@ -540,8 +478,8 @@ function reassignPanel(
   others.delete(debit.apartmentId);
   const choice = selectField(
     'f24-appartamento',
-    'Appartamento',
-    [['', 'Scegli l’appartamento'], ...others],
+    TEXT.apartment,
+    [['', TEXT.chooseApartment], ...others],
     '',
     { required: true },
   );
@@ -559,18 +497,16 @@ function reassignPanel(
       if (turn === asked) changes.textContent = said.ok ? said.lines.join(' ') : said.text;
     });
   });
-  const heading = el('h3', '', 'Che cosa cambia');
+  const heading = el('h3', '', TEXT.whatChanges);
   return formPanel({
-    title: `Cambia appartamento all’F24 del ${screenDate(debit.date)}, ${formatEuro(debit.amount)}`,
+    title: TEXT.reassignTitle(screenDate(debit.date), formatEuro(debit.amount)),
     // Where the F24 goes stays in sight (R542).
-    intro: 'L’F24 passa nelle tasse dell’altro appartamento e il saldo tra conti si ricalcola.',
-    about: [
-      'Robin lo dice qui sotto prima di scrivere. Va nel registro delle modifiche: si annulla da Cronologia.',
-    ],
+    intro: TEXT.reassignIntro,
+    about: [TEXT.reassignAbout],
     fields: [choice.wrap, heading, changes],
-    submit: 'Cambia',
+    submit: TEXT.change,
     run: () =>
-      choice.say(choice.node.value === '' ? 'Scegli l’appartamento.' : '')
+      choice.say(choice.node.value === '' ? TEXT.chooseApartmentError : '')
         ? reassign.run(debit, choice.node.value)
         : undefined,
     actions: state.actions,
@@ -581,36 +517,29 @@ function reassignPanel(
 /** «Uscite «Tasse» dell'anno»: the debits of the taxpayer and what each is assigned to. */
 function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
   const section = el('section', 'taxes-debits');
-  const title = `Uscite «Tasse» del ${state.year}`;
+  const title = TEXT.debitsTitle(state.year);
   section.append(
     el('h2', '', title),
-    el(
-      'p',
-      'muted',
-      // Only a debit with no rate and no parts keeps the voci «da verificare».
-      `Le uscite «Tasse» di questi appartamenti, e quelle con parti assegnate.${
-        view.debits.some((d) => toAssign(d))
-          ? ' Finché una è «da assegnare», Robin non sa a quale voce va: cedolare secca, IMU e imposta di registro restano «da verificare».'
-          : ''
-      }`,
-    ),
+    // Only a debit with no rate and no parts keeps the voci «da verificare».
+    el('p', 'muted', TEXT.debitsNote(view.debits.some((d) => toAssign(d)))),
   );
   const table = el('table', 'table taxes-debits-table');
   table.append(el('caption', 'visually-hidden', `${title}, ${view.taxpayer}`));
   const head = el('thead');
   const headRow = el('tr');
+  const [day, movement, sum, to] = TEXT.debitsColumns;
   for (const [label, cls] of [
-    ['Giorno', ''],
-    ['Movimento', ''],
-    ['Importo', 'num'],
-    ['Assegnata a', ''],
+    [day, ''],
+    [movement, ''],
+    [sum, 'num'],
+    [to, ''],
   ] as const) {
     const th = el('th', cls, label);
     th.scope = 'col';
     headRow.append(th);
   }
   const actionHead = el('th');
-  actionHead.append(el('span', 'visually-hidden', 'Azione'));
+  actionHead.append(el('span', 'visually-hidden', TEXT.action));
   actionHead.scope = 'col';
   headRow.append(actionHead);
   head.append(headRow);
@@ -619,7 +548,7 @@ function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
     const tr = el('tr');
     const what = el('td', 'voce');
     what.append(
-      el('span', 'list-title-plain', debit.description === '' ? 'Uscita' : debit.description),
+      el('span', 'list-title-plain', debit.description === '' ? TEXT.debit : debit.description),
       el('span', 'list-detail', debit.apartment),
     );
     const money = el('td', 'num');
@@ -629,21 +558,23 @@ function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
     const action = el('td', 'action');
     if (debit.gone) {
       // No longer «Tasse», or no longer a booked debit: the core takes no parts for it.
-      action.append(el('span', 'muted', 'non si può più assegnare'));
+      action.append(el('span', 'muted', TEXT.cannotAssign));
     } else {
       // An F24 on its IMU rate is assigned already: a part of it may go to another voce.
       const label =
-        debit.parts.length > 0 || debit.other !== undefined
-          ? 'Cambia'
-          : debit.imu
-            ? 'Dividi'
-            : 'Assegna';
+        TEXT.debitAction[
+          debit.parts.length > 0 || debit.other !== undefined
+            ? 'change'
+            : debit.imu
+              ? 'split'
+              : 'assign'
+        ];
       const button = el('button', 'btn-link row-action', label);
       button.type = 'button';
       button.setAttribute(
         'aria-label',
         [
-          `${label}: uscita del ${screenDate(debit.date)}`,
+          TEXT.debitOf(label, screenDate(debit.date)),
           formatEuro(debit.amount),
           debit.description,
           debit.apartment,
@@ -663,11 +594,11 @@ function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
         debit.parts.length === 0 &&
         debit.other === undefined
       ) {
-        const other = el('button', 'btn-link row-action', 'Cambia appartamento');
+        const other = el('button', 'btn-link row-action', TEXT.changeApartment);
         other.type = 'button';
         other.setAttribute(
           'aria-label',
-          `Cambia appartamento: F24 del ${screenDate(debit.date)}, ${formatEuro(debit.amount)}, ${debit.apartment}`,
+          TEXT.changeApartmentOf(screenDate(debit.date), formatEuro(debit.amount), debit.apartment),
         );
         other.addEventListener('click', () =>
           open((onClose) => reassignPanel(state, debit, reassign, onClose), other),
@@ -689,11 +620,6 @@ function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
 type Open = (panelOf: (onClose: () => void) => HTMLElement, opener: HTMLElement) => void;
 
 /** #52: «stimata dal condominio» is not here: that estimate does not exist yet. */
-const SOURCES = {
-  typed: () => 'stima tua',
-  copied: (year: string) => `copiata dal ${year}`,
-  mixed: (year: string) => `in parte copiata dal ${year}`,
-};
 
 function rowOf(
   row: TaxLine,
@@ -707,19 +633,19 @@ function rowOf(
   what.append(el('span', 'list-title-plain', VOCI[row.voce]));
   for (const line of lineDetail(row)) what.append(el('span', 'list-detail', line));
   if (row.state === 'confermata' && row.note !== undefined) {
-    const note = el('button', 'btn-link', 'Cambia la nota');
+    const note = el('button', 'btn-link', TEXT.changeNote);
     note.type = 'button';
-    note.setAttribute('aria-label', `Cambia la nota: ${VOCI[row.voce]}`);
+    note.setAttribute('aria-label', TEXT.changeNoteOf(VOCI[row.voce]));
     note.addEventListener('click', () => onNote(note));
     what.append(note);
   }
   const estimate = el('td', 'num');
   estimate.append(
     // Undefined only with `missing-estimate`.
-    row.estimate === undefined ? el('span', 'muted', 'da inserire') : amount(row.estimate),
+    row.estimate === undefined ? el('span', 'muted', TEXT.toEnter) : amount(row.estimate),
   );
   if (row.estimate !== undefined && row.source !== undefined) {
-    estimate.append(el('span', 'list-detail', SOURCES[row.source](year)));
+    estimate.append(el('span', 'list-detail', TEXT.source(row.source, year)));
   }
   const paid = el('td', 'num');
   paid.append(amount(row.paid));
@@ -728,7 +654,7 @@ function rowOf(
   const difference = el('td', 'num');
   difference.append(
     row.difference === undefined
-      ? dash('Differenza non disponibile')
+      ? dash(TEXT.noDifference)
       : el('span', row.difference < 0 ? 'amount negative' : 'amount', signed(row.difference)),
   );
   const state = el('td', 'state');
@@ -742,9 +668,9 @@ function rowOf(
     );
   }
   const action = el('td', 'action');
-  const edit = el('button', 'btn-link row-action', 'Stima');
+  const edit = el('button', 'btn-link row-action', TEXT.estimate);
   edit.type = 'button';
-  edit.setAttribute('aria-label', `Stima di inizio anno: ${VOCI[row.voce]}`);
+  edit.setAttribute('aria-label', TEXT.estimateOf(VOCI[row.voce]));
   edit.addEventListener('click', () => onEstimate(edit));
   action.append(edit);
   tr.append(what, estimate, paid, expected, difference, state, action);
@@ -756,7 +682,7 @@ function totalCell(total: TaxColumnTotal, rows: number, isDifference = false): H
   const td = el('td', 'num');
   td.append(
     rows > 0 && total.missing === rows
-      ? dash('Nessun importo')
+      ? dash(TEXT.noAmount)
       : el(
           'span',
           isDifference && total.amount < 0 ? 'amount negative' : 'amount',
@@ -764,13 +690,7 @@ function totalCell(total: TaxColumnTotal, rows: number, isDifference = false): H
         ),
   );
   if (total.missing > 0) {
-    td.append(
-      el(
-        'span',
-        'muted total-missing',
-        total.missing === 1 ? 'manca 1 importo' : `mancano ${total.missing} importi`,
-      ),
-    );
+    td.append(el('span', 'muted total-missing', TEXT.missing(total.missing)));
   }
   return td;
 }
@@ -778,36 +698,34 @@ function totalCell(total: TaxColumnTotal, rows: number, isDifference = false): H
 function tableOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
   const year = state.year;
   const table = el('table', 'table taxes-table');
-  table.append(el('caption', 'visually-hidden', `Tasse e stime di ${view.taxpayer}, ${year}`));
+  table.append(el('caption', 'visually-hidden', TEXT.caption(view.taxpayer, year)));
   const head = el('thead');
   const headRow = el('tr');
-  for (const [key, label, cls] of [
-    ['voce', 'Voce', ''],
-    ['estimate', 'Stima di inizio anno', 'num'],
-    ['paid', 'Pagato finora', 'num'],
-    ['expected', 'Ancora previsto', 'num'],
-    ['difference', 'Differenza', 'num'],
+  for (const [key, cls] of [
+    ['voce', ''],
+    ['estimate', 'num'],
+    ['paid', 'num'],
+    ['expected', 'num'],
+    ['difference', 'num'],
   ] as const) {
-    const th = el('th', cls, label);
+    const th = el('th', cls, TEXT.columns[key]);
     th.scope = 'col';
     // How the difference is made (R542): in the «i» of its column.
     if (key === 'difference') {
       th.append(
         infoTip(
-          'Informazioni su Differenza',
+          INFO.about(TEXT.columns.difference),
           'taxes-difference-info',
-          [
-            'Differenza = pagato + ancora previsto − stima. Il pagato viene dall’estratto conto e da quello che hai segnato come pagato a mano, l’ancora previsto da Scadenze e pagamenti.',
-          ],
+          [TEXT.differenceInfo],
           'left',
         ),
       );
     }
     headRow.append(th);
   }
-  headRow.append(legendHeader('Stato', 'taxes-legend', legendOf(Object.values(STATES))));
+  headRow.append(legendHeader(TEXT.status, 'taxes-legend', legendOf(Object.values(STATES))));
   const actionHead = el('th');
-  actionHead.append(el('span', 'visually-hidden', 'Azione'));
+  actionHead.append(el('span', 'visually-hidden', TEXT.action));
   actionHead.scope = 'col';
   headRow.append(actionHead);
   head.append(headRow);
@@ -827,7 +745,7 @@ function tableOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
   if (totals !== undefined) {
     const foot = el('tfoot');
     const row = el('tr');
-    const label = el('th', 'voce', 'Totale');
+    const label = el('th', 'voce', TEXT.total);
     label.scope = 'row';
     const n = view.rows.length;
     row.append(
@@ -855,17 +773,13 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
 
   const head = el('header', 'page-head');
   const text = el('div', 'page-head-text');
-  const heading = el('h1', '', 'Tasse e stime');
+  const heading = el('h1', '', TEXT.title);
   heading.tabIndex = -1;
-  text.append(
-    withInfo(heading, 'tasse-info', [
-      'La stima di inizio anno contro quanto hai pagato e quanto è ancora previsto, per contribuente.',
-    ]),
-  );
+  text.append(withInfo(heading, 'tasse-info', [TEXT.info]));
   head.append(text);
 
   if (state.kind === 'loading') {
-    const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+    const status = el('p', 'visually-hidden', TEXT.loading);
     status.setAttribute('role', 'status');
     outlet.replaceChildren(head, status, placeholder('placeholder-table'));
     return;
@@ -875,14 +789,14 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
     return;
   }
   const year = select(
-    'Anno',
+    TEXT.year,
     state.years.map((y): [string, string] => [y, y]),
     state.onYear,
   );
   const yearNode = year.querySelector('select');
   if (yearNode !== null) yearNode.value = state.year;
   // The only primary action of the page (Figma 17): the data of apartments and contracts.
-  const exportFile = el('button', 'btn btn-primary', 'Esporta per il commercialista');
+  const exportFile = el('button', 'btn btn-primary', TEXT.exportFile);
   exportFile.type = 'button';
   act(exportFile, state.actions, state.actions.exportFile, false);
   const tools = el('div', 'taxes-tools');
@@ -890,7 +804,7 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
   head.append(tools);
 
   if (state.tables.length === 0) {
-    outlet.replaceChildren(head, el('p', 'muted', 'Nessun appartamento nel gruppo.'));
+    outlet.replaceChildren(head, el('p', 'muted', TEXT.noApartments));
     if (state.focusYear === true) yearNode?.focus();
     return;
   }
@@ -927,7 +841,7 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
     const before = String(Number(state.year) - 1);
     // «Copia»: over estimates already there it asks first, naming the apartments (R518).
     const copyButton = (className: string): HTMLButtonElement => {
-      const copy = el('button', className, `Copia le stime del ${before}`);
+      const copy = el('button', className, TEXT.copy(before));
       copy.type = 'button';
       copy.addEventListener('click', () => {
         copy.disabled = true;
@@ -943,11 +857,11 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
             open(
               (onClose) =>
                 formPanel({
-                  title: `Copia le stime del ${before}`,
-                  intro: `${list(replaces)} ${replaces.length === 1 ? 'ha' : 'hanno'} già delle stime nel ${state.year}: le stime del ${before} prendono il loro posto. Una voce senza stima nel ${before} resta com’è. Si annulla da Cronologia.`,
+                  title: TEXT.copy(before),
+                  intro: TEXT.copyIntro(replaces, state.year, before),
                   fields: [],
                   allOptional: true,
-                  submit: 'Copia e sostituisci',
+                  submit: TEXT.copyReplace,
                   run: () => state.actions.copy(view.apartments, true),
                   actions: state.actions,
                   onClose,
@@ -968,7 +882,7 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
     if (warned) {
       parts.push(
         notice(
-          `Per il ${state.thisYear} non c’è ancora nessuna stima di inizio anno per ${names}: senza stime Robin non può confrontare.`,
+          TEXT.noEstimates(state.thisYear, names),
           view.canCopy ? copyButton('btn btn-small btn-tone btn-tone-attention') : undefined,
         ),
       );
@@ -979,18 +893,18 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
     }
     for (const row of view.rows.filter((r) => r.state === 'discrepanza')) {
       // «Va bene così» is the confirmation with its note; «Cambia» opens what to correct.
-      const fine = el('button', 'btn btn-small btn-tone btn-tone-attention', 'Va bene così');
+      const fine = el('button', 'btn btn-small btn-tone btn-tone-attention', TEXT.fine);
       fine.type = 'button';
-      fine.setAttribute('aria-label', `Va bene così: ${VOCI[row.voce]}`);
+      fine.setAttribute('aria-label', TEXT.fineOf(VOCI[row.voce]));
       fine.addEventListener('click', () =>
         open((onClose) => confirmPanel(state, view, row, onClose), fine),
       );
       const box = notice(discrepancyText(row), fine);
       const causes = row.causes ?? [];
       if (causes.length === 0 || causes.includes('estimate')) {
-        const change = el('button', 'btn btn-small btn-secondary', 'Cambia la stima');
+        const change = el('button', 'btn btn-small btn-secondary', TEXT.changeEstimate);
         change.type = 'button';
-        change.setAttribute('aria-label', `Cambia la stima: ${VOCI[row.voce]}`);
+        change.setAttribute('aria-label', TEXT.changeEstimateOf(VOCI[row.voce]));
         change.addEventListener('click', () =>
           open((onClose) => estimatePanel(state, view, row, onClose), change),
         );
@@ -998,7 +912,7 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
       }
       if (causes.includes('annual-total')) {
         // The annual total of the IMU is written in «Scadenze e pagamenti» (plan 51).
-        const imu = el('a', 'btn btn-small btn-secondary', 'Cambia l’IMU dell’anno');
+        const imu = el('a', 'btn btn-small btn-secondary', TEXT.changeImu);
         imu.href = routeHash({ page: 'scadenze' });
         box.append(imu);
       }
@@ -1022,14 +936,14 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
   };
   const first =
     state.tables.find((t) => t.taxpayer === state.taxpayer) ?? (state.tables[0] as TaxpayerView);
-  const label = el('span', 'taxes-who-label', 'Contribuente');
+  const label = el('span', 'taxes-who-label', TEXT.taxpayer);
   who.append(label);
   if (state.tables.length === 1) who.append(el('strong', '', first.taxpayer));
   else {
     // The legend of the group says it already.
     label.setAttribute('aria-hidden', 'true');
     const group = el('fieldset', 'segmented');
-    group.append(el('legend', 'visually-hidden', 'Contribuente'));
+    group.append(el('legend', 'visually-hidden', TEXT.taxpayer));
     for (const view of state.tables) {
       const option = el('label');
       const radio = el('input');

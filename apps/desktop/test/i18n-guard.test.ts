@@ -21,8 +21,6 @@ const PENDING: readonly string[] = [
   'pdf-reader-tauri.ts',
   'statement-import-data.ts',
   'statement-import.ts',
-  'taxes-data.ts',
-  'taxes.ts',
 ];
 
 /** Never converted, and why. */
