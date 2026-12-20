@@ -2,7 +2,7 @@
  * «Storico» of an apartment (Figma 12, plan 58): one row for each settlement period started, newest
  * first, with the same figures of its page «Conguaglio». It formats, it computes nothing.
  */
-import { CATEGORY_ORDER, formatEuro, monthRangeLabel, pastCostCategory } from '@bollette/core';
+import { CATEGORY_ORDER, formatEuro, pastCostCategory } from '@bollette/core';
 import type { Cents, CostCategory } from '@bollette/core';
 import { legendHeader } from './apartments';
 import {
@@ -25,7 +25,8 @@ import { routeHash } from './shell';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import { tabInfo, withInfo } from './info-tip';
-import { button, day, el, monthName } from './view-util';
+import { button, day, el, italian, monthName, monthRange } from './view-util';
+import { TEXT } from './history.text';
 
 /** `view` absent: the core cannot compute that period now. */
 export interface HistoryRow {
@@ -92,14 +93,14 @@ interface PastPart {
 }
 
 const SIGNS = {
-  settled: ['ok', 'Saldato da tutti'],
-  supplementary: ['partial', 'Saldato, resta un conguaglio supplementare'],
-  sent: ['partial', 'Inviato, saldi da ricevere o da rendere'],
-  closed: ['todo', 'Chiuso, da inviare'],
-  toClose: ['todo', 'Finito, da chiudere'],
-  toCloseAgain: ['todo', 'Riaperto, da chiudere di nuovo'],
-  provisional: ['soon', 'In corso, calcolo provvisorio'],
-  unknown: ['dash', 'Non si può calcolare ora'],
+  settled: ['ok', TEXT.states.settled],
+  supplementary: ['partial', TEXT.states.supplementary],
+  sent: ['partial', TEXT.states.sent],
+  closed: ['todo', TEXT.states.closed],
+  toClose: ['todo', TEXT.states.toClose],
+  toCloseAgain: ['todo', TEXT.states.toCloseAgain],
+  provisional: ['soon', TEXT.states.provisional],
+  unknown: ['dash', TEXT.states.unknown],
 } as const satisfies Record<string, Signed>;
 
 function situation({ view, over }: HistoryRow): Signed {
@@ -120,12 +121,11 @@ function situation({ view, over }: HistoryRow): Signed {
 function detail(view: SettlementView): string | undefined {
   const { step } = view;
   if (step.state === 'provisional') {
-    return step.reopenedOn === undefined ? undefined : `riaperto il ${day(step.reopenedOn)}`;
+    return step.reopenedOn === undefined ? undefined : TEXT.reopenedOn(day(step.reopenedOn));
   }
-  const settled = `saldati ${String(step.settled)} di ${String(view.rows.length)}`;
   return step.sentOn === undefined
-    ? `chiuso il ${day(step.closedOn)}, ${settled}`
-    : `inviato il ${day(step.sentOn)}, ${settled}`;
+    ? TEXT.closedOn(day(step.closedOn), step.settled, view.rows.length)
+    : TEXT.sentOn(day(step.sentOn), step.settled, view.rows.length);
 }
 
 const money = (amount: Cents): HTMLElement =>
@@ -144,7 +144,7 @@ function billsToggle(
   columns: number,
   fill: (cell: HTMLElement) => void,
 ): HTMLButtonElement {
-  const toggle = el('button', 'btn-link history-bills-toggle', `Bollette (${String(n)})`);
+  const toggle = el('button', 'btn-link history-bills-toggle', TEXT.bills(n));
   toggle.type = 'button';
   toggle.setAttribute('aria-expanded', 'false');
   let row: HTMLElement | undefined;
@@ -186,16 +186,16 @@ function billTitleCell(
   const buttons: HTMLElement[] = [];
   const { document } = row;
   if (document !== undefined && openDocument !== undefined) {
-    const open = button('Documento', () => openDocument(document));
+    const open = button(TEXT.document, () => openDocument(document));
     open.className = 'btn btn-small btn-outline';
-    open.setAttribute('aria-label', `Documento: ${title}`);
+    open.setAttribute('aria-label', TEXT.documentOf(title));
     buttons.push(open);
   }
   // A closed or sent period, and a bill a closing counted, stay read only: only what opens.
   if (row.linkable === true && !closed && row.locked === undefined && link !== undefined) {
-    const pick = button('Collega il PDF', () => link(row));
+    const pick = button(TEXT.link, () => link(row));
     pick.className = 'btn btn-small btn-outline';
-    pick.setAttribute('aria-label', `Collega il PDF: ${title}`);
+    pick.setAttribute('aria-label', TEXT.linkOf(title));
     buttons.push(pick);
   }
   const text = el('span', 'bill-text');
@@ -231,11 +231,11 @@ function periodBills(
   load: (label: string) => Promise<BillsData>,
   actions: Actions,
 ): void {
-  const status = el('p', 'visually-hidden', 'Caricamento delle bollette…');
+  const status = el('p', 'visually-hidden', TEXT.loadingBills);
   status.setAttribute('role', 'status');
   cell.replaceChildren(status);
   const unread = (): void => {
-    const retry = button('Riprova', () => {
+    const retry = button(TEXT.retry, () => {
       // The button goes away: focus to the row's «Bollette (n)», else to the cell itself.
       const toggle = cell
         .closest('tr')
@@ -247,10 +247,7 @@ function periodBills(
       periodBills(cell, label, load, actions);
     });
     retry.className = 'btn btn-small btn-outline';
-    cell.replaceChildren(
-      el('p', 'muted', 'Le bollette di questo periodo non si possono leggere ora.'),
-      retry,
-    );
+    cell.replaceChildren(el('p', 'muted', TEXT.billsUnread), retry);
   };
   load(label).then((data) => {
     // The invented bills of the browser are those of the period in course only.
@@ -260,7 +257,7 @@ function periodBills(
     }
     const { rows } = data.list;
     if (rows.length === 0) {
-      cell.replaceChildren(el('p', 'muted', 'Nessuna bolletta in questo periodo.'));
+      cell.replaceChildren(el('p', 'muted', TEXT.noBills));
       return;
     }
     const body = el('tbody');
@@ -271,15 +268,15 @@ function periodBills(
       tr.append(
         el('td', 'debit', debitText(row) || '—'),
         billTitleCell(row, actions, data.list.closed === true),
-        el('td', '', monthRangeLabel(row.from, row.to)),
+        el('td', '', monthRange(row.from, row.to)),
         amount,
       );
       body.append(tr);
     }
     const node = el('table', 'table history-bills');
     node.append(
-      el('caption', 'visually-hidden', `Bollette del periodo ${label}`),
-      headCells(['Data'], ['Bolletta'], ['Mesi'], ['Importo', 'num']),
+      el('caption', 'visually-hidden', TEXT.billsOfPeriod(label)),
+      headCells([TEXT.date], [TEXT.bill], [TEXT.months], [TEXT.amount, 'num']),
       body,
     );
     cell.replaceChildren(node);
@@ -288,7 +285,7 @@ function periodBills(
 
 /** Plan 96: the rows of an imported annualità, under the names of its file, with nothing to do. */
 function pastBills(p: PastRow): HTMLElement {
-  const lacking = (): HTMLElement => el('span', 'past-missing', 'non nel file');
+  const lacking = (): HTMLElement => el('span', 'past-missing', TEXT.notInFile);
   const amount = (value: Cents | undefined): HTMLElement => {
     const td = el('td', 'num');
     td.append(value === undefined ? lacking() : money(value));
@@ -301,14 +298,16 @@ function pastBills(p: PastRow): HTMLElement {
     else {
       const cell = el('span', 'bill-cell');
       if (b.category !== undefined) cell.append(categoryIcon(pastCostCategory(b.category)));
-      cell.append(el('span', 'list-title-plain', b.type));
+      cell.append(italian(el('span', 'list-title-plain', b.type)));
       kind.append(cell);
     }
     const months = el('td');
     months.append(
       b.from !== undefined && b.to !== undefined
-        ? monthRangeLabel(b.from, b.to)
-        : (b.periodText ?? lacking()),
+        ? monthRange(b.from, b.to)
+        : b.periodText === undefined
+          ? lacking()
+          : italian(el('span', '', b.periodText)),
     );
     const tr = el('tr');
     tr.append(kind, months, amount(b.amount), amount(b.finalAmount));
@@ -316,8 +315,8 @@ function pastBills(p: PastRow): HTMLElement {
   }
   const node = el('table', 'table history-bills');
   node.append(
-    el('caption', 'visually-hidden', `Bollette dell’annualità ${p.label}`),
-    headCells(['Tipo'], ['Mesi'], ['Importo', 'num'], ['Importo finale', 'num']),
+    el('caption', 'visually-hidden', TEXT.billsOfYear(p.label)),
+    headCells([TEXT.type], [TEXT.months], [TEXT.amount, 'num'], [TEXT.finalAmount, 'num']),
     body,
   );
   return node;
@@ -336,14 +335,14 @@ function table(
   };
   const headRow = el('tr');
   headRow.append(
-    th('Periodo'),
-    legendHeader('Stato', 'history-legend', legendOf(Object.values(SIGNS))),
-    th('Inquilini', 'num'),
-    th('Incassato', 'num'),
-    th('Costi', 'num'),
-    th('Forfait', 'num'),
-    th('Conguaglio', 'num'),
-    th('Cedolare ripartita', 'num'),
+    th(TEXT.period),
+    legendHeader(TEXT.status, 'history-legend', legendOf(Object.values(SIGNS))),
+    th(TEXT.tenants, 'num'),
+    th(TEXT.received, 'num'),
+    th(TEXT.costs, 'num'),
+    th(TEXT.forfait, 'num'),
+    th(TEXT.settlement, 'num'),
+    th(TEXT.cedolare, 'num'),
   );
   const thead = el('thead');
   thead.append(headRow);
@@ -363,7 +362,7 @@ function table(
     });
     which.append(
       link,
-      el('span', 'list-detail', `da ${monthName(period.from)} a ${monthName(period.to)}`),
+      el('span', 'list-detail', TEXT.fromTo(monthName(period.from), monthName(period.to))),
     );
     const more = view === undefined ? undefined : detail(view);
     if (more !== undefined) which.append(el('span', 'list-detail', more));
@@ -393,7 +392,7 @@ function table(
     body.append(tr);
   }
   const node = el('table', 'table apartments-table history-table');
-  const caption = el('caption', 'visually-hidden', 'Periodi di conguaglio');
+  const caption = el('caption', 'visually-hidden', TEXT.periods);
   node.append(caption, thead, body);
   const wrap = el('div', 'table-wrap');
   wrap.append(node);
@@ -405,12 +404,14 @@ function table(
  * with «Documento» or «Collega il PDF» as secondary buttons inside, never on the row itself.
  */
 function outsideRow(b: OutOfPeriodBill, actions: Actions): HTMLElement {
-  const title = b.number === undefined ? b.supplier : `${b.supplier} · N. ${b.number}`;
+  // A bill without a supplier is named by its kind, as Bollette names it.
+  const supplier = b.supplier ?? CATEGORIES[b.category][0];
+  const title = b.number === undefined ? supplier : TEXT.numbered(supplier, b.number);
   const li = el('li');
   const row = el(
     'button',
     'out-of-period-row',
-    `${title} · ${monthRangeLabel(b.from, b.to)} · ${formatEuro(b.amount)}`,
+    `${title} · ${monthRange(b.from, b.to)} · ${formatEuro(b.amount)}`,
   );
   row.type = 'button';
   row.setAttribute('aria-expanded', 'false');
@@ -420,22 +421,22 @@ function outsideRow(b: OutOfPeriodBill, actions: Actions): HTMLElement {
   row.setAttribute('aria-controls', detail.id);
   const facts = el('p', 'settlement-facts');
   facts.append(el('span', '', CATEGORIES[b.category][0]));
-  if (b.issueDate !== undefined) facts.append(el('span', '', `Emessa il ${day(b.issueDate)}`));
-  if (b.dueDate !== undefined) facts.append(el('span', '', `Scadenza ${day(b.dueDate)}`));
+  if (b.issueDate !== undefined) facts.append(el('span', '', TEXT.issuedOn(day(b.issueDate))));
+  if (b.dueDate !== undefined) facts.append(el('span', '', TEXT.due(day(b.dueDate))));
   detail.append(facts);
   const buttons = el('div', 'out-of-period-actions');
   const { openDocument, link } = actions;
   const { document } = b;
   if (document !== undefined && openDocument !== undefined) {
-    const open = button('Documento', () => openDocument(document));
+    const open = button(TEXT.document, () => openDocument(document));
     open.className = 'btn btn-small btn-outline';
-    open.setAttribute('aria-label', `Documento: ${title}`);
+    open.setAttribute('aria-label', TEXT.documentOf(title));
     buttons.append(open);
   }
   if (b.linkable === true && link !== undefined) {
-    const pick = button('Collega il PDF', () => link(b));
+    const pick = button(TEXT.link, () => link(b));
     pick.className = 'btn btn-small btn-outline';
-    pick.setAttribute('aria-label', `Collega il PDF: ${title}`);
+    pick.setAttribute('aria-label', TEXT.linkOf(title));
     buttons.append(pick);
   }
   if (buttons.childElementCount > 0) detail.append(buttons);
@@ -454,13 +455,10 @@ function outside(bills: readonly OutOfPeriodBill[] = [], actions: Actions = {}):
   const note = el('p', 'page-note');
   const glyph = el('span', 'icon icon-info');
   glyph.setAttribute('aria-hidden', 'true');
-  note.append(
-    glyph,
-    'Attenzione: queste bollette non cadono in nessun periodo di conguaglio, quindi non entrano in nessun conguaglio. Controlla le date o i contratti.',
-  );
+  note.append(glyph, TEXT.outsideNote);
   const list = el('ul', 'out-of-periods-list');
   for (const b of bills) list.append(outsideRow(b, actions));
-  section.append(el('h2', '', 'Bollette fuori da ogni annualità registrata'), note, list);
+  section.append(el('h2', '', TEXT.outsideTitle), note, list);
   return [section];
 }
 
@@ -477,13 +475,13 @@ function pastSection(past: readonly PastRow[] = []): HTMLElement[] {
   };
   const head = el('tr');
   head.append(
-    th('Annualità'),
-    th('Bollette', 'num'),
-    th('Importo', 'num'),
-    th('Importo finale', 'num'),
-    th('Forfait versato', 'num'),
-    th('Conguaglio versato', 'num'),
-    th('Da versare', 'num'),
+    th(TEXT.year),
+    th(TEXT.billsColumn, 'num'),
+    th(TEXT.amount, 'num'),
+    th(TEXT.finalAmount, 'num'),
+    th(TEXT.forfaitPaid, 'num'),
+    th(TEXT.settlementPaid, 'num'),
+    th(TEXT.toPay, 'num'),
   );
   const thead = el('thead');
   thead.append(head);
@@ -493,7 +491,7 @@ function pastSection(past: readonly PastRow[] = []): HTMLElement[] {
     which.scope = 'row';
     which.append(
       el('span', '', p.label),
-      el('span', 'list-detail', `da ${monthName(p.from)} a ${monthName(p.to)} · importata`),
+      el('span', 'list-detail', TEXT.fromToImported(monthName(p.from), monthName(p.to))),
     );
     if (p.missing !== undefined) which.append(el('span', 'list-detail', p.missing));
     const num = (node: HTMLElement | string): HTMLElement => {
@@ -521,16 +519,11 @@ function pastSection(past: readonly PastRow[] = []): HTMLElement[] {
     body.append(tr);
   }
   const table = el('table', 'table apartments-table history-table');
-  table.append(el('caption', 'visually-hidden', 'Annualità importate'), thead, body);
+  table.append(el('caption', 'visually-hidden', TEXT.imported), thead, body);
   const wrap = el('div', 'table-wrap');
   wrap.append(table);
   const section = el('section', 'past-annualita');
-  section.append(
-    withInfo(el('h2', '', 'Annualità importate'), 'past-info', [
-      'Importate dai vecchi Excel: chiuse e in sola lettura, non entrano in nessun conguaglio né calcolo. Le somme sono quelle delle colonne del file, solo delle righe che le hanno.',
-    ]),
-    wrap,
-  );
+  section.append(withInfo(el('h2', '', TEXT.imported), 'past-info', [TEXT.importedInfo]), wrap);
   return [section];
 }
 
@@ -555,20 +548,20 @@ function sideHead(side: Side): HTMLElement {
     th.append(
       signOf(situation(robin)),
       el('span', 'compare-label', side.name),
-      detailOf(`da ${monthName(period.from)} a ${monthName(period.to)}`),
+      detailOf(TEXT.fromTo(monthName(period.from), monthName(period.to))),
     );
     if (view === undefined) th.append(detailOf(SIGNS.unknown[1]));
     else {
       // Review I1: what Robin's amount of a kind is, as the Conguaglio tab names it.
-      th.append(detailOf('Per tipologia: bollette incluse nel conguaglio'));
-      if (view.step.state === 'provisional') th.append(detailOf('calcolo provvisorio'));
+      th.append(detailOf(TEXT.byTypeRobin));
+      if (view.step.state === 'provisional') th.append(detailOf(TEXT.provisional));
     }
     return th;
   }
   th.append(
     el('span', 'compare-label', side.name),
-    detailOf(`da ${monthName(past.from)} a ${monthName(past.to)} · importata`),
-    detailOf('Per tipologia: Importo (dal file)'),
+    detailOf(TEXT.fromToImported(monthName(past.from), monthName(past.to))),
+    detailOf(TEXT.byTypeFile),
   );
   if (past.missing !== undefined) th.append(detailOf(past.missing));
   return th;
@@ -579,22 +572,20 @@ function kindCell(side: Side, category: CostCategory): HTMLElement {
   const { robin, past } = side;
   if (robin !== undefined) {
     const c = robin.view?.categories.find((x) => x.category === category);
-    return c === undefined
-      ? cellOf('—')
-      : cellOf(money(c.amount), detailOf(`${voci(c.count)} contate`));
+    return c === undefined ? cellOf('—') : cellOf(money(c.amount), detailOf(TEXT.counted(c.count)));
   }
   const c = past.byCategory.find((x) => x.category === category);
   if (c === undefined) return cellOf('—');
   const cell = cellOf(c.amount === undefined ? '—' : money(c.amount));
   if (c.count > 0) cell.append(detailOf(voci(c.count)));
-  if (c.lacking > 0) cell.append(detailOf(`${String(c.lacking)} senza Importo`));
+  if (c.lacking > 0) cell.append(detailOf(TEXT.withoutAmount(c.lacking)));
   return cell;
 }
 
 function compareTable(sides: readonly [Side, Side]): HTMLElement {
   const head = el('tr');
   head.append(
-    legendHeader('Voce', 'compare-legend', legendOf(Object.values(SIGNS))),
+    legendHeader(TEXT.item, 'compare-legend', legendOf(Object.values(SIGNS))),
     ...sides.map(sideHead),
   );
   const thead = el('thead');
@@ -624,7 +615,7 @@ function compareTable(sides: readonly [Side, Side]): HTMLElement {
   );
   const bodies = [
     group(
-      'Per tipologia',
+      TEXT.byType,
       kinds.map((category) => {
         const name = el('span', 'list-title-plain', CATEGORIES[category][0]);
         const label = el('span', 'bill-cell');
@@ -646,28 +637,28 @@ function compareTable(sides: readonly [Side, Side]): HTMLElement {
     const tax = (view: SettlementView, row: HistoryRow) => (row.over ? view.cedolare : undefined);
     const rows = [
       line(
-        'Incassato',
+        TEXT.received,
         robin((v) => v.rentsCollected),
       ),
       line(
-        'Costi',
+        TEXT.costs,
         robin((v) => v.costs),
       ),
       line(
-        'Forfait',
+        TEXT.forfait,
         robin((v) => v.forfait),
       ),
       line(
-        'Conguaglio',
+        TEXT.settlement,
         robin((v) => v.difference),
       ),
     ];
     if (
       sides.some(({ robin: row }) => row?.view !== undefined && tax(row.view, row) !== undefined)
     ) {
-      rows.push(line('Cedolare ripartita', robin(tax)));
+      rows.push(line(TEXT.cedolare, robin(tax)));
     }
-    bodies.push(group('Calcolati da Robin', rows));
+    bodies.push(group(TEXT.byRobin, rows));
   }
   // The file's sums, with its names (as «Annualità importate»), only in an imported column.
   if (sides.some((s) => s.past !== undefined)) {
@@ -677,32 +668,32 @@ function compareTable(sides: readonly [Side, Side]): HTMLElement {
         return cellOf(value === undefined ? '—' : money(value));
       });
     bodies.push(
-      group('Dal file importato', [
+      group(TEXT.fromFile, [
         line(
-          'Importo',
+          TEXT.amount,
           file((p) => p.summary.amount),
         ),
         line(
-          'Importo finale',
+          TEXT.finalAmount,
           file((p) => p.summary.finalAmount),
         ),
         line(
-          'Forfait versato',
+          TEXT.forfaitPaid,
           file((p) => p.summary.settlements?.forfait),
         ),
         line(
-          'Conguaglio versato',
+          TEXT.settlementPaid,
           file((p) => p.summary.settlements?.paid),
         ),
         line(
-          'Da versare',
+          TEXT.toPay,
           file((p) => p.summary.settlements?.due),
         ),
       ]),
     );
   }
   const node = el('table', 'table compare-table');
-  node.append(el('caption', 'visually-hidden', 'Confronto di due annualità'), thead, ...bodies);
+  node.append(el('caption', 'visually-hidden', TEXT.compareCaption), thead, ...bodies);
   return node;
 }
 
@@ -724,10 +715,10 @@ function compare(rows: readonly HistoryRow[], past: readonly PastRow[] = []): HT
   };
   const options = sides.map((s, i): [string, string] => [
     String(i),
-    s.past === undefined ? s.name : `${s.name} · importata`,
+    s.past === undefined ? s.name : TEXT.importedOption(s.name),
   ]);
   const pick = (which: 0 | 1): HTMLElement => {
-    const pill = select(`Annualità ${which === 0 ? 'A' : 'B'}`, options, (value) => {
+    const pill = select(TEXT.side(which === 0 ? 'A' : 'B'), options, (value) => {
       chosen[which] = sides[Number(value)] ?? chosen[which];
       draw();
     });
@@ -740,13 +731,7 @@ function compare(rows: readonly HistoryRow[], past: readonly PastRow[] = []): HT
   draw();
   const section = el('section', 'history-compare');
   section.append(
-    withInfo(el('h2', '', 'Confronta due annualità'), 'compare-info', [
-      `Nessuna differenza calcolata: le due colonne si leggono una accanto all’altra.${
-        past.length > 0
-          ? ' Per le annualità importate le tipologie sono la somma della colonna Importo del file, solo delle righe che la hanno.'
-          : ''
-      }`,
-    ]),
+    withInfo(el('h2', '', TEXT.compare), 'compare-info', [TEXT.compareInfo(past.length > 0)]),
     filters,
     wrap,
   );
@@ -763,7 +748,7 @@ function importBar(state: PastPart, info?: HTMLElement): HTMLElement[] {
   const { importPast } = state;
   if (importPast === undefined) return info === undefined ? [] : [bar];
   const slot = el('div', 'payables-slot');
-  const open = el('button', 'btn btn-outline', 'Importa annualità conclusa');
+  const open = el('button', 'btn btn-outline', TEXT.importPast);
   open.type = 'button';
   open.addEventListener('click', () => {
     if (slot.childElementCount === 0) importPast(slot, open);
@@ -776,7 +761,7 @@ function importBar(state: PastPart, info?: HTMLElement): HTMLElement[] {
 export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
   if (state.kind === 'loading') {
     outlet.setAttribute('aria-busy', 'true');
-    const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+    const status = el('p', 'visually-hidden', TEXT.loading);
     status.setAttribute('role', 'status');
     outlet.replaceChildren(status, placeholder('placeholder-table'));
     return;
@@ -787,13 +772,13 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
     return;
   }
   if (state.kind === 'missing') {
-    outlet.replaceChildren(el('p', 'muted', 'Questo appartamento non è nel gruppo.'));
+    outlet.replaceChildren(el('p', 'muted', TEXT.missing));
     return;
   }
   if (state.kind === 'not-computable') {
     outlet.replaceChildren(
       ...importBar(state),
-      el('p', 'muted', 'I conguagli non si possono calcolare: controlla contratti e inquilini.'),
+      el('p', 'muted', TEXT.notComputable),
       ...pastSection(state.past),
       ...compare([], state.past),
     );
@@ -802,16 +787,14 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
   if (state.rows.length === 0) {
     outlet.replaceChildren(
       ...importBar(state),
-      el('p', 'muted', 'Non c’è ancora un periodo di conguaglio cominciato.'),
+      el('p', 'muted', TEXT.noPeriod),
       ...outside(state.outOfPeriods, state),
       ...pastSection(state.past),
       ...compare([], state.past),
     );
     return;
   }
-  const info = tabInfo('Storico', 'history-info', [
-    'Gli importi sono quelli della scheda Conguaglio. La cedolare è ripartita: gli affitti incassati del periodo, senza forfait, per l’aliquota del contratto; solo a periodo finito.',
-  ]);
+  const info = tabInfo(TEXT.tab, 'history-info', [TEXT.info]);
   outlet.replaceChildren(
     ...importBar(state, info),
     table(state.apartmentId, state.rows, state.bills, state),

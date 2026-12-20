@@ -76,6 +76,20 @@ describe('Storico, a bill outside every annualità (plan 88)', () => {
     expect(detail?.hidden).toBe(true);
   });
 
+  it('names a bill without a supplier by its kind (R595)', () => {
+    const { supplier, ...noSupplier } = bill;
+    void supplier;
+    renderHistory(outlet, {
+      kind: 'ready',
+      apartmentId: 'a1',
+      rows: [],
+      outOfPeriods: [noSupplier],
+    });
+    expect(outlet.querySelector('.out-of-period-row')?.textContent).toBe(
+      'Luce · gennaio–febbraio 2023 · € 42,00',
+    );
+  });
+
   it('offers «Collega il PDF» on a bill without one, only with the action', () => {
     const link = vi.fn();
     const linkable = { ...bill, linkable: true as const };

@@ -180,18 +180,18 @@ describe('showShellDemo', () => {
     expect(document.documentElement.dataset.textSize).toBe('normal');
   });
 
-  it('«Lingua» of «Aspetto» is in development builds only (plan 106)', async () => {
+  it('«Lingua» of «Aspetto» is in development builds and in the installed app (R595)', async () => {
     const legends = () =>
       [...document.querySelectorAll('.appearance legend')].map((l) => l.textContent);
     history.replaceState(null, '', '/#/impostazioni');
     await showShellDemo(true);
     await vi.waitFor(() => expect(legends()).toEqual(['Tema', 'Dimensione del testo', 'Lingua']));
-    // The installed app: the card without the row.
+    // The installed app: the row too, every screen being translated.
     await group();
-    hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1', language: 'en' });
+    hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
     hoisted.tauri = true;
     await showShellDemo(false);
-    await vi.waitFor(() => expect(legends()).toEqual(['Tema', 'Dimensione del testo']));
+    await vi.waitFor(() => expect(legends()).toEqual(['Tema', 'Dimensione del testo', 'Lingua']));
   });
 
   it('the link to the trial folder keeps ?lingua=en (plan 106)', async () => {

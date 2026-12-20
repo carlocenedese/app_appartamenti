@@ -116,7 +116,7 @@ Apri «Impostazioni» dalla riga con il tuo nome, in basso nella barra laterale.
 | Tasso legale        | un tasso per anno, per gli interessi della caparra                                                                             |
 | Regole ricordate    | le regole imparate in «Da rivedere · Movimenti», con «Togli»; c'è solo se ne hai almeno una                                    |
 | Aggiornamenti       | la versione installata e il controllo delle versioni nuove, solo nell'app (vedi [Aggiornamenti dell'app](14-aggiornamenti.md)) |
-| Aspetto             | il tema e la dimensione del testo                                                                                              |
+| Aspetto             | il tema, la dimensione del testo e la lingua delle schermate                                                                   |
 
 Gli aggiornamenti sono solo qui: «Aggiorna» negli avvisi apre Impostazioni direttamente sulla scheda «Aggiornamenti».
 
@@ -187,6 +187,8 @@ Quando in «Da rivedere · Movimenti» classifichi un'uscita e chiedi di ricorda
 ### Aspetto
 
 In «Tema» scegli «Chiaro», «Scuro» o «Come il computer» (segue il tema di macOS o Windows). In «Dimensione del testo» scegli «Piccolo», «Normale», «Grande» o «Molto grande»: cambia la grandezza delle scritte in tutta l'app, per leggere meglio; si parte da «Normale». I due cambi sono immediati e valgono solo per questo computer.
+
+In «Lingua» scegli «Italiano» o «English»: la finestra si ricarica con le schermate nella lingua scelta. Vale solo per questo computer e si parte dall'italiano. I file Excel, i documenti per gli inquilini e ciò che Robin scrive nella cartella (le righe di «Cronologia», i nomi delle cartelle e dei file) restano in italiano.
 
 Le operazioni di «Impostazioni» (soglie, tasso, regole) si annullano da «Cronologia».
 

@@ -202,7 +202,7 @@ describe('renderAppearanceCard', () => {
     );
   });
 
-  it('«Lingua» is not there unless asked for (the installed app, plan 106)', () => {
+  it('«Lingua» is not there unless asked for (plan 106)', () => {
     const card = document.createElement('section');
     renderAppearanceCard(card, {
       settings: memorySettings(),

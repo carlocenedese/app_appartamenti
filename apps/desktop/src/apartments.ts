@@ -13,7 +13,7 @@ import type { HomeState } from './home';
 import { infoTip, withInfo } from './info-tip';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
-import { shownLabel } from './period-title';
+import { partLabel } from './period-title';
 import type { ApartmentFacts } from './home-data';
 import type { HomeCard, Level } from './home-model';
 import { TEXT } from './apartments.text';
@@ -48,7 +48,7 @@ const span = (p: Periods[number]): string | undefined =>
       : `${monthName(p.from)} – ${monthName(p.to)}`;
 
 const title = (p: Periods[number]): string =>
-  p.from === undefined || p.to === undefined ? p.label : shownLabel(p.label, p.from, p.to);
+  p.from === undefined || p.to === undefined ? p.label : partLabel(p.label, p.from, p.to, p.split);
 
 /** The period in course on a card: «2026-27 · ottobre – settembre». */
 export function periodText(periods: Periods): string {
@@ -66,7 +66,7 @@ export function periodCell(periods: Periods): [string, string][] {
       return [p.label, ''];
     }
     if (p.settlement === 'intero-contratto') return [TEXT.contract(title(p)), span(p) ?? ''];
-    if (p.settlement !== 'annuale') return [p.label, span(p) ?? '']; // R515: the label says it
+    if (p.settlement !== 'annuale') return [title(p), span(p) ?? '']; // R515: the label says it
     // The last day from the calendar of the core: no `Date`, the same in every time zone.
     const last = Number(lastDayOfMonth(p.to).slice(8));
     return [

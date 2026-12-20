@@ -23,6 +23,7 @@ import type {
   AvatarLook,
   Cents,
   Contract,
+  PeriodSplit,
   SettlementStatusRow,
   Store,
   YearMonth,
@@ -53,6 +54,8 @@ export interface ApartmentFacts {
     settlement?: Contract['settlement'];
     from?: YearMonth;
     to?: YearMonth;
+    /** A part of a split period (R550), to name it in English (R595). */
+    split?: PeriodSplit;
   }[];
 }
 
@@ -166,6 +169,7 @@ async function apartmentFacts(
           settlement: inMonth.settlement,
           from: found.reduce((min, p) => (p.from < min ? p.from : min), first.from),
           to: found.reduce((max, p) => (p.to > max ? p.to : max), first.to),
+          ...(first.split === undefined ? {} : { split: first.split }),
         };
       });
     return {

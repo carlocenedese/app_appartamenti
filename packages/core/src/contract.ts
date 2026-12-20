@@ -119,8 +119,21 @@ export function withContractEnds(tenancies: Tenancy[], contracts: readonly Contr
   });
 }
 
+/**
+ * A part of a period split by a change of tenants (R550): the label of the whole period and which
+ * part, for the screens that name it in another language; `label` stays the Italian one.
+ */
+export interface PeriodSplit {
+  of: string;
+  /** «fino a marzo», «da aprile», «solo maggio», «da aprile a giugno». */
+  kind: 'until' | 'from' | 'only' | 'between';
+}
+
 /** A settlement period of an apartment, with the settlement of the contract it starts in. */
-export type ApartmentPeriod = SettlementPeriod & { settlement: SettlementMode };
+export type ApartmentPeriod = SettlementPeriod & {
+  settlement: SettlementMode;
+  split?: PeriodSplit;
+};
 
 // A lease year, a half or a quarter has each month once: its name is enough, and a label ending
 // in a space and a number would read as an iCloud copy of the record of its closing.
@@ -202,15 +215,21 @@ export function contractPeriods(
     out.push(
       ...parts.map((p, i) => {
         if (parts.length === 1) return p;
-        const part =
+        const kind: PeriodSplit['kind'] =
           i === 0
-            ? `fino ${toMonth(p.to)}`
+            ? 'until'
             : i === parts.length - 1
-              ? `da ${monthWords(p.from)}`
+              ? 'from'
               : p.from === p.to
-                ? `solo ${monthWords(p.from)}`
-                : `da ${monthWords(p.from)} ${toMonth(p.to)}`;
-        return { ...p, label: `${label}, ${part}` };
+                ? 'only'
+                : 'between';
+        const part = {
+          until: `fino ${toMonth(p.to)}`,
+          from: `da ${monthWords(p.from)}`,
+          only: `solo ${monthWords(p.from)}`,
+          between: `da ${monthWords(p.from)} ${toMonth(p.to)}`,
+        }[kind];
+        return { ...p, label: `${label}, ${part}`, split: { of: label, kind } };
       }),
     );
   }

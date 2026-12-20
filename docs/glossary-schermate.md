@@ -637,3 +637,34 @@ non aveva, scelte secondo il «Tono».
 | da inserire                                     | to enter                                                  | Una stima che manca.                                                                                        |
 | Quota costi                                     | Share of costs                                            | Il dettaglio di un inquilino nel conguaglio.                                                                |
 | Copia e sostituisci                             | Copy and replace                                          | Le stime dell’anno prima.                                                                                   |
+
+## Fase 7 (R595), da approvare da user1
+
+Parole di «Cronologia», «Storico» e «Registra un pagamento» che il glossario non aveva, scelte
+secondo il «Tono». Le righe di «Cronologia» restano come le scrive il giornale, compreso «Motivo:»
+accanto al motivo scritto da una persona (risposta 3).
+
+| Italiano                                                          | English                                                                    | Note                                                             |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Oggi, Ieri                                                        | Today, Yesterday                                                           | I titoli dei giorni di «Cronologia»; poi «Saturday 28 November». |
+| Chi, Ordine, Tutti                                                | Who, Order, All                                                            | I filtri di «Cronologia».                                        |
+| Più recenti prima, Più vecchie prima                              | Newest first, Oldest first                                                 |                                                                  |
+| Senza appartamento, Un’altra persona                              | No apartment, Someone else                                                 |                                                                  |
+| Seleziona, Fine, Aggiungi alla selezione, Scelta anche            | Select, Done, Add to the selection, Also chosen                            | La scelta di più righe da annullare insieme.                     |
+| Annullato; Annullato in parte; Non si può annullare               | Undone; Undone in part; It cannot be undone                                | All’inizio dei messaggi di «Annulla».                            |
+| la cartella va controllata                                        | the folder needs checking                                                  | Come nei messaggi delle fasi prima.                              |
+| Cambia lo scopo                                                   | Change the purpose                                                         | Di un giroconto, dal «⋯» della riga.                             |
+| Mostra altre                                                      | Show more                                                                  |                                                                  |
+| Saldato da tutti; Saldato, resta un conguaglio supplementare      | Paid in full by everyone; Paid in full, a supplementary settlement is left | Stati di un periodo in «Storico».                                |
+| Inviato, saldi da ricevere o da rendere; Chiuso, da inviare       | Sent, balances to receive or to refund; Closed, to send                    |                                                                  |
+| Finito, da chiudere; In corso, calcolo provvisorio                | Finished, to close; In progress, provisional calculation                   |                                                                  |
+| Non si può calcolare ora                                          | Cannot be calculated now                                                   |                                                                  |
+| Cedolare ripartita                                                | Cedolare secca share                                                       | Colonna di «Storico».                                            |
+| Da versare                                                        | To pay                                                                     | Colonna di un’annualità importata.                               |
+| Per tipologia; Calcolati da Robin; Dal file importato             | By type; Calculated by Robin; From the imported file                       | I gruppi di «Confronta due annualità».                           |
+| non nel file                                                      | not in the file                                                            | Un dato che il vecchio Excel non aveva.                          |
+| Correggi un pagamento, Salva la correzione                        | Correct a payment, Save the correction                                     |                                                                  |
+| Stacca dal movimento                                              | Detach from the transaction                                                | «movimento» → «transaction» (scelta 15).                         |
+| Secondo mese, Importo del secondo mese                            | Second month, Amount of the second month                                   |                                                                  |
+| Cosa: Affitto, Caparra                                            | What: Rent, Deposit                                                        | La scelta di «Registra un pagamento».                            |
+| 2026-27, fino a marzo; da aprile; solo aprile; da aprile a giugno | 2026-27, until March; from April; April only; April to June                | Le parti di un periodo diviso da un cambio di inquilini (R550).  |
