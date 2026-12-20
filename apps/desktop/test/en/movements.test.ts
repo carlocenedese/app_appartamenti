@@ -206,7 +206,7 @@ describe('«Da rivedere · Movimenti» in English', () => {
     draw();
     button('Choose the months').click();
     await flush();
-    expect(effect().querySelector('h2')?.textContent).toBe('Effect of the confirmation');
+    expect(effect().querySelector('h2')?.textContent).toBe('What confirming does');
     expect([...outlet.querySelectorAll('.chip-toggle')].map((c) => c.textContent)).toEqual([
       'October 2026 · already paid',
       'November 2026',

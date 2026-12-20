@@ -54,8 +54,8 @@ Solo i termini dove c'è una scelta vera. La tabella sotto usa già l'opzione co
 - **Stati:** una o due parole, uguali nell'icona, nella legenda e nella Guida.
 - **Frasi con numeri:** una frase intera per lingua, con il suo plurale («1 bill», «2 bills»); mai
   pezzi tradotti a parte e poi uniti.
-- **Virgolette nella Guida:** da decidere nella fase 8. Oggi le etichette si citano tra «» e un test
-  le confronta con il codice; la proposta è tenere «» anche in inglese.
+- **Virgolette nella Guida:** «» anche in inglese, come nei cataloghi inglesi (fase 8, R597); un test
+  confronta ogni etichetta tra «» delle pagine inglesi con i cataloghi inglesi.
 
 ## Restano in italiano
 
@@ -566,7 +566,7 @@ lettura di Da_smistare e delle importazioni che il glossario non aveva, scelte s
 | È la ricevuta di registrazione; (da firmare)   | It is the registration receipt; (to sign)               | I nomi proposti per un file della cartella dell’inquilino.                             |
 | Ordinate dalla più recente                     | Newest first                                            |                                                                                        |
 
-## Fase 5 (R593), da approvare da user1
+## Fase 5 (R593), approvate da user1 il 20 dicembre 2026
 
 Parole di «Scadenze e pagamenti», dei suoi pannelli, di «Importa estratto conto» e di «Da rivedere ·
 Movimenti» che il glossario non aveva, scelte secondo il «Tono».
@@ -590,12 +590,12 @@ Movimenti» che il glossario non aveva, scelte secondo il «Tono».
 | Da escludere                                                  | To exclude                                                                                 | Stato.                                                     |
 | Non contabilizzato, Non reale                                 | Not booked, Not real                                                                       | Motivi di esclusione, con «Duplicate» e «Private».         |
 | pagante                                                       | payer                                                                                      | Chi fa il bonifico per un inquilino.                       |
-| Effetto della conferma                                        | Effect of the confirmation                                                                 |                                                            |
+| Effetto della conferma                                        | What confirming does                                                                       |                                                            |
 | Ricorda questa controparte                                    | Remember this counterparty                                                                 |                                                            |
 | Ricorda questi due conti                                      | Remember these two accounts                                                                |                                                            |
 | Ricorda questo pagante                                        | Remember this payer                                                                        |                                                            |
 | Pagamento a un inquilino                                      | Payment to a tenant                                                                        |                                                            |
-| Rimborso di affitto pagato in più                             | Refund of rent overpaid                                                                    |                                                            |
+| Rimborso di affitto pagato in più                             | Refund of overpaid rent                                                                    |                                                            |
 | È un F24                                                      | It is an F24                                                                               |                                                            |
 | Conto «appartamento»                                          | «apartment» account                                                                        | «Flat One account»: il nome prima di «account».            |
 | Inquilino da scegliere                                        | Tenant to choose                                                                           |                                                            |
@@ -610,7 +610,7 @@ Movimenti» che il glossario non aveva, scelte secondo il «Tono».
 | Carico i mesi…                                                | Loading the months…                                                                        |                                                            |
 | da solo (Robin ha abbinato… da solo)                          | by itself                                                                                  | Nelle frasi; l’interruttore resta «Record automatically».  |
 
-## Fase 6 (R594), da approvare da user1
+## Fase 6 (R594), approvate da user1 il 20 dicembre 2026
 
 Parole di «Condominio», «Fornitori», «Tasse e stime», «Conguaglio» ed «Excel» che il glossario
 non aveva, scelte secondo il «Tono».
@@ -624,21 +624,21 @@ non aveva, scelte secondo il «Tono».
 | 1ª rata, Quale rata, Rate nell’anno             | 1st instalment, Which instalment, Instalments in the year | Numeri ordinali inglesi: 1st, 2nd, 3rd, 4th.                                                                |
 | Mestiere                                        | Trade                                                     | Di un fornitore.                                                                                            |
 | Idraulico, Elettricista, Fabbro, Pulizie, Altro | Plumber, Electrician, Locksmith, Cleaning, Other          | Sullo schermo; il registro delle modifiche resta italiano.                                                  |
-| Dettagli voce per voce                          | Details item by item                                      | Le righe del documento del condominio.                                                                      |
+| Dettagli voce per voce                          | Item-by-item details                                      | Le righe del documento del condominio.                                                                      |
 | Differenza confermata                           | Difference confirmed                                      | Stato in «Tasse e stime».                                                                                   |
 | Va bene così                                    | Looks right                                               | Pulsante di una discrepanza.                                                                                |
 | Assegnata a                                     | Assigned to                                               | Colonna delle uscite «Tasse».                                                                               |
 | sono pari                                       | nothing owed between … and …                              | Come «In pari → Nothing owed»: «nothing owed between Anna and Bruno»; «deve a» resta «owes … to».           |
 | Si restituisce con la caparra                   | To refund with the deposit                                | Stato di un inquilino nel conguaglio: i soldi non sono ancora restituiti, come «Da restituire → To refund». |
 | Esporta Excel                                   | Export Excel                                              | Il file e i fogli restano italiani.                                                                         |
-| Stato del conguaglio                            | Status of the settlement                                  | I tre passi: chiuso, inviato, saldato.                                                                      |
+| Stato del conguaglio                            | Settlement status                                         | I tre passi: chiuso, inviato, saldato.                                                                      |
 | Dividi (un F24)                                 | Split                                                     | «Split the F24»; «Assegna» e «Cambia» sono già nel glossario.                                               |
 | Da ricevere                                     | To receive                                                | Cifra del riepilogo del conguaglio, come «Da incassare».                                                    |
 | da inserire                                     | to enter                                                  | Una stima che manca.                                                                                        |
 | Quota costi                                     | Share of costs                                            | Il dettaglio di un inquilino nel conguaglio.                                                                |
 | Copia e sostituisci                             | Copy and replace                                          | Le stime dell’anno prima.                                                                                   |
 
-## Fase 7 (R595), da approvare da user1
+## Fase 7 (R595), approvate da user1 il 20 dicembre 2026
 
 Parole di «Cronologia», «Storico» e «Registra un pagamento» che il glossario non aveva, scelte
 secondo il «Tono». Le righe di «Cronologia» restano come le scrive il giornale, compreso «Motivo:»
@@ -668,3 +668,30 @@ accanto al motivo scritto da una persona (risposta 3).
 | Secondo mese, Importo del secondo mese                            | Second month, Amount of the second month                                   |                                                                  |
 | Cosa: Affitto, Caparra                                            | What: Rent, Deposit                                                        | La scelta di «Registra un pagamento».                            |
 | 2026-27, fino a marzo; da aprile; solo aprile; da aprile a giugno | 2026-27, until March; from April; April only; April to June                | Le parti di un periodo diviso da un cambio di inquilini (R550).  |
+
+## Fase 8 (R597), approvate da user1 il 20 dicembre 2026
+
+Parole della Guida in inglese che il glossario non aveva, scelte secondo il «Tono». Le etichette
+citate sono quelle dei cataloghi inglesi; i riepiloghi di «Cronologia», le parole dell'Excel e i
+nomi dei file restano italiani come sono salvati.
+
+| Italiano                                             | English                                             | Note                                                                                           |
+| ---------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Domande frequenti                                    | Frequently asked questions                          | Titolo della pagina `00` e della sua sezione nella Guida.                                      |
+| Voci correlate                                       | Related pages                                       | L'ultima sezione di ogni pagina.                                                               |
+| Quando serve: / Cosa succede dopo:                   | When: / What happens next:                          | L'inizio fisso dei paragrafi delle pagine.                                                     |
+| Primo avvio                                          | Getting started                                     | Titolo della pagina `01`.                                                                      |
+| Proprietà e tasse; Conguaglio e documenti; Strumenti | Property and taxes; Settlement and documents; Tools | Argomenti di «How to»; «Primi passi» è già «First steps», «Bollette e banca» «Bills and bank». |
+| Uscite e giroconti                                   | Outgoings and internal transfers                    | Titolo della pagina `07`.                                                                      |
+| Annullare e riparare                                 | Undo and repair                                     | Titolo della pagina `13`.                                                                      |
+| Aggiornamenti dell'app                               | App updates                                         | Titolo della pagina `14`.                                                                      |
+| pareggio (del saldo tra conti)                       | the last time nothing was owed                      | Come «Items since nothing was owed, on …» di «Balance between accounts».                       |
+| prenotata (riga dell'estratto)                       | pending (not yet booked)                            | Una riga che la banca non ha ancora contabilizzato.                                            |
+| versione di prova nel browser                        | trial version in the browser                        |                                                                                                |
+| chi gestisce Robin                                   | whoever looks after Robin                           | Per le operazioni senza schermata.                                                             |
+| scheda (di Impostazioni e della Home)                | card                                                | Come nei cataloghi («Updates card»).                                                           |
+| scheda (sezione dell'appartamento)                   | tab                                                 |                                                                                                |
+| menu a tendina                                       | drop-down menu                                      | I filtri di «History».                                                                         |
+| avviso (di versione nuova)                           | notice                                              | «Robin … is available».                                                                        |
+| Pulizia finale                                       | Final cleaning                                      | Esempio di trattenuta nel prospetto della caparra.                                             |
+| saldo (pagamento che chiude un conto)                | balance payment                                     | Il secondo senso di «saldo», come in «Record a balance payment».                               |
