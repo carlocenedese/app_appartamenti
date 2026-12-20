@@ -330,19 +330,18 @@ export const TEXT = texts<{
       'undone-tenant-payment': 'Undone: the payment to the tenant is no longer there.',
       'undone-keep': 'Undone: the deposit is no longer withheld.',
       'undone-keep-mark':
-        'Undone: the deposit is no longer withheld, and the balance recorded with it is removed.',
+        'Undone: the deposit is no longer withheld, and the balance payment recorded with it is removed.',
       'refused-tenant-payment':
         'It cannot be undone: it was undone already, other data depend on this payment, it is in a closed period (first reopen it), or the folder needs checking.',
       'refused-deposit-marked':
         'The deposit already marked the settlement at the closing: in History, first undo the closing and what came after it, then the return.',
       'undone-period-close': 'Undone: the settlement is provisional again.',
       'undone-period-close-mark':
-        'Undone: the settlement is provisional again; the balance recorded with the deposit is removed.',
+        'Undone: the settlement is provisional again; the balance payment recorded with the deposit is removed.',
       'undone-period-reopen': 'Undone: the period is closed again.',
-      'undone-period-send': 'Undone: the settlement is to send again.',
-      'undone-period-flat-check':
-        'Undone: the flat-rate contribution to verify is to verify again.',
-      'undone-period-rent-mark': 'Undone: the rent not received is no longer recorded.',
+      'undone-period-send': 'Undone: the settlement must be sent again.',
+      'undone-period-flat-check': 'Undone: the flat-rate contribution is to verify again.',
+      'undone-period-rent-mark': 'Undone: the rent is no longer marked as not received.',
       'refused-period-later':
         'It cannot be undone: another operation was made on this settlement afterwards. First undo that one, newest first.',
       'refused-closing-changed':
@@ -364,7 +363,7 @@ export const TEXT = texts<{
         'It cannot be undone: it was undone already, the transaction or its bank fee was used afterwards (first undo those rows: undoing «Abbinate le voci» removes all the matches of that opening), the period is closed, or the folder needs checking.',
       'undone-payment': 'Undone: the payments are back as they were before.',
       'undone-income':
-        'Undone: the payments of this money received are no longer there and the transaction goes back to «To review · Transactions». The payer remembered with this confirmation is removed, or is back as it was before.',
+        'Undone: the payments from this money received are no longer there and the transaction goes back to «To review · Transactions». The payer remembered with this confirmation is removed, or is back as it was before.',
       'refused-income':
         'It cannot be undone: it was undone already, Robin has already recorded other money received with the payer remembered here (first undo those rows), the payments changed afterwards, the period is closed, or the folder needs checking.',
       'refused-payment':
@@ -380,7 +379,7 @@ export const TEXT = texts<{
         'It cannot be undone: first the changes made afterwards on this item must be undone, or the folder needs checking.',
       'undone-estimate': 'Undone: the estimates are back as they were before.',
       'undone-confirmation':
-        'Undone: the difference is to confirm again, or the previous confirmation holds.',
+        'Undone: the difference must be confirmed again, or the previous confirmation holds.',
       'undone-imu': 'Undone: the IMU of that year is back as it was before.',
       'undone-imu-new': 'Undone: the IMU of that year is no longer there.',
       'undone-imu-f24': 'Undone: the F24 is no longer assigned to the instalment.',

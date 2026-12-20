@@ -79,7 +79,7 @@ describe('«Registra un pagamento» in English', () => {
     register.mockImplementation((p: { forMonth?: string; tenantId: string }) =>
       Promise.resolve(
         p.tenantId === 't2'
-          ? { ok: false, text: 'This payment is already recorded, the same in everything.' }
+          ? { ok: false, text: 'An identical payment is already recorded.' }
           : { ok: true, text: 'ok', undo: [`op-${p.forMonth ?? ''}`] },
       ),
     );
@@ -111,7 +111,7 @@ describe('«Registra un pagamento» in English', () => {
     await settle();
     await settle();
     expect(input.actions.toast).toHaveBeenCalledWith(
-      '2 payments recorded. Bruno P., November 2026: This payment is already recorded, the same in everything. It can be undone from History.',
+      '2 payments recorded. Bruno P., November 2026: An identical payment is already recorded. It can be undone from History.',
       ['op-2026-10', 'op-2026-11'],
     );
   });
@@ -120,7 +120,7 @@ describe('«Registra un pagamento» in English', () => {
     document.body.append(correctionPanel(input, payment, vi.fn()));
     expect(document.querySelector('h2')?.textContent).toBe('Correct a payment');
     expect(document.body.textContent).toContain(
-      '€ 480,00 of 03/10/2026. The amount does not change.',
+      '€ 480,00 paid on 03/10/2026. The amount does not change.',
     );
     expect(document.body.textContent).toContain('Detach from the transaction');
     expect([...q<HTMLSelectElement>('pagamento-secondo').options][0]?.text).toBe('None');
