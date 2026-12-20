@@ -263,7 +263,8 @@
 .shell .rescan-button[aria-busy='true'] {
   cursor: progress;
 }
-.shell .rescan-button:disabled {
+.shell .rescan-button:disabled,
+.shell .rescan-button:disabled:hover {
   opacity: 0.42;
   cursor: default;
   background: transparent;

@@ -1044,8 +1044,12 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     expect(inbox).toHaveBeenCalledTimes(2);
 
     inbox.mockImplementationOnce(() => Promise.resolve(read(1)));
+    const before = rescan();
     rescan()?.click();
     await vi.waitFor(() => expect(toastText()).toContain('1 documento nuovo.'));
+    // Something new: the list is read and drawn again.
+    await vi.waitFor(() => expect(rescan()).not.toBe(before));
+    await vi.waitFor(() => expect(rescan()).not.toBeNull());
 
     let release = (): void => undefined;
     inbox.mockImplementationOnce(
@@ -1061,5 +1065,12 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     release();
     await vi.waitFor(() => expect(toastText()).toContain('3 documenti nuovi.'));
     await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+
+    // A reading that stopped says only that, not «Nessun documento nuovo.».
+    document.querySelector('.toast-region')?.replaceChildren();
+    inbox.mockImplementationOnce(() => Promise.resolve({ ...read(0), status: 'refused' }));
+    rescan()?.click();
+    await vi.waitFor(() => expect(toastText()).toContain('si è fermata'));
+    expect(toastText()).not.toContain('Nessun documento nuovo.');
   });
 });

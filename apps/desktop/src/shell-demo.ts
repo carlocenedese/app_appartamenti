@@ -1448,7 +1448,7 @@ export async function showShellDemo(
   };
 
   // R583: «Controlla Da_smistare» of «Da rivedere»: the reading of the start, again, one at a
-  // time; a read-only folder as at the start (the core refuses the writes). The button is off
+  // time, never during an import; on a read-only folder too, as at the start. The button is off
   // while no Da_smistare holds a PDF, checked by the names alone.
   let rescanning = false;
   let emptyNow = false;
@@ -1469,7 +1469,8 @@ export async function showShellDemo(
     if (document.visibilityState === 'visible') checkInbox();
   });
   const rescan = async (): Promise<void> => {
-    if (rescanning) return;
+    // An import copies into Da_smistare and reads after: never a reading during the copy.
+    if (rescanning || importing) return;
     rescanning = true;
     try {
       await scanning;
@@ -1480,7 +1481,9 @@ export async function showShellDemo(
       const found = result.registered.length + result.waiting;
       // As at the start: the data again only when something changed.
       if (found > 0 || result.status === 'refused') load();
-      toast([TEXT.newDocuments(found), inboxMessage(result) ?? ''].join(' ').trim());
+      // A reading that stopped does not know whether something is new: it says only that.
+      const count = result.status === 'refused' && found === 0 ? '' : TEXT.newDocuments(found);
+      toast([count, inboxMessage(result) ?? ''].join(' ').trim());
     } catch {
       toast(TEXT.scanFailed);
     } finally {
