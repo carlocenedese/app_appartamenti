@@ -695,8 +695,15 @@ describe('«Nuovo contratto» after the end of the latest (R549)', () => {
         from: '2026-10',
         to: '2027-03',
         settlement: 'annuale',
+        split: { of: '2026-27', kind: 'until' },
       },
-      { label: '2026-27, da aprile', from: '2027-04', to: '2027-09', settlement: 'annuale' },
+      {
+        label: '2026-27, da aprile',
+        from: '2027-04',
+        to: '2027-09',
+        settlement: 'annuale',
+        split: { of: '2026-27', kind: 'from' },
+      },
     ]);
     expect(periods[0]?.label).toBe('2021-22');
     expect(periods.at(-1)?.label).toBe('2034-35');

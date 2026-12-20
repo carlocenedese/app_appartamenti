@@ -385,8 +385,20 @@ describe('a lease year cut by a change of contract and of tenants (R550)', () =>
     });
     if (data.status !== 'loaded') throw new Error(data.status);
     expect(data.periods.slice(0, 2)).toEqual([
-      { label: '2026-27, fino a marzo', from: '2026-10', to: '2027-03', settlement: 'annuale' },
-      { label: '2026-27, da aprile', from: '2027-04', to: '2027-09', settlement: 'annuale' },
+      {
+        label: '2026-27, fino a marzo',
+        from: '2026-10',
+        to: '2027-03',
+        settlement: 'annuale',
+        split: { of: '2026-27', kind: 'until' },
+      },
+      {
+        label: '2026-27, da aprile',
+        from: '2027-04',
+        to: '2027-09',
+        settlement: 'annuale',
+        split: { of: '2026-27', kind: 'from' },
+      },
     ]);
     expect(leaseYears(data.periods)[0]).toEqual({
       label: '2026-27',
