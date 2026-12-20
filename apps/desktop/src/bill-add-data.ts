@@ -16,7 +16,6 @@ import {
   linkBillFile,
   loadAll,
   markBillPaid as markPaid,
-  monthRangeLabel,
   registerBill,
   samePeriodBills,
   suggestedFilePath,
@@ -26,7 +25,8 @@ import {
 import type { Apartment, Bill, Cents, ISODate, Store, YearMonth } from '@bollette/core';
 import { apartmentPeriods, billPeriod, closedPeriodsOf } from './bills-data';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
-import { saveErrorMessage } from './view-util';
+import { TEXT } from './bill-add-data.text';
+import { monthRange, saveErrorMessage } from './view-util';
 
 /** What the panel asks; the bill counts in the settlement and is shared, as one read by Robin. */
 export interface ManualBill {
@@ -50,27 +50,22 @@ export interface PickedPdf {
   bytes: Uint8Array;
 }
 
-const BLOCKED = 'La cartella va controllata: per ora non si può scrivere.';
-const TAKEN = 'Questo PDF è già di un’altra bolletta.';
-const NOT_COPIED =
-  'Robin non ha potuto copiare il PDF nella cartella Bollette dell’appartamento: niente è stato salvato.';
-const LINK_NOT_THERE =
-  'Robin non ha potuto copiare il PDF: la bolletta risulta collegata a un PDF che non è nella cartella Bollette dell’appartamento. Annulla il collegamento da Cronologia e riprova.';
-const NOT_THERE =
-  'Robin non ha potuto copiare il PDF né togliere la bolletta: la bolletta è salvata ma il suo PDF non è nella cartella Bollette dell’appartamento. Annullala da Cronologia e riprova.';
+const BLOCKED = TEXT.blocked;
+const TAKEN = TEXT.taken;
+const NOT_COPIED = TEXT.notCopied;
+const LINK_NOT_THERE = TEXT.linkNotThere;
+const NOT_THERE = TEXT.notThere;
 
 const month = (date: ISODate) => date.slice(0, 7) as YearMonth;
 
 /** Choice 2 of user1: the bills of the same type and period, in words; `''` when none. */
 export function samePeriodWarning(same: readonly Bill[]): string {
   if (same.length === 0) return '';
-  const names = same.map(
-    (b) =>
-      `${b.number === undefined ? b.supplier : `${b.supplier} · N. ${b.number}`} (${monthRangeLabel(month(b.periodStart), month(b.periodEnd))})`,
+  return TEXT.samePeriod(
+    same.map((b) =>
+      TEXT.sameName(b.supplier, b.number, monthRange(month(b.periodStart), month(b.periodEnd))),
+    ),
   );
-  return same.length === 1
-    ? `Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo: ${names.join('')}.`
-    : `Attenzione: ci sono già ${String(same.length)} bollette dello stesso tipo e dello stesso periodo: ${names.join('; ')}.`;
 }
 
 /** The warning for `bill` among the live bills of the folder. */
@@ -145,7 +140,7 @@ export async function addBill(
     if (await writesBlocked(io.store)) return { ok: false, text: BLOCKED };
     const apartment = await apartmentOf(io, apartmentId);
     if (apartment === undefined) {
-      return { ok: false, text: 'Questo appartamento non è nel gruppo.' };
+      return { ok: false, text: TEXT.noApartment };
     }
     const base = {
       id: io.newId(),
@@ -170,7 +165,7 @@ export async function addBill(
     if (result.status !== 'registered') return refusal(result.status);
     const failed = pdf === undefined ? undefined : await copiedOrUndone(io, apartment, result, pdf);
     if (failed !== undefined) return failed;
-    const done = pdf === undefined ? 'Bolletta aggiunta.' : 'Bolletta aggiunta con il suo PDF.';
+    const done = TEXT.added(pdf !== undefined);
     // Addendum (user1): opened on a period its months touch (plan 88: listed in each); a closed
     // one takes a new bill into its supplementary settlement (R344); outside every period, in
     // «Storico» with a warning.
@@ -180,14 +175,7 @@ export async function addBill(
     const closed = result.bill.includedInConguaglio
       ? await closedPeriodsOf(io.store, periods, apartmentId, result.bill)
       : [];
-    const where =
-      period === undefined
-        ? 'Attenzione: è fuori da ogni annualità registrata: la trovi nello Storico.'
-        : closed.length === 1
-          ? `Il conguaglio ${closed.join('')} è chiuso: la bolletta conta nel conguaglio supplementare.`
-          : closed.length > 1
-            ? `I conguagli ${closed.join(' e ')} sono chiusi: la bolletta conta nei loro conguagli supplementari.`
-            : '';
+    const where = TEXT.where(period === undefined, closed);
     const text = [done, where, await samePeriodOf(io.store, result.bill)]
       .filter((t) => t !== '')
       .join(' ');
@@ -206,10 +194,7 @@ export async function addBill(
 function refusal(status: 'duplicate' | 'possible-duplicate'): ActionOutcome {
   return {
     ok: false,
-    text:
-      status === 'duplicate'
-        ? TAKEN
-        : 'C’è già una bolletta con lo stesso fornitore, numero, periodo e importo: non l’ho aggiunta. Se è la stessa bolletta senza PDF, usa «Collega il PDF» nella sua riga.',
+    text: status === 'duplicate' ? TAKEN : TEXT.possibleDuplicate,
   };
 }
 
@@ -225,10 +210,9 @@ export async function linkPdf(
     const bill = bills.find((b) => b.id === billId);
     const apartment = bill === undefined ? undefined : await apartmentOf(io, bill.apartmentId);
     if (bill === undefined || apartment === undefined) {
-      return { ok: false, text: 'Questa bolletta non c’è più.' };
+      return { ok: false, text: TEXT.gone };
     }
-    if (bill.fileHash !== undefined)
-      return { ok: false, text: 'Questa bolletta ha già il suo PDF.' };
+    if (bill.fileHash !== undefined) return { ok: false, text: TEXT.hasPdf };
     const place = await placeOf(io, apartment, bill, await hashBytes(pdf.bytes));
     const result = await linkBillFile(
       io.store,
@@ -241,12 +225,12 @@ export async function linkPdf(
     if (result.status !== 'linked') {
       return {
         ok: false,
-        text: result.status === 'duplicate' ? TAKEN : 'I dati sono cambiati: riprova.',
+        text: result.status === 'duplicate' ? TAKEN : TEXT.changed,
       };
     }
     const failed = await copiedOrUndone(io, apartment, result, pdf, true);
     if (failed !== undefined) return failed;
-    return { ok: true, text: 'PDF collegato alla bolletta.', undo: [result.operationId] };
+    return { ok: true, text: TEXT.linked, undo: [result.operationId] };
   } catch (error) {
     return { ok: false, text: saveErrorMessage(error) };
   }
@@ -270,18 +254,13 @@ export async function markBillPaid(
     if (result.status === 'saved') {
       return {
         ok: true,
-        text: 'Bolletta segnata pagata a mano. Si annulla da Cronologia.',
+        text: TEXT.paid,
         undo: [result.operationId],
       };
     }
     return {
       ok: false,
-      text: {
-        'inconsistent-store': BLOCKED,
-        'unknown-bill': 'Questa bolletta non c’è più.',
-        'already-paid': 'Questa bolletta risulta già pagata.',
-        'future-date': 'La data non può essere dopo oggi.',
-      }[result.reason],
+      text: result.reason === 'inconsistent-store' ? BLOCKED : TEXT.paidRefused[result.reason],
     };
   } catch (error) {
     return { ok: false, text: saveErrorMessage(error) };

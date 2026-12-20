@@ -105,6 +105,17 @@ export const monthOnly = (m: string): string => TEXT.months[Number(m.slice(5, 7)
 /** «novembre 2026» for `2026-11`. */
 export const monthName = (m: string): string => `${monthOnly(m)} ${m.slice(0, 4)}`;
 
+/**
+ * `gennaio–aprile 2026`, `dicembre 2025–gennaio 2026`, `maggio 2026`, as `monthRangeLabel` of the
+ * core (which stays Italian for the notes and Excel); month names in the language of the screens.
+ */
+export const monthRange = (from: string, to: string): string =>
+  from === to
+    ? monthName(from)
+    : from.slice(0, 4) === to.slice(0, 4)
+      ? `${monthOnly(from)}–${monthName(to)}`
+      : `${monthName(from)}–${monthName(to)}`;
+
 /** Text still written in Italian (the journal, the Guide, core errors): said so to screen readers when the screens are not (plan 106). */
 export function italian<T extends HTMLElement>(node: T): T {
   if (language() !== 'it') node.lang = 'it';

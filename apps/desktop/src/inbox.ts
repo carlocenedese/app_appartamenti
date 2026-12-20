@@ -22,6 +22,7 @@ import { samePeriodOf } from './bill-add-data';
 import { inboxFolder } from './bills-folder-data';
 import type { TauriStore } from './tauri-store';
 import { day } from './view-util';
+import { TEXT } from './inbox.text';
 
 /** The store of the app, with the two file operations of the reading. */
 export type InboxStore = Pick<
@@ -232,8 +233,8 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
         apartmentName: apartment.name,
         what:
           bill === undefined
-            ? 'avviso TARI'
-            : `bolletta ${bill.supplier} ${day(bill.periodStart)}–${day(bill.periodEnd)}`,
+            ? TEXT.tari
+            : TEXT.bill(bill.supplier, day(bill.periodStart), day(bill.periodEnd)),
         operationId: imported.operationId,
       };
       if (bill !== undefined && (await samePeriodOf(store, bill)) !== '') entry.samePeriod = true;
@@ -268,39 +269,20 @@ export function inboxMessage(result: InboxResult): string | undefined {
   if (n > 0) {
     const moved = result.registered.filter((r) => r.filedTo !== undefined).length;
     const stayed = n - moved;
-    const what = n === 1 ? 'una bolletta' : `${String(n)} bollette`;
-    const where =
-      stayed === 0
-        ? n === 1
-          ? ' e spostato il PDF'
-          : ' e spostato i PDF'
-        : stayed === n
-          ? n === 1
-            ? '; il PDF è rimasto in Da_smistare'
-            : '; i PDF sono rimasti in Da_smistare'
-          : `; ${String(stayed)} PDF ${stayed === 1 ? 'è rimasto' : 'sono rimasti'} in Da_smistare`;
-    sentences.push(`Robin ha registrato da solo ${what}${where}: le trovi in Cronologia.`);
+    sentences.push(TEXT.registered(n, stayed));
     const empty = result.registered.flatMap((r) =>
       r.emptyFileAt === undefined ? [] : [r.emptyFileAt],
     );
     if (empty.length > 0) {
-      sentences.push(
-        `${empty.length === 1 ? 'Togli a mano il file vuoto' : 'Togli a mano i file vuoti'} in ${empty.join(', ')}.`,
-      );
+      sentences.push(TEXT.emptyFiles(empty));
     }
   }
   const same = result.registered.filter((r) => r.samePeriod === true);
   if (same.length > 0) {
-    sentences.push(
-      `Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo per ${same
-        .map((r) => `${r.what} (${r.apartmentName})`)
-        .join(', ')}: controlla in Bollette.`,
-    );
+    sentences.push(TEXT.samePeriod(same.map((r) => TEXT.item(r.what, r.apartmentName))));
   }
   if (result.status === 'refused') {
-    sentences.push(
-      'La lettura delle cartelle Da_smistare si è fermata: la cartella del gruppo va controllata.',
-    );
+    sentences.push(TEXT.stopped);
   }
   return sentences.length === 0 ? undefined : sentences.join(' ');
 }

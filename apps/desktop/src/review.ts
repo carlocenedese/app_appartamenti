@@ -18,11 +18,20 @@ import {
 import type { FieldName, ReviewField } from './review-model';
 import importIcon from './assets/inbox-import.svg?raw';
 import { TEXT as READ_ONLY_TEXT } from './first-run.text';
+import { TEXT as MODEL_TEXT } from './review-model.text';
+import { TEXT } from './review.text';
 import { told } from './toast';
 import type { Toast } from './toast';
-import { el, robinBox } from './view-util';
+import { el, italian, robinBox } from './view-util';
 import { infoTip, withInfo } from './info-tip';
 import { rowMenu } from './row-menu';
+
+/** The error under a field; the order of the period is also marked, read back instead of the text. */
+function sayError(node: HTMLElement, message: string | undefined): void {
+  node.textContent = message ?? '';
+  if (message === PERIOD_ORDER) node.dataset.error = 'period-order';
+  else delete node.dataset.error;
+}
 
 export interface ReviewInput {
   docs: readonly ReviewDoc[];
@@ -59,14 +68,6 @@ export interface ReviewInput {
   onDone: () => void;
 }
 
-/** From two items on (one has its own sentence). */
-const COUNT = [
-  'Due voci aspettano',
-  'Tre voci aspettano',
-  'Quattro voci aspettano',
-  'Cinque voci aspettano',
-];
-
 /**
  * The chip beside the title (R573): how many wait, in the look of the counter of the sidebar (shell.css). Its
  * sentence shows on hover and is what a screen reader reads (a `title` is not read from the
@@ -81,8 +82,8 @@ function countChip(count: number, sentence: string): HTMLElement {
   return chip;
 }
 
-const RESCAN = 'Controlla Da_smistare';
-const RESCAN_EMPTY = 'Da_smistare è vuota';
+const RESCAN = TEXT.rescan;
+const RESCAN_EMPTY = TEXT.rescanEmpty;
 
 /**
  * R583: off (`aria-disabled`, still reachable by the keyboard), saying why in its tooltip and its
@@ -145,18 +146,11 @@ function heading(count: number, rescan?: ReviewInput['rescan'], writable = true)
   const head = el('header', 'page-head review-head');
   const text = el('div', 'page-head-text');
   const title = el('div', 'title-info');
-  title.append(el('h1', '', 'Da rivedere'));
+  title.append(el('h1', '', TEXT.title));
   if (rescan !== undefined) title.append(rescanButton(rescan, writable));
   // Nothing waits: no chip, the card under the tabs says it.
   if (count > 0) {
-    title.append(
-      countChip(
-        count,
-        count === 1
-          ? 'Una voce aspetta la tua conferma: finché non la confermi, non entra nei dati.'
-          : `${COUNT[count - 2] ?? `${String(count)} voci aspettano`} la tua conferma: finché non confermi, non entrano nei dati.`,
-      ),
-    );
+    title.append(countChip(count, TEXT.waiting(count)));
   }
   text.append(title);
   head.append(text);
@@ -172,11 +166,7 @@ export function movementsHead(title: HTMLElement): HTMLElement {
   const head = el('header', 'page-head review-head');
   const text = el('div', 'page-head-text');
   // The fixed note is in the «i» (R543).
-  text.append(
-    withInfo(title, 'movimenti-info', [
-      'Robin ignora le categorie della banca («Affitti incassati», «Bonifici ricevuti») e usa solo la classificazione che confermi.',
-    ]),
-  );
+  text.append(withInfo(title, 'movimenti-info', [TEXT.movementsInfo]));
   head.append(text);
   return head;
 }
@@ -185,29 +175,12 @@ export function movementsHead(title: HTMLElement): HTMLElement {
 export function setMovementsCount(head: HTMLElement, count: number): void {
   head.querySelector('.review-count')?.remove();
   if (count === 0) return;
-  head
-    .querySelector('.title-info')
-    ?.append(
-      countChip(
-        count,
-        count === 1
-          ? 'Un movimento aspetta la tua conferma: finché non lo confermi, non entra nei dati.'
-          : `${String(count)} movimenti aspettano la tua conferma: finché non li confermi, non entrano nei dati.`,
-      ),
-    );
+  head.querySelector('.title-info')?.append(countChip(count, TEXT.movementsWaiting(count)));
 }
 
 function empty(): HTMLElement {
   // Nothing to do: Robin sleeps (user1, 18 December 2026).
-  return robinBox(
-    'sleep',
-    el('h2', '', 'Niente da rivedere'),
-    el(
-      'p',
-      'muted',
-      'Le bollette nuove arrivano dalla cartella Da_smistare di ogni appartamento: Robin le legge quando si apre.',
-    ),
-  );
+  return robinBox('sleep', el('h2', '', TEXT.nothing), el('p', 'muted', TEXT.nothingHelp));
 }
 
 /** An option of a select (happy-dom, the test DOM, has no `Option` constructor). */
@@ -230,7 +203,7 @@ function sign(field: ReviewField, id: string): HTMLElement {
   const node = el('span', `sign ${sure ? 'sign-ok' : 'sign-todo'}`);
   node.id = id;
   node.setAttribute('role', 'img');
-  node.setAttribute('aria-label', sure ? 'letto con sicurezza' : 'da controllare');
+  node.setAttribute('aria-label', sure ? TEXT.sure : TEXT.toCheck);
   return node;
 }
 
@@ -249,33 +222,6 @@ function markInvalid(control: HTMLElement, invalid: boolean): void {
   );
 }
 
-/** R568: the message after «Registra quelle dei fornitori fidati». */
-function trustedText(r: TrustedResult): string {
-  const done =
-    r.registered === 0
-      ? 'Nessuna bolletta registrata'
-      : r.registered === 1
-        ? 'Registrata una bolletta'
-        : `Registrate ${String(r.registered)} bollette`;
-  const stayed =
-    r.stayed === 0
-      ? ''
-      : r.stayed === 1
-        ? '; una è rimasta da rivedere'
-        : `; ${String(r.stayed)} sono rimaste da rivedere`;
-  const same =
-    r.samePeriod === 0
-      ? ''
-      : ` Attenzione: per ${r.samePeriod === 1 ? 'una' : String(r.samePeriod)} c’è già una bolletta dello stesso tipo e dello stesso periodo: controlla in Bollette.`;
-  const left =
-    r.notMoved === 0
-      ? ''
-      : r.notMoved === 1
-        ? ' Il PDF di una è rimasto in Da_smistare.'
-        : ` I PDF di ${String(r.notMoved)} sono rimasti in Da_smistare.`;
-  return `${done}${stayed}.${left}${same}`;
-}
-
 /**
  * R568 review: a batch of «Registra le N» is running. Kept for the page, not on a button: a redraw
  * meanwhile (an arrow, «Salta», a load) must not offer it, or «Conferma», again.
@@ -289,15 +235,12 @@ function trustedBar(input: ReviewInput): HTMLElement | undefined {
   const { onRegisterTrusted } = input;
   const n = input.docs.filter((d) => d.trusted === true).length;
   if (onRegisterTrusted === undefined || n === 0) return undefined;
-  const text =
-    n === 1
-      ? '1 bolletta è di un fornitore fidato e letta senza dubbi'
-      : `${String(n)} bollette sono di fornitori fidati e lette senza dubbi`;
+  const text = TEXT.trustedLine(n);
   // A white card row at the top of the list, with the happy Robin (user1, 18 December 2026).
   const bar = el('div', 'card review-trusted');
   const robin = el('span', 'robin-ok');
   robin.setAttribute('aria-hidden', 'true');
-  const run = el('button', 'btn btn-primary', n === 1 ? 'Registra' : `Registra le ${String(n)}`);
+  const run = el('button', 'btn btn-primary', TEXT.register(n));
   run.type = 'button';
   run.disabled = batch || input.writable === false;
   run.addEventListener('click', () => {
@@ -311,12 +254,12 @@ function trustedBar(input: ReviewInput): HTMLElement | undefined {
     onRegisterTrusted(input.docs).then(
       (result) => {
         batch = false;
-        told(input.toast, trustedText(result), result.undo);
+        told(input.toast, TEXT.trusted(result), result.undo);
         input.onDone();
       },
       () => {
         batch = false;
-        input.toast('Non è stato possibile registrarle. Riprova tra poco.');
+        input.toast(TEXT.registerFailed);
         // The page as it is now, its buttons on again, and the keyboard back on «Registra».
         if (drawn !== undefined) {
           renderReview(drawn.outlet, { ...drawn.input, focusOnDraw: false });
@@ -332,10 +275,7 @@ function trustedBar(input: ReviewInput): HTMLElement | undefined {
   bar.append(
     robin,
     said,
-    infoTip('Informazioni sulle bollette dei fornitori fidati', 'fidati-info', [
-      'Robin le avrebbe registrate da solo, ma erano già qui prima che il fornitore diventasse fidato. Le altre restano qui con il loro motivo.',
-      'Ognuna si annulla da Cronologia.',
-    ]),
+    infoTip(TEXT.trustedInfo, 'fidati-info', [...TEXT.trustedAbout]),
     el('span', 'spacer'),
     run,
   );
@@ -376,23 +316,23 @@ function actionBar(
 ): { bar: HTMLElement; busy: (on: boolean) => void } {
   const { docs } = input;
   const bar = el('div', 'review-actions review-bar');
-  const skip = el('button', 'btn-link', 'Salta');
+  const skip = el('button', 'btn-link', TEXT.skip);
   skip.type = 'button';
   skip.addEventListener('click', () => input.onShow((index + 1) % docs.length));
   const { onOpenPdf } = input;
   const { path } = doc;
-  const menu = rowMenu('Altre azioni', [
-    ['Non è una bolletta', () => dismiss()],
+  const menu = rowMenu(TEXT.moreActions, [
+    [TEXT.notABill, () => dismiss()],
     ...(onOpenPdf === undefined || path === undefined
       ? []
-      : [['Apri il PDF', () => onOpenPdf(path)] as const]),
+      : [[TEXT.openPdf, () => onOpenPdf(path)] as const]),
   ]);
   const more = menu.querySelector('button') as HTMLButtonElement;
   // One name for the button and its menu.
   for (const node of [more, menu.querySelector('[role="menu"]')]) {
-    node?.setAttribute('aria-label', 'Altre azioni');
+    node?.setAttribute('aria-label', TEXT.moreActions);
   }
-  more.title = 'Altre azioni';
+  more.title = TEXT.moreActions;
   const busy = (on: boolean): void => {
     if (confirm !== undefined) confirm.disabled = on;
     more.disabled = on;
@@ -410,13 +350,13 @@ function actionBar(
     input.onDismiss(doc).then(
       (done) => {
         if (!done) {
-          failed('Non è stato possibile metterlo da parte: la cartella va controllata.');
+          failed(TEXT.dismissCheck);
           return;
         }
-        input.toast('Documento messo da parte: non è una bolletta.');
+        input.toast(TEXT.dismissed);
         input.onDone();
       },
-      () => failed('Non è stato possibile metterlo da parte. Riprova tra poco.'),
+      () => failed(TEXT.dismissFailed),
     );
   }
   // R568 review: off while a batch of «Registra le N» runs.
@@ -460,16 +400,16 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
 
   // «‹ 1 di 3 ›» (R569): round arrows on each side of where it is, then what it is.
   const nav = el('div', 'review-nav');
-  const position = el('p', 'review-position', `${String(index + 1)} di ${String(docs.length)}`);
+  const position = el('p', 'review-position', TEXT.position(index + 1, docs.length));
   const what = el(
     'p',
     'muted',
     [
       doc.reading !== undefined && isTari(doc.reading)
-        ? 'Avviso TARI'
+        ? TEXT.tari
         : doc.reading?.category === null || doc.reading === undefined
-          ? 'Documento'
-          : `Bolletta ${(CATEGORY_LABELS[doc.reading.category] ?? '').toLowerCase()}`,
+          ? TEXT.document
+          : TEXT.billOf(CATEGORY_LABELS[doc.reading.category] ?? ''),
       doc.apartmentName,
     ]
       .filter((p) => p !== '')
@@ -485,34 +425,23 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     b.addEventListener('click', () => input.onShow(to));
     return b;
   };
-  nav.append(
-    step('‹', 'Precedente', index - 1),
-    position,
-    step('›', 'Successivo', index + 1),
-    what,
-  );
+  nav.append(step('‹', TEXT.previous, index - 1), position, step('›', TEXT.next, index + 1), what);
 
   const body = el('div', 'review-body');
   const left = el('section', 'review-pdf');
-  left.setAttribute('aria-label', 'Il documento');
+  left.setAttribute('aria-label', TEXT.theDocument);
   // The form card (R569): its actions in one bar along its bottom.
   const right = el('section', 'card review-fields');
 
   if (doc.problem !== undefined || doc.reading === undefined) {
     left.append(el('p', 'muted', doc.fileName ?? ''));
     right.append(
-      el(
-        'p',
-        'banner-error',
-        doc.problem === 'not-found'
-          ? 'Non trovo il PDF di questo documento in Da_smistare: forse è stato spostato o rinominato a mano.'
-          : 'Robin non riesce a leggere questo PDF. Riprova più tardi, oppure segnalo come «non è una bolletta».',
-      ),
+      el('p', 'banner-error', doc.problem === 'not-found' ? TEXT.notFound : TEXT.unreadable),
     );
   } else {
     const reading = doc.reading;
     const fields = reviewFields(reading);
-    const count = reading.pages === 1 ? '1 pagina' : `${String(reading.pages)} pagine`;
+    const count = TEXT.pages(reading.pages);
     const file = el('p', 'small muted', `${doc.fileName ?? ''} · ${count}`);
     const { onOpenPdf } = input;
     const { path } = doc;
@@ -520,16 +449,16 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     if (onOpenPdf !== undefined && path !== undefined && doc.fileName !== undefined) {
       const name = el('button', 'btn-link', doc.fileName);
       name.type = 'button';
-      name.title = 'Apri con il lettore del computer';
+      name.title = TEXT.openWith;
       name.addEventListener('click', () => onOpenPdf(path));
       file.replaceChildren(name, ` · ${count}`);
     }
     const page = el('div', 'pdf-page');
-    page.textContent = 'Carico il documento…';
+    page.textContent = TEXT.loading;
     // Pages and zoom: the person can look at the whole bill, not only the field in focus.
     const tools = el('div', 'pdf-tools');
     tools.setAttribute('role', 'toolbar');
-    tools.setAttribute('aria-label', 'Pagine e zoom');
+    tools.setAttribute('aria-label', TEXT.pagesAndZoom);
     const tool = (text: string, label: string, onClick: () => void): HTMLButtonElement => {
       const b = el('button', 'btn btn-small btn-outline', text);
       b.type = 'button';
@@ -552,10 +481,10 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       held = { id: doc.pendingId, page: to.page, zoom: level };
       draw(to, level, true);
     };
-    const back = tool('‹', 'Pagina precedente', () => byHand({ page: view.page - 1 }));
-    const next = tool('›', 'Pagina successiva', () => byHand({ page: view.page + 1 }));
-    const less = tool('−', 'Riduci', () => byHand(view, zoom - 1));
-    const more = tool('+', 'Ingrandisci', () => byHand(view, zoom + 1));
+    const back = tool('‹', TEXT.previousPage, () => byHand({ page: view.page - 1 }));
+    const next = tool('›', TEXT.nextPage, () => byHand({ page: view.page + 1 }));
+    const less = tool('−', TEXT.zoomOut, () => byHand(view, zoom - 1));
+    const more = tool('+', TEXT.zoomIn, () => byHand(view, zoom + 1));
     tools.append(back, pageText, next, el('span', 'spacer'), less, zoomText, more);
     left.append(file, tools, page);
     let shown = '';
@@ -568,7 +497,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       const turned = to.page !== view.page;
       view = to;
       zoom = level;
-      pageText.textContent = `Pagina ${String(view.page)} di ${String(pages)}`;
+      pageText.textContent = TEXT.page(view.page, pages);
       zoomText.textContent = `${String((ZOOMS[zoom] ?? 1) * 100)}%`;
       // A button about to be disabled under the keyboard hands the focus to its pair.
       const set = (b: HTMLButtonElement, off: boolean, pair: HTMLButtonElement): void => {
@@ -600,8 +529,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         },
         () => {
           if (turn === renders) {
-            page.textContent =
-              "L'anteprima non si può mostrare: i campi qui accanto restano da controllare.";
+            page.textContent = TEXT.noPreview;
           }
         },
       );
@@ -623,19 +551,12 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     };
     showPdf(fields.find((f) => f.confidence !== 'high') ?? fields[0]);
 
-    // Why it waits: the reasons of the core, at most two lines, then the checks that warn. A
-    // reason of a document with nothing to register already holds its failed checks.
-    const warnings = [
-      ...doc.reasons,
-      ...doc.checks
-        .filter((c) => c.severity !== 'ok' && !doc.reasons.some((r) => r.includes(c.message)))
-        .map((c) => c.message),
-    ];
-    const { shown: said, more: unsaid } = bannerLines([...new Set(warnings)]);
+    // Why it waits: the reasons of the core, then the checks that warn.
+    const { shown: said, more: unsaid } = bannerLines(doc.reasons, doc.checks, doc.consumption);
     if (said.length > 0) {
       // R569: a compact line in the tone of a warning, no title and no bird.
       const box = el('section', 'banner banner-attention review-warning');
-      box.setAttribute('aria-label', 'Da controllare prima di confermare');
+      box.setAttribute('aria-label', TEXT.beforeConfirming);
       const text = el('div', 'banner-text');
       for (const line of said) text.append(el('p', 'banner-detail', line));
       // Past three reasons, the others behind a disclosure (R543).
@@ -644,7 +565,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         others.id = 'review-reasons';
         others.hidden = true;
         for (const line of unsaid) others.append(el('p', 'banner-detail', line));
-        const open = el('button', 'btn-link', 'Perché va confermata');
+        const open = el('button', 'btn-link', TEXT.why);
         open.type = 'button';
         open.setAttribute('aria-expanded', 'false');
         open.setAttribute('aria-controls', others.id);
@@ -662,13 +583,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     form.noValidate = true;
     const tari = isTari(reading);
     if (tari) {
-      form.append(
-        el(
-          'p',
-          'field-help',
-          "I dati letti di un avviso TARI non si cambiano: scegli solo l'appartamento.",
-        ),
-      );
+      form.append(el('p', 'field-help', TEXT.tariFixed));
     }
     const inputs = new Map<FieldName, HTMLInputElement | HTMLSelectElement>();
     const errors = new Map<FieldName, HTMLElement>();
@@ -729,15 +644,16 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
           const found =
             correctionsFrom([field], { [field.name]: control.value }).errors[0] ??
             all.find((e) => e.name === field.name);
-          error.textContent = found?.message ?? '';
+          sayError(error, found?.message);
           markInvalid(control, found !== undefined);
           // The order of the two dates is said under the end, whichever of the two was left.
           const end = inputs.get('periodEnd');
           const endError = errors.get('periodEnd');
           if (field.name === 'periodStart' && end !== undefined && endError !== undefined) {
             const order = all.some((e) => e.message === PERIOD_ORDER);
-            if (order || endError.textContent === PERIOD_ORDER) {
-              endError.textContent = order ? PERIOD_ORDER : '';
+            // The mark, not the text on screen, says the error under the end is the order.
+            if (order || endError.dataset.error === 'period-order') {
+              sayError(endError, order ? PERIOD_ORDER : undefined);
               markInvalid(end, order);
             }
           }
@@ -754,36 +670,32 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       }
     };
     group(
-      'Da controllare',
+      TEXT.checkFirst,
       fields.filter((f) => f.confidence !== 'high'),
     );
     group(
-      'Letti con sicurezza',
+      TEXT.readSure,
       fields.filter((f) => f.confidence === 'high'),
     );
 
     // The apartment: the one of the Da_smistare it came from, which the person can change.
     const apartment = el('div', 'field');
-    const apartmentLabel = el('label', 'field-label', 'Appartamento *');
+    const apartmentLabel = el('label', 'field-label', TEXT.apartment);
     apartmentLabel.htmlFor = 'campo-appartamento';
     const apartmentSelect = el('select', 'field-input');
     apartmentSelect.id = 'campo-appartamento';
     for (const a of input.apartments) addOption(apartmentSelect, a.name, a.id);
     apartmentSelect.value = doc.apartmentId;
     keep('apartment', apartmentSelect);
-    apartment.append(
-      apartmentLabel,
-      apartmentSelect,
-      el('p', 'field-help', 'Quello della cartella Da_smistare in cui era il PDF.'),
-    );
-    form.append(apartment, el('p', 'field-help', '* Campo obbligatorio'));
+    apartment.append(apartmentLabel, apartmentSelect, el('p', 'field-help', TEXT.apartmentHelp));
+    form.append(apartment, el('p', 'field-help', TEXT.required));
     right.append(form);
 
     const problem = el('p', 'banner-error');
     problem.setAttribute('role', 'alert');
-    const confirm = el('button', 'btn btn-primary', 'Conferma');
+    const confirm = el('button', 'btn btn-primary', TEXT.confirm);
     // The whole name for who does not see the document beside it.
-    confirm.setAttribute('aria-label', tari ? "Conferma l'avviso" : 'Conferma la bolletta');
+    confirm.setAttribute('aria-label', tari ? TEXT.confirmTari : TEXT.confirmBill);
     confirm.type = 'submit';
     confirm.setAttribute('form', 'review-form');
     form.id = 'review-form';
@@ -797,7 +709,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         ? { corrections: {}, errors: [] }
         : correctionsFrom(fields, typed);
       for (const [name, node] of errors)
-        node.textContent = found.find((e) => e.name === name)?.message ?? '';
+        sayError(node, found.find((e) => e.name === name)?.message);
       for (const [name, control] of inputs) {
         markInvalid(
           control,
@@ -815,12 +727,8 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         (result) => {
           if (result.status === 'saved') {
             drafts.delete(doc.pendingId);
-            const saved = tari ? 'Avviso TARI salvato' : 'Bolletta salvata';
             // A TARI notice makes no bill, so its PDF is never moved (review-data): nothing to say.
-            const done =
-              result.moved || tari
-                ? `${saved} in ${result.apartmentName}.`
-                : `${saved} in ${result.apartmentName}; il PDF è rimasto in Da_smistare.`;
+            const done = TEXT.saved(tari, result.apartmentName, result.moved || tari);
             // Plan 87: a bill of the same type and period, said and never a block.
             told(
               input.toast,
@@ -834,19 +742,20 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
           confirm.focus();
           problem.textContent =
             result.status === 'rejected'
-              ? result.reason
+              ? MODEL_TEXT.rejected(result)
               : result.status === 'duplicate'
-                ? tari
-                  ? 'Questo avviso TARI è già registrato.'
-                  : 'Questa bolletta è già registrata.'
+                ? TEXT.already(tari)
                 : result.status === 'possible-duplicate'
-                  ? 'Forse questa bolletta è già registrata: controlla le bollette di questo appartamento.'
-                  : 'Non è stato possibile salvare: la cartella va controllata.';
+                  ? TEXT.maybeAlready
+                  : TEXT.saveCheck;
+          // A rejection without a code (the demo) keeps the core's Italian sentence.
+          problem.removeAttribute('lang');
+          if (result.status === 'rejected' && result.code === undefined) italian(problem);
         },
         () => {
           actions.busy(false);
           confirm.focus();
-          problem.textContent = 'Non è stato possibile salvare. Riprova tra poco.';
+          problem.textContent = TEXT.saveFailed;
         },
       );
     });

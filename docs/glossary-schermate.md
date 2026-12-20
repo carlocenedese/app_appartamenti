@@ -304,7 +304,7 @@ Ogni stato ha una parola sola. Le quattro parole vicine («rivedere», «conferm
 | Scopo                  | Purpose                    | Di un giroconto.                                                                                        |
 | Restituzione tra conti | Repayment between accounts | Un conto rende denaro a un altro: conta in «Balance between accounts».                                  |
 | Registra restituzione  | Record repayment           | In «Saldo tra conti». Stessa parola di «Repayment between accounts»; «refund» è solo per gli inquilini. |
-| Mutuo                  | Mortgage                   | Scopo di un giroconto e, da R590, tipo di un'uscita (la rata del mutuo): da approvare in quel senso.    |
+| Mutuo                  | Mortgage                   | Scopo di un giroconto e, da R590, tipo di un'uscita: approvato da user1 il 20/12/2026 (R591).           |
 | saldo                  | balance                    | Senso 1: quanto c'è o chi deve a chi. Per il senso 2 vedi «Conguaglio».                                 |
 
 ## Scadenze, tasse e stime
@@ -539,3 +539,29 @@ di «Saldo tra conti» e di «Moduli» che il glossario non aveva, scelte second
 | Dalle schede                                       | From the records                                                                                                                                                                                                                                                                                                               | I dati che Robin prende dalle schede.                                                                                                 |
 | titoli dei moduli                                  | Deposit and commitment (contract promise), Tenant change and deposit, Deposit or confirmation, Rent commitment, Notice of a price increase, Confirmation of notice to leave, Deposit return and key handover, Student lease contract                                                                                           | Gli otto moduli della sezione 26; i documenti restano italiani.                                                                       |
 | nomi dei campi dei moduli                          | Date of the document, Landlord, Address, Beds, Tenant, Bed, Move-in, Expected move-out, Monthly rent, Monthly flat-rate contribution, Monthly rent of the room, Contract type, Start/End of the contract, Signed on, Registration code, Registered on, Tax regime, Amount of the deposit, Monthly advance payment for expenses | I segnaposto di un modello dei proprietari restano col loro nome.                                                                     |
+
+## Fase 4 (R591), approvate da user1 il 20 dicembre 2026
+
+Parole di «Bollette», «Aggiungi bolletta», «Segna pagata», «Da rivedere · Documenti», della
+lettura di Da_smistare e delle importazioni che il glossario non aveva, scelte secondo il «Tono».
+
+| Italiano                                       | English                                                 | Note                                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Altre azioni                                   | More actions                                            | La barra di «Da rivedere».                                                             |
+| Non è una bolletta                             | Not a bill                                              |                                                                                        |
+| Controlla Da_smistare                          | Check Da_smistare                                       | La cartella resta col suo nome.                                                        |
+| Letti con sicurezza                            | Read with certainty                                     | I campi che la lettura non mette in dubbio.                                            |
+| Allarme consumi; giallo, rosso                 | Consumption alarm; yellow, red                          | «Consumption alarm: amount +38,00 % compared with the same period of the year before». |
+| N. (numero della bolletta)                     | No.                                                     | «Power One · No. 2026/97120».                                                          |
+| Scade il, Addebito il, Pagata a mano il        | Due on, Debited, Paid by hand on                        | Nella cella di una bolletta («Debited 12/11/2026»); la colonna resta «Debit».          |
+| cartella Bollette                              | Bollette folder                                         | Nome di cartella, resta italiano: «the apartment’s Bollette folder».                   |
+| Attenzione: (in un messaggio)                  | Note:                                                   | «Note: there is already a bill of the same type…».                                     |
+| A cavallo con un altro periodo                 | Spans another period                                    | «Spans two periods: € 12,00 in this one».                                              |
+| conguaglio supplementare                       | supplementary settlement                                |                                                                                        |
+| Segna pagate le N                              | Mark all N as paid                                      | Come «Record all N».                                                                   |
+| alla scadenza, oggi, altra data…               | on the due date, today, another date…                   | La data di «Segna pagate».                                                             |
+| Importa da un’altra cartella                   | Import from another folder                              |                                                                                        |
+| Annualità importata; Lascia fuori              | Lease year imported; Leave out                          | «Importa annualità conclusa».                                                          |
+| Forfait versato, Conguaglio versato, Emessa il | Flat-rate contribution paid, Settlement paid, Issued on | Le colonne di un’annualità importata.                                                  |
+| È la ricevuta di registrazione; (da firmare)   | It is the registration receipt; (to sign)               | I nomi proposti per un file della cartella dell’inquilino.                             |
+| Ordinate dalla più recente                     | Newest first                                            |                                                                                        |

@@ -18,7 +18,54 @@ import { MONTH_NAMES } from './tari-note';
 import { foldText } from './text';
 import { weightsOver } from './valid-from';
 
-export type ProposalCheck = { code: string; severity: 'ok' | 'warn' | 'fail'; message: string };
+/**
+ * What a check that warns or fails says, as data (plan 106): its kind and the values of its
+ * sentence, so a screen in another language says it from these; `message` stays the Italian of
+ * the command line. Absent on `ok` checks and on the consumption alarm of `importBill` (its values
+ * are in the result's `consumption`).
+ */
+export type CheckAbout =
+  /** A check of the reader failed: `code` is the reader's (`period-order`, `items-sum`, …). */
+  | { what: 'extraction'; code: string }
+  | { what: 'to-confirm' }
+  | { what: 'not-read'; status: 'non-riconosciuta' | 'senza-testo' | 'illeggibile' }
+  | { what: 'unknown-kind' }
+  | { what: 'missing-field'; field: ReadFieldName }
+  | { what: 'missing-category' }
+  | { what: 'period-order' }
+  | { what: 'apartment-codes' }
+  | { what: 'months-without-tenants'; months: YearMonth[] }
+  | {
+      what: 'consumption-anomaly';
+      quantity: string;
+      unit: string;
+      percent: number;
+      before: string;
+      beforeUnit: string;
+    }
+  | { what: 'duplicate-number'; supplier: string; number: string }
+  | { what: 'file-name' }
+  /** `declared`: the period the notice says, when it says one. */
+  | {
+      what: 'tari-months';
+      from: YearMonth;
+      to: YearMonth;
+      declared?: { start: string; end: string };
+    }
+  | { what: 'missing-parts' }
+  | { what: 'duplicate-supply'; label: string }
+  | { what: 'unknown-part'; label: string }
+  | { what: 'part-amount'; label: string }
+  | { what: 'part-share'; label: string }
+  | { what: 'duplicate-apartment' }
+  | { what: 'duplicate-instalment'; rateIndex: number; esercizio: string };
+
+export type ProposalCheck = {
+  code: string;
+  severity: 'ok' | 'warn' | 'fail';
+  message: string;
+  about?: CheckAbout;
+};
 type Confidence = 'high' | 'medium' | 'missing';
 
 export type Proposal =
@@ -56,6 +103,8 @@ export type ProposalContext = {
 
 type Fields = ExtractionResult['fields'];
 type FieldName = keyof Fields;
+/** The name of a field of a reading (`supplier`, `amount`, …). */
+export type ReadFieldName = FieldName;
 
 /** The Italian name of each field, for the messages. */
 export const FIELD_LABELS: Record<FieldName, string> = {
@@ -69,7 +118,8 @@ export const FIELD_LABELS: Record<FieldName, string> = {
   consumption: 'consumo',
 };
 
-const NOT_READ_STATUS: Record<string, string> = {
+type NotReadStatus = Extract<CheckAbout, { what: 'not-read' }>['status'];
+const NOT_READ_STATUS: Record<NotReadStatus, string> = {
   'non-riconosciuta': 'Documento non riconosciuto: nessun profilo di fornitore lo descrive.',
   'senza-testo': 'Il PDF non contiene testo leggibile (scansione): va compilato a mano.',
   illeggibile: 'Il PDF non si può leggere (file guasto o protetto).',
@@ -94,15 +144,17 @@ function confidenceOf(fields: Fields): Record<string, Confidence> {
 }
 
 const ok = (code: string, message: string): ProposalCheck => ({ code, severity: 'ok', message });
-const warn = (code: string, message: string): ProposalCheck => ({
+const warn = (code: string, message: string, about: CheckAbout): ProposalCheck => ({
   code,
   severity: 'warn',
   message,
+  about,
 });
-const fail = (code: string, message: string): ProposalCheck => ({
+const fail = (code: string, message: string, about: CheckAbout): ProposalCheck => ({
   code,
   severity: 'fail',
   message,
+  about,
 });
 
 function monthLabel(month: YearMonth): string {
@@ -118,13 +170,20 @@ function extractionChecks(result: ExtractionResult): ProposalCheck[] {
   return result.checks
     .filter((c) => !c.ok)
     .map((c) =>
-      fail(`extraction:${c.code}`, c.message || `Controllo di lettura ${c.code} fallito.`),
+      fail(`extraction:${c.code}`, c.message || `Controllo di lettura ${c.code} fallito.`, {
+        what: 'extraction',
+        code: c.code,
+      }),
     );
 }
 
 function statusCheck(result: ExtractionResult): ProposalCheck[] {
   return result.status === 'da-confermare'
-    ? [warn('status', 'Lettura da confermare: fornitore nuovo o cambiato, o campi dubbi.')]
+    ? [
+        warn('status', 'Lettura da confermare: fornitore nuovo o cambiato, o campi dubbi.', {
+          what: 'to-confirm',
+        }),
+      ]
     : [];
 }
 
@@ -137,6 +196,7 @@ function apartmentCodesCheck(result: ExtractionResult, ctx: ProposalContext): Pr
         warn(
           'apartment-codes',
           "Nessun codice del documento (POD, PDR, codice cliente) è tra quelli dell'appartamento.",
+          { what: 'apartment-codes' },
         ),
       ];
 }
@@ -155,11 +215,15 @@ function periodTenanciesCheck(
     : warn(
         'period-tenancies',
         `Mesi del periodo senza inquilini: ${empty.map(monthLabel).join(', ')}.`,
+        { what: 'months-without-tenants', months: empty },
       );
 }
 
 function missingField(name: FieldName): ProposalCheck {
-  return fail('missing-field', `Campo obbligatorio non letto: ${FIELD_LABELS[name]}.`);
+  return fail('missing-field', `Campo obbligatorio non letto: ${FIELD_LABELS[name]}.`, {
+    what: 'missing-field',
+    field: name,
+  });
 }
 
 // --- Consumption ------------------------------------------------------------------------------
@@ -181,6 +245,14 @@ function consumptionCheck(
           `Consumo ${consumption.quantity} ${consumption.unit} oltre il ` +
             `${percent} % in più dello stesso periodo dell'anno ` +
             `prima (${before} ${previous.consumption.unit}).`,
+          {
+            what: 'consumption-anomaly',
+            quantity: consumption.quantity,
+            unit: consumption.unit,
+            percent,
+            before,
+            beforeUnit: previous.consumption.unit,
+          },
         ),
       ]
     : [ok('consumption-anomaly', "Consumo in linea con lo stesso periodo dell'anno prima.")];
@@ -204,10 +276,14 @@ function billProposal(
     if (value === undefined) checks.push(missingField(name as FieldName));
   }
   if (result.category === null) {
-    checks.push(fail('missing-field', 'Tipo di bolletta non riconosciuto.'));
+    checks.push(
+      fail('missing-field', 'Tipo di bolletta non riconosciuto.', { what: 'missing-category' }),
+    );
   }
   if (periodStart !== undefined && periodEnd !== undefined && periodEnd < periodStart) {
-    checks.push(fail('period-order', 'Il periodo finisce prima di cominciare.'));
+    checks.push(
+      fail('period-order', 'Il periodo finisce prima di cominciare.', { what: 'period-order' }),
+    );
   }
   checks.push(...apartmentCodesCheck(result, ctx));
   if (
@@ -242,6 +318,7 @@ function billProposal(
         ? fail(
             'duplicate-number',
             `Esiste già una bolletta di ${supplier} con il numero ${number}.`,
+            { what: 'duplicate-number', supplier, number },
           )
         : ok('duplicate-number', 'Numero di bolletta nuovo.'),
     );
@@ -256,7 +333,9 @@ function billProposal(
   }
   if (issueDate === undefined) {
     checks.push(
-      warn('file-name', 'Data di emissione mancante: il nome del file usa la fine del periodo.'),
+      warn('file-name', 'Data di emissione mancante: il nome del file usa la fine del periodo.', {
+        what: 'file-name',
+      }),
     );
   }
   const filePath = suggestedFilePath({
@@ -347,6 +426,14 @@ function tariProposal(
           ? `Periodo dell'avviso non letto: assegnati i mesi ${months} dalla scadenza.`
           : `Il periodo dell'avviso (${declaredStart} – ${declaredEnd}) non è quello dei mesi ` +
               `assegnati dalla scadenza, ${months}.`,
+        {
+          what: 'tari-months',
+          from: rate.coversFrom,
+          to: rate.coversTo,
+          ...(declaredStart === undefined || declaredEnd === undefined
+            ? {}
+            : { declared: { start: declaredStart, end: declaredEnd } }),
+        },
       ),
     );
   }
@@ -370,7 +457,9 @@ function tariProposal(
     // apartment without anyone noticing (R65): the instalment is proposed but cannot pass.
     if (liveSupplies(ctx).length > 0) {
       checks.push(
-        fail('missing-parts', 'Avviso condiviso letto senza le utenze: va diviso a mano.'),
+        fail('missing-parts', 'Avviso condiviso letto senza le utenze: va diviso a mano.', {
+          what: 'missing-parts',
+        }),
       );
     }
     instalments.push({ id: newId(), apartmentId: ctx.apartment.id, ...base, rata: total });
@@ -384,6 +473,7 @@ function tariProposal(
           fail(
             'duplicate-supply',
             `Due utenze hanno la stessa etichetta «${supply.label}». Apri Impostazioni, Utenze e correggi: finché ce ne sono due, nessuna delle due viene usata.`,
+            { what: 'duplicate-supply', label: supply.label },
           ),
         );
         byLabel.set(key, { id: supply.id, label: supply.label, apartments: [] });
@@ -405,10 +495,16 @@ function tariProposal(
           fail(
             'unknown-part',
             `L'utenza «${part.label}» non è collegata a un appartamento. Collegala qui sotto.`,
+            { what: 'unknown-part', label: part.label },
           ),
         );
       } else if (part.amount <= 0) {
-        checks.push(fail('part-amount', `L'utenza «${part.label}» non ha un importo positivo.`));
+        checks.push(
+          fail('part-amount', `L'utenza «${part.label}» non ha un importo positivo.`, {
+            what: 'part-amount',
+            label: part.label,
+          }),
+        );
       } else {
         // Plan 22, answer 3 of user1: the notice month by month, each month with the weights in
         // force (an A-B-A change too): the part is divided in equal parts over its months (R1, R3:
@@ -447,6 +543,7 @@ function tariProposal(
             fail(
               'part-share',
               `La quota di un appartamento su questa utenza «${part.label}» è zero: la percentuale è troppo piccola per questo importo. Controlla le percentuali.`,
+              { what: 'part-share', label: part.label },
             ),
           );
         } else {
@@ -460,7 +557,9 @@ function tariProposal(
       const key = `${apartmentId}\u0000${coversFrom}`;
       if (seen.has(key)) {
         checks.push(
-          fail('duplicate-apartment', "Lo stesso appartamento compare due volte nell'avviso."),
+          fail('duplicate-apartment', "Lo stesso appartamento compare due volte nell'avviso.", {
+            what: 'duplicate-apartment',
+          }),
         );
         break;
       }
@@ -499,6 +598,11 @@ function tariProposal(
         ? fail(
             'duplicate-instalment',
             `L'appartamento ha già la rata ${instalment.rateIndex} della TARI ${instalment.esercizio}.`,
+            {
+              what: 'duplicate-instalment',
+              rateIndex: instalment.rateIndex,
+              esercizio: instalment.esercizio,
+            },
           )
         : ok('duplicate-instalment', 'Rata TARI nuova.'),
       periodTenanciesCheck(instalment.apartmentId, months4, ctx.tenancies),
@@ -523,11 +627,14 @@ export function proposalFromExtraction(
   if (percent !== undefined && (!Number.isFinite(percent) || percent < 0)) {
     throw new RangeError('The consumption anomaly threshold must be a non-negative percentage');
   }
-  const notRead = NOT_READ_STATUS[result.status];
-  if (notRead !== undefined) {
+  if (Object.hasOwn(NOT_READ_STATUS, result.status)) {
+    const status = result.status as NotReadStatus;
     return {
       kind: 'none',
-      checks: [fail('status', notRead), ...extractionChecks(result)],
+      checks: [
+        fail('status', NOT_READ_STATUS[status], { what: 'not-read', status }),
+        ...extractionChecks(result),
+      ],
       confidence: {},
     };
   }
@@ -535,7 +642,10 @@ export function proposalFromExtraction(
   if (result.kind === 'bill') return billProposal(result, ctx, newId);
   return {
     kind: 'none',
-    checks: [fail('kind', 'Tipo di documento non riconosciuto.'), ...extractionChecks(result)],
+    checks: [
+      fail('kind', 'Tipo di documento non riconosciuto.', { what: 'unknown-kind' }),
+      ...extractionChecks(result),
+    ],
     confidence: {},
   };
 }
