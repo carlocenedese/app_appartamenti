@@ -17,7 +17,6 @@ import {
 } from '@bollette/core';
 import { closedLocks, lockOf } from './closed-lock';
 import { closedPeriodText } from './view-util';
-import { TEXT } from './payment-data.text';
 import type { Cents, ISODate, Store, YearMonth } from '@bollette/core';
 import { undoOf } from './settlement-data';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
@@ -146,7 +145,25 @@ export interface PaymentCorrection {
   from: { tenantId: string; month: YearMonth };
 }
 
-const REFUSED: Partial<Record<string, string>> = TEXT.refused;
+const CHANGED = 'I dati sono cambiati: apri di nuovo la pagina e riprova.';
+const REFUSED: Record<string, string> = {
+  'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
+  'unknown-apartment': CHANGED,
+  'unknown-tenant': CHANGED,
+  'unknown-payment': CHANGED,
+  'no-presence': 'Questo inquilino non ha una presenza nell’appartamento.',
+  'future-date': 'La data non può essere dopo oggi.',
+  'already-recorded': 'Questo pagamento è già registrato, uguale in tutto.',
+  unchanged: 'Non è cambiato niente: scegli un altro inquilino o un altro mese.',
+  'sum-mismatch': CHANGED,
+  'closed-period':
+    'Uno dei mesi è in un conguaglio chiuso: riapri il periodo prima di cambiare questo pagamento.',
+  'has-refund':
+    'In quel mese c’è un rimborso di affitto che resterebbe senza il suo pagamento: annulla prima il rimborso.',
+  'has-other-parts':
+    'Lo stesso bonifico paga anche una caparra, un conguaglio o altro: non si può staccare da qui.',
+};
+const AGAIN = 'Non è stato possibile salvare. Riprova tra poco.';
 
 async function outcome(
   write: Promise<{ status: string; reason?: string }>,
@@ -155,8 +172,8 @@ async function outcome(
   try {
     const result = await write;
     return result.status === 'refused'
-      ? { ok: false, text: REFUSED[result.reason ?? ''] ?? TEXT.again }
-      : { ok: true, text: done, ...undoOf(result) };
+      ? { ok: false, text: REFUSED[result.reason ?? ''] ?? AGAIN }
+      : { ok: true, text: `${done} Si annulla da Cronologia.`, ...undoOf(result) };
   } catch (error) {
     if (error instanceof ClosedPeriodError) {
       return { ok: false, text: closedPeriodText(error.periodLabels) };
@@ -180,7 +197,7 @@ export async function registerPayment(
   );
   const done = await outcome(
     write,
-    payment.kind === 'caparra' ? TEXT.done.deposit : TEXT.done.payment,
+    payment.kind === 'caparra' ? 'Caparra registrata.' : 'Pagamento registrato.',
   );
   if (done.ok) return done;
   // A write that threw has its words from `outcome` already.
@@ -189,11 +206,11 @@ export async function registerPayment(
   const name = (await loadAll(io.store, 'tenant', TenantSchema)).records.find(
     (t) => t.id === payment.tenantId,
   )?.name;
-  return { ok: false, text: TEXT.depositRecorded(name) };
+  return { ok: false, text: `La caparra di ${name ?? 'questo inquilino'} è già registrata.` };
 }
 
 export const correctRent = (io: SettlementIo, input: PaymentCorrection): Promise<ActionOutcome> =>
-  outcome(correctPayment(io.store, input, io.profileId, io.clock, io.newId), TEXT.done.corrected);
+  outcome(correctPayment(io.store, input, io.profileId, io.clock, io.newId), 'Pagamento corretto.');
 
 export const detachRent = (
   io: SettlementIo,
@@ -212,5 +229,5 @@ export const detachRent = (
       io.clock,
       io.newId,
     ),
-    payment.onMovement ? TEXT.done.detached : TEXT.done.removed,
+    payment.onMovement ? 'Il movimento torna in Da rivedere.' : 'Pagamento tolto.',
   );
