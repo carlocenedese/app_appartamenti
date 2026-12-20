@@ -3,6 +3,7 @@
  * questions asked most, then the related pages (R575), from docs/wiki. One page at a time under the
  * way back to the guide.
  */
+import { TEXT, WIKI_RELATED } from './guide.text';
 import { renderMarkdown } from './guide-markdown';
 import { el } from './view-util';
 
@@ -18,7 +19,7 @@ export interface GuidePage {
 
 const linkTo = (slug: string): string => `#/guida/${slug}`;
 const QUESTIONS = '00-';
-const RELATED = 'Voci correlate';
+const RELATED = WIKI_RELATED;
 
 /** The guide's first page, or the page `slug`; a page that is not there shows the first page. */
 export function renderGuide(
@@ -29,8 +30,8 @@ export function renderGuide(
   const page = slug === undefined ? undefined : pages.find((p) => p.slug === slug);
   if (page !== undefined) {
     const crumbs = el('nav', 'breadcrumbs');
-    crumbs.setAttribute('aria-label', 'Percorso');
-    const up = el('a', '', 'Guida');
+    crumbs.setAttribute('aria-label', TEXT.crumbs);
+    const up = el('a', '', TEXT.guide);
     up.href = '#/guida';
     const here = el('span', '', page.title);
     here.setAttribute('aria-current', 'page');
@@ -43,12 +44,12 @@ export function renderGuide(
     outlet.replaceChildren(crumbs, body);
     return;
   }
-  const nodes: HTMLElement[] = [el('h1', '', 'Guida')];
+  const nodes: HTMLElement[] = [el('h1', '', TEXT.guide)];
   if (slug !== undefined) {
-    nodes.push(el('p', 'muted', 'Questa pagina della guida non c’è: ecco l’indice.'));
+    nodes.push(el('p', 'muted', TEXT.missing));
   }
   const how = el('section', 'guide');
-  how.append(el('h2', '', 'Come si fa'));
+  how.append(el('h2', '', TEXT.howTo));
   // One group per topic, in the order of the pages (user1: «Raggruppa il come si fa per topic»).
   const topics = new Map<string, HTMLElement>();
   for (const p of pages) {
@@ -57,7 +58,7 @@ export function renderGuide(
     if (list === undefined) {
       list = el('ul', 'guide-pages');
       const group = el('div', 'guide-topic');
-      group.append(el('h3', '', p.topic === '' ? 'Altro' : p.topic), list);
+      group.append(el('h3', '', p.topic === '' ? TEXT.other : p.topic), list);
       how.append(group);
       topics.set(p.topic, list);
     }

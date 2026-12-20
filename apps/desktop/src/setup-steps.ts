@@ -4,6 +4,7 @@
  * are already. A step closes by itself once its thing exists; the counts come from the core
  * (`setupCounts`), the strip only compares them with zero.
  */
+import { TEXT } from './setup-steps.text';
 import { el } from './view-util';
 
 export type SetupStep = 2 | 3 | 4 | 5;
@@ -24,8 +25,6 @@ export interface SetupView {
   action: { label: string; hash: string };
 }
 
-const NAMES = { 2: 'APPARTAMENTO', 3: 'INQUILINI', 4: 'ESTRATTO CONTO', 5: 'BOLLETTE' } as const;
-
 /**
  * The strip of `step`, or `'next'` when the step is done. Without an apartment the steps 3–5 are
  * passed too: a tenant, an account and a bill each belong to one (R527).
@@ -33,32 +32,32 @@ const NAMES = { 2: 'APPARTAMENTO', 3: 'INQUILINI', 4: 'ESTRATTO CONTO', 5: 'BOLL
 export function setupStepView(step: SetupStep, facts: SetupFacts): SetupView | 'next' {
   const done = [facts.apartments, facts.tenants, facts.movements, facts.bills][step - 2] ?? 0;
   if (done > 0 || (step > 2 && facts.apartments === 0)) return 'next';
-  const title = `PASSO ${String(step)} DI 5 · ${NAMES[step]}`;
+  const title = TEXT.stepOf(step, TEXT.names[step]);
   if (step === 2)
     return {
       title,
-      text: 'Aggiungi il primo appartamento: in Appartamenti, «Aggiungi appartamento». Senza un appartamento gli altri passi si saltano.',
-      action: { label: 'Vai ad Appartamenti', hash: '#/appartamenti' },
+      text: TEXT.apartment,
+      action: { label: TEXT.goApartments, hash: '#/appartamenti' },
     };
   if (step === 3)
     return {
       title,
-      text: 'Aggiungi chi abita nell’appartamento: in Inquilini, «Aggiungi inquilino».',
+      text: TEXT.tenants,
       action: {
-        label: 'Vai agli inquilini',
+        label: TEXT.goTenants,
         hash: `#/appartamenti/${encodeURIComponent(facts.apartmentId ?? '')}/inquilini`,
       },
     };
   if (step === 4)
     return {
       title,
-      text: 'Importa l’estratto conto della banca: in Da rivedere · Movimenti, «Importa estratto conto».',
-      action: { label: 'Vai ai movimenti', hash: '#/movimenti' },
+      text: TEXT.statement,
+      action: { label: TEXT.goMovements, hash: '#/movimenti' },
     };
   return {
     title,
-    text: 'Importa le bollette dell’anno in corso dalla Home, o mettine i PDF nella cartella Da_smistare dell’appartamento.',
-    action: { label: 'Vai alla Home', hash: '#/home' },
+    text: TEXT.bills,
+    action: { label: TEXT.goHome, hash: '#/home' },
   };
 }
 
@@ -76,8 +75,8 @@ export function settleStep(
 
 /** What the strip says once the steps are done by themselves (R527, review round 1, I1). */
 export const SETUP_DONE = {
-  title: 'PRIMI PASSI COMPLETATI',
-  text: 'Robin è pronto: il riepilogo dice cosa ha trovato nella cartella.',
+  title: TEXT.doneTitle,
+  text: TEXT.doneText,
 };
 
 /**
@@ -92,7 +91,7 @@ export function setupStrip(on: { later: () => void; summary: () => void; close: 
   done: () => void;
 } {
   const box = el('section', 'setup-strip');
-  box.setAttribute('aria-label', 'Primi passi');
+  box.setAttribute('aria-label', TEXT.strip);
   // Shown with its live region empty, the words come a moment later: a region that appears
   // already full is not read (review round 1, M2).
   box.hidden = true;
@@ -115,9 +114,9 @@ export function setupStrip(on: { later: () => void; summary: () => void; close: 
     });
     return b;
   };
-  const later = press('Lo faccio dopo', 'btn-link', on.later);
-  const summary = press('Vedi il riepilogo', 'btn-secondary', on.summary);
-  const close = press('Chiudi', 'btn-link', on.close);
+  const later = press(TEXT.later, 'btn-link', on.later);
+  const summary = press(TEXT.summary, 'btn-secondary', on.summary);
+  const close = press(TEXT.close, 'btn-link', on.close);
   const actions = el('div', 'setup-strip-actions');
   actions.append(go, later, summary, close);
   // Each state shows its own buttons when its words come: none before (no empty flash, N2).

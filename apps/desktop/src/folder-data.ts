@@ -16,6 +16,7 @@ import {
 } from '@bollette/core';
 import type { ReadOnlyReason, Store } from '@bollette/core';
 import type { FolderActions } from './folder-status';
+import { TEXT } from './folder-data.text';
 
 const APP = { version: CORE_VERSION, schemaVersion: DATA_FORMAT };
 
@@ -75,7 +76,7 @@ export function folderActions(
       const users = await groupUsers(store);
       return (await forkVersions(store, path)).map((operation) => ({
         opId: operation.id,
-        who: users.find((user) => user.id === operation.profileId)?.name ?? "Un'altra persona",
+        who: users.find((user) => user.id === operation.profileId)?.name ?? TEXT.anotherPerson,
         at: operation.at,
         summary: operation.summary,
       }));

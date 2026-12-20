@@ -3,6 +3,7 @@
  * (⌘ K). The arrows choose, Enter opens, Escape closes (the dialog of the platform does it).
  */
 import { SEARCH_GROUPS, searchEntries } from './search-data';
+import { TEXT } from './search-data.text';
 import type { SearchEntry, SearchIndex } from './search-data';
 import { el } from './view-util';
 
@@ -35,29 +36,29 @@ export function openSearch(
   // Ctrl K again does nothing.
   if (host.querySelector('dialog[open]') !== null) return;
   const dialog = el('dialog', 'search');
-  dialog.setAttribute('aria-label', 'Cerca');
+  dialog.setAttribute('aria-label', TEXT.search);
   const input = el('input');
   input.type = 'text';
-  input.placeholder = 'Cerca bollette, inquilini, importi';
+  input.placeholder = TEXT.placeholder;
   input.autocomplete = 'off';
   input.spellcheck = false;
   input.setAttribute('aria-label', input.placeholder);
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-autocomplete', 'list');
   input.setAttribute('aria-controls', 'search-results');
-  const close = el('button', 'search-close', 'Esc');
+  const close = el('button', 'search-close', TEXT.esc);
   close.type = 'button';
-  close.setAttribute('aria-label', 'Chiudi la ricerca (Esc)');
+  close.setAttribute('aria-label', TEXT.closeSearch);
   close.addEventListener('click', () => dialog.close());
   const bar = el('div', 'search-bar');
   bar.append(input, close);
   const results = el('div', 'search-results');
   results.id = 'search-results';
   results.setAttribute('role', 'listbox');
-  results.setAttribute('aria-label', 'Risultati');
+  results.setAttribute('aria-label', TEXT.results);
   const status = el('p', 'search-status');
   status.setAttribute('role', 'status');
-  const foot = el('p', 'search-foot', '↑ ↓ per scegliere · Invio per aprire · Esc per chiudere');
+  const foot = el('p', 'search-foot', TEXT.keys);
   foot.setAttribute('aria-hidden', 'true');
   dialog.append(bar, status, results, foot);
 
@@ -89,8 +90,8 @@ export function openSearch(
       if (mine.length === 0) continue;
       const box = el('div', 'search-group');
       box.setAttribute('role', 'group');
-      box.setAttribute('aria-label', group);
-      const title = el('span', 'search-group-title', group);
+      box.setAttribute('aria-label', TEXT.groups[group]);
+      const title = el('span', 'search-group-title', TEXT.groups[group]);
       title.setAttribute('aria-hidden', 'true');
       box.append(title);
       for (const entry of mine.slice(0, SHOWN)) {
@@ -113,13 +114,7 @@ export function openSearch(
       }
       if (mine.length > SHOWN) {
         const more = mine.length - SHOWN;
-        box.append(
-          el(
-            'span',
-            'list-detail search-more',
-            `${more === 1 ? 'Un altro' : `Altri ${String(more)}`}: aggiungi una parola per restringere.`,
-          ),
-        );
+        box.append(el('span', 'list-detail search-more', TEXT.more(more)));
         box.lastElementChild?.setAttribute('aria-hidden', 'true');
       }
       groups.push(box);
@@ -128,26 +123,21 @@ export function openSearch(
     results.replaceChildren(...groups);
     results.scrollTop = keep ? scroll : 0;
     input.setAttribute('aria-expanded', String(rows.length > 0));
-    const tally =
-      found.length === 1
-        ? '1 risultato'
-        : rows.length < found.length
-          ? `${String(found.length)} risultati, ${String(rows.length)} mostrati`
-          : `${String(found.length)} risultati`;
+    const tally = TEXT.tally(found.length, rows.length);
     status.textContent = failed
-      ? 'Non è stato possibile leggere la cartella. Chiudi e riprova tra poco.'
+      ? TEXT.failed
       : index === undefined
-        ? 'Caricamento dei dati…'
+        ? TEXT.loading
         : input.value.trim() === ''
-          ? 'Scrivi un nome, un fornitore, una data o un importo.'
+          ? TEXT.empty
           : found.length === 0
-            ? 'Nessun risultato.'
+            ? TEXT.none
             : tally;
     if (index?.more !== undefined && failed === false) {
-      status.textContent += ' Sto ancora leggendo i file delle cartelle.';
+      status.textContent += TEXT.stillReading;
     }
     if (index?.partial === true) {
-      status.textContent += ' Una parte della cartella non si legge: può mancare qualcosa.';
+      status.textContent += TEXT.partial;
     }
     choose(keep ? current : 0);
   };

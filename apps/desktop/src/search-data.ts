@@ -26,18 +26,19 @@ import { CATEGORIES } from './bills';
 import { EXCLUDE_REASONS } from './movements';
 import { payableTitle } from './payables';
 import type { PayablesData } from './payables-data';
+import { GROUP, TEXT } from './search-data.text';
 import { periodsOf } from './settlement-data';
 import { routeHash } from './shell';
 import { day, monthName } from './view-util';
 
 export const SEARCH_GROUPS = [
-  'Appartamenti',
-  'Inquilini',
-  'Bollette',
-  'Scadenze',
-  'Saldo tra conti',
-  'Movimenti',
-  'File',
+  GROUP.apartments,
+  GROUP.tenants,
+  GROUP.bills,
+  GROUP.payables,
+  GROUP.balances,
+  GROUP.movements,
+  GROUP.files,
 ] as const;
 
 export interface SearchEntry {
@@ -65,9 +66,9 @@ export async function recordEntries(store: Store, today: ISODate): Promise<Searc
         .sort();
       if (from === undefined) continue;
       entries.push({
-        group: 'Inquilini',
+        group: GROUP.tenants,
         title: name,
-        detail: `${apartment.name} · da ${monthName(from)}`,
+        detail: TEXT.tenantSince(apartment.name, monthName(from)),
         href: routeHash({
           page: 'appartamento',
           apartmentId: apartment.id,
@@ -94,16 +95,16 @@ export async function recordEntries(store: Store, today: ISODate): Promise<Searc
       periods.find((p) => p.from <= end && end <= p.to) ??
       [...periods].reverse().find((p) => p.from <= end && start <= p.to);
     const over = period !== undefined && period.to < month ? period : undefined;
-    const number = bill.number === undefined ? '' : ` · N. ${bill.number}`;
+    const number = bill.number === undefined ? '' : TEXT.billNumber(bill.number);
     entries.push({
-      group: 'Bollette',
+      group: GROUP.bills,
       title: `${CATEGORIES[bill.category][0]} · ${bill.supplier}${number}`,
       detail: [
         apartment.name,
-        `dal ${day(bill.periodStart)} al ${day(bill.periodEnd)}`,
+        TEXT.period(day(bill.periodStart), day(bill.periodEnd)),
         formatEuro(bill.amount),
-        ...(over === undefined ? [] : [`apre il conguaglio ${over.label}`]),
-        ...(period === undefined ? ['fuori dai periodi di conguaglio'] : []),
+        ...(over === undefined ? [] : [TEXT.opensSettlement(over.label)]),
+        ...(period === undefined ? [TEXT.outsidePeriods] : []),
       ].join(' · '),
       href: routeHash({
         page: 'appartamento',
@@ -162,14 +163,14 @@ export async function movementEntries(store: Store): Promise<SearchEntry[]> {
         ? classes.find((c) => c.transactionId === m.transactionId)?.excludeReason
         : undefined;
       return {
-        group: 'Movimenti',
+        group: GROUP.movements,
         title: m.counterpartyName ?? m.description,
         detail: [
           ...(name === undefined ? [] : [name]),
           day(m.date),
           formatEuro(m.amount),
-          ...(m.booked ? [] : ['in attesa di contabilizzazione']),
-          ...(excluded === undefined ? [] : [`escluso: ${EXCLUDE_REASONS[excluded]}`]),
+          ...(m.booked ? [] : [TEXT.notBooked]),
+          ...(excluded === undefined ? [] : [TEXT.excluded(EXCLUDE_REASONS[excluded])]),
         ].join(' · '),
         href: routeHash(
           excluded !== undefined
@@ -200,13 +201,13 @@ function fileTab(file: ApartmentFile): 'bollette' | 'inquilini' | 'affitti' {
 export async function fileEntries(store: FolderListingStore): Promise<SearchEntry[]> {
   const flats = await names(store);
   return (await listApartmentFiles(store)).map((file): SearchEntry => ({
-    group: 'File',
+    group: GROUP.files,
     title: file.name,
     // Review M9: said before it happens, the PDF opens outside Robin.
     detail: [
       flats.get(file.apartmentId) ?? '',
       file.path.slice(0, -file.name.length - 1),
-      ...(/\.pdf$/i.test(file.name) ? ['si apre con l’app di sistema'] : []),
+      ...(/\.pdf$/i.test(file.name) ? [TEXT.systemApp] : []),
     ].join(' · '),
     href: routeHash({ page: 'appartamento', apartmentId: file.apartmentId, tab: fileTab(file) }),
     ...(/\.pdf$/i.test(file.name) ? { pdf: file.path } : {}),
@@ -253,30 +254,30 @@ export async function searchIndex(sources: SearchSources): Promise<SearchIndex> 
   const owed = balances?.status === 'loaded' ? balances : undefined;
   const entries = [
     ...(due?.apartments ?? sources.apartments).map(({ id, name }): SearchEntry => ({
-      group: 'Appartamenti',
+      group: GROUP.apartments,
       title: name,
-      detail: 'Affitti e pagamenti',
+      detail: TEXT.rents,
       href: routeHash({ page: 'appartamento', apartmentId: id, tab: 'affitti' }),
     })),
     ...(records ?? []),
     ...(due?.rows ?? []).map((row): SearchEntry => ({
-      group: 'Scadenze',
+      group: GROUP.payables,
       title: payableTitle(row),
       detail: [
         ...row.apartments,
-        ...(row.dueDate === undefined ? [] : [`scade il ${day(row.dueDate)}`]),
-        ...(row.paidOn === undefined ? [] : [`pagata il ${day(row.paidOn)}`]),
+        ...(row.dueDate === undefined ? [] : [TEXT.due(day(row.dueDate))]),
+        ...(row.paidOn === undefined ? [] : [TEXT.paid(day(row.paidOn))]),
         ...(row.expected === undefined ? [] : [formatEuro(row.expected)]),
       ].join(' · '),
       href: routeHash({ page: 'scadenze' }),
     })),
     ...(owed?.cards ?? []).map((card): SearchEntry => ({
-      group: 'Saldo tra conti',
+      group: GROUP.balances,
       title:
         card.amount === 0
-          ? `${card.creditor} e ${card.debtor}`
-          : `${card.debtor} deve a ${card.creditor}`,
-      detail: card.amount === 0 ? 'In pari' : formatEuro(card.amount),
+          ? TEXT.evenPair(card.creditor, card.debtor)
+          : TEXT.owes(card.debtor, card.creditor),
+      detail: card.amount === 0 ? TEXT.even : formatEuro(card.amount),
       href: routeHash({ page: 'saldo-tra-conti' }),
     })),
     ...(movements ?? []),
