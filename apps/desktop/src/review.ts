@@ -16,6 +16,7 @@ import {
   reviewFields,
 } from './review-model';
 import type { FieldName, ReviewField } from './review-model';
+import importIcon from './assets/inbox-import.svg?raw';
 import { told } from './toast';
 import type { Toast } from './toast';
 import { el, robinBox } from './view-util';
@@ -47,6 +48,11 @@ export interface ReviewInput {
   onOpenPdf?: (path: string) => void;
   /** R565: `false` while the folder is read-only (no button that writes). */
   writable?: boolean;
+  /**
+   * R583: «Controlla Da_smistare» beside the title reads every Da_smistare again; absent, no
+   * button. `busy`: a reading is under way; `empty`: no PDF in any Da_smistare.
+   */
+  rescan?: { run: () => Promise<void>; busy: boolean; empty: boolean };
   toast: Toast;
   /** Called after a document was confirmed or set aside: the list changes. */
   onDone: () => void;
@@ -74,12 +80,53 @@ function countChip(count: number, sentence: string): HTMLElement {
   return chip;
 }
 
-function heading(count: number): HTMLElement {
+const RESCAN = 'Controlla Da_smistare';
+const RESCAN_EMPTY = 'Da_smistare è vuota';
+
+/** R583: off, saying why, while no Da_smistare holds a PDF (the shell checks it again on focus). */
+export function setRescanEmpty(root: ParentNode, empty: boolean): void {
+  const button = root.querySelector<HTMLButtonElement>('.rescan-button');
+  if (button === null || button.parentElement === null) return;
+  button.disabled = empty;
+  // On the host: a disabled button may not show its own `title`.
+  button.parentElement.title = empty ? RESCAN_EMPTY : RESCAN;
+}
+
+/** R583: the round icon «Controlla Da_smistare»; its arrow drops into the tray (review.css). */
+function rescanButton(rescan: NonNullable<ReviewInput['rescan']>): HTMLElement {
+  const host = el('span', 'rescan');
+  const button = el('button', 'icon-button rescan-button');
+  button.type = 'button';
+  button.setAttribute('aria-label', RESCAN);
+  button.innerHTML = importIcon;
+  button.querySelector('svg')?.setAttribute('aria-hidden', 'true');
+  const busy = (on: boolean): void => {
+    if (on) button.setAttribute('aria-busy', 'true');
+    else button.removeAttribute('aria-busy');
+  };
+  busy(rescan.busy);
+  button.addEventListener('click', () => {
+    // Not `disabled` while busy: the keyboard stays on the button.
+    if (button.disabled || button.getAttribute('aria-busy') === 'true') return;
+    busy(true);
+    void rescan.run().finally(() => {
+      busy(false);
+      // A list drawn again meanwhile has its own button, busy too.
+      document.querySelector('.rescan-button')?.removeAttribute('aria-busy');
+    });
+  });
+  host.append(button);
+  setRescanEmpty(host, rescan.empty);
+  return host;
+}
+
+function heading(count: number, rescan?: ReviewInput['rescan']): HTMLElement {
   // The height of the head of «Movimenti» too (review-head): the tabs do not move (R542).
   const head = el('header', 'page-head review-head');
   const text = el('div', 'page-head-text');
   const title = el('div', 'title-info');
   title.append(el('h1', '', 'Da rivedere'));
+  if (rescan !== undefined) title.append(rescanButton(rescan));
   // Nothing waits: no chip, the card under the tabs says it.
   if (count > 0) {
     title.append(
@@ -370,7 +417,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   }
   outlet.classList.add('review');
   if (docs.length === 0) {
-    const head = heading(0);
+    const head = heading(0, input.rescan);
     outlet.replaceChildren(head, empty());
     const title = head.querySelector('h1');
     if (input.focusOnDraw === true && title !== null) {
@@ -763,7 +810,12 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   // After a confirmation, a «Salta» or a «Non è una bolletta» the old buttons are gone: the
   // keyboard continues from the position of the document now shown.
   const bar = trustedBar(input);
-  outlet.replaceChildren(heading(docs.length), ...(bar === undefined ? [] : [bar]), nav, body);
+  outlet.replaceChildren(
+    heading(docs.length, input.rescan),
+    ...(bar === undefined ? [] : [bar]),
+    nav,
+    body,
+  );
   position.tabIndex = -1;
   if (input.focusOnDraw === true && outlet.isConnected) position.focus();
 }

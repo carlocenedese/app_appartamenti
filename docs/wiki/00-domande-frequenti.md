@@ -4,7 +4,7 @@
 
 ### Dove metto il PDF di una bolletta?
 
-Mettilo nella cartella `Da_smistare` dell'appartamento, dentro la cartella del gruppo, e aspetta che Dropbox finisca di sincronizzare. Robin legge i PDF nuovi ogni volta che si apre. Se non sei sicuro dei dati letti, la bolletta aspetta in «Da rivedere · Documenti». Vedi [Bollette](05-bollette.md).
+Mettilo nella cartella `Da_smistare` dell'appartamento, dentro la cartella del gruppo, e aspetta che Dropbox finisca di sincronizzare. Robin legge i PDF nuovi ogni volta che si apre; se è già aperto, premi «Controlla Da_smistare» accanto al titolo di «Da rivedere». Se non sei sicuro dei dati letti, la bolletta aspetta in «Da rivedere · Documenti». Vedi [Bollette](05-bollette.md).
 
 ### Non ho il PDF della bolletta: come la registro?
 

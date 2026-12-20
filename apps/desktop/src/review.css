@@ -236,3 +236,93 @@
   font-size: var(--tipo-piccolo);
   text-align: left;
 }
+
+/* R583: «Controlla Da_smistare», the round icon after the title. On hover or focus the arrow drops
+   into the tray once and a new one comes from above, then the tray dips; while Robin reads
+   (`aria-busy`) the same runs in a loop. Off as a `btn-link` that is off (settlement.css). */
+.shell .rescan-button svg {
+  overflow: visible;
+}
+/* Only for whoever has not asked the system for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .shell .rescan-button:not(:disabled, [aria-busy='true']):hover .arr,
+  .shell .rescan-button:not(:disabled, [aria-busy='true']):focus-visible .arr {
+    animation: rescan-drop 0.55s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+  .shell .rescan-button:not(:disabled, [aria-busy='true']):hover .tray,
+  .shell .rescan-button:not(:disabled, [aria-busy='true']):focus-visible .tray {
+    animation: rescan-dip 0.35s ease-out 0.4s;
+  }
+  .shell .rescan-button[aria-busy='true'] .arr {
+    animation: rescan-drop-loop 0.7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+  .shell .rescan-button[aria-busy='true'] .tray {
+    animation: rescan-dip-loop 0.7s ease-out infinite;
+  }
+}
+.shell .rescan-button[aria-busy='true'] {
+  cursor: progress;
+}
+.shell .rescan-button:disabled {
+  opacity: 0.42;
+  cursor: default;
+  background: transparent;
+}
+@keyframes rescan-drop {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  45% {
+    transform: translateY(3px);
+    opacity: 0;
+  }
+  46% {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes rescan-dip {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(1px);
+  }
+}
+/* The same in a cycle of 0.7 s: the drop in the first 0.55 s, the dip of the tray at 60–80 %. */
+@keyframes rescan-drop-loop {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  35% {
+    transform: translateY(3px);
+    opacity: 0;
+  }
+  36% {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+  79%,
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes rescan-dip-loop {
+  0%,
+  60%,
+  80%,
+  100% {
+    transform: translateY(0);
+  }
+  70% {
+    transform: translateY(1px);
+  }
+}

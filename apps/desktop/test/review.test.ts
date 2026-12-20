@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExtractionResultSchema } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
 import type { PdfRenderer } from '../src/pdf-view';
-import { movementsHead, renderReview, setMovementsCount } from '../src/review';
+import { movementsHead, renderReview, setMovementsCount, setRescanEmpty } from '../src/review';
 import reviewCss from '../src/review.css?raw';
 import type { ReviewInput } from '../src/review';
 import type { ConfirmResult, ReviewDoc, TrustedResult } from '../src/review-data';
@@ -709,5 +709,78 @@ describe('R569: the document view in one bar', () => {
     const robin = outlet.querySelector('.empty-state .robin-sleep');
     expect(robin?.getAttribute('aria-hidden')).toBe('true');
     expect(outlet.querySelector('.empty-state')?.textContent).toContain('Niente da rivedere');
+  });
+});
+
+describe('R583: «Controlla Da_smistare»', () => {
+  const rescan = () => outlet.querySelector<HTMLButtonElement>('.rescan-button');
+  const tip = () => rescan()?.parentElement?.title;
+
+  it('is not there without a reading of the folder', () => {
+    draw();
+    expect(rescan()).toBeNull();
+  });
+
+  it('is a round icon right after the title, with the list or without', () => {
+    input.rescan = { run: vi.fn(() => Promise.resolve()), busy: false, empty: false };
+    for (const docs of [input.docs, []]) {
+      input.docs = docs;
+      draw();
+      const button = rescan();
+      expect(button?.getAttribute('aria-label')).toBe('Controlla Da_smistare');
+      expect(tip()).toBe('Controlla Da_smistare');
+      expect(button?.classList.contains('icon-button')).toBe(true);
+      expect(outlet.querySelector('h1')?.nextElementSibling?.contains(button ?? null)).toBe(true);
+      // The arrow in its own group, so it can move; the drawing is not read out.
+      expect(button?.querySelector('svg g.arr')).not.toBeNull();
+      expect(button?.querySelector('svg g.tray')).not.toBeNull();
+      expect(button?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    }
+  });
+
+  it('reads once at a time: busy until the reading ends, a second press does nothing', async () => {
+    let end = (): void => undefined;
+    const run = vi.fn(() => new Promise<void>((resolve) => (end = resolve)));
+    input.rescan = { run, busy: false, empty: false };
+    draw();
+    rescan()?.click();
+    expect(rescan()?.getAttribute('aria-busy')).toBe('true');
+    rescan()?.click();
+    expect(run).toHaveBeenCalledOnce();
+    end();
+    await flush();
+    expect(rescan()?.hasAttribute('aria-busy')).toBe(false);
+  });
+
+  it('drawn again while a reading is under way: still busy, a press does nothing', () => {
+    const run = vi.fn(() => Promise.resolve());
+    input.rescan = { run, busy: true, empty: false };
+    draw();
+    expect(rescan()?.getAttribute('aria-busy')).toBe('true');
+    rescan()?.click();
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('is off, saying why, while every Da_smistare is empty', () => {
+    const run = vi.fn(() => Promise.resolve());
+    input.rescan = { run, busy: false, empty: true };
+    draw();
+    expect(rescan()?.disabled).toBe(true);
+    expect(tip()).toBe('Da_smistare è vuota');
+    setRescanEmpty(outlet, false);
+    expect(rescan()?.disabled).toBe(false);
+    expect(tip()).toBe('Controlla Da_smistare');
+    setRescanEmpty(outlet, true);
+    expect(rescan()?.disabled).toBe(true);
+  });
+
+  it('moves only when allowed: not off, not with reduced motion', () => {
+    const css = reviewCss.replace(/\s+/g, ' ');
+    expect(css).toContain(".rescan-button:not(:disabled, [aria-busy='true']):hover .arr");
+    expect(css).toContain(".rescan-button[aria-busy='true'] .arr");
+    // Every animation of the button is inside the media query: none with reduced motion.
+    const animated = css.slice(0, css.indexOf('@media (prefers-reduced-motion: no-preference)'));
+    expect(animated).not.toMatch(/rescan-button[^}]*animation/);
+    expect(css).toMatch(/no-preference\) \{ \.shell \.rescan-button[^@]*animation: rescan-drop/);
   });
 });

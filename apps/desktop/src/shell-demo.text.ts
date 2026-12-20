@@ -60,6 +60,12 @@ export const TEXT = texts({
     moreUnread: 'Non è stato possibile leggere altre modifiche. Riprova tra poco.',
     logUnread: 'Non è stato possibile leggere il registro delle modifiche.',
     scanFailed: 'Qualcosa non ha funzionato nella lettura delle cartelle Da_smistare.',
+    newDocuments: (n: number) =>
+      n === 0
+        ? 'Nessun documento nuovo.'
+        : n === 1
+          ? '1 documento nuovo.'
+          : `${String(n)} documenti nuovi.`,
     reconcileFailed: 'Qualcosa non ha funzionato nella riconciliazione automatica.',
   },
   en: {
@@ -121,6 +127,8 @@ export const TEXT = texts({
     moreUnread: 'More changes could not be read. Try again in a moment.',
     logUnread: 'The change log could not be read.',
     scanFailed: 'Something did not work while reading the Da_smistare folders.',
+    newDocuments: (n: number) =>
+      n === 0 ? 'No new documents.' : n === 1 ? '1 new document.' : `${String(n)} new documents.`,
     reconcileFailed: 'Something did not work in the automatic matching.',
   },
 });
