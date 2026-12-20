@@ -23,7 +23,7 @@ When: one person does it, once, by choosing **Start from scratch**.
 
 1. In the shared folder (for example in Dropbox) create an empty folder, for example `App Bollette`.
 2. In Robin, on the **Create the group** screen, write the **Group name**, for example «Apartments».
-3. Write **Your name**. The others see it in the log of changes.
+3. Write **Your name**. The others see it in the change log.
 4. Next to **Group folder** press **Choose** and choose the empty folder.
 5. Press **Next**.
 
@@ -39,7 +39,7 @@ Robin refuses two choices. If you choose the main folder of the disk or your hom
 
 When: you join a group created by someone else, or you open your group again on another computer.
 
-1. Wait until the shared folder is synchronised on your computer.
+1. Wait until the shared folder is synced on your computer.
 2. On the **Open a Robin folder** screen press **Choose** and choose the group folder.
 3. Robin reads it and tells you. If it is fine, **Group «Name» found** appears, with the group name, how many apartments and tenants there are and who changed it last.
 4. Press **Next**. To go back to the screen before press **Back**. To choose another folder press **Change**.
@@ -58,13 +58,13 @@ When: the folder Robin remembers does not answer, or the one you chose is not ri
 
 Robin never does anything by itself: it tells you what is wrong and lets you choose.
 
-| What you see                     | What to do                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Robin cannot find its folder** | The folder cannot be reached: the disk is disconnected, the folder was moved, or Dropbox is off or has not finished synchronising yet. Check and press **Try again**. If the folder was moved, press **Find the moved folder** and choose its new place: Robin only accepts the folder of the same group. If this computer knows other groups, there is an **Open «Group name»** row for each one. Or press **Choose another folder**. |
-| **Folder cannot be reached**     | Robin could not read the folder. Press **Try again** if it is there, open another group with **Open «Group name»** if the row is there, or press **Choose another folder**.                                                                                                                                                                                                                                                            |
-| **Folder too broad**             | You chose the main folder of the disk or your home folder. Choose one inside the shared folder.                                                                                                                                                                                                                                                                                                                                        |
-| **Folder not valid**             | The folder does not hold a Robin group: maybe it is not synchronised yet, or it is the wrong one.                                                                                                                                                                                                                                                                                                                                      |
-| **Read-only**                    | Robin opens the folder, but cannot change it. See the section below.                                                                                                                                                                                                                                                                                                                                                                   |
+| What you see                     | What to do                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Robin cannot find its folder** | The folder cannot be reached: the disk is disconnected, the folder was moved, or Dropbox is off or has not finished syncing yet. Check and press **Try again**. If the folder was moved, press **Find the moved folder** and choose its new place: Robin only accepts the folder of the same group. If this computer knows other groups, there is an **Open «Group name»** row for each one. Or press **Choose another folder**. |
+| **Folder cannot be reached**     | Robin could not read the folder. Press **Try again** if it is there, open another group with **Open «Group name»** if the row is there, or press **Choose another folder**.                                                                                                                                                                                                                                                      |
+| **Folder too broad**             | You chose the main folder of the disk or your home folder. Choose one inside the shared folder.                                                                                                                                                                                                                                                                                                                                  |
+| **Folder not valid**             | The folder does not hold a Robin group: maybe it is not synced yet, or it is the wrong one.                                                                                                                                                                                                                                                                                                                                      |
+| **Read-only**                    | Robin opens the folder, but cannot change it. See the section below.                                                                                                                                                                                                                                                                                                                                                             |
 
 To go back always use **Back**: from these screens you never get to «Create the group», so a second group is not created by mistake.
 
@@ -83,7 +83,7 @@ There is always **Check again**: press it after fixing something, to have the fo
 | Some data are newer than your app                 | Update the app.                                                                                                                                                                          |
 | Some files cannot be used                         | Close the programs that may keep them open (Excel, the antivirus), wait for Dropbox to finish and press **Check again**. A damaged file is restored from the version history of Dropbox. |
 | Dropbox created conflicted copies                 | Compare each copy with the original file and, if the copy is not needed, move it out of the `_app` folder. Robin does not choose by itself.                                              |
-| Some data are not yet as the log says             | Usually Dropbox is still synchronising: wait a few minutes and press **Check again**. If the notice stays, press **Repair**.                                                             |
+| Some data are not yet as the log says             | Usually Dropbox is still syncing: wait a few minutes and press **Check again**. If the notice stays, press **Repair**.                                                                   |
 | A log file is empty or damaged                    | Wait for Dropbox to finish and press **Check again**. If it stays, restore the file from the version history of Dropbox, without deleting it.                                            |
 | Two people changed the same data almost together  | Press **Choose the version**, then **Keep this one** on the right version (see [Undo and repair](13-annullare-e-riparare.md)). To keep it Robin must know who you are on this computer.  |
 
@@ -134,7 +134,7 @@ What happens next: the folder changes only when you open another one without pro
 
 When: you have apartments shared in different folders, with different people, and you want to use both from this computer. Robin opens one at a time.
 
-1. Open **Settings**, **Group folders** tab.
+1. Open **Settings**, **Group folders** card.
 2. Press **Add folder**.
 3. Follow «Open a group that already exists» (**Open a Robin folder**, **Who are you?**), or at the bottom of the screen press **Create the group** to make a new one. **Back** goes back to the group from before.
 

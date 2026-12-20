@@ -47,7 +47,7 @@ If the exit period has been reopened when you record the return, the message say
 
 When: you keep the whole deposit and there is no bank transfer to make.
 
-1. In the statement press «Deposit withheld». The button is there only when the balance is zero or to receive (not when you have to give money back to the tenant).
+1. In the statement press «Deposit withheld». The button is there only when the balance is zero or still to be received (not when you have to give money back to the tenant).
 2. Check the «Date» (today, not after today).
 3. Press «Record».
 
@@ -94,7 +94,7 @@ Robin looks for the templates only in the group's `Modelli` folder. Each templat
 1. Open the apartment's «Forms» tab.
 2. At the bottom of the page press «Import templates» and choose the Word files to copy into the `Modelli` folder.
 
-The «Import templates» button is there only in the app. Today there is no screen for an empty sample template to start from: ask whoever manages Robin.
+The «Import templates» button is there only in the app. Today there is no screen for an empty sample template to start from: ask whoever looks after Robin.
 
 ### Prepare a form
 

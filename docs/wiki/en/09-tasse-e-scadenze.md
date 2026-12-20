@@ -3,7 +3,7 @@
 
 # Due dates and taxes
 
-Two pages of the side bar, in the «Bank and taxes» group: «Due dates and payments» lists the owners' due dates for all the apartments, «Taxes and estimates» compares what you expected to pay with what you have paid. Robin holds no tax rates and does not fill in the F24 (tax payment form): it keeps track of the due dates and looks for the payment in the bank statements.
+Two pages of the sidebar, in the «Bank and taxes» group: «Due dates and payments» lists the owners' due dates for all the apartments, «Taxes and estimates» compares what you expected to pay with what you have paid. Robin holds no tax rates and does not fill in the F24 (tax payment form): it keeps track of the due dates and looks for the payment in the bank statements.
 
 ## Due dates and payments
 

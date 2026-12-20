@@ -12,7 +12,7 @@ The contacts hold building managers and suppliers, with their contact details. R
 - in the «Building manager» box, with name, phone and email; if the contact is not there, the box says «Not in the contacts yet.»;
 - in «Suppliers · Maintenance and other contacts», with the suppliers you write yourself: you add them with «+ Add supplier» and change or remove them with «⋯» on their row.
 
-The building managers, on the other hand, do not have a screen yet to add or change them: ask whoever manages Robin.
+The building managers, on the other hand, do not have a screen yet to add or change them: ask whoever looks after Robin.
 
 <!-- IMMAGINE: 12-rubrica/01-contatti.png | Il riquadro Amministratore nella scheda Condominio -->
 
@@ -29,7 +29,7 @@ The thresholds are percentages and are written for three measures: «Consumption
 
 When: you want more or fewer warnings.
 
-1. Open «Settings» from the bottom row of the side bar.
+1. Open «Settings» from the bottom row of the sidebar.
 2. Scroll down to the «Consumption thresholds» card.
 3. You find an «All apartments» row and one for each apartment. Each one says, for example, «Yellow: consumption 20,00%. Red: consumption 50,00%.», or «Not set: no alert for the apartments without thresholds of their own.»; an apartment that uses the common ones says «Same as the others».
 4. Press «Edit» on the row you want to change; on an apartment that uses the common thresholds the button is «Custom thresholds».

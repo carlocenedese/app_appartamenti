@@ -75,7 +75,7 @@ What happens next: the step becomes «Sent on …» and the message says «Settl
 When: a tenant has paid what they owed (all or part of it), or you have refunded what was due to them (all at once or in instalments).
 
 1. In the closed period press «Record a balance payment».
-2. Choose the «Tenant». The list says how much is left to pay in full or to refund and, if there is already a partial balance payment, also how much is «recorded».
+2. Choose the «Tenant». The list says how much is still to be paid or refunded and, if there is already a partial balance payment, also how much is «recorded».
 3. In «Amount» Robin writes everything that is left, and below it says «Left to record € 550,00». For a partial balance payment write the amount received or refunded.
 4. Write the «Date» (dd/mm/yyyy, not after today).
 5. Press «Mark as paid in full».
@@ -109,13 +109,13 @@ A closing can also be removed with «Undo» in History, if nothing has changed s
 
 When: after the closing a late bill arrives or a cost changes.
 
-The note «dopo la chiusura c'è un conguaglio supplementare» appears in the top row of the Excel (in Italian, like the whole file), and the Home points out the supplementary settlements to do. To record the balance payment you use the same «Record a balance payment» as above, partial too. In the list of the panel you see, for each tenant, how much is left to pay in full or to refund.
+The note «dopo la chiusura c'è un conguaglio supplementare» appears in the top row of the Excel (in Italian, like the whole file), and the Home points out the supplementary settlements to do. To record the balance payment you use the same «Record a balance payment» as above, partial too. In the list of the panel you see, for each tenant, how much is still to be paid or refunded.
 
 If the supplementary settlement is made only of rent overpaid and moved into the closed months (a credit of the tenant), it is recorded like any other supplementary settlement: Robin used to refuse it.
 
 ## Flat-rate contribution to verify and rent not received
 
-The Home counts the «flat-rate contributions to verify» and the «rents not received». Today there is no screen to record the outcome of a flat-rate contribution to verify: ask whoever manages Robin.
+The Home counts the «flat-rate contributions to verify» and the «rents not received». Today there is no screen to record the outcome of a flat-rate contribution to verify: ask whoever looks after Robin.
 
 ## The Excel files
 

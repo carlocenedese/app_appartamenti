@@ -85,7 +85,7 @@ What happens next: an instalment that is «Overdue, no debit found» or «Charge
 
 An expense paid by the owner that the tenants must pay back. The recovery goes into the settlement only when the expense is paid.
 
-Today this operation has no screen of its own in the «Building fees» tab: ask whoever manages Robin. The Home and the closing of the settlement tell you when a recovery is waiting for the payment.
+Today this operation has no screen of its own in the «Building fees» tab: ask whoever looks after Robin. The Home and the closing of the settlement tell you when a recovery is waiting for the payment.
 
 ## Suppliers
 

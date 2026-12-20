@@ -7,7 +7,7 @@ These are the pages you use every day to find your way: the Home says what there
 
 ## The Home
 
-It is the first page when you open Robin. It also opens with «Home» in the side bar.
+It is the first page when you open Robin. It also opens with «Home» in the sidebar.
 
 At the top you find the date, a greeting with your name («Good morning, user1.»; in the afternoon «Good afternoon», in the evening «Good evening») and a sentence that sums up the day: «Nothing to do: all in order.» or, for example, «Three things to do. One is late.». If there are documents or transactions to look at, the «Review (3)» button appears at the top right, with the icon of «To review»: it takes you there (see [Reconciliation](06-riconciliazione.md)). When there is nothing to review the button is not there. The items to review are only in the button, not also in the list below, and they count in the sentence that sums up the day.
 
@@ -40,7 +40,7 @@ If the folder cannot be reached, the Home says «Robin cannot find its folder»:
 
 <!-- IMMAGINE: 15-home/01-home.png | La Home con le cose da fare e le schede degli appartamenti -->
 
-## The side bar
+## The sidebar
 
 On the left the bar has, in order: «Home», «To review» (with the number of items), «Apartments», «History», and in the «Bank and taxes» group «Due dates and payments», «Balance between accounts» and «Taxes and estimates». At the bottom there is «Guide», and below it the row with your image and your name, which opens «Settings».
 
@@ -54,7 +54,7 @@ The button at the top of the bar changes its size: «Collapse to icons», then �
 
 When: you want to know how something is done without leaving Robin.
 
-«Guide», at the bottom of the side bar, opens these pages. The first page has three parts, in this order:
+«Guide», at the bottom of the sidebar, opens these pages. The first page has three parts, in this order:
 
 - «How to»: a card for each page, grouped by topic. Press a card to read the page.
 - «Frequently asked questions»: the topics are closed. Press a topic to see its questions, then a question to read the answer. Opening a topic or a question closes the one open before.
@@ -106,7 +106,7 @@ What happens next: the lease year appears in «Imported lease years», closed an
 
 ## Settings
 
-Open «Settings» from the row with your name, at the bottom of the side bar. The cards are one under the other, in a single column:
+Open «Settings» from the row with your name, at the bottom of the sidebar. The cards are one under the other, in a single column:
 
 | Card                    | What it holds                                                                                                  |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------- |

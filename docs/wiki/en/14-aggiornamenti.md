@@ -9,7 +9,7 @@ Robin checks whether there is a new version and installs it when you ask. It is 
 
 When: you want to check by hand, or turn the automatic check on or off.
 
-1. In the side bar press **Settings**.
+1. In the sidebar press **Settings**.
 2. Scroll down to the **Updates** card, near the bottom of the page.
 
 Updates are a choice of this computer, not of the group: everyone decides for their own. The same box also appears under the first start screens, for example when the folder is from a newer version than yours (see [First start](01-primo-avvio.md)).

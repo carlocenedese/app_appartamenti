@@ -6,7 +6,7 @@
 
 ### Where do I put the PDF of a bill?
 
-Put it in the apartment's `Da_smistare` folder (files to sort), inside the group folder, and wait for Dropbox to finish synchronising. Robin reads the new PDFs every time it opens; if it is already open, press «Check Da_smistare» next to the title of «To review». If Robin is not sure of the data it read, the bill waits in «To review · Documents». See [Bills](05-bollette.md).
+Put it in the apartment's `Da_smistare` folder (files to sort), inside the group folder, and wait for Dropbox to finish syncing. Robin reads the new PDFs every time it opens; if it is already open, press «Check Da_smistare» next to the title of «To review». If Robin is not sure of the data it read, the bill waits in «To review · Documents». See [Bills](05-bollette.md).
 
 ### I don't have the PDF of the bill: how do I record it?
 
@@ -14,7 +14,7 @@ In the apartment's «Bills» tab press «Add bill» and write the data by hand. 
 
 ### Can I change the utility codes or the contacts from the app?
 
-The trusted suppliers yes: in the «Building fees» tab, under «Suppliers», you add them with «+ Add supplier» and change or remove them with «⋯». Robin learns the utility codes (POD and PDR) when you confirm a bill; you see and remove them in the apartment's «Edit», under «Utility codes» (see [Apartments and utilities](02-appartamenti-e-utenze.md)). The building managers no, they have no screen today: ask whoever looks after Robin. See [Contacts and consumption alarm](12-rubrica-e-consumi.md).
+Trusted suppliers, yes: in the «Building fees» tab, under «Suppliers», you add them with «+ Add supplier» and change or remove them with «⋯». Robin learns the utility codes (POD and PDR) when you confirm a bill; you see and remove them in the apartment's «Edit», under «Utility codes» (see [Apartments and utilities](02-appartamenti-e-utenze.md)). Building managers, no: they have no screen today: ask whoever looks after Robin. See [Contacts and consumption alarm](12-rubrica-e-consumi.md).
 
 ### Why does Robin always ask me to confirm the bills?
 
@@ -54,7 +54,7 @@ No. If the bank transfer is between the same accounts, in the same direction, fo
 
 ### How do I undo something I did by mistake?
 
-Right after the action press «Undo» in the message at the bottom. Later, open «History», press «⋯» on the right of the right row and choose «Undo»: it also works for what Robin did by itself. Robin never deletes anything from the disk. See [Undo and repair](13-annullare-e-riparare.md).
+Right after the action press «Undo» in the message at the bottom. Later, open «History», press «⋯» on the right of the row you want and choose «Undo»: it also works for what Robin did by itself. Robin never deletes anything from the disk. See [Undo and repair](13-annullare-e-riparare.md).
 
 ### Why does Robin refuse to undo?
 
@@ -66,25 +66,25 @@ It means Robin can read the folder but not change it. For each reason the notice
 
 ### The period is closed and I must change some data: how do I do it?
 
-Open «Settlement», choose the period and press «Reopen the settlement». Write the «Reason», which stays in the log of changes. Then the data can be changed again. See [Settlement and Excel](10-conguaglio-ed-excel.md).
+Open «Settlement», choose the period and press «Reopen the settlement». Write the «Reason», which stays in the change log. Then the data can be changed again. See [Settlement and Excel](10-conguaglio-ed-excel.md).
 
 ## Folders and people
 
 ### How do I work on two computers or with another person?
 
-Share the group folder, for example with Dropbox. On the other computer wait until it is synchronised, open Robin, choose «Open a Robin folder» and then your name. No passwords are needed. See [First start](01-primo-avvio.md).
+Share the group folder, for example with Dropbox. On the other computer wait until it is synced, open Robin, choose «Open a Robin folder» and then your name. No passwords are needed. See [First start](01-primo-avvio.md).
 
 ### What happens if two people change the same data?
 
-If Dropbox has not synchronised, there are two versions of the same data. Robin says so at the top of the screen and stays read-only until you press «Choose the version» and «Keep this one» on the right version. The others are not lost. See [Undo and repair](13-annullare-e-riparare.md).
+If Dropbox has not synced, there are two versions of the same data. Robin says so at the top of the screen and stays read-only until you press «Choose the version» and «Keep this one» on the right version. The others are not lost. See [Undo and repair](13-annullare-e-riparare.md).
 
 ### Robin says «Robin cannot find its folder»: what do I do?
 
-The folder cannot be reached: the disk is disconnected, the folder was moved, or Dropbox is off or has not finished synchronising. Check and press «Try again». If the folder was moved, press «Find the moved folder» and choose its new place (only the folder of the same group is accepted). Or «Choose another folder». See [First start](01-primo-avvio.md).
+The folder cannot be reached: the disk is disconnected, the folder was moved, or Dropbox is off or has not finished syncing. Check and press «Try again». If the folder was moved, press «Find the moved folder» and choose its new place (only the folder of the same group is accepted). Or «Choose another folder». See [First start](01-primo-avvio.md).
 
 ### I have apartments in two folders shared with different people: how do I do it?
 
-Robin opens one group at a time, but remembers as many as you like. In Settings, «Group folders» tab, press «Add folder» and follow the steps of «Open a Robin folder». Then you switch from one group to the other with the «Group» selector under the logo in the sidebar (it is there with two or more groups and not with the icon bar), or with «Open» in Settings. Each group has its own data: Home, Taxes and estimates and Balance between accounts are not added up across groups. See [First start](01-primo-avvio.md) and [Home, Search, Past periods and Settings](15-home-ricerca-storico.md).
+Robin opens one group at a time, but remembers as many as you like. In Settings, on the «Group folders» card, press «Add folder» and follow the steps of «Open a Robin folder». Then you switch from one group to the other with the «Group» selector under the logo in the sidebar (it is there with two or more groups and not with the icon bar), or with «Open» in Settings. Each group has its own data: Home, Taxes and estimates and Balance between accounts are not added up across groups. See [First start](01-primo-avvio.md) and [Home, Search, Past periods and Settings](15-home-ricerca-storico.md).
 
 ### How do I change the image of a person, an apartment or a supplier?
 
@@ -120,13 +120,13 @@ Yes. Open the apartment and press «New contract» next to «Edit». Choose the 
 
 Open the page of the tenant who leaves and press «See the statement». In the «Payments» tab you read the «Deposit statement» and you can add a deduction, which is only used for that statement. See [Deposit and Word forms](11-caparra-e-moduli.md).
 
-### I received only part of the settlement: how do I mark it?
+### I received only part of the settlement: how do I record it?
 
-In the closed period press «Record a balance payment», choose the tenant and write in «Amount» how much you received. Robin says how much is left; the period is paid in full only when the total arrives. More than what is left cannot be marked: it must be recorded as a payment. See [Settlement and Excel](10-conguaglio-ed-excel.md).
+In the closed period press «Record a balance payment», choose the tenant and write in «Amount» how much you received. Robin says how much is left; the period is paid in full only when the total arrives. More than what is left cannot be recorded: it must be recorded as a payment. See [Settlement and Excel](10-conguaglio-ed-excel.md).
 
 ### I kept the whole deposit: what do I do?
 
-Open the page of the tenant who leaves, press «See the statement» and then «Deposit withheld». Robin records the return at € 0,00 and marks the settlement for the part the deposit covers; a single «Undo» removes everything. The button is there only when the balance is zero or to receive. See [Deposit and Word forms](11-caparra-e-moduli.md).
+Open the page of the tenant who leaves, press «See the statement» and then «Deposit withheld». Robin records the return at € 0,00 and marks the settlement for the part the deposit covers; a single «Undo» removes everything. The button is there only when the balance is zero or still to be received. See [Deposit and Word forms](11-caparra-e-moduli.md).
 
 ## Search and past periods
 

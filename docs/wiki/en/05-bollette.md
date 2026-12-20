@@ -28,7 +28,7 @@ Appartamento-A/
     gas-a.pdf
 ```
 
-2. Wait for Dropbox to finish synchronising.
+2. Wait for Dropbox to finish syncing.
 3. Open Robin. Robin reads the new PDFs of every `Da_smistare` each time it opens. If Robin is already open, go to «To review» and press the round button with the tray and the arrow next to the title (see «Check Da_smistare» below).
 
 To open the folder, in an apartment's «Bills» tab there is the «Open the Da_smistare folder» button. The button is only in the app, and only if the folder already exists.
@@ -83,7 +83,7 @@ When: the bill has no PDF, or Robin cannot read it. It counts in the settlement 
 2. Choose the «Type» (Electricity, Gas, Water, Internet, Other) and write the «Supplier».
 3. Write «Start of the period», «End of the period» and «Amount». If the period ends before it starts, Robin says «The period ends before it starts.»
 4. If you like, write «Number», «Issue date» and «Due date».
-5. Under «Options» tick what you need: «Outside the settlement», «Not shared with tenants», «Credit note». A credit note is written with the positive amount: Robin counts it as less.
+5. Under «Options» tick what you need: «Outside the settlement», «Not shared with tenants», «Credit note». A credit note is written with the positive amount: Robin subtracts it.
 6. If you have the PDF, press «Choose the PDF…» and choose the file. Robin puts a copy of it in the apartment's `Bollette` folder, in a subfolder by type and year (for example `Bollette/Gas/2026/`); the file chosen stays where it is. Without a PDF, leave it.
 7. Press «Add bill».
 
@@ -142,7 +142,7 @@ If the bill touches a period already closed, the bill is saved anyway and counts
 
 ## Duplicate warning
 
-When a bill has the same type and the same start and end months as another, Robin says so, but saves anyway. The message is «Note: there is already a bill of the same type and the same period: …». It appears after «Add bill», after «Confirm» in «To review» and in the message at opening («check in Bills»). A settlement bill over a longer period does not give the warning. If it really is a duplicate, undo it (see below).
+When a bill has the same type and the same start and end months as another, Robin says so, but saves anyway. The message is «Note: there is already a bill of the same type and the same period: …». It appears after «Add bill», after «Confirm» in «To review» and in the message at opening («check in Bills»). An adjustment bill (a supplier's «conguaglio») covering a longer period does not give the warning. If it really is a duplicate, undo it (see below).
 
 ## Shared TARI notice
 
