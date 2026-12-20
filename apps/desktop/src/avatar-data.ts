@@ -5,11 +5,12 @@
 import { NewerDataError, removeAvatar, saveAvatar } from '@bollette/core';
 import type { AvatarLook, AvatarTarget } from '@bollette/core';
 import { PHOTO_REFUSED } from './avatar';
+import { TEXT } from './avatar.text';
 import { undoOf } from './settlement-data';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 
-const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
-const GONE = 'Non è più nel gruppo: ricarica la pagina.';
+const CHECK = TEXT.check;
+const GONE = TEXT.gone;
 
 const orNewer = async (write: () => Promise<ActionOutcome>): Promise<ActionOutcome> => {
   try {
@@ -27,9 +28,8 @@ export const saveAvatarLook = (
 ): Promise<ActionOutcome> =>
   orNewer(async () => {
     const result = await saveAvatar(io.store, { target, look }, io.profileId, io.clock, io.newId);
-    if (result.status === 'saved')
-      return { ok: true, text: 'Immagine cambiata.', ...undoOf(result) };
-    if (result.status === 'unchanged') return { ok: true, text: 'Nessuna modifica da salvare.' };
+    if (result.status === 'saved') return { ok: true, text: TEXT.changed, ...undoOf(result) };
+    if (result.status === 'unchanged') return { ok: true, text: TEXT.unchanged };
     const text = {
       'inconsistent-store': CHECK,
       'unknown-target': GONE,
@@ -42,6 +42,6 @@ export const saveAvatarLook = (
 export const removeAvatarLook = (io: SettlementIo, target: AvatarTarget): Promise<ActionOutcome> =>
   orNewer(async () => {
     const result = await removeAvatar(io.store, target, io.profileId, io.clock, io.newId);
-    if (result.status === 'removed') return { ok: true, text: 'Foto tolta.', ...undoOf(result) };
+    if (result.status === 'removed') return { ok: true, text: TEXT.removed, ...undoOf(result) };
     return { ok: false, text: result.reason === 'inconsistent-store' ? CHECK : GONE };
   });

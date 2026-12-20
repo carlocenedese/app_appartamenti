@@ -1,4 +1,5 @@
 import { ClosedPeriodError, ClosingUndoError } from '@bollette/core';
+import { language } from './i18n';
 import { TEXT } from './view-util.text';
 
 /** Basis points from what the user typed («33,33»): at most two decimals, empty means 0. */
@@ -103,6 +104,12 @@ export function robinBox(mood: 'sleep' | 'confused', ...words: HTMLElement[]): H
 export const monthOnly = (m: string): string => TEXT.months[Number(m.slice(5, 7)) - 1] ?? m;
 /** «novembre 2026» for `2026-11`. */
 export const monthName = (m: string): string => `${monthOnly(m)} ${m.slice(0, 4)}`;
+
+/** Text still written in Italian (the journal, the Guide, core errors): said so to screen readers when the screens are not (plan 106). */
+export function italian<T extends HTMLElement>(node: T): T {
+  if (language() !== 'it') node.lang = 'it';
+  return node;
+}
 
 /** «A», «A e B», «A, B e C»; «A, B and C» in English. */
 export const list = (words: readonly string[]): string =>

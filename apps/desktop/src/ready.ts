@@ -9,6 +9,7 @@ import { sign } from './home';
 import { loadHomeData } from './home-data';
 import { homeModel } from './home-model';
 import type { HomeRow } from './home-model';
+import { TEXT } from './ready.text';
 import { button, el } from './view-util';
 
 export interface ReadySummary {
@@ -46,9 +47,6 @@ export async function readyData(
 
 /** 01d shows this many rows of «Cose da fare»; the others are on the Home. */
 export const READY_ROWS = 3;
-
-export const count = (n: number, one: string, many: string): string =>
-  `${String(n)} ${n === 1 ? one : many}`;
 
 /**
  * The top of a first-start screen: the symbol, the title and its subtitle. The title takes the
@@ -98,9 +96,9 @@ export function renderReady(
       'span',
       'ready-text',
       [
-        count(summary.apartments, 'appartamento', 'appartamenti'),
-        count(summary.tenants, 'inquilino', 'inquilini'),
-        ...(summary.historyFrom === undefined ? [] : [`storico dal ${summary.historyFrom}`]),
+        TEXT.apartments(summary.apartments),
+        TEXT.tenants(summary.tenants),
+        ...(summary.historyFrom === undefined ? [] : [TEXT.historyFrom(summary.historyFrom)]),
       ].join(', '),
     ),
   );
@@ -116,26 +114,17 @@ export function renderReady(
       sign(row.level),
       el('span', 'ready-text', row.detail === '' ? row.title : `${row.title}: ${row.detail}`),
       // «Apri …» as in Figma: the Home's actions say it already, but for «Rivedi».
-      el('span', 'list-action', row.icon === 'review' ? 'Apri Da rivedere' : row.action),
+      el('span', 'list-action', row.icon === 'review' ? TEXT.openReview : row.action),
     );
     const item = el('li');
     item.append(go);
     list.append(item);
   }
-  const home = button('Vai alla Home', once(input.onHome));
+  const home = button(TEXT.goHome, once(input.onHome));
   home.className = 'btn btn-primary';
   const actions = el('div', 'first-run-actions');
   actions.append(home);
-  const { head, focus } = firstRunHead('Robin è pronto', 'Ecco cosa ha trovato nella cartella');
-  root.replaceChildren(
-    head,
-    list,
-    el(
-      'p',
-      'first-run-note',
-      'Le stesse cose le ritrovi sulla Home. Le impostazioni della cartella sono in Impostazioni.',
-    ),
-    actions,
-  );
+  const { head, focus } = firstRunHead(TEXT.title, TEXT.subtitle);
+  root.replaceChildren(head, list, el('p', 'first-run-note', TEXT.note), actions);
   focus();
 }

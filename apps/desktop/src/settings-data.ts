@@ -3,6 +3,7 @@
  * (IMU tolerance, consumption thresholds, legal rates). All typed by the person: no default here.
  * Percentages are basis points.
  */
+import { TEXT } from './settings-data.text';
 import {
   AccountSchema,
   ApartmentSchema,
@@ -120,7 +121,7 @@ export async function loadSettingsPage(store: Store, userId?: string): Promise<S
       people,
       imuTolerance: { bp: imuToleranceBp.value, isDefault: imuToleranceBp.isDefault },
       thresholds: [
-        { name: 'Tutti gli appartamenti', ...limitsOf() },
+        { name: TEXT.allApartments, ...limitsOf() },
         ...apartments.map(({ id, name }) => ({ apartmentId: id, name, ...limitsOf(id) })),
       ],
       rates: (await loadAll(store, 'legalRate', LegalRateSchema)).records
@@ -148,7 +149,7 @@ async function rulesOf(store: Store): Promise<RuleRow[]> {
     (await loadAll(store, 'account', AccountSchema, all)).records.map((a) => [a.id, a.label]),
   );
   const years = (await loadAll(store, 'imuYear', ImuYearSchema)).records;
-  const name = (id: string): string => names.get(id) ?? 'un appartamento non più nel gruppo';
+  const name = (id: string): string => names.get(id) ?? TEXT.goneApartment;
   const shared = (r: {
     accountId: string;
     key?: string;
@@ -156,7 +157,7 @@ async function rulesOf(store: Store): Promise<RuleRow[]> {
     validTo?: string;
   }) => ({
     ...(r.key === undefined ? {} : { counterparty: r.key.slice(r.key.indexOf(':') + 1) }),
-    account: accounts.get(r.accountId) ?? 'un conto non più nel gruppo',
+    account: accounts.get(r.accountId) ?? TEXT.goneAccount,
     ...(r.validFrom === undefined ? {} : { from: r.validFrom }),
     ...(r.validTo === undefined ? {} : { to: r.validTo }),
   });
@@ -184,8 +185,8 @@ async function rulesOf(store: Store): Promise<RuleRow[]> {
   );
 }
 
-const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
-const NOTHING: ActionOutcome = { ok: true, text: 'Nessun cambiamento da salvare.' };
+const CHECK = TEXT.check;
+const NOTHING: ActionOutcome = { ok: true, text: TEXT.nothing };
 
 /** A folder written by a newer Robin refuses every write: trying again would not help. */
 const orNewer = (write: Promise<ActionOutcome>): Promise<ActionOutcome> =>
@@ -202,7 +203,7 @@ const said = (
   done: string,
 ): ActionOutcome => {
   if (result.status === 'saved') {
-    return { ok: true, text: `${done} Si annulla da Cronologia.`, ...undoOf(result) };
+    return { ok: true, text: done, ...undoOf(result) };
   }
   if (result.status === 'unchanged') return NOTHING;
   return {
@@ -211,8 +212,8 @@ const said = (
       result.reason === 'inconsistent-store'
         ? CHECK
         : result.reason === 'unknown-apartment'
-          ? 'Questo appartamento non è più nel gruppo: ricarica la pagina.'
-          : 'Controlla i valori: Robin non può salvarli.',
+          ? TEXT.goneThisApartment
+          : TEXT.badValues,
   };
 };
 
@@ -225,7 +226,7 @@ export async function saveImuTolerance(
   if (bp === null && (await loadSettings(io.store)).imuToleranceBp.isDefault) return NOTHING;
   return orNewer(
     saveSettings(io.store, { imuToleranceBp: bp }, io.profileId, io.clock, io.newId).then((r) =>
-      said(r, 'Tolleranza salvata.'),
+      said(r, TEXT.toleranceSaved),
     ),
   );
 }
@@ -252,7 +253,7 @@ export async function saveThresholds(
       io.profileId,
       io.clock,
       io.newId,
-    ).then((r) => said(r, 'Soglie salvate.')),
+    ).then((r) => said(r, TEXT.thresholdsSaved)),
   );
 }
 
@@ -267,6 +268,6 @@ export async function saveRate(
       io.profileId,
       io.clock,
       io.newId,
-    ).then((r) => said(r, 'Tasso legale salvato.')),
+    ).then((r) => said(r, TEXT.rateSaved)),
   );
 }

@@ -1,5 +1,6 @@
 /** The «⋯» of a row, shared by «Scadenze e pagamenti» and «Cronologia» (R560). */
 import { el } from './view-util';
+import { TEXT } from './row-menu.text';
 
 /**
  * The «⋯» of a row: a button and its list. The list is placed when it opens (fixed, as the
@@ -13,14 +14,14 @@ export function rowMenu(
   const host = el('span', 'row-menu');
   const button = el('button', 'icon-button row-menu-button', '⋯');
   button.type = 'button';
-  button.setAttribute('aria-label', `Azioni: ${name}`);
+  button.setAttribute('aria-label', TEXT.actionsOf(name));
   // An icon alone: its name also for who points at it (REGOLE «Pulsante icona»).
-  button.title = 'Azioni';
+  button.title = TEXT.actions;
   button.setAttribute('aria-haspopup', 'menu');
   button.setAttribute('aria-expanded', 'false');
   const menu = el('div', 'row-menu-list');
   menu.setAttribute('role', 'menu');
-  menu.setAttribute('aria-label', `Azioni: ${name}`);
+  menu.setAttribute('aria-label', TEXT.actionsOf(name));
   menu.hidden = true;
   const close = (): void => {
     if (menu.hidden) return;

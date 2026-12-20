@@ -46,7 +46,10 @@ export type WorkspaceAssessment = {
   reasons: ReadOnlyReason[];
 };
 
-/** The text to show for a reason, in Italian, with what to do. */
+/**
+ * The text of a reason, in Italian, with what to do: for the command line. The screens write
+ * their own from the code (plan 106; first-run.text.ts in apps/desktop).
+ */
 export function readOnlyMessage(code: ReadOnlyCode): string {
   return READ_ONLY_MESSAGES[code];
 }

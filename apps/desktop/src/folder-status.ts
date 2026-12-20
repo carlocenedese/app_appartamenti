@@ -6,8 +6,9 @@
  * a version (R529).
  */
 import type { ReadOnlyCode, ReadOnlyReason } from '@bollette/core';
+import { TEXT } from './folder-status.text';
 import { routeHash } from './shell';
-import { el } from './view-util';
+import { el, italian } from './view-util';
 
 /** A version of a record changed in two places, as the screen shows it. */
 export interface ForkVersion {
@@ -52,97 +53,33 @@ export interface FolderStatusInput {
 export type Tone = 'neutral' | 'attention' | 'problem';
 type Action = 'update-app' | 'raise' | 'repair' | 'choose' | 'recheck' | undefined;
 
-const files = (n: number): string => (n === 1 ? '1 file' : `${String(n)} file`);
-
-const TEXTS: Record<
+const RULES: Record<ReadOnlyCode, { tone: Tone; action: Action }> = {
+  'invalid-workspace': { tone: 'problem', action: 'recheck' },
+  'newer-format': { tone: 'neutral', action: 'update-app' },
+  'older-format': { tone: 'neutral', action: 'raise' },
+  'newer-data': { tone: 'neutral', action: 'update-app' },
+  'unreadable-files': { tone: 'problem', action: 'recheck' },
+  'conflict-copies': { tone: 'problem', action: 'recheck' },
+  forked: { tone: 'attention', action: 'choose' },
+  'damaged-journal': { tone: 'problem', action: 'recheck' },
+  diverged: { tone: 'attention', action: 'repair' },
+};
+const TEXTS = Object.fromEntries(
+  Object.entries(RULES).map(([code, rule]) => [
+    code,
+    { ...rule, ...TEXT.reasons[code as ReadOnlyCode] },
+  ]),
+) as Record<
   ReadOnlyCode,
   { tone: Tone; title: string; detail: (n: number, alone: boolean) => string; action: Action }
-> = {
-  'invalid-workspace': {
-    tone: 'problem',
-    title: 'Questa cartella non contiene un gruppo valido.',
-    detail: () => 'Manca il file del gruppo o non si legge: Robin non può usarla.',
-    action: 'recheck',
-  },
-  'newer-format': {
-    tone: 'neutral',
-    title: 'Questa cartella usa un formato più nuovo: Robin la apre in sola lettura.',
-    detail: () =>
-      "Qualcuno del gruppo ha già aggiornato l'app. Aggiorna anche tu per modificare i dati.",
-    action: 'update-app',
-  },
-  'older-format': {
-    tone: 'neutral',
-    title: 'I dati della cartella sono di una versione precedente: per ora sono in sola lettura.',
-    detail: (_n, alone) =>
-      alone
-        ? 'Aggiornali per modificarli; dopo, le versioni più vecchie di Robin li apriranno in sola lettura.'
-        : 'Potrai aggiornarli dopo aver sistemato gli altri avvisi.',
-    action: 'raise',
-  },
-  'newer-data': {
-    tone: 'neutral',
-    title: 'Alcuni dati sono di una versione più nuova di Robin: la cartella è in sola lettura.',
-    detail: () => 'Aggiorna Robin per modificarli.',
-    action: 'update-app',
-  },
-  'unreadable-files': {
-    tone: 'problem',
-    title: 'Alcuni file della cartella non si possono usare.',
-    detail: (n) =>
-      `${files(n)}. Chiudi i programmi che possono tenere aperti i file (Excel, l'antivirus) e ` +
-      'aspetta che Dropbox finisca, poi ricontrolla. Un file rovinato si ripristina dalla ' +
-      'cronologia delle versioni di Dropbox; una copia fatta a mano va spostata fuori da _app.',
-    action: 'recheck',
-  },
-  'conflict-copies': {
-    tone: 'problem',
-    title: 'Dropbox ha creato delle copie in conflitto.',
-    detail: (n) =>
-      n === 1
-        ? '1 copia in _app: Robin non la usa. Confrontala con il file originale e, se non serve, ' +
-          'spostala fuori da _app; Robin non sceglie da solo.'
-        : `${String(n)} copie in _app: Robin non le usa. Confrontale con i file originali e sposta ` +
-          'fuori da _app quelle che non servono; Robin non sceglie da solo.',
-    action: 'recheck',
-  },
-  forked: {
-    tone: 'attention',
-    title: 'Alcuni dati sono stati cambiati su due computer quasi insieme.',
-    detail: (n) =>
-      `${n === 1 ? '1 dato: scegli la versione da tenere' : `${String(n)} dati: scegli la versione da tenere, uno alla volta`}. ` +
-      'Fino ad allora la cartella è in sola lettura.',
-    action: 'choose',
-  },
-  'damaged-journal': {
-    tone: 'problem',
-    title: 'Un file del registro delle modifiche è vuoto o rovinato.',
-    detail: () =>
-      'Aspetta che Dropbox finisca e ricontrolla; se resta, ripristinalo dalla cronologia delle ' +
-      'versioni di Dropbox, senza cancellarlo.',
-    action: 'recheck',
-  },
-  diverged: {
-    tone: 'attention',
-    title: 'Alcuni dati non sono ancora come dice il registro.',
-    detail: () =>
-      'Di solito Dropbox sta ancora sincronizzando: aspetta qualche minuto. Se resta, ripara.',
-    action: 'repair',
-  },
-};
+>;
 
 /** The tone of the banner of a reason (R417), also for the first start, which keeps its own texts. */
 export function readOnlyTone(code: ReadOnlyCode): Tone {
   return TEXTS[code].tone;
 }
 
-const LABELS: Record<NonNullable<Action>, string> = {
-  'update-app': 'Aggiorna',
-  raise: 'Aggiorna i dati',
-  repair: 'Ripara',
-  choose: 'Scegli la versione',
-  recheck: 'Ricontrolla',
-};
+const LABELS: Record<NonNullable<Action>, string> = TEXT.labels;
 
 /** «23/11/2026 18:02» in the time of this computer. */
 export function localTime(iso: string): string {
@@ -170,7 +107,7 @@ export function forkPanel(path: string, input: FolderStatusInput, panel: HTMLEle
   const { actions } = input;
   const problem = el('p', 'banner-error');
   problem.setAttribute('role', 'alert');
-  const recheck = el('button', 'btn btn-small btn-secondary', 'Ricontrolla');
+  const recheck = el('button', 'btn btn-small btn-secondary', TEXT.labels.recheck);
   recheck.type = 'button';
   // Once «Ricontrolla» is used this panel is replaced: a late answer must not touch it.
   let gone = false;
@@ -178,10 +115,10 @@ export function forkPanel(path: string, input: FolderStatusInput, panel: HTMLEle
     gone = true;
     actions.recheck();
   });
-  const title = el('h2', '', 'Scegli la versione da tenere');
+  const title = el('h2', '', TEXT.chooseTitle);
   // The button that opened the panel is gone: the keyboard continues from its title.
   title.tabIndex = -1;
-  panel.replaceChildren(title, el('p', 'muted', 'Carico le versioni…'), recheck);
+  panel.replaceChildren(title, el('p', 'muted', TEXT.loadingVersions), recheck);
   title.focus();
   // The title keeps the focus it had; it does not take it back from another control.
   const refocus = (): void => {
@@ -206,29 +143,24 @@ export function forkPanel(path: string, input: FolderStatusInput, panel: HTMLEle
         card.append(
           head,
           el('p', 'muted small', localTime(version.at)),
-          el('p', 'fork-summary', version.summary),
+          italian(el('p', 'fork-summary', version.summary)),
         );
         if (actions.canKeep) {
-          const keep = el('button', 'btn btn-small btn-secondary', 'Tieni questa');
+          const keep = el('button', 'btn btn-small btn-secondary', TEXT.keep);
           keep.type = 'button';
-          keep.setAttribute(
-            'aria-label',
-            `Tieni questa: la versione di ${version.who} del ${localTime(version.at)}`,
-          );
+          keep.setAttribute('aria-label', TEXT.keepOf(version.who, localTime(version.at)));
           keep.addEventListener('click', () => {
             for (const b of cards.querySelectorAll('button')) b.disabled = true;
             problem.textContent = '';
             actions.keep(path, version.opId).then(
               () => {
-                input.toast('Versione tenuta.');
+                input.toast(TEXT.kept);
                 actions.recheck();
               },
               () => {
                 for (const b of cards.querySelectorAll('button')) b.disabled = false;
                 keep.focus();
-                problem.textContent =
-                  'Non è stato possibile tenere questa versione: forse è stata già scelta su un ' +
-                  'altro computer, o la sincronizzazione non è finita. Usa «Ricontrolla».';
+                problem.textContent = TEXT.notKept;
               },
             );
           });
@@ -238,22 +170,8 @@ export function forkPanel(path: string, input: FolderStatusInput, panel: HTMLEle
       }
       panel.replaceChildren(
         title,
-        el(
-          'p',
-          'muted',
-          'Questo dato è stato cambiato su due computer quasi insieme. Le altre versioni restano ' +
-            'nel registro delle modifiche.',
-        ),
-        ...(actions.canKeep
-          ? []
-          : [
-              el(
-                'p',
-                'banner-error',
-                input.unknownUser ??
-                  'Per scegliere, Robin deve sapere chi sei: scegli il tuo nome al primo avvio.',
-              ),
-            ]),
+        el('p', 'muted', TEXT.forkNote),
+        ...(actions.canKeep ? [] : [el('p', 'banner-error', input.unknownUser ?? TEXT.whoAreYou)]),
         cards,
         problem,
         recheck,
@@ -263,7 +181,7 @@ export function forkPanel(path: string, input: FolderStatusInput, panel: HTMLEle
     },
     () => {
       if (gone) return;
-      problem.textContent = 'Non è stato possibile leggere le versioni. Usa «Ricontrolla».';
+      problem.textContent = TEXT.versionsUnread;
       panel.replaceChildren(title, problem, recheck);
       refocus();
     },
@@ -286,7 +204,7 @@ function banner(reason: ReadOnlyReason, input: FolderStatusInput): HTMLElement {
   // The files are for the person who fixes them by hand (relative paths, on screen only).
   if (text.action === 'recheck' && reason.paths.some((path) => path !== '_app/workspace.json')) {
     const list = el('details', 'banner-files');
-    list.append(el('summary', '', 'Mostra i file'));
+    list.append(el('summary', '', TEXT.showFiles));
     const ul = el('ul');
     for (const path of reason.paths) ul.append(el('li', '', path));
     list.append(ul);
@@ -321,24 +239,20 @@ function banner(reason: ReadOnlyReason, input: FolderStatusInput): HTMLElement {
       } else if (action === 'raise') {
         actions.raise().then(
           () => {
-            input.toast('Dati della cartella aggiornati.');
+            input.toast(TEXT.raised);
             actions.recheck();
           },
-          () => failed('Non è stato possibile aggiornare i dati della cartella. Riprova tra poco.'),
+          () => failed(TEXT.notRaised),
         );
       } else {
         actions.repair(reason.paths).then(
           (result) => {
             if (result === 'repaired') {
-              input.toast('Cartella riparata.');
+              input.toast(TEXT.repaired);
               actions.recheck();
             } else {
-              const refused =
-                'Alcuni dati non si possono riparare da soli: aspetta che Dropbox finisca e ' +
-                'riprova; se resta, serve sistemarli a mano.';
-              const failedText =
-                'Robin non è riuscito a completare alcune riparazioni: controlla che Dropbox sia ' +
-                'acceso e che ci sia spazio sul disco, poi riprova.';
+              const refused = TEXT.repairRefused;
+              const failedText = TEXT.repairFailed;
               failed(
                 result === 'refused'
                   ? refused
@@ -348,7 +262,7 @@ function banner(reason: ReadOnlyReason, input: FolderStatusInput): HTMLElement {
               );
             }
           },
-          () => failed('Non è stato possibile riparare la cartella. Riprova tra poco.'),
+          () => failed(TEXT.notRepaired),
         );
       }
     };
@@ -373,14 +287,11 @@ export function renderFolderStatus(container: HTMLElement, input: FolderStatusIn
     const mark = el('span', 'icon icon-info');
     mark.setAttribute('aria-hidden', 'true');
     const text = el('div', 'banner-text');
-    text.append(
-      el('p', 'banner-title', 'Non riesco a controllare la cartella.'),
-      el('p', 'banner-detail', 'I dati qui sotto potrebbero non essere aggiornati.'),
-    );
+    text.append(el('p', 'banner-title', TEXT.notAssessed), el('p', 'banner-detail', TEXT.maybeOld));
     box.append(
       mark,
       text,
-      toneButton('Ricontrolla', 'neutral', () => input.actions.recheck()),
+      toneButton(TEXT.labels.recheck, 'neutral', () => input.actions.recheck()),
     );
     banners.unshift(box);
   }

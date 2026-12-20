@@ -4,6 +4,7 @@
  * installed only after the user's click. The updater plugin checks the signature. The card (R574):
  * the installed version and the state in one line, «Controlla ora» beside it, the switch below.
  */
+import { TEXT } from './updates.text';
 import { loadMachineSettings, saveMachineSettings } from './machine-settings';
 import type { SettingsBackend } from './machine-settings';
 import { withInfo } from './info-tip';
@@ -138,19 +139,6 @@ export function checkAtLaunch(
   return next;
 }
 
-const TEXT = {
-  off: 'Controllo degli aggiornamenti disattivato.',
-  checking: 'Controllo in corso…',
-  none: "è l'ultima versione",
-  checkError:
-    'Non è stato possibile controllare gli aggiornamenti. Controlla la connessione a internet e riprova più tardi.',
-  installing: 'Scaricamento e installazione in corso…',
-  installError:
-    "Non è stato possibile installare l'aggiornamento. L'app resta com'era: riprova più tardi.",
-  restartError: "Aggiornamento installato: chiudi e riapri l'app.",
-  saveError: 'Non è stato possibile salvare.',
-};
-
 export interface UpdatesPanelInput {
   settings: SettingsBackend;
   updater: UpdateBackend;
@@ -168,32 +156,27 @@ export async function renderUpdatesPanel(
   toggle.type = 'checkbox';
   toggle.id = 'aggiornamenti-avvio';
   toggle.setAttribute('role', 'switch');
-  const label = el('label', 'setting-name', "Controlla all'avvio");
+  const label = el('label', 'setting-name', TEXT.atStart);
   label.htmlFor = toggle.id;
   const start = el('div', 'setting updates-start');
-  start.append(
-    withInfo(label, 'aggiornamenti-avvio-info', [
-      'Robin cerca una versione nuova a ogni avvio. È la sua unica connessione a internet.',
-    ]),
-    toggle,
-  );
+  start.append(withInfo(label, 'aggiornamenti-avvio-info', [TEXT.atStartInfo]), toggle);
   // One small line: «Robin 0.1.9 · è l'ultima versione» (the dot is drawn by the style).
-  const version = el('span', 'updates-version', 'Robin');
+  const version = el('span', 'updates-version', TEXT.robin);
   const status = el('span', 'updates-status');
   status.setAttribute('aria-live', 'polite');
   const line = el('p', 'setting-help');
   line.append(version, status);
   const text = el('div', 'setting-text');
-  text.append(el('h2', '', 'Aggiornamenti'), line);
+  text.append(el('h2', '', TEXT.title), line);
   const actions = el('div', 'setting-actions');
-  const checkNow = button('Controlla ora', () => void runCheck());
+  const checkNow = button(TEXT.checkNow, () => void runCheck());
   checkNow.className = 'btn btn-small btn-outline';
   const top = el('div', 'setting');
   top.append(text, actions);
   root.replaceChildren(top, start);
   void updater.currentVersion?.().then(
     (v) => {
-      version.textContent = `Robin ${v}`;
+      version.textContent = TEXT.version(v);
     },
     () => undefined,
   );
@@ -237,13 +220,10 @@ export async function renderUpdatesPanel(
     if (result.kind === 'available') {
       const update = result.update;
       offered = update;
-      const install = button('Installa e riavvia', () => void runInstall(update));
+      const install = button(TEXT.install, () => void runInstall(update));
       install.className = 'btn btn-small btn-primary';
       installButton = install;
-      show(
-        `È disponibile la versione ${update.version} (in uso: ${update.currentVersion}).`,
-        install,
-      );
+      show(TEXT.available(update.version, update.currentVersion), install);
     } else {
       show({ none: TEXT.none, error: TEXT.checkError }[result.kind]);
     }

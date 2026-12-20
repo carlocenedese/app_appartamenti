@@ -1,0 +1,63 @@
+import type { AVATAR_COLORS } from '@bollette/core';
+import { texts } from './i18n';
+
+/** The texts of avatar.ts and avatar-data.ts (R566). */
+export const TEXT = texts({
+  it: {
+    photoRefused: 'Questa immagine non si può usare: prova con un’altra.',
+    colors: {
+      indaco: 'Indaco',
+      pettirosso: 'Pettirosso',
+      salvia: 'Salvia',
+      cielo: 'Cielo',
+      prugna: 'Prugna',
+      senape: 'Senape',
+      ciliegia: 'Ciliegia',
+      ardesia: 'Ardesia',
+      laguna: 'Laguna',
+    } as Record<(typeof AVATAR_COLORS)[number], string>,
+    change: (name: string) => `Cambia l’immagine di ${name}`,
+    imageOf: (name: string) => `Immagine di ${name}`,
+    notSaved: 'Non è stato possibile salvare. Riprova tra poco.',
+    robinColour: 'Colore del pettirosso',
+    initial: 'Iniziale',
+    upload: 'Carica foto',
+    removePhoto: 'Togli la foto',
+    usePhoto: 'Usa questa foto',
+    cancel: 'Annulla',
+    // avatar-data.ts
+    check: 'La cartella va controllata: per ora non si può scrivere.',
+    gone: 'Non è più nel gruppo: ricarica la pagina.',
+    changed: 'Immagine cambiata.',
+    unchanged: 'Nessuna modifica da salvare.',
+    removed: 'Foto tolta.',
+  },
+  en: {
+    photoRefused: 'This image cannot be used: try another one.',
+    colors: {
+      indaco: 'Indigo',
+      pettirosso: 'Robin red',
+      salvia: 'Sage',
+      cielo: 'Sky',
+      prugna: 'Plum',
+      senape: 'Mustard',
+      ciliegia: 'Cherry',
+      ardesia: 'Slate',
+      laguna: 'Lagoon',
+    },
+    change: (name: string) => `Change the image of ${name}`,
+    imageOf: (name: string) => `Image of ${name}`,
+    notSaved: 'The change could not be saved. Try again in a moment.',
+    robinColour: 'Colour of the robin',
+    initial: 'Initial',
+    upload: 'Upload photo',
+    removePhoto: 'Remove the photo',
+    usePhoto: 'Use this photo',
+    cancel: 'Cancel',
+    check: 'The folder needs checking: nothing can be written for now.',
+    gone: 'No longer in the group: reload the page.',
+    changed: 'Image changed.',
+    unchanged: 'No changes to save.',
+    removed: 'Photo removed.',
+  },
+});

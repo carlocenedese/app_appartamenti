@@ -7,30 +7,20 @@
 import type { AvatarOf } from './avatar';
 import { button, el } from './view-util';
 import { GUIDE_SLUG } from './guide-markdown';
+import { KEYS, TEXT } from './shell.text';
 
 export const APARTMENT_TABS = [
-  ['affitti', 'Affitti e pagamenti'],
-  ['bollette', 'Bollette'],
-  ['conguaglio', 'Conguaglio'],
-  ['inquilini', 'Inquilini'],
-  ['condominio', 'Condominio'],
-  ['moduli', 'Moduli'],
-  ['excel', 'Excel'],
-  ['storico', 'Storico'],
+  ['affitti', TEXT.tabs.affitti],
+  ['bollette', TEXT.tabs.bollette],
+  ['conguaglio', TEXT.tabs.conguaglio],
+  ['inquilini', TEXT.tabs.inquilini],
+  ['condominio', TEXT.tabs.condominio],
+  ['moduli', TEXT.tabs.moduli],
+  ['excel', TEXT.tabs.excel],
+  ['storico', TEXT.tabs.storico],
 ] as const;
 
-const PAGES = {
-  home: 'Home',
-  'da-rivedere': 'Da rivedere',
-  appartamenti: 'Appartamenti',
-  scadenze: 'Scadenze e pagamenti',
-  'saldo-tra-conti': 'Saldo tra conti',
-  tasse: 'Tasse e stime',
-  impostazioni: 'Impostazioni',
-  cronologia: 'Cronologia',
-  movimenti: 'Da rivedere',
-  guida: 'Guida',
-} as const;
+const PAGES = TEXT.pages;
 
 export type ApartmentTab = (typeof APARTMENT_TABS)[number][0];
 export type Page = keyof typeof PAGES;
@@ -182,7 +172,7 @@ export interface SidebarControl {
 }
 
 /** ⌃⌘S on a Mac, as «Mostra/Nascondi barra laterale» in the apps of the system; Ctrl + backslash elsewhere. */
-export const SIDEBAR_KEYS = { mac: 'Control+Meta+S', other: 'Control+\\' } as const;
+export const SIDEBAR_KEYS = KEYS.sidebar;
 
 export function isSidebarKey(
   event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>,
@@ -195,11 +185,7 @@ export function isSidebarKey(
 }
 
 /** What the side bar buttons do next, said on them. */
-const SIDEBAR_NEXT = {
-  full: 'Riduci a icone',
-  icons: 'Nascondi la barra',
-  hidden: 'Mostra la barra',
-} as const;
+const SIDEBAR_NEXT = TEXT.sidebarNext;
 
 function icon(name: string): HTMLElement {
   const node = el('span', `icon icon-${name}`);
@@ -230,20 +216,17 @@ function sidebar(input: ShellInput): HTMLElement {
         ? 'da-rivedere'
         : route.page;
   const nav = el('nav', 'sidebar');
-  nav.setAttribute('aria-label', 'Navigazione principale');
+  nav.setAttribute('aria-label', TEXT.mainNav);
 
   const brand = el('div', 'brand');
   const brandText = el('div', 'brand-text');
-  brandText.append(el('span', 'brand-name', 'Robin'));
+  brandText.append(el('span', 'brand-name', TEXT.robin));
   const count = input.apartments.length;
   if (count > 0) {
     // user1, 16 Dec 2026 (R553): the number, then a house; the words for screen readers.
     const note = el('span', 'brand-note');
     note.setAttribute('role', 'img');
-    note.setAttribute(
-      'aria-label',
-      `${String(count)} ${count === 1 ? 'appartamento' : 'appartamenti'}`,
-    );
+    note.setAttribute('aria-label', TEXT.apartments(count));
     note.append(el('span', '', String(count)), icon('home'));
     brandText.append(note);
   }
@@ -263,10 +246,7 @@ function sidebar(input: ShellInput): HTMLElement {
   const reviewCount = input.reviewCount ?? 0;
   if (reviewCount > 0) {
     review.append(el('span', 'counter', String(reviewCount)));
-    review.setAttribute(
-      'aria-label',
-      `Da rivedere, ${reviewCount} ${reviewCount === 1 ? 'voce' : 'voci'}`,
-    );
+    review.setAttribute('aria-label', TEXT.toReview(reviewCount));
   }
   const list = el('div', 'nav-list');
   list.append(
@@ -275,7 +255,7 @@ function sidebar(input: ShellInput): HTMLElement {
     item('appartamenti', 'apartments'),
     // Plan 31: not drawn in Figma yet (R419), asked by user1; «Cronologia» since R562.
     item('cronologia', 'history'),
-    el('p', 'nav-group', 'Banca e fisco'),
+    el('p', 'nav-group', TEXT.bankAndTaxes),
     item('scadenze', 'deadlines'),
     item('saldo-tra-conti', 'transfers'),
     item('tasse', 'taxes'),
@@ -285,15 +265,15 @@ function sidebar(input: ShellInput): HTMLElement {
   const account = link('account', { page: 'impostazioni' }, currentPage === 'impostazioni');
   const userName = input.userName?.trim() ?? '';
   if (userName === '') {
-    account.append(el('span', 'account-name', 'Impostazioni'));
+    account.append(el('span', 'account-name', TEXT.settings));
   } else {
     const face =
       input.avatarOf !== undefined && input.userId !== undefined
         ? input.avatarOf({ kind: 'user', id: input.userId }, userName)
         : avatar(userName);
     account.append(face, el('span', 'account-name', userName));
-    account.setAttribute('aria-label', `Impostazioni, ${userName}`);
-    account.title = 'Impostazioni';
+    account.setAttribute('aria-label', TEXT.settingsOf(userName));
+    account.title = TEXT.settings;
   }
   account.append(icon('settings'));
 
@@ -303,7 +283,7 @@ function sidebar(input: ShellInput): HTMLElement {
   if (groups !== undefined && groups.length > 1 && onGroup !== undefined) {
     const pill = el('span', 'select-pill group-pill');
     const select = el('select');
-    select.setAttribute('aria-label', 'Gruppo');
+    select.setAttribute('aria-label', TEXT.group);
     for (const g of groups) {
       const node = el('option', '', g.label);
       node.value = g.folder;
@@ -344,7 +324,7 @@ function sidebarSize(
     // With the icons only, their names come on hover.
     for (const item of named) {
       const name = item.classList.contains('account')
-        ? 'Impostazioni'
+        ? TEXT.settings
         : (item.querySelector('.nav-label')?.textContent ?? '');
       // The account row with a name says «Impostazioni» in every size.
       if (mode === 'icons' || item.querySelector('.avatar') !== null) item.title = name;
@@ -384,19 +364,19 @@ function sidebarSize(
 }
 
 /** On a Mac Ctrl K deletes to the end of the line: the search is ⌘ K. */
-export const onMac = (): boolean => navigator.userAgent.includes('Mac');
+export const onMac = (): boolean => navigator.userAgent.includes(KEYS.macAgent);
 
 function topbar(input: ShellInput): HTMLElement {
   const bar = el('header', 'topbar');
   const pill = el('span', 'select-pill');
   const select = el('select');
-  select.setAttribute('aria-label', 'Appartamento');
+  select.setAttribute('aria-label', TEXT.apartment);
   const option = (label: string, value: string): void => {
     const node = el('option', '', label);
     node.value = value;
     select.append(node);
   };
-  option('Tutti gli appartamenti', '');
+  option(TEXT.allApartments, '');
   for (const apartment of input.apartments) option(apartment.name, apartment.id);
   // An apartment that is not there has no option: «Tutti gli appartamenti», not an empty pill.
   const { route } = input;
@@ -415,10 +395,10 @@ function topbar(input: ShellInput): HTMLElement {
     const search = el('button', 'search-open');
     search.type = 'button';
     search.setAttribute('aria-haspopup', 'dialog');
-    search.setAttribute('aria-keyshortcuts', onMac() ? 'Meta+K' : 'Control+K');
-    const keys = el('span', '', onMac() ? '⌘ K' : 'Ctrl K');
+    search.setAttribute('aria-keyshortcuts', onMac() ? KEYS.search.mac : KEYS.search.other);
+    const keys = el('span', '', onMac() ? TEXT.searchKeys.mac : TEXT.searchKeys.other);
     keys.setAttribute('aria-hidden', 'true');
-    search.append(el('span', '', 'Cerca bollette, inquilini, importi'), keys);
+    search.append(el('span', '', TEXT.searchPlaceholder), keys);
     search.addEventListener('click', onSearch);
     bar.append(search);
   }
@@ -433,9 +413,9 @@ function apartmentHead(
   avatarOf?: AvatarOf,
 ): HTMLElement[] {
   const crumbs = el('nav', 'breadcrumbs');
-  crumbs.setAttribute('aria-label', 'Percorso');
+  crumbs.setAttribute('aria-label', TEXT.crumbs);
   const up = link('', { page: 'appartamenti' }, false);
-  up.textContent = 'Appartamenti';
+  up.textContent = TEXT.pages.appartamenti;
   const here = el('span', '', apartment.name);
   here.setAttribute('aria-current', 'page');
   crumbs.append(up, icon('chevron-right'), here);
@@ -447,21 +427,21 @@ function apartmentHead(
     avatar(apartment.name);
   head.append(face, el('h1', '', apartment.name));
   if (onNewContract !== undefined) {
-    const add = button('Nuovo contratto', () => onNewContract(apartment.id));
+    const add = button(TEXT.newContract, () => onNewContract(apartment.id));
     add.className = 'btn btn-secondary btn-small apartment-edit';
-    add.setAttribute('aria-label', `Nuovo contratto di ${apartment.name}`);
+    add.setAttribute('aria-label', TEXT.newContractOf(apartment.name));
     head.append(add);
   }
   if (onEdit !== undefined) {
-    const edit = button('Modifica', () => onEdit(apartment.id));
+    const edit = button(TEXT.edit, () => onEdit(apartment.id));
     edit.className = 'btn btn-secondary btn-small apartment-edit';
-    edit.setAttribute('aria-label', `Modifica ${apartment.name}`);
+    edit.setAttribute('aria-label', TEXT.editOf(apartment.name));
     edit.prepend(icon('pencil'));
     head.append(edit);
   }
 
   const tabs = el('nav', 'tabs');
-  tabs.setAttribute('aria-label', `Sezioni di ${apartment.name}`);
+  tabs.setAttribute('aria-label', TEXT.sectionsOf(apartment.name));
   for (const [id, label] of APARTMENT_TABS) {
     const a = link('', { page: 'appartamento', apartmentId: apartment.id, tab: id }, id === tab);
     a.textContent = label;
@@ -496,15 +476,15 @@ export function renderShell(
   } else if (route.page === 'appartamento' && input.apartments.length > 0) {
     // An address of an apartment the group does not have (removed, or typed by hand).
     const back = link('', { page: 'appartamenti' }, false);
-    back.textContent = 'Vai agli appartamenti';
-    const text = el('p', '', 'Questo appartamento non è nel gruppo. ');
+    back.textContent = TEXT.goApartments;
+    const text = el('p', '', TEXT.notInGroup);
     text.append(back);
-    main.append(el('h1', '', 'Appartamento non trovato'), text);
+    main.append(el('h1', '', TEXT.notFound), text);
   }
   const outlet = el('div', 'page');
   main.append(outlet);
 
-  const skip = button('Vai al contenuto', () => main.focus());
+  const skip = button(TEXT.skip, () => main.focus());
   skip.classList.add('skip');
   const content = el('div', 'shell-content');
   const bar = topbar(input);

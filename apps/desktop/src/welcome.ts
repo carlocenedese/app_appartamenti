@@ -9,34 +9,10 @@ import art3 from './assets/benvenuto/benvenuto-3.svg';
 import art4 from './assets/benvenuto/benvenuto-4.svg';
 import art5 from './assets/benvenuto/benvenuto-5.svg';
 import { button, el } from './view-util';
+import { TEXT } from './welcome.text';
 
-const PAGES: readonly [art: string, title: string, text: string][] = [
-  [
-    art1,
-    'Legge le bollette',
-    'Metti i PDF nella cartella Da_smistare. Robin trova fornitore, periodo e importo, e ti chiede di confermare solo quando qualcosa non torna.',
-  ],
-  [
-    art2,
-    'Ti dice chi ha pagato',
-    "Carichi l'estratto conto e Robin abbina affitti e bollette ai movimenti. Mese per mese vedi chi è in regola.",
-  ],
-  [
-    art3,
-    'Prepara il conguaglio',
-    "A fine annualità calcola quanto deve o riceve ogni inquilino, crea l'Excel e scrive il messaggio da mandare.",
-  ],
-  [
-    art4,
-    'Ricorda le scadenze',
-    "IMU, registro e rate del condominio: Robin te le ricorda e cerca il pagamento nell'estratto conto.",
-  ],
-  [
-    art5,
-    'Lavorate insieme, sulla stessa cartella',
-    'Robin salva tutto in una cartella condivisa. Niente account e niente servizi esterni; ogni modifica ha autore e motivo, e si può annullare.',
-  ],
-];
+const ARTS = [art1, art2, art3, art4, art5];
+const PAGES = TEXT.pages.map(([title, text], i) => [ARTS[i] ?? '', title, text] as const);
 
 /** Draws page `first` (1 to 5) of the welcome into `root`; the fifth calls `start` or `open`. */
 export function renderWelcome(
@@ -72,7 +48,7 @@ export function renderWelcome(
     picture.append(img);
     const h2 = el('h2', '', title);
     // Where one is, for screen readers, heard with the title that takes the focus (the dots are not).
-    h2.append(el('span', 'visually-hidden', `, ${String(n)} di 5`));
+    h2.append(el('span', 'visually-hidden', TEXT.pageOf(n, PAGES.length)));
     h2.tabIndex = -1;
     const dots = el('div', 'welcome-dots');
     dots.setAttribute('aria-hidden', 'true');
@@ -83,25 +59,20 @@ export function renderWelcome(
     const nav = el('div', 'welcome-nav');
     if (n < PAGES.length) {
       const right = el('div', 'welcome-nav-end');
-      if (n > 1) right.append(action('Indietro', back, 'btn btn-secondary'));
-      right.append(action('Avanti', () => show(n + 1), 'btn btn-primary'));
+      if (n > 1) right.append(action(TEXT.back, back, 'btn btn-secondary'));
+      right.append(action(TEXT.next, () => show(n + 1), 'btn btn-primary'));
       nav.append(
-        action('Salta', () => show(PAGES.length), 'link'),
+        action(TEXT.skip, () => show(PAGES.length), 'link'),
         right,
       );
       parts.push(dots, nav);
     } else {
       const choices = el('div', 'welcome-choices');
       choices.append(
-        choice('Inizia da zero', 'Crei il gruppo e il primo appartamento.', on.start, 'primary'),
-        choice(
-          'Apri una cartella di Robin',
-          'Ritrovi appartamenti, inquilini, bollette e storico.',
-          on.open,
-          'secondary',
-        ),
+        choice(TEXT.start, TEXT.startNote, on.start, 'primary'),
+        choice(TEXT.open, TEXT.openNote, on.open, 'secondary'),
       );
-      nav.append(action('Indietro', back, 'link'));
+      nav.append(action(TEXT.back, back, 'link'));
       parts.push(choices, dots, nav);
     }
     root.replaceChildren(...parts);
