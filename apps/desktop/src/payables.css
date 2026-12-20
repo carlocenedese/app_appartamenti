@@ -179,3 +179,8 @@
 .month-pop .review-form > .review-actions {
   flex-basis: 100%;
 }
+/* R596: the total of the rows, beside «Registra i N pagamenti». */
+.payment-total {
+  color: var(--testo-secondario);
+  font-size: var(--tipo-piccolo);
+}

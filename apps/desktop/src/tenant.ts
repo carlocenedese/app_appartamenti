@@ -466,14 +466,18 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
     infoTip(
       TEXT.monthsLegend,
       'tenant-months-legend',
-      legendItems(
-        legendOf([
-          ...Object.values(MONTH_SIGNS),
-          ['dash', NOT_DUE],
-          ['dash', AFTER],
-          ['dash', ABSENT],
-        ]),
-      ),
+      // R596 (user1, 20 Dec 2026): the hint first, out of sight as in the panels.
+      [
+        ...(payments === undefined ? [] : [TEXT.clickMonth]),
+        ...legendItems(
+          legendOf([
+            ...Object.values(MONTH_SIGNS),
+            ['dash', NOT_DUE],
+            ['dash', AFTER],
+            ['dash', ABSENT],
+          ]),
+        ),
+      ],
       'below',
       undefined,
       [title],
@@ -540,7 +544,7 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
     const way = registerButton(payments, mine);
     const actions = el('div');
     actions.append(way.open);
-    card.append(el('p', 'field-help', TEXT.clickMonth), actions, way.slot);
+    card.append(actions, way.slot);
   }
   card.append(slot);
   return card;
