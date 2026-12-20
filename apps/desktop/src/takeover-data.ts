@@ -25,6 +25,7 @@ import { CATEGORIES } from './bills';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { settlementMessage } from './movements-data';
 import { closedPeriodText, monthName } from './view-util';
+import { RECOVERY_LABEL, TEXT } from './takeover-data.text';
 
 export interface TakeoverOptions {
   outTenancyId: string;
@@ -118,25 +119,7 @@ async function takeoverOptions(
   };
 }
 
-const REFUSED: Record<string, string> = {
-  'inconsistent-store': 'La cartella va controllata: per ora il prospetto non si calcola.',
-  'no-deposit': 'Nessuna caparra versata e confermata: non c’è niente da restituire.',
-  'period-reopened':
-    'Un periodo di questo inquilino è riaperto: il prospetto si calcola quando è di nuovo chiuso.',
-  'partial-return':
-    'La caparra è già stata restituita in parte: Robin non calcola quello che resta.',
-  'several-stays':
-    'Ci sono più presenze separate in questo appartamento: Robin non sa di quale è la caparra.',
-  'no-exit': 'L’uscita non è ancora nota: manca l’ultimo mese di presenza.',
-  'missing-rate': 'Manca il tasso legale di un anno della presenza.',
-  'no-period': 'Nessun periodo di conguaglio comprende l’ultimo mese.',
-  'ambiguous-period': 'Più periodi di conguaglio comprendono l’ultimo mese.',
-  'settlement-error': 'Il conguaglio del periodo di uscita non si può calcolare ora.',
-  'already-returned': 'La caparra è già stata restituita.',
-};
-
-/** The core names a recovery with its id, which is not for the screen: the label of the statement, Italian as its other lines. */
-const RECOVERY = 'Recupero di una spesa';
+const REFUSED: Partial<Record<string, string>> = TEXT.statementRefused;
 
 /** The statement of the core, with the charges typed by the person (they are not stored). */
 export async function depositStatement(
@@ -150,7 +133,7 @@ export async function depositStatement(
 ): Promise<DepositStatement> {
   const refused = (reason: string): DepositStatement => ({
     state: 'refused',
-    text: REFUSED[reason] ?? 'Il prospetto non si può calcolare ora.',
+    text: REFUSED[reason] ?? TEXT.statementFailed,
     toRequest: [],
   });
   try {
@@ -163,7 +146,7 @@ export async function depositStatement(
         lines: back.statement.lines.map((line, i, all) => {
           const typed = all.length - query.extraCharges.length;
           return i < typed && i >= typed - (back.recoveryLines ?? 0)
-            ? { label: RECOVERY, amount: line.amount }
+            ? { label: RECOVERY_LABEL, amount: line.amount }
             : line;
         }),
         total: back.statement.total,
@@ -190,12 +173,7 @@ export async function depositStatement(
   }
 }
 
-const KEEP_REFUSED: Record<string, string> = {
-  'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
-  'no-deposit': REFUSED['no-deposit'] as string,
-  'already-returned': REFUSED['already-returned'] as string,
-  'future-date': 'La data non può essere dopo oggi.',
-};
+const KEEP_REFUSED: Partial<Record<string, string>> = TEXT.keepRefused;
 
 /**
  * «Caparra trattenuta» (#31, E6): the return at € 0,00 and the mark of what the deposit covers,
@@ -209,12 +187,13 @@ export async function keepDepositOn(
   try {
     const result = await keepDeposit(io.store, { ...query, on }, io.profileId, io.clock, io.newId);
     if (result.status === 'refused') {
-      return { ok: false, text: KEEP_REFUSED[result.reason] ?? 'Non si può registrare ora.' };
+      return { ok: false, text: KEEP_REFUSED[result.reason] ?? TEXT.keepFailed };
     }
-    const said = 'Caparra registrata come restituita a € 0,00.';
     return {
       ok: true,
-      text: `${said}${result.settlement === undefined ? '' : ` ${settlementMessage(result.settlement)}`} Si annulla da Cronologia.`,
+      text: TEXT.kept(
+        result.settlement === undefined ? undefined : settlementMessage(result.settlement),
+      ),
       undo: [result.operationId],
     };
   } catch (error) {
@@ -314,7 +293,7 @@ export async function takeoverCheck(
   });
 }
 
-const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
+const CHECK = TEXT.check;
 
 /**
  * Writes the takeover, with the new person if one, in one operation of the core (plan 82): a
@@ -335,7 +314,7 @@ export async function registerTakeover(
     if (
       contracts.some((c) => c.takeovers?.some((t) => t.outTenancyId === form.outTenancyId) === true)
     ) {
-      return no('Un subentro per questa presenza c’è già: ricarica la pagina.');
+      return no(TEXT.already);
     }
     const person =
       'tenantId' in form.who
@@ -362,35 +341,18 @@ export async function registerTakeover(
       newId,
     );
     if (result.status === 'refused') {
-      const month = result.month === undefined ? '' : ` da ${monthName(result.month)}`;
+      const month = result.month === undefined ? undefined : monthName(result.month);
       const texts: Partial<Record<typeof result.reason, string>> = {
+        ...TEXT.takeoverRefused,
         'inconsistent-store': CHECK,
-        'unknown-tenancy': 'Questa presenza non c’è più: ricarica la pagina.',
-        'unknown-tenant': 'Questa persona non c’è più: ricarica la pagina.',
-        'no-contract': 'La presenza non è in un solo contratto: il subentro non si può registrare.',
-        'end-required': 'Scegli l’ultimo mese di chi entra.',
-        'same-tenant': 'Chi entra è la stessa persona che esce.',
-        'name-taken': 'C’è già una persona con questo nome: sceglila dall’elenco.',
-        'beds-conflict':
-          result.code === 'tenant-overlap'
-            ? `Chi entra ha già un posto in questo appartamento${month}.`
-            : `I posti${month} non bastano, o la camera è di un altro inquilino.`,
-        'has-recoveries':
-          'Una spesa da recuperare è divisa anche con chi esce, in un periodo in cui non ci sarebbe più: va prima cambiata la spesa.',
+        'beds-conflict': TEXT.bedsConflict(result.code === 'tenant-overlap', month),
         'period-in-use': PERIOD_OF_STAYS,
       };
-      return no(
-        texts[result.reason] ??
-          MOVE_TEXTS[result.reason] ??
-          'Controlla i mesi e gli importi: Robin non può salvarli.',
-      );
+      return no(texts[result.reason] ?? MOVE_TEXTS[result.reason] ?? TEXT.takeoverFailed);
     }
     return {
       ok: true,
-      text:
-        result.status === 'saved'
-          ? 'Subentro registrato. Si annulla da Cronologia.'
-          : 'Nessun cambiamento da salvare.',
+      text: result.status === 'saved' ? TEXT.saved : TEXT.unchanged,
     };
   } catch (error) {
     if (error instanceof ClosedPeriodError) {
@@ -406,7 +368,7 @@ export async function registerTakeover(
     if (!writing) throw error;
     return {
       ok: false,
-      text: 'La scrittura si è interrotta: ricarica la pagina e guarda che cosa c’è prima di riprovare.',
+      text: TEXT.interrupted,
     };
   }
 }
