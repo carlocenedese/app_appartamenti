@@ -151,6 +151,13 @@ class ExtractRangeTest(unittest.TestCase):
             if field["source"]:
                 self.assertEqual(got["source"]["page"], field["source"]["page"] + 1, name)
 
+    def test_advertising_with_a_digit_after_the_anchor_is_not_high(self) -> None:
+        # known limit of R586: a digit makes it a value, but it disagrees with the bill's own
+        ad = {"fileHash": "0" * 64, "pages": 1, "hasText": True,
+              "lines": [text_page(1, "Detrazioni fiscali 50% per te")]}
+        number = extract(load_dump(compose(ad, self.hera)), PROFILES, AT)["fields"]["number"]
+        self.assertEqual((number["value"], number["confidence"]), ("50%", "medium"))
+
     def test_scan_page_in_a_mixed_file(self) -> None:
         dump = compose(self.hera, fixture("acegas-acqua-ocr-01"))
         doc = load_dump(dump)
