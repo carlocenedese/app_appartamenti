@@ -142,13 +142,13 @@ Ogni fase è una PR che può uscire da sola. Finché le fasi 1–7 non sono fini
 
 **Misura:** 6 file modificati, 3 nuovi, circa 30 stringhe.
 
-- [ ] Glossario: `docs/glossary.md` ha già circa 130 termini italiano → inglese, ma scelti per i nomi nel codice (`settlement`, `deposit`). user1 lo rilegge come testo per le schermate prima di tradurre e segna i termini che restano italiani (domande 4 e 5); la sua prima riga, che dice l'interfaccia solo in italiano, si aggiorna.
-- [ ] `i18n.ts`: lingua in vigore, scelta della tabella, tipo che obbliga `en` ad avere le chiavi di `it`.
-- [ ] `main.ts`: la lingua letta (impostazioni nell'app, `?lingua=en` nel browser di sviluppo) prima di caricare `first-run` e `shell-demo`; test che una vista caricata dopo ha le sue costanti di modulo in inglese.
-- [ ] Impostazione `language` e riga «Lingua» in «Aspetto»; il cambio salva e ricarica.
-- [ ] Mesi, giorni ed elenchi per lingua; importi e date secondo la risposta alla domanda 1.
-- [ ] **Test di guardia:** un test legge i file delle viste con l'analizzatore di TypeScript e fallisce se un file già convertito ha un testo per una persona fuori dal suo `.text.ts`. L'elenco dei file ancora da convertire è nel test e si accorcia a ogni fase; alla fine è vuoto.
-- [ ] **Secondo insieme di test:** un progetto vitest `en` con un file di preparazione che mette la lingua inglese prima che le viste siano caricate. Per ogni vista convertita, un file `test/en/<vista>.test.ts` la disegna con le fixture che ci sono già e controlla titolo, pulsanti principali e una frase composta con singolare e plurale.
+- [x] Glossario: `docs/glossary.md` ha già circa 130 termini italiano → inglese, ma scelti per i nomi nel codice (`settlement`, `deposit`). user1 lo rilegge come testo per le schermate prima di tradurre e segna i termini che restano italiani (domande 4 e 5); la sua prima riga, che dice l'interfaccia solo in italiano, si aggiorna.
+- [x] `i18n.ts`: lingua in vigore, scelta della tabella, tipo che obbliga `en` ad avere le chiavi di `it`.
+- [x] `main.ts`: la lingua letta (impostazioni nell'app, `?lingua=en` nel browser di sviluppo) prima di caricare `first-run` e `shell-demo`; test che una vista caricata dopo ha le sue costanti di modulo in inglese.
+- [x] Impostazione `language` e riga «Lingua» in «Aspetto»; il cambio salva e ricarica.
+- [x] Mesi, giorni ed elenchi per lingua; importi e date secondo la risposta alla domanda 1.
+- [x] **Test di guardia:** un test legge i file delle viste con l'analizzatore di TypeScript e fallisce se un file già convertito ha un testo per una persona fuori dal suo `.text.ts`. L'elenco dei file ancora da convertire è nel test e si accorcia a ogni fase; alla fine è vuoto.
+- [x] **Secondo insieme di test:** un progetto vitest `en` con un file di preparazione che mette la lingua inglese prima che le viste siano caricate. Per ogni vista convertita, un file `test/en/<vista>.test.ts` la disegna con le fixture che ci sono già e controlla titolo, pulsanti principali e una frase composta con singolare e plurale.
 
 ### Fase 1: cornice e navigazione
 
@@ -215,7 +215,8 @@ Dopo le schermate, così ogni etichetta citata nella Guida inglese è quella che
 ### Per ogni fase
 
 - [ ] Test `test/en/…` che falliscono, poi cataloghi e viste; l'elenco del test di guardia si accorcia.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` da solo; i file di test toccati anche con `TZ=America/Los_Angeles` e `TZ=Pacific/Auckland`.
+- [ ] Nei cataloghi le frasi sono proprietà (`count: (n: number) => …`), mai metodi abbreviati (`count(n) { … }`): con un metodo abbreviato `tsc` non controlla che `en` abbia gli stessi argomenti di `it`.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` da solo e dalla radice (`pnpm --filter desktop test` salta `test/en`); i file di test toccati anche con `TZ=America/Los_Angeles` e `TZ=Pacific/Auckland`.
 - [ ] Guida italiana: una riga su «Lingua» nella pagina delle Impostazioni (Fase 0); nelle altre fasi la Guida italiana non cambia.
 - [ ] Revisore distinto, fino a 5 giri; voce in `docs/progress.md`.
 
@@ -247,7 +248,7 @@ user1 ha preso tutte le scelte consigliate («Sì, tutte consigliate»):
 7. Guida in inglese: user1 la rilegge a campione; se una pagina inglese manca si vede quella italiana con un avviso; un test blocca la PR che cambia la pagina italiana senza quella inglese.
 8. Al primo avvio la lingua è l'italiano, finché non si cambia in «Aspetto».
 
-Resta da chiedere a user1: la modifica della riga di `CLAUDE.md` sull'interfaccia in italiano (fase 0) e quando partire.
+user1 ha poi approvato anche la modifica della riga di `CLAUDE.md` sull'interfaccia e il glossario delle schermate (`docs/glossary-schermate.md`): la Fase 0 è in R578.
 
 ## Che cosa non comprende
 

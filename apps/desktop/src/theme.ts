@@ -3,9 +3,12 @@
  * missing choice is «Chiaro», «Come il computer» follows `prefers-color-scheme`. The themes differ
  * only in the values of the tokens, selected by `data-theme` on the root element.
  */
+import { language } from './i18n';
+import type { Language } from './i18n';
 import { updateMachineSettings } from './machine-settings';
 import type { MachineSettings, SettingsBackend } from './machine-settings';
 import { withInfo } from './info-tip';
+import { TEXT } from './theme.text';
 import { el } from './view-util';
 
 export type ThemeChoice = NonNullable<MachineSettings['theme']>;
@@ -52,35 +55,39 @@ export function setTextSize(root: HTMLElement, size: TextSize): void {
   root.dataset.textSize = size;
 }
 
-const THEMES: readonly (readonly [ThemeChoice, string])[] = [
-  ['light', 'Chiaro'],
-  ['dark', 'Scuro'],
-  ['system', 'Come il computer'],
-];
-const SIZES: readonly (readonly [TextSize, string])[] = [
-  ['small', 'Piccolo'],
-  ['normal', 'Normale'],
-  ['large', 'Grande'],
-  ['xlarge', 'Molto grande'],
-];
+const THEMES = (['light', 'dark', 'system'] as const).map((v) => [v, TEXT.themes[v]] as const);
+const SIZES = (['small', 'normal', 'large', 'xlarge'] as const).map(
+  (v) => [v, TEXT.sizes[v]] as const,
+);
+const LANGUAGES = (['it', 'en'] as const).map((v) => [v, TEXT.languages[v]] as const);
 
-/** The «Aspetto» card of the settings (screen 18): a change is immediate, then saved. */
+/**
+ * The «Aspetto» card of the settings (screen 18): a change is immediate, then saved. «Lingua»
+ * is there only with `onLanguage` (plan 106: development builds, until every screen is
+ * translated), which saves the choice and loads the window again.
+ */
 export function renderAppearanceCard(
   card: HTMLElement,
-  input: { settings: SettingsBackend; theme: ThemeWatch; root?: HTMLElement },
+  input: {
+    settings: SettingsBackend;
+    theme: ThemeWatch;
+    root?: HTMLElement;
+    onLanguage?: (next: Language) => Promise<void>;
+  },
 ): void {
   card.classList.add('card', 'appearance');
   const root = input.root ?? document.documentElement;
   const problem = el('p', 'setting-problem');
   problem.setAttribute('role', 'alert');
-  /** A row: its name and a segmented control; a choice is applied, then saved for this computer. */
+  /** A row: its name and a segmented control; `change` applies a choice and saves it for this computer. */
   const row = <T extends string>(
     name: string,
     group: string,
     choices: readonly (readonly [T, string])[],
     current: T,
-    apply: (value: T) => void,
-    patch: (value: T) => MachineSettings,
+    change: (value: T) => Promise<void>,
+    // A fixed message: the error may hold paths.
+    failed: string = TEXT.notSaved,
     title: HTMLElement = el('p', 'setting-name', name),
   ): HTMLElement => {
     const control = el('fieldset', 'segmented');
@@ -93,12 +100,9 @@ export function renderAppearanceCard(
       radio.value = value;
       radio.checked = current === value;
       radio.addEventListener('change', () => {
-        apply(value);
         problem.textContent = '';
-        updateMachineSettings(input.settings, patch(value)).catch(() => {
-          // A fixed message: the error may hold paths.
-          problem.textContent =
-            'Non è stato possibile salvare la scelta: vale fino alla chiusura di Robin.';
+        change(value).catch(() => {
+          problem.textContent = failed;
         });
       });
       option.append(radio, el('span', '', label));
@@ -111,27 +115,28 @@ export function renderAppearanceCard(
     return line;
   };
   const size = SIZES.find(([value]) => value === root.dataset.textSize)?.[0] ?? 'normal';
+  const { onLanguage } = input;
   card.replaceChildren(
-    el('h2', '', 'Aspetto'),
+    el('h2', '', TEXT.title),
     row(
-      'Tema',
+      TEXT.theme,
       'theme',
       THEMES,
       input.theme.choice,
-      (value) => input.theme.set(value),
-      (theme) => ({ theme }),
-      withInfo(el('p', 'setting-name', 'Tema'), 'tema-info', [
-        'Vale solo per questo computer. «Come il computer» segue il tema di macOS o Windows.',
-      ]),
+      (theme) => {
+        input.theme.set(theme);
+        return updateMachineSettings(input.settings, { theme });
+      },
+      TEXT.notSaved,
+      withInfo(el('p', 'setting-name', TEXT.theme), 'tema-info', [TEXT.themeInfo]),
     ),
-    row(
-      'Dimensione del testo',
-      'text-size',
-      SIZES,
-      size,
-      (value) => setTextSize(root, value),
-      (textSize) => ({ textSize }),
-    ),
+    row(TEXT.textSize, 'text-size', SIZES, size, (textSize) => {
+      setTextSize(root, textSize);
+      return updateMachineSettings(input.settings, { textSize });
+    }),
+    ...(onLanguage === undefined
+      ? []
+      : [row(TEXT.language, 'language', LANGUAGES, language(), onLanguage, TEXT.languageNotSaved)]),
     problem,
   );
 }
