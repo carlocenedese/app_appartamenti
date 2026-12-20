@@ -24,7 +24,7 @@ To remove the classification: «Undo» in the message, or from History, with «�
 
 ## An outgoing to a tenant
 
-When: you gave money back to a tenant (a deposit, a settlement, rent overpaid).
+When: you gave money back to a tenant (a deposit, a settlement, overpaid rent).
 
 1. In the row of the outgoing press «Classify» and then «It is a payment to a tenant». The button is there only if the account's apartment has tenants. The «Payment to a tenant» panel opens, with date, amount and account of the transaction; the «i» next to the title says what it records.
 2. Choose the «Tenant».

@@ -111,7 +111,7 @@ When: after the closing a late bill arrives or a cost changes.
 
 The note «dopo la chiusura c'è un conguaglio supplementare» appears in the top row of the Excel (in Italian, like the whole file), and the Home points out the supplementary settlements to do. To record the balance payment you use the same «Record a balance payment» as above, partial too. In the list of the panel you see, for each tenant, how much is still to be paid or refunded.
 
-If the supplementary settlement is made only of rent overpaid and moved into the closed months (a credit of the tenant), it is recorded like any other supplementary settlement: Robin used to refuse it.
+If the supplementary settlement is made only of overpaid rent and moved into the closed months (a credit of the tenant), it is recorded like any other supplementary settlement: Robin used to refuse it.
 
 ## Flat-rate contribution to verify and rent not received
 
