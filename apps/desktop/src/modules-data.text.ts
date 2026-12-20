@@ -95,7 +95,7 @@ export const TEXT = texts<{
       locatore: 'Landlord',
       indirizzo: 'Address',
       posti: 'Beds',
-      dati_catastali: 'Land registry details',
+      dati_catastali: 'Land registry data',
       iban: 'IBAN',
       inquilino: 'Tenant',
       posto: 'Bed',
