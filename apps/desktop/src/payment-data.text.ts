@@ -61,7 +61,7 @@ export const TEXT = texts<{
       'unknown-payment': 'The data have changed: open the page again and try again.',
       'no-presence': 'This tenant has no stay in the apartment.',
       'future-date': 'The date cannot be after today.',
-      'already-recorded': 'This payment is already recorded, the same in everything.',
+      'already-recorded': 'An identical payment is already recorded.',
       unchanged: 'Nothing has changed: choose another tenant or another month.',
       'sum-mismatch': 'The data have changed: open the page again and try again.',
       'closed-period':

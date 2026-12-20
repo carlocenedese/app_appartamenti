@@ -221,7 +221,7 @@ export const TEXT = texts<{
     cedolare: 'Cedolare secca share',
     periods: 'Settlement periods',
     outsideNote:
-      'Note: these bills fall in no settlement period, so they go into no settlement. Check the dates or the contracts.',
+      'Note: these bills fall outside every settlement period, so no settlement includes them. Check the dates or the contracts.',
     outsideTitle: 'Bills outside every recorded lease year',
     year: 'Lease year',
     billsColumn: 'Bills',
