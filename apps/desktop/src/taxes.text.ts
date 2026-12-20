@@ -303,7 +303,7 @@ export const TEXT = texts<{
     voci: {
       cedolare: 'Cedolare secca',
       imu: 'IMU',
-      registro: 'Registration tax and extensions',
+      registro: 'Registration tax and renewals',
       tari: 'TARI',
       condominio: 'Building fees, owner’s share',
     },
@@ -322,10 +322,10 @@ export const TEXT = texts<{
       'imu-year-open': 'the IMU of the year is compared when every instalment has its F24',
       'assumed-payment': 'a payment is only assumed: the statement that confirms it is missing',
       'stale-assignment': 'a payment assigned to this item is no longer valid',
-      'unassigned-tax-movement': 'a «Taxes» payment of the year is not assigned to an item',
+      'unassigned-tax-movement': 'a «Taxes» outgoing of the year is not assigned to an item',
       'no-expected-source': 'no due date with this year in Due dates and payments',
       'expected-amount-missing': 'an item in Due dates and payments has no amount',
-      'payable-paid-outside': 'a due date shows as paid with a movement assigned elsewhere',
+      'payable-paid-outside': 'a due date shows as paid with a transaction assigned elsewhere',
       'payable-and-payment':
         'a due date and a payment assigned to the same item could be the same money',
       'owner-share-to-check': 'the amount of the owner’s share always needs verifying',
@@ -390,11 +390,11 @@ export const TEXT = texts<{
     paysShort: 'What it pays, in short',
     paysHelp: 'Such as «bollo» or «diritti di segreteria». It counts in no item.',
     assignTitle: (imu, date, amount) =>
-      `${imu ? 'Split the F24' : 'Assign the payment'} of ${date}, ${amount}`,
+      `${imu ? 'Split the F24' : 'Assign the outgoing'} of ${date}, ${amount}`,
     assignIntro: (imu, amount) =>
       imu
         ? `This F24 pays an IMU instalment. If it also pays cedolare secca or registration tax, write only those parts here: together they must make less than ${amount}. The rest is the instalment: Robin compares it again with its expected amount, and the instalment can change status in «Due dates and payments».`
-        : `Which tax this payment goes to: cedolare secca or registration tax, and of which year. If it pays more than one, one part for each: together they must make ${amount}.`,
+        : `Which tax this outgoing goes to: cedolare secca or registration tax, and of which year. If it pays more than one, one part for each: together they must make ${amount}.`,
     imuFirst: (assigned) =>
       assigned
         ? 'If this F24 also pays the IMU, first remove the assignment: then assign it to its instalment in «Due dates and payments».'
@@ -416,19 +416,19 @@ export const TEXT = texts<{
       'Robin says it below before writing. It goes into the change log: it can be undone from History.',
     change: 'Change',
     chooseApartmentError: 'Choose the apartment.',
-    debitsTitle: (year) => `«Taxes» payments of ${year}`,
+    debitsTitle: (year) => `«Taxes» outgoings of ${year}`,
     debitsNote: (toAssign) =>
-      `The «Taxes» payments of these apartments, and those with parts assigned.${
+      `The «Taxes» outgoings of these apartments, and those with parts assigned.${
         toAssign
           ? ' While one is «to assign», Robin does not know which item it goes to: cedolare secca, IMU and registration tax stay «to verify».'
           : ''
       }`,
-    debitsColumns: ['Day', 'Movement', 'Amount', 'Assigned to'],
+    debitsColumns: ['Day', 'Transaction', 'Amount', 'Assigned to'],
     action: 'Action',
-    debit: 'Payment',
+    debit: 'Outgoing',
     cannotAssign: 'can no longer be assigned',
     debitAction: { change: 'Change', split: 'Split', assign: 'Assign' },
-    debitOf: (action, date) => `${action}: payment of ${date}`,
+    debitOf: (action, date) => `${action}: outgoing of ${date}`,
     changeApartment: 'Change apartment',
     changeApartmentOf: (date, amount, apartment) =>
       `Change apartment: F24 of ${date}, ${amount}, ${apartment}`,

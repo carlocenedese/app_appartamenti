@@ -152,8 +152,8 @@ export const TEXT = texts<{
     noDiscrepancy: 'This item is no longer a discrepancy: the page is up to date.',
     writeNote: 'Write a note.',
     notConfirmed: 'The difference could not be confirmed.',
-    assigned: 'Payment assigned. It can be undone from History.',
-    assignedAlready: 'This payment is already assigned this way.',
+    assigned: 'Outgoing assigned. It can be undone from History.',
+    assignedAlready: 'This outgoing is already assigned this way.',
     badParts:
       'The parts do not work: each item and year only once, with an amount greater than zero.',
     badShares:
@@ -161,11 +161,11 @@ export const TEXT = texts<{
     sum: (amount, imu) =>
       imu
         ? `The parts must add up to less than ${amount}: the rest of the F24 pays the IMU instalment.`
-        : `The parts must add up to ${amount}, the amount of the payment.`,
-    notTax: 'This payment is no longer a «Taxes» payment to assign: the page is up to date.',
+        : `The parts must add up to ${amount}, the amount of the outgoing.`,
+    notTax: 'This outgoing is no longer a «Taxes» outgoing to assign: the page is up to date.',
     reassign: {
       'inconsistent-store': 'The folder needs checking: nothing can be written for now.',
-      'unknown-f24': 'This payment is no longer a confirmed F24: the page is up to date.',
+      'unknown-f24': 'This outgoing is no longer a confirmed F24: the page is up to date.',
       'unknown-apartment': 'This apartment is no longer there: the page is up to date.',
       'imu-assigned':
         'This F24 is on an IMU instalment: remove it from the instalment first (History).',

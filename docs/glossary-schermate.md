@@ -565,3 +565,28 @@ lettura di Da_smistare e delle importazioni che il glossario non aveva, scelte s
 | Forfait versato, Conguaglio versato, Emessa il | Flat-rate contribution paid, Settlement paid, Issued on | Le colonne di un’annualità importata.                                                  |
 | È la ricevuta di registrazione; (da firmare)   | It is the registration receipt; (to sign)               | I nomi proposti per un file della cartella dell’inquilino.                             |
 | Ordinate dalla più recente                     | Newest first                                            |                                                                                        |
+
+## Fase 6 (R594), da approvare da user1
+
+Parole di «Condominio», «Fornitori», «Tasse e stime», «Conguaglio» ed «Excel» che il glossario
+non aveva, scelte secondo il «Tono».
+
+| Italiano                                        | English                                                   | Note                                                       |
+| ----------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------- |
+| In programma                                    | Scheduled                                                 | Stato di una rata del condominio non ancora scaduta.       |
+| Addebito atteso                                 | Expected debit                                            | Colonna delle rate del condominio.                         |
+| di cui proprietà                                | of which owner                                            | Colonna delle rate del condominio.                         |
+| Genere: Ordinaria, Straordinaria                | Kind: Ordinary, Extraordinary                             | «Extraordinary, all paid by the owner».                    |
+| 1ª rata, Quale rata, Rate nell’anno             | 1st instalment, Which instalment, Instalments in the year | Numeri ordinali inglesi: 1st, 2nd, 3rd, 4th.               |
+| Mestiere                                        | Trade                                                     | Di un fornitore.                                           |
+| Idraulico, Elettricista, Fabbro, Pulizie, Altro | Plumber, Electrician, Locksmith, Cleaning, Other          | Sullo schermo; il registro delle modifiche resta italiano. |
+| Dettagli voce per voce                          | Details item by item                                      | Le righe del documento del condominio.                     |
+| Differenza confermata                           | Difference confirmed                                      | Stato in «Tasse e stime».                                  |
+| Va bene così                                    | Looks right                                               | Pulsante di una discrepanza.                               |
+| Assegna, Dividi, Cambia (un’uscita «Tasse»)     | Assign, Split, Change                                     | «Split the F24», «Assign the outgoing».                    |
+| Assegnata a                                     | Assigned to                                               | Colonna delle uscite «Tasse».                              |
+| Cambia appartamento                             | Change apartment                                          | Di un F24.                                                 |
+| sono pari                                       | are even                                                  | «Anna and Bruno are even»; «deve a» resta «owes … to».     |
+| Si restituisce con la caparra                   | Refunded with the deposit                                 | Stato di un inquilino nel conguaglio.                      |
+| Esporta Excel                                   | Export Excel                                              | Il file e i fogli restano italiani.                        |
+| Stato del conguaglio                            | Status of the settlement                                  | I tre passi: chiuso, inviato, saldato.                     |
