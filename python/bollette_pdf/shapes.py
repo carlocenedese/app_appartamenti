@@ -60,7 +60,8 @@ UNREADABLE = "Il testo selezionato non è leggibile con il tipo del campo."
 
 
 # Has a digit but is no bill number: a percentage, or a bare year from 1900 to 2099 (R588).
-_NOT_A_BILL_NUMBER = re.compile(r"[-+]?[0-9][0-9.,]*\s*%|(?:19|20)[0-9]{2}")
+# Punctuation that ends a sentence may follow it («fiscali 50%.»).
+_NOT_A_BILL_NUMBER = re.compile(r"(?:[-+]?[0-9][0-9.,]*\s*%|(?:19|20)[0-9]{2})[.,;:]*")
 
 
 def bill_number(text: str) -> str | None:

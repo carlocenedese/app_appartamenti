@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pdfmaker  # noqa: E402
 from bollette_pdf.builder import Selection, build_profile, selected_value, shape_pattern  # noqa: E402
+from bollette_pdf.shapes import bill_number  # noqa: E402
 from bollette_pdf.extract import extract  # noqa: E402
 from bollette_pdf.reader import read_pdf  # noqa: E402
 from bollette_pdf.schemas import check_profile_rules, validate  # noqa: E402
@@ -580,6 +581,14 @@ class ShapePatternTest(unittest.TestCase):
         two = shape_pattern("AI 0042", "text", "same-line")
         self.assertAllowed(two, "text", "number")
         self.assertReads(two, "AB 0107 Pagina 1 di 2", "AB 0107")
+
+    def test_bill_number_is_no_percentage_or_year(self) -> None:
+        refused = ("50 %", "+5%", "-3,5%", "50%.", "1900", "2026", "2026.", "2099")
+        accepted = ("1899", "2100", "FX-2026", "2026/0042", "106914348247", "A1")
+        for text in refused:
+            self.assertIsNone(bill_number(text), text)
+        for text in accepted:
+            self.assertEqual(bill_number(text), text, text)
 
     def test_unreadable_text_raises_without_quoting_it(self) -> None:
         for text, value_type in (

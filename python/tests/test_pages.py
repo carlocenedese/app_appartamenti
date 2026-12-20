@@ -140,6 +140,8 @@ class ExtractRangeTest(unittest.TestCase):
             "Detrazioni fiscali 50% per te",
             "Detrazioni fiscali 50,5 % per te",
             "Detrazioni fiscali 2026 per te",
+            "Detrazioni fiscali 50%. Chiedi a noi",
+            "Detrazioni fiscali 2026, per te",
         ):
             with self.subTest(text=text):
                 ad = {"fileHash": "0" * 64, "pages": 1, "hasText": True,
