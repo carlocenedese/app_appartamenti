@@ -1,14 +1,7 @@
+import type { F24Refusal } from '@bollette/core';
+import type { DocumentRefusalReason } from './documents';
 import { texts } from './i18n';
 import { list } from './view-util';
-
-type F24Refusal =
-  | 'inconsistent-store'
-  | 'unknown-f24'
-  | 'unknown-apartment'
-  | 'imu-assigned'
-  | 'tax-assigned'
-  | 'payable-linked'
-  | 'recovery-linked';
 
 /** The summary of the export in the journal: Italian in every language (the others read it). */
 export const JOURNAL = {
@@ -55,7 +48,7 @@ export const TEXT = texts<{
   exported: (path: string) => string;
   noJournal: (text: string) => string;
   /** The reason of a refused export; another or none: the file could not be made. */
-  exportRefused: (reason: string | undefined, year: string) => string;
+  exportRefused: (reason: DocumentRefusalReason | undefined, year: string) => string;
 }>({
   it: {
     blocked: 'La cartella va controllata: per ora non si può scrivere.',
@@ -135,18 +128,18 @@ export const TEXT = texts<{
       n === 1
         ? `Estimate ${removed ? 'removed' : 'saved'}. It can be undone from History.`
         : `${String(n)} estimates changed. They can be undone together from History.`,
-    noCopy: (before) => `There are no estimates in ${before} to copy.`,
+    noCopy: (before) => `There are no ${before} estimates to copy.`,
     copiedAlready: (before) =>
-      `The estimates of ${before} were already copied: the page is up to date.`,
+      `The ${before} estimates were already copied: the page is up to date.`,
     anApartment: 'an apartment',
     haveEstimates: (names, year) =>
       `${list(names)} already ${names.length === 1 ? 'has' : 'have'} estimates in ${year}: nothing was copied.`,
     copied: (before, names, missing) =>
-      `The estimates of ${before} were copied for ${list(names)}: check them. They can be undone from History.${
+      `The ${before} estimates were copied for ${list(names)}: check them. They can be undone from History.${
         missing.length === 0 ? '' : ` In ${before} there were no estimates for ${list(missing)}.`
       }`,
     confirmed: 'Difference confirmed. It can be undone from History.',
-    sameNote: 'The note is already this one.',
+    sameNote: 'The note is unchanged.',
     noteChanged: 'Note changed. It can be undone from History.',
     differenceChanged: 'This difference has changed: the page is up to date.',
     noDiscrepancy: 'This item is no longer a discrepancy: the page is up to date.',
@@ -155,7 +148,7 @@ export const TEXT = texts<{
     assigned: 'Outgoing assigned. It can be undone from History.',
     assignedAlready: 'This outgoing is already assigned this way.',
     badParts:
-      'The parts do not work: each item and year only once, with an amount greater than zero.',
+      'The parts are not valid: each item and year only once, with an amount greater than zero.',
     badShares:
       'The amounts per apartment must add up to the parts, for apartments of this taxpayer.',
     sum: (amount, imu) =>
@@ -185,7 +178,7 @@ export const TEXT = texts<{
     noJournal: (text) => `${text} It could not be written in the change log.`,
     exportRefused: (reason, year) =>
       reason === 'file-exists'
-        ? `The file of ${year} already exists: move or rename it to make a new one.`
+        ? `The ${year} file already exists: move or rename it to make a new one.`
         : reason === 'newer-data'
           ? 'Some data are from a newer version of Robin: update Robin.'
           : reason === 'inconsistent-store'

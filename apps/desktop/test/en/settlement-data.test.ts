@@ -67,6 +67,22 @@ describe('the words of «Conguaglio» in English', () => {
     );
   });
 
+  it('a tenant without a record and two who owe: the message stays Italian', () => {
+    expect(
+      tenantMessage(
+        view([
+          row({}),
+          row({ tenantId: 'x', name: 'Tenant without details', noCard: true }),
+          row({ name: 'Luca P.', remaining: 1000 as Cents }),
+        ]),
+        'Flat One',
+      ),
+    ).toBe(
+      'Ciao a tutti, ecco il conguaglio 2025-26 di Flat One: costi € 1.873,00, forfait versati € 1.740,00. ' +
+        'Da pagare: Marco € 58,60, Inquilino € 58,60, Luca € 10,00.',
+    );
+  });
+
   it('words an Excel written or refused', () => {
     expect(excelText({ status: 'written', path: 'A/x.xlsx' }).text).toBe(
       'Excel saved in A/x.xlsx.',

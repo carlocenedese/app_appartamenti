@@ -134,7 +134,7 @@ describe('«Condominio» in English', () => {
       total: cents(100),
     } as const;
     expect((await addCondoDocument(io, doc)).text).toBe(
-      'The budget 2026-27 already exists. It is not written again from here; if it is among the latest operations, it can be undone in History.',
+      'The 2026-27 budget already exists. It is not written again from here; if it is among the latest operations, it can be undone in History.',
     );
     expect(
       (

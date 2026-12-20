@@ -65,8 +65,8 @@ export const TEXT = texts<{
     docThere: (kind, esercizio) =>
       `${
         kind === 'consuntivo'
-          ? `The final accounts ${esercizio} already exist.`
-          : `The budget ${esercizio} already exists.`
+          ? `The ${esercizio} final accounts already exist.`
+          : `The ${esercizio} budget already exists.`
       } It is not written again from here; if it is among the latest operations, it can be undone in History.`,
     values: 'Check the values: Robin cannot save them.',
     zero: 'Instalment amount and settlement together make zero: there is no debit.',

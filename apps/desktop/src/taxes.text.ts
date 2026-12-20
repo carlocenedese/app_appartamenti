@@ -19,13 +19,12 @@ export const TEXT = texts<{
   note: (note: string) => string;
   /** `proposals` already «apartment amount». */
   proposed: (proposals: readonly string[]) => string;
-  /** `amount` without sign: `more` than or less than. */
-  moreOrLess: (amount: string, more: boolean) => string;
   /** The figures of a discrepancy, absent when not given. */
   figures: (estimate?: string, paid?: string, expected?: string) => string[];
-  /** `figures` and `difference` (from `moreOrLess`) already said. */
-  ofEstimate: (figures: readonly string[], difference: string) => string;
-  ofAnnual: (difference: string) => string;
+  /** `amount` without sign, `more` than or less than the estimate, after the figures if any. */
+  ofEstimate: (figures: readonly string[], amount: string, more: boolean) => string;
+  /** `amount` without sign, `more` than or less than the expected annual total. */
+  ofAnnual: (amount: string, more: boolean) => string;
   unexpected: string;
   /** `said` already joined with «; ». */
   discrepancy: (voce: string, said: string) => string;
@@ -156,15 +155,15 @@ export const TEXT = texts<{
     annual: (difference) => `F24 dell’anno rispetto al totale annuo atteso: ${difference}`,
     note: (note) => `Nota: ${note}`,
     proposed: (proposals) => `stima proposta dai contratti, da confermare: ${proposals.join(', ')}`,
-    moreOrLess: (amount, more) => `${amount} ${more ? 'più' : 'meno'}`,
     figures: (estimate, paid, expected) => [
       ...(estimate === undefined ? [] : [`stima ${estimate}`]),
       ...(paid === undefined ? [] : [`pagato ${paid}`]),
       ...(expected === undefined ? [] : [`ancora previsto ${expected}`]),
     ],
-    ofEstimate: (figures, difference) =>
-      `${figures.length === 0 ? '' : `${figures.join(', ')}: `}${difference} della stima`,
-    ofAnnual: (difference) => `gli F24 dell’anno sono ${difference} del totale annuo atteso`,
+    ofEstimate: (figures, amount, more) =>
+      `${figures.length === 0 ? '' : `${figures.join(', ')}: `}${amount} ${more ? 'più' : 'meno'} della stima`,
+    ofAnnual: (amount, more) =>
+      `gli F24 dell’anno sono ${amount} ${more ? 'più' : 'meno'} del totale annuo atteso`,
     unexpected: 'diversa dall’atteso',
     discrepancy: (voce, said) => `${voce}: ${said}. Va bene così, o c’è da cambiare qualcosa?`,
     notAvailable: 'Importo non disponibile',
@@ -332,18 +331,16 @@ export const TEXT = texts<{
     },
     annual: (difference) => `F24s of the year against the expected annual total: ${difference}`,
     note: (note) => `Note: ${note}`,
-    proposed: (proposals) =>
-      `estimate proposed by the contracts, to confirm: ${proposals.join(', ')}`,
-    moreOrLess: (amount, more) => `${amount} ${more ? 'more' : 'less'}`,
+    proposed: (proposals) => `estimate proposed by the contracts, to confirm: ${list(proposals)}`,
     figures: (estimate, paid, expected) => [
       ...(estimate === undefined ? [] : [`estimate ${estimate}`]),
       ...(paid === undefined ? [] : [`paid ${paid}`]),
       ...(expected === undefined ? [] : [`still expected ${expected}`]),
     ],
-    ofEstimate: (figures, difference) =>
-      `${figures.length === 0 ? '' : `${figures.join(', ')}: `}${difference} than the estimate`,
-    ofAnnual: (difference) =>
-      `the F24s of the year are ${difference} than the expected annual total`,
+    ofEstimate: (figures, amount, more) =>
+      `${figures.length === 0 ? '' : `${figures.join(', ')}: `}${amount} ${more ? 'more' : 'less'} than the estimate`,
+    ofAnnual: (amount, more) =>
+      `the F24s of the year are ${amount} ${more ? 'more' : 'less'} than the expected annual total`,
     unexpected: 'different from the expected amount',
     discrepancy: (voce, said) =>
       `${voce}: ${said}. Is this right, or does something need changing?`,
@@ -388,7 +385,7 @@ export const TEXT = texts<{
     taxOption: 'Cedolare secca or registration tax',
     other: 'Other',
     paysShort: 'What it pays, in short',
-    paysHelp: 'Such as «bollo» or «diritti di segreteria». It counts in no item.',
+    paysHelp: 'Such as «bollo» or «diritti di segreteria». It does not count towards any item.',
     assignTitle: (imu, date, amount) =>
       `${imu ? 'Split the F24' : 'Assign the outgoing'} of ${date}, ${amount}`,
     assignIntro: (imu, amount) =>
@@ -416,7 +413,7 @@ export const TEXT = texts<{
       'Robin says it below before writing. It goes into the change log: it can be undone from History.',
     change: 'Change',
     chooseApartmentError: 'Choose the apartment.',
-    debitsTitle: (year) => `«Taxes» outgoings of ${year}`,
+    debitsTitle: (year) => `${year} «Taxes» outgoings`,
     debitsNote: (toAssign) =>
       `The «Taxes» outgoings of these apartments, and those with parts assigned.${
         toAssign
@@ -464,9 +461,9 @@ export const TEXT = texts<{
     year: 'Year',
     exportFile: 'Export for the accountant',
     noApartments: 'No apartments in the group.',
-    copy: (before) => `Copy the estimates of ${before}`,
+    copy: (before) => `Copy the ${before} estimates`,
     copyIntro: (names, year, before) =>
-      `${list(names)} already ${names.length === 1 ? 'has' : 'have'} estimates in ${year}: the estimates of ${before} take their place. An item without an estimate in ${before} stays as it is. It can be undone from History.`,
+      `${list(names)} already ${names.length === 1 ? 'has' : 'have'} estimates in ${year}: the ${before} estimates take their place. An item without an estimate in ${before} stays as it is. It can be undone from History.`,
     copyReplace: 'Copy and replace',
     noEstimates: (year, names) =>
       `There is no start-of-year estimate for ${year} yet for ${names}: without estimates Robin cannot compare.`,

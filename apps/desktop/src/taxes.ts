@@ -133,8 +133,7 @@ export function lineDetail(row: TaxLine): string[] {
   return lines;
 }
 
-const moreOrLess = (value: Cents): string =>
-  TEXT.moreOrLess(formatEuro(Math.abs(value) as Cents), value > 0);
+const unsigned = (value: Cents): string => formatEuro(Math.abs(value) as Cents);
 
 /**
  * What a discrepancy says above the table (R518, answer 22 of user1): the figures of the core side
@@ -151,10 +150,10 @@ export function discrepancyText(row: TaxLine): string {
       row.paid === undefined ? undefined : formatEuro(row.paid),
       row.expected === undefined || row.expected === 0 ? undefined : formatEuro(row.expected),
     );
-    parts.push(TEXT.ofEstimate(figures, moreOrLess(row.difference)));
+    parts.push(TEXT.ofEstimate(figures, unsigned(row.difference), row.difference > 0));
   }
   if (causes.includes('annual-total') && row.annualDifference !== undefined) {
-    parts.push(TEXT.ofAnnual(moreOrLess(row.annualDifference)));
+    parts.push(TEXT.ofAnnual(unsigned(row.annualDifference), row.annualDifference > 0));
   }
   const said = parts.length === 0 ? TEXT.unexpected : parts.join('; ');
   return TEXT.discrepancy(VOCI[row.voce], said);

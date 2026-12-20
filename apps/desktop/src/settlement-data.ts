@@ -72,7 +72,9 @@ export type TenantState =
 
 export interface TenantRow {
   tenantId: string;
+  /** In the language of the screen; `noCard`: the tenant has no record, the name is a fallback. */
   name: string;
+  noCard?: true;
   /** Months of the period with a tenancy of the tenant in the apartment. */
   months: number;
   /** Bills, condominium, commission and recovery: what the flat charge is compared with. */
@@ -203,6 +205,7 @@ export function settlementView(
     const supplementary = ((ledger?.remaining ?? 0) - main) as Cents;
     return {
       tenantId: t.tenantId,
+      ...(input.tenants.some((n) => n.id === t.tenantId) ? {} : { noCard: true as const }),
       name: input.tenants.find((n) => n.id === t.tenantId)?.name ?? TEXT.noCard,
       months: present.length,
       costs: (t.due + t.forfaitIncassato) as Cents,
@@ -314,8 +317,11 @@ export const toWhom = (names: string): string => `${/^[aA]/.test(names) ? 'ad' :
  * every language (`MESSAGE`).
  */
 export function tenantMessage(view: SettlementView, apartmentName: string): string {
-  const short = shortNames(view.rows.map((r) => r.name));
-  const first = (name: string) => short[view.rows.findIndex((r) => r.name === name)] ?? name;
+  // The fallback of a tenant without a record is the Italian one: the message is Italian.
+  const names = view.rows.map((r) => (r.noCard === true ? MESSAGE.noCard : r.name));
+  const short = shortNames(names);
+  const first = (row: TenantRow) =>
+    short[view.rows.indexOf(row)] ?? names[view.rows.indexOf(row)] ?? '';
   const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   const lines = [
     MESSAGE.hello(
@@ -330,7 +336,7 @@ export function tenantMessage(view: SettlementView, apartmentName: string): stri
   if (owe.length > 0) {
     const each = owe.map((r) =>
       MESSAGE.owes(
-        first(r.name),
+        first(r),
         formatEuro(r.remaining),
         r.paid !== undefined && r.paid > 0 ? formatEuro(r.paid) : undefined,
       ),
@@ -339,7 +345,7 @@ export function tenantMessage(view: SettlementView, apartmentName: string): stri
   }
   for (const r of view.rows.filter((x) => x.remaining < 0)) {
     const amount = formatEuro(-r.remaining as Cents);
-    lines.push(MESSAGE.back(capital(toWhom(first(r.name))), amount, r.state === 'deposit'));
+    lines.push(MESSAGE.back(capital(toWhom(first(r))), amount, r.state === 'deposit'));
   }
   if (owe.length === 0 && view.rows.every((r) => r.remaining >= 0)) lines.push(MESSAGE.nobody);
   return lines.join(' ');

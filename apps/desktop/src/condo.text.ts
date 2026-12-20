@@ -264,7 +264,7 @@ export const TEXT = texts<{
     total: 'Total for the unit',
     noDocument: 'no document for this financial year',
     fromDocument: (kind, esercizio) =>
-      `from the ${kind === 'consuntivo' ? 'final accounts' : 'budget'} ${esercizio}`,
+      `from the ${esercizio} ${kind === 'consuntivo' ? 'final accounts' : 'budget'}`,
     tenantsShare: 'Tenants’ share',
     toTenants: 'to the tenants',
     owner: 'Owner',

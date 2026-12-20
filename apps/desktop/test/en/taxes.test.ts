@@ -106,7 +106,7 @@ describe('«Tasse e stime» in English', () => {
     expect(texts('.taxes-notice p')[0]).toBe(
       'There is no start-of-year estimate for 2026 yet for Corte degli Olmi 2 and Via dei Tigli 4: without estimates Robin cannot compare.',
     );
-    expect(texts('.taxes-notice button')).toContain('Copy the estimates of 2025');
+    expect(texts('.taxes-notice button')).toContain('Copy the 2025 estimates');
     expect(texts('.taxes-notice button')).toContain('Looks right');
   });
 
@@ -159,7 +159,7 @@ describe('«Tasse e stime» in English', () => {
     const [op] = await recentOperations(io.store);
     expect(op?.summary).toBe('Esportato il file per il commercialista del 2026.');
     expect((await exportTaxes(io, { year: '2026', today: DEMO_TODAY as ISODate })).text).toBe(
-      'The file of 2026 already exists: move or rename it to make a new one.',
+      'The 2026 file already exists: move or rename it to make a new one.',
     );
   });
 });

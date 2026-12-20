@@ -21,6 +21,8 @@ export const MESSAGE = {
       ? `${toWhom} restituisco ${amount} insieme alla caparra.`
       : `${toWhom} restituisco ${amount}.`,
   nobody: 'Nessuno deve niente.',
+  /** The name of a tenant without a record. */
+  noCard: 'Inquilino senza scheda',
 };
 
 type MarkRefusal = Extract<MarkCloseResult, { status: 'refused' }>['reason'];
@@ -108,7 +110,7 @@ export const TEXT = texts<{
   interrupted: string;
 }>({
   it: {
-    noCard: 'Inquilino senza scheda',
+    noCard: MESSAGE.noCard,
     again: 'Non è stato possibile salvare. Riprova tra poco.',
     stale: 'I dati sono cambiati: apri di nuovo il conguaglio e riprova.',
     mark: {
