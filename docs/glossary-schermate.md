@@ -540,7 +540,7 @@ di «Saldo tra conti» e di «Moduli» che il glossario non aveva, scelte second
 | titoli dei moduli                                  | Deposit and commitment (contract promise), Tenant change and deposit, Deposit or confirmation, Rent commitment, Notice of a price increase, Confirmation of notice to leave, Deposit return and key handover, Student lease contract                                                                                           | Gli otto moduli della sezione 26; i documenti restano italiani.                                                                       |
 | nomi dei campi dei moduli                          | Date of the document, Landlord, Address, Beds, Tenant, Bed, Move-in, Expected move-out, Monthly rent, Monthly flat-rate contribution, Monthly rent of the room, Contract type, Start/End of the contract, Signed on, Registration code, Registered on, Tax regime, Amount of the deposit, Monthly advance payment for expenses | I segnaposto di un modello dei proprietari restano col loro nome.                                                                     |
 
-## Fase 4 (R591), da approvare da user1
+## Fase 4 (R591), approvate da user1 il 20 dicembre 2026
 
 Parole di «Bollette», «Aggiungi bolletta», «Segna pagata», «Da rivedere · Documenti», della
 lettura di Da_smistare e delle importazioni che il glossario non aveva, scelte secondo il «Tono».
