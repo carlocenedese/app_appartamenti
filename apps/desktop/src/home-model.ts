@@ -8,6 +8,7 @@
 import type { ApartmentDashboard, Cents, SettlementStatusRow } from '@bollette/core';
 import { routeHash } from './shell';
 import type { ApartmentTab } from './shell';
+import { TEXT } from './home-model.text';
 
 export type Level = 'ok' | 'todo' | 'late';
 
@@ -70,63 +71,13 @@ export function codeLevel(code: string): Exclude<Level, 'ok'> | undefined {
   return code.endsWith(':in-ritardo') || LATE.has(code) ? 'late' : 'todo';
 }
 
-const count = (n: number, one: string, many: string): string =>
-  `${String(n)} ${n === 1 ? one : many}`;
-
-// What a count means in words. Keys are codes, or the prefix for the codes told as one.
-const PHRASES: Record<string, (n: number) => string> = {
-  'scadenza-controllo': (n) => `${String(n)} da controllare`,
-  'conguaglio:da-inviare': (n) => (n === 1 ? 'da inviare' : `${String(n)} da inviare`),
-  'conguaglio:da-saldare': (n) => count(n, 'inquilino da saldare', 'inquilini da saldare'),
-  'conguaglio:differenza-da-saldare': (n) =>
-    count(n, 'differenza da saldare', 'differenze da saldare'),
-  'conguaglio:supplementare': (n) =>
-    count(n, 'conguaglio supplementare da fare', 'conguagli supplementari da fare').replace(
-      /^1 /,
-      '',
-    ),
-  'conguaglio:dati-cambiati': (n) =>
-    n === 1
-      ? 'dati cambiati dopo la chiusura'
-      : `dati cambiati dopo la chiusura in ${String(n)} periodi`,
-  'conguaglio:non-calcolabile': (n) =>
-    n === 1 ? 'non calcolabile' : `${String(n)} periodi non calcolabili`,
-  'conguaglio:forfait-da-verificare': (n) => `${String(n)} forfait da verificare`,
-  'conguaglio:canone-non-incassato': (n) =>
-    count(n, 'canone non incassato', 'canoni non incassati'),
-  contratto: (n) => count(n, 'contratto da controllare', 'contratti da controllare'),
-  'caparra:mancante': (n) => count(n, 'caparra mancante', 'caparre mancanti'),
-  'caparra:diversa': (n) => count(n, 'caparra di importo diverso', 'caparre di importo diverso'),
-  'caparra:non-impostata': (n) => count(n, 'caparra da impostare', 'caparre da impostare'),
-  'modulo:firmato-mancante': (n) => count(n, 'modulo firmato mancante', 'moduli firmati mancanti'),
-  'modulo:file-da-sistemare': (n) => count(n, 'file da sistemare', 'file da sistemare'),
-  'presenza:oltre-il-contratto': (n) =>
-    count(n, 'presenza oltre il contratto', 'presenze oltre il contratto'),
-  'condominio:recupero-oltre-spesa': (n) =>
-    count(n, 'rata con recupero oltre la spesa', 'rate con recupero oltre la spesa'),
-  'condominio:senza-addebito': (n) =>
-    count(n, 'rata scaduta senza addebito', 'rate scadute senza addebito'),
-  'condominio:importo-diverso': (n) =>
-    count(n, 'rata di importo diverso', 'rate di importo diverso'),
-  'condominio:duplicato': (n) => count(n, 'rata addebitata due volte', 'rate addebitate due volte'),
-  'tasse:discrepanza': (n) => count(n, 'discrepanza', 'discrepanze'),
-  'tasse:stima-mancante': (n) => (n === 1 ? 'stima mancante' : `${String(n)} stime mancanti`),
-  'consumi:giallo': (n) => count(n, 'consumo sopra la media', 'consumi sopra la media'),
-  'consumi:rosso': (n) => count(n, 'consumo molto sopra la media', 'consumi molto sopra la media'),
-};
-// For the states shared by deadlines, condominium and taxes.
-const STATE_PHRASES: Record<string, (n: number) => string> = {
-  'in-ritardo': (n) => `${String(n)} in ritardo`,
-  'in-scadenza': (n) => `${String(n)} in scadenza`,
-  'da-verificare': (n) => `${String(n)} da verificare`,
-};
 const MERGED = ['scadenza-controllo', 'contratto'];
 
 interface Family {
   prefixes: readonly string[];
   icon: HomeRow['icon'];
-  title: (apartment: string, period: string) => string;
-  action: string;
+  /** Its title, the title without the apartment (R570) and its button. */
+  words: (typeof TEXT.families)[keyof typeof TEXT.families];
   /** The tab of the apartment the row opens, or a page of the side bar. */
   target: ApartmentTab | 'scadenze' | 'tasse';
 }
@@ -135,43 +86,37 @@ const FAMILIES: readonly Family[] = [
   {
     prefixes: ['scadenza', 'scadenza-controllo'],
     icon: 'deadlines',
-    title: (a) => `Scadenze di ${a}`,
-    action: 'Apri le scadenze',
+    words: TEXT.families.deadlines,
     target: 'scadenze',
   },
   {
     prefixes: ['conguaglio'],
     icon: 'apartments',
-    title: (a, period) => `Conguaglio${period} di ${a}`,
-    action: 'Apri il conguaglio',
+    words: TEXT.families.settlement,
     target: 'conguaglio',
   },
   {
     prefixes: ['caparra', 'contratto', 'presenza', 'modulo'],
     icon: 'apartments',
-    title: (a) => `Inquilini e contratti di ${a}`,
-    action: 'Apri gli inquilini',
+    words: TEXT.families.tenants,
     target: 'inquilini',
   },
   {
     prefixes: ['condominio'],
     icon: 'apartments',
-    title: (a) => `Condominio di ${a}`,
-    action: 'Apri il condominio',
+    words: TEXT.families.condo,
     target: 'condominio',
   },
   {
     prefixes: ['tasse'],
     icon: 'taxes',
-    title: (a) => `Tasse e stime di ${a}`,
-    action: 'Apri le tasse',
+    words: TEXT.families.taxes,
     target: 'tasse',
   },
   {
     prefixes: ['consumi'],
     icon: 'apartments',
-    title: (a) => `Consumi di ${a}`,
-    action: 'Apri le bollette',
+    words: TEXT.families.consumption,
     target: 'bollette',
   },
 ];
@@ -179,8 +124,7 @@ const FAMILIES: readonly Family[] = [
 const OTHER: Family = {
   prefixes: [],
   icon: 'apartments',
-  title: (a) => `Da controllare in ${a}`,
-  action: "Apri l'appartamento",
+  words: TEXT.families.other,
   target: 'affitti',
 };
 
@@ -202,16 +146,16 @@ function familyRow(
   const phrases = [...sums]
     .sort(([, a], [, b]) => Number(b.late) - Number(a.late))
     .map(([key, { n }]) => {
-      const phrase = PHRASES[key] ?? STATE_PHRASES[key.slice(key.indexOf(':') + 1)];
-      return phrase === undefined ? `${String(n)} da controllare` : phrase(n);
+      const phrase = TEXT.phrases[key] ?? TEXT.states[key.slice(key.indexOf(':') + 1)];
+      return phrase === undefined ? TEXT.toCheck(n) : phrase(n);
     });
   const { target } = family;
   return {
     level: [...sums.values()].some((sum) => sum.late) ? 'late' : 'todo',
     icon: family.icon,
-    title: family.title(apartment.name, period),
+    title: family.words.title(apartment.name, period),
     detail: phrases.join(' · '),
-    action: family.action,
+    action: family.words.action,
     href:
       target === 'scadenze' || target === 'tasse'
         ? routeHash({ page: target })
@@ -258,7 +202,7 @@ export function homeModel(input: {
       const period = periods.length === 1 && only !== undefined ? ` ${only.periodLabel}` : '';
       const row = familyRow(family, apartment, codes, period);
       own.push(row);
-      lines.push(`${family.title('', period).replace(/ (di|in) $/, '')}: ${row.detail}`);
+      lines.push(`${family.words.line(period)}: ${row.detail}`);
     }
     const ownDocuments = counts.find(([code]) => code === DOCUMENT)?.[1] ?? 0;
     const ownMovements = counts.find(([code]) => code === MOVEMENT)?.[1] ?? 0;
@@ -268,19 +212,12 @@ export function homeModel(input: {
 
     const things = own.length + (ownDocuments + ownMovements > 0 ? 1 : 0);
     const late = own.some((row) => row.level === 'late');
-    const todo = count(things, 'cosa da fare', 'cose da fare');
-    if (ownDocuments + ownMovements > 0) {
-      const parts = [
-        ...(ownDocuments > 0 ? [count(ownDocuments, 'documento', 'documenti')] : []),
-        ...(ownMovements > 0 ? [count(ownMovements, 'movimento', 'movimenti')] : []),
-      ];
-      lines.push(`Da rivedere: ${parts.join(' e ')}`);
-    }
+    if (ownDocuments + ownMovements > 0) lines.push(TEXT.reviewLine(ownDocuments, ownMovements));
     cards.push({
       apartmentId: apartment.id,
       name: apartment.name,
       level: things === 0 ? 'ok' : late ? 'late' : 'todo',
-      label: things === 0 ? 'Tutto a posto' : late ? `In ritardo · ${todo}` : todo,
+      label: things === 0 ? TEXT.allInOrder : late ? TEXT.late(things) : TEXT.todo(things),
       ...(lines.length === 0 ? {} : { todo: lines }),
       href: routeHash({ page: 'appartamento', apartmentId: apartment.id, tab: 'affitti' }),
       ...(input.cash?.[apartment.id] === undefined ? {} : { cash: input.cash[apartment.id] }),
@@ -289,16 +226,12 @@ export function homeModel(input: {
 
   const reviewCount = documents + movements;
   if (reviewCount > 0) {
-    const parts = [
-      ...(documents > 0 ? [count(documents, 'documento', 'documenti')] : []),
-      ...(movements > 0 ? [count(movements, 'movimento', 'movimenti')] : []),
-    ];
     rows.unshift({
       level: 'todo',
       icon: 'review',
-      title: `${count(reviewCount, 'voce', 'voci')} da rivedere: ${parts.join(' e ')}`,
+      title: TEXT.reviewTitle(documents, movements),
       detail: '',
-      action: 'Rivedi',
+      action: TEXT.review,
       href: routeHash({ page: 'da-rivedere' }),
     });
   }
@@ -314,7 +247,7 @@ export function homeModel(input: {
       ? {}
       : {
           rents: {
-            text: `Affitti: ${String(rents.n)} su ${String(rents.of)} in regola`,
+            text: TEXT.rents(rents.n, rents.of),
             href: routeHash(
               input.apartments.length === 1 && only !== undefined
                 ? { page: 'appartamento', apartmentId: only.id, tab: 'affitti' }

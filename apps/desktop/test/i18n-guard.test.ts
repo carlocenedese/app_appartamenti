@@ -22,8 +22,6 @@ const PENDING: readonly string[] = [
   'excel.ts',
   'folder-files-data.ts',
   'history.ts',
-  'home-model.ts',
-  'home.ts',
   'import-pdfs-data.ts',
   'inbox.ts',
   'modules-data.ts',
