@@ -515,6 +515,9 @@ describe('loadDepositReturn (plan 11, task 3; plan 17, R302)', () => {
     ]);
     // rec-6: its instalment is to verify (B1); rec-7: the movement is no expense of the apartment.
     expect(result.status === 'computed' && result.statement.lines).toHaveLength(6);
+    // Plan 106: the two recoveries are the lines right before the charge typed (a code, not a label).
+    expect(result.status === 'computed' && result.recoveryLines).toBe(2);
+    expect(result.status === 'computed' && result.statement.lines.at(-1)?.label).toBe('Zanzariera');
     expect(result.status === 'computed' && result.recoveriesWaiting).toBe(1); // rec-6 waits for its debit
     // Item 6 (G2-I2): the instalment confirmed paid by hand, its recovery is kept as the others.
     await confirmPastYear(store, { year: '2026', today: '2027-11-20' }, 'p1', clock, ids('h'));

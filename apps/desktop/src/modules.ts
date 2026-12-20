@@ -13,6 +13,8 @@ import type { Field } from './payables';
 import type { ActionOutcome } from './settlement-data';
 import { tabInfo } from './info-tip';
 import { day, el, monthName } from './view-util';
+import { TEXT } from './modules.text';
+import type { TemplateHelp } from './modules.text';
 
 export interface ModulesActions {
   templates: () => Promise<string[]>;
@@ -42,20 +44,8 @@ type Form = ModulesView['forms'][number];
 type Ready = Extract<ModulesState, { kind: 'ready' }>;
 
 const ADVANCE = 'acconto_spese_mensile';
-/** When each form is used (section 26). */
-const WHEN: Record<ModuleKind, string> = {
-  promessa: 'Un nuovo inquilino ferma la camera, prima della firma',
-  subentro: 'Un nuovo inquilino prende il posto di chi esce',
-  'conferma-cauzione': 'Un nuovo inquilino versa la caparra, o in un rinnovo la conferma',
-  'impegno-canone': 'Rinnovo: canone massimo della camera per l’anno dopo',
-  'aumento-prezzi': 'Rinnovo con canoni nuovi',
-  'conferma-disdetta': 'Un inquilino esce prima della scadenza',
-  restituzione: 'Uscita di un inquilino',
-  contratto: 'Nuovo contratto o proroga',
-};
-
 const stayLabel = (s: ModuleStay): string =>
-  `${s.tenant}${s.room === undefined ? '' : `, ${s.room}`} (da ${monthName(s.from)}${s.to === undefined ? '' : ` a ${monthName(s.to)}`})`;
+  TEXT.stay(s.tenant, s.room, monthName(s.from), s.to === undefined ? undefined : monthName(s.to));
 
 /** A text of the form; the core never checks it, only that it is there. */
 function textField(
@@ -68,7 +58,7 @@ function textField(
 ): Field<string> {
   const read = (): string | null => {
     const text = input.value.trim();
-    const error = text !== '' ? '' : required ? 'Scrivi questo dato.' : empty?.() || '';
+    const error = text !== '' ? '' : required ? TEXT.writeValue : empty?.() || '';
     return say(error) ? text : null;
   };
   const input = textInput('', read);
@@ -92,22 +82,15 @@ function valuesPanel(
   }));
   // R312: the contract's advance may be changed by hand, with a note the template prints.
   const changes = needs.note && needs.filled.includes(ADVANCE);
-  const advance = textField(
-    'modulo-acconto',
-    'Acconto spese diverso dal contratto',
-    false,
-    'Vuoto: vale quello del contratto.',
-  );
+  const advance = textField('modulo-acconto', TEXT.advance, false, TEXT.advanceHelp);
   // An advance the contract does not have is typed above: then the note is always due.
   const typed = needs.asked.includes(ADVANCE);
   const note = textField(
     'modulo-nota',
-    'Nota sull’acconto',
+    TEXT.note,
     typed,
-    typed
-      ? 'Serve perché l’acconto non viene dal contratto.'
-      : 'Serve se cambi l’acconto. Vuota: nel modulo non compare.',
-    () => changes && advance.read() !== '' && 'Cambi l’acconto: scrivi la nota.',
+    TEXT.noteHelp(typed),
+    () => changes && advance.read() !== '' && TEXT.noteNeeded,
   );
   const extra = needs.note ? [...(changes ? [advance.wrap] : []), note.wrap] : [];
   // The step before could still be changed while the template was read.
@@ -115,19 +98,14 @@ function valuesPanel(
   const filled = needs.filled.filter((f) => f !== ADVANCE_NOTE).map(fieldLabel);
   return formPanel({
     title: form.title,
-    intro: [
-      ...(stay === undefined
-        ? []
-        : [`Per ${stayLabel(stay)}, dal modello ${choice.templatePath}.`]),
-      filled.length === 0
-        ? 'Nessun dato viene dalle schede.'
-        : `Dalle schede: ${filled.join(', ')}.`,
-      fields.length === 0
-        ? 'Non manca niente.'
-        : 'Il resto si scrive qui e vale solo per questo documento; scrivi «—» se non c’è.',
-    ].join(' '),
+    intro: TEXT.valuesIntro(
+      stay === undefined ? undefined : stayLabel(stay),
+      choice.templatePath,
+      filled,
+      fields.length > 0,
+    ),
     fields: [...fields.map((f) => f.wrap), ...extra],
-    submit: 'Crea il modulo',
+    submit: TEXT.create,
     allOptional: fields.length === 0 && !typed,
     run: () => {
       const read = fields.map((f) => [f.name, f.read()] as const);
@@ -158,46 +136,43 @@ function choicePanel(
   const { view, actions } = state;
   const stay = selectField(
     'modulo-inquilino',
-    'Inquilino',
-    [['', 'Scegli'], ...view.stays.map((s) => [s.tenancyId, stayLabel(s)] as const)],
+    TEXT.tenant,
+    [['', TEXT.choose], ...view.stays.map((s) => [s.tenancyId, stayLabel(s)] as const)],
     state.open?.kind === form.kind ? state.open.tenancyId : '',
     { required: true },
   );
   // The template of this apartment, chosen once (R494): another one here replaces it.
   const remembered = view.templates[form.kind];
   // Robin looks in `Modelli` only (R521, answer (b) of user1); the button only inside the app.
-  const viaImport =
-    actions.importTemplates === undefined
-      ? ''
-      : ' o copialo con «Importa modelli» in fondo alla pagina';
+  const help: TemplateHelp =
+    templates.length === 0
+      ? 'none'
+      : remembered === undefined
+        ? 'first'
+        : templates.includes(remembered)
+          ? 'remembered'
+          : 'gone';
   const template = selectField(
     'modulo-modello',
-    'Modello Word',
-    [['', 'Scegli'], ...templates.map((path) => [path, path] as const)],
+    TEXT.template,
+    [['', TEXT.choose], ...templates.map((path) => [path, path] as const)],
     remembered !== undefined && templates.includes(remembered) ? remembered : '',
     {
       required: true,
-      help:
-        templates.length === 0
-          ? `La cartella Modelli non ha ancora nessun modello Word (.docx): mettine uno lì${viaImport === '' ? ' e riapri' : viaImport}.`
-          : remembered === undefined
-            ? 'Un vostro file .docx della cartella Modelli, con i segnaposto come {{inquilino}}. Robin lo ricorda per questo appartamento.'
-            : templates.includes(remembered)
-              ? 'Il modello usato l’ultima volta per questo appartamento: scegline un altro per cambiarlo.'
-              : `Il modello usato l’ultima volta (${remembered}) non è nella cartella Modelli: scegline un altro, oppure mettine uno nella cartella Modelli${viaImport}.`,
+      help: TEXT.templateHelp(help, actions.importTemplates !== undefined, remembered),
     },
   );
   let step: HTMLElement | undefined;
   const panel = formPanel({
     title: form.title,
-    intro: `${WHEN[form.kind]}. Robin mette i dati delle schede nel vostro modello; il testo non cambia.`,
+    intro: TEXT.choiceIntro(TEXT.when[form.kind]),
     fields: [stay.wrap, template.wrap],
-    submit: 'Continua',
+    submit: TEXT.next,
     run: () => {
       const tenancyId = stay.node.value;
-      const chosen = stay.say(tenancyId === '' ? 'Scegli l’inquilino.' : '');
+      const chosen = stay.say(tenancyId === '' ? TEXT.chooseTenant : '');
       const templatePath = template.node.value;
-      const picked = template.say(templatePath === '' ? 'Scegli il modello.' : '');
+      const picked = template.say(templatePath === '' ? TEXT.chooseTemplate : '');
       if (!chosen || !picked) return;
       const choice = { kind: form.kind, tenancyId, templatePath };
       return actions.needs(choice).then((result): ActionOutcome => {
@@ -206,12 +181,7 @@ function choicePanel(
         const n = result.needs.asked.length + (result.needs.asked.includes(ADVANCE) ? 1 : 0);
         return {
           ok: true,
-          text:
-            n === 0
-              ? 'Modello letto: non manca niente.'
-              : n === 1
-                ? 'Modello letto: un dato da scrivere.'
-                : `Modello letto: ${String(n)} dati da scrivere.`,
+          text: TEXT.read(n),
         };
       });
     },
@@ -232,7 +202,7 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
   outlet.classList.add('modules');
   if (state.kind === 'loading') {
     outlet.setAttribute('aria-busy', 'true');
-    const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+    const status = el('p', 'visually-hidden', TEXT.loading);
     status.setAttribute('role', 'status');
     outlet.replaceChildren(status, placeholder('placeholder-table'));
     return;
@@ -243,7 +213,7 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
     return;
   }
   if (state.kind === 'missing') {
-    outlet.replaceChildren(el('p', 'muted', 'Questo appartamento non è nel gruppo.'));
+    outlet.replaceChildren(el('p', 'muted', TEXT.missing));
     return;
   }
   const { view, actions } = state;
@@ -262,22 +232,22 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
     const text = el('span', 'list-text');
     text.append(
       el('span', 'list-title-plain', form.title),
-      el('span', 'list-detail', WHEN[form.kind]),
+      el('span', 'list-detail', TEXT.when[form.kind]),
     );
     if (form.last !== undefined) {
       text.append(
         el(
           'span',
           'list-detail',
-          `Ultimo: ${[day(form.last.on), form.last.tenant].filter((t) => t !== undefined).join(', ')}`,
+          TEXT.last([day(form.last.on), form.last.tenant].filter((t) => t !== undefined)),
         ),
       );
     }
     row.append(text);
     if (view.stays.length > 0) {
-      const open = el('button', 'btn btn-secondary', 'Prepara');
+      const open = el('button', 'btn btn-secondary', TEXT.prepare);
       open.type = 'button';
-      open.setAttribute('aria-label', `Prepara: ${form.title}`);
+      open.setAttribute('aria-label', TEXT.prepareOf(form.title));
       open.addEventListener('click', () => {
         open.disabled = true;
         const mine = (turn += 1);
@@ -295,7 +265,7 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
             },
             () => {
               if (mine !== turn) return;
-              actions.toast('Non è stato possibile leggere la cartella. Riprova tra poco.');
+              actions.toast(TEXT.unreadable);
               open.disabled = false;
               open.focus();
             },
@@ -315,28 +285,18 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
   const notes: HTMLElement[] = [];
   const top: HTMLElement[] = [];
   if (view.stays.length === 0) {
-    notes.push(
-      el(
-        'p',
-        'page-note',
-        'Per preparare un modulo serve almeno un inquilino in questo appartamento.',
-      ),
-    );
+    notes.push(el('p', 'page-note', TEXT.noTenant));
   } else {
     const bar = el('div', 'condo-bar');
-    bar.append(
-      tabInfo('Moduli', 'modules-info', [
-        'Il file va nella cartella dell’inquilino, Contratti/<annualità>/Inquilini/<nome>; il contratto in Contratti/<annualità>/Contratto. Solo Word: il PDF si fa da lì.',
-      ]),
-    );
+    bar.append(tabInfo(TEXT.tab, 'modules-info', [TEXT.tabAbout]));
     top.push(bar);
   }
   const add = actions.importTemplates;
   if (add !== undefined) {
-    const copy = el('button', 'btn btn-secondary', 'Importa modelli');
+    const copy = el('button', 'btn btn-secondary', TEXT.importTemplates);
     copy.type = 'button';
     copy.addEventListener('click', add);
-    const line = el('p', 'page-note', 'I modelli Word si cercano solo nella cartella Modelli. ');
+    const line = el('p', 'page-note', TEXT.onlyModelli);
     line.append(copy);
     notes.push(line);
   }

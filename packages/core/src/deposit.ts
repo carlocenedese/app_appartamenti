@@ -252,6 +252,11 @@ export type DepositReturnResult =
       /** Recoveries kept from the deposit once their expense is paid: not in yet (RECOVERY_WAITING). */
       recoveriesWaiting: number;
       /**
+       * The recoveries kept (lines «Recupero <id>»): the lines right before the extra charges of
+       * the input. Absent when there are none.
+       */
+      recoveryLines?: number;
+      /**
        * Flat charge collected beyond what was due in a closed period (answer F): «da verificare»,
        * shown apart and never in the total.
        */
@@ -569,6 +574,7 @@ async function depositReturn(
       ],
     }),
     recoveriesWaiting: recoveries.waiting,
+    ...(recoveries.withheld.length === 0 ? {} : { recoveryLines: recoveries.withheld.length }),
     toCheck: closed.toCheck,
     missing,
   };
