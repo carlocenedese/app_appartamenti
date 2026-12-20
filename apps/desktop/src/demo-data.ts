@@ -5,6 +5,7 @@
  */
 import {
   DEFAULT_IMU_TOLERANCE_BP,
+  ExtractionResultSchema,
   MODULE_KINDS,
   MODULE_TITLES,
   TAX_DISCREPANCY_TOLERANCE,
@@ -19,6 +20,9 @@ import {
   taxYearWarnings,
   withStartOfYear,
 } from '@bollette/core';
+import type { MovementRow } from './movements-data';
+import type { RegistrationLine } from './registration-data';
+import type { ReviewDoc } from './review-data';
 import type { CondoData, CondoView } from './condo-data';
 import type { ExcelData } from './excel-data';
 import type { ModulesData } from './modules-data';
@@ -1212,3 +1216,186 @@ export function demoCondo(apartmentId: string): CondoData {
     } as unknown as CondoView,
   };
 }
+
+/** «Registrazione del contratto» with the fixed data: one receipt found, one contract registered. */
+export const DEMO_REGISTRATION: RegistrationLine[] = [
+  {
+    contractId: 'demo-contract-old',
+    months: 'ott 2025 – set 2026',
+    registered: { code: 'TXX24T123456000AA', date: '2025-10-20' as ISODate },
+  },
+  {
+    contractId: 'demo-contract',
+    months: 'ott 2026 – set 2027',
+    found: { file: 'ricevuta.pdf', code: 'TXX24T123456000AA', date: '2026-10-29' as ISODate },
+  },
+];
+
+// One invented document to review, the case of the Figma screen 03 (development only).
+const at = (page: number) => ({
+  page,
+  box: [60, 300, 160, 316] as [number, number, number, number],
+  text: '',
+});
+export const DEMO_REVIEW: ReviewDoc[] = [
+  {
+    pendingId: 'doc-demo',
+    apartmentId: 'demo-2',
+    apartmentName: 'Corte degli Olmi 2',
+    path: 'Corte_degli_Olmi_2/Da_smistare/2026-11-23_Gas_Gasnova_2026-10.pdf',
+    fileName: '2026-11-23_Gas_Gasnova_2026-10.pdf',
+    bytes: new Uint8Array(),
+    reading: ExtractionResultSchema.parse({
+      v: 1,
+      engineVersion: 'demo',
+      fileHash: '0'.repeat(64),
+      fileName: '2026-11-23_Gas_Gasnova_2026-10.pdf',
+      pages: 2,
+      pageRange: [1, 2],
+      status: 'da-confermare',
+      profileId: 'demo',
+      profileRev: 1,
+      kind: 'bill',
+      documentKind: 'bill',
+      category: 'gas',
+      fields: {
+        supplier: { value: 'Gasnova', confidence: 'high', source: at(1) },
+        dueDate: { value: null, confidence: 'missing', source: at(1) },
+        number: { value: null, confidence: 'missing', source: null },
+        periodStart: { value: '2026-10-01', confidence: 'high', source: at(1) },
+        periodEnd: { value: '2026-10-31', confidence: 'high', source: at(1) },
+        amount: { value: 4620, confidence: 'high', source: at(1) },
+      },
+      parts: [],
+      identifiers: [],
+      checks: [],
+      warnings: [],
+      textSource: 'pdf',
+      ocrPages: [],
+    }),
+    reasons: ['La scadenza non si legge con sicurezza.'],
+    checks: [],
+  },
+];
+
+/** The four invented movements of «Da rivedere · Movimenti» (shell-demo.ts). */
+export const DEMO_MOVEMENT_ROWS: MovementRow[] = [
+  {
+    transactionId: 'tx-demo-1',
+    apartmentId: 'demo-2',
+    apartmentName: 'Corte degli Olmi 2',
+    date: '2026-11-05' as MovementRow['date'],
+    amount: 86000 as MovementRow['amount'],
+    description: 'Bonifico «affitto camera 1»',
+    counterparty: 'M. Rossi',
+    proposal: {
+      kind: 'income',
+      id: 'p-demo',
+      reason: 'new-payer',
+      tenants: [{ id: 'u1', name: 'Giulia R.' }],
+      newPayer: true,
+      noGuess: false,
+    },
+  },
+  {
+    transactionId: 'tx-demo-2',
+    apartmentId: 'demo-1',
+    apartmentName: 'Via dei Tigli 4',
+    date: '2026-11-12' as MovementRow['date'],
+    amount: -2990 as MovementRow['amount'],
+    description: 'Addebito diretto Rete Fibra Uno',
+    proposal: {
+      kind: 'match',
+      itemType: 'bill',
+      itemId: 'b-demo',
+      reason: 'amount-differs',
+      what: 'Bolletta Rete Fibra Uno · ottobre 2026',
+      expected: 2790 as MovementRow['amount'],
+    },
+  },
+  {
+    transactionId: DEMO_GIRO.id,
+    apartmentId: 'demo-2',
+    apartmentName: 'Corte degli Olmi 2',
+    date: DEMO_GIRO.date,
+    amount: DEMO_GIRO.amount,
+    description: DEMO_GIRO.description,
+    proposal: {
+      kind: 'transfer',
+      id: `p-giro-${DEMO_GIRO.id}`,
+      reason: 'new-pair',
+      from: 'Corte degli Olmi 2 · Conto',
+      to: 'Via dei Tigli 4 · Conto',
+      legs: [],
+      sameFlat: false,
+      manual: [],
+    },
+  },
+  {
+    transactionId: DEMO_EXPENSE.id,
+    apartmentId: 'demo-1',
+    apartmentName: 'Via dei Tigli 4',
+    date: DEMO_EXPENSE.date,
+    amount: DEMO_EXPENSE.amount,
+    description: DEMO_EXPENSE.description,
+    counterparty: 'Termoidraulica Alfa',
+    proposal: {
+      kind: 'outgoing',
+      id: `p-uscita-${DEMO_EXPENSE.id}`,
+      f24: false,
+      reason: 'new-counterparty',
+      apartments: [...DEMO_APARTMENTS].sort((a, b) => a.name.localeCompare(b.name, 'it')),
+      canRemember: true,
+      toTenant: false,
+      tenants: [],
+    },
+  },
+];
+
+/** Two invented versions of a record changed in two places (`?stati`, development only). */
+export const DEMO_VERSIONS = [
+  {
+    opId: 'a',
+    who: 'Elena',
+    at: '2026-11-23T17:02:00Z',
+    summary: 'Canone di Tommaso F.: € 370,00 al mese.',
+  },
+  {
+    opId: 'b',
+    who: 'Paolo',
+    at: '2026-11-23T17:05:00Z',
+    summary: 'Canone di Tommaso F.: € 380,00 al mese.',
+  },
+];
+
+/** The one invented line of «Cronologia» (development only). */
+export const DEMO_OPERATION = {
+  id: 'demo-op',
+  at: '2026-11-20T08:00:00Z',
+  who: 'Elena',
+  whoId: 'auto',
+  summary: 'Registrata bolletta Elettra Energia 2026-10-01–2026-10-31',
+  automatic: true,
+  undoable: true,
+  icon: 'bill-electricity',
+} as const;
+
+/** Who uses the invented data. */
+export const DEMO_USER_NAME = 'Elena';
+
+/** The invented folder of a tenant: one form, one file to put in order (shell-demo.ts). */
+export const DEMO_TENANT_FOLDER = {
+  form: '20261103_Persona uno__cauzione_conferma.docx',
+  path: 'Casa/2026-2027/Inquilini/Persona uno',
+  scan: 'scansione 12.pdf',
+  suggestions: [
+    {
+      label: 'È «Cauzione o conferma» firmato',
+      name: '20261103_Persona uno__cauzione_conferma_firmato.pdf',
+    },
+    {
+      label: 'È «Cauzione o conferma» (da firmare)',
+      name: '20261103_Persona uno__cauzione_conferma.pdf',
+    },
+  ],
+};

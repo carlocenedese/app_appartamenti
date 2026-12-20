@@ -48,7 +48,6 @@ const PENDING: readonly string[] = [
   'review.ts',
   'settlement-data.ts',
   'settlement.ts',
-  'shell-demo.ts',
   'statement-import-data.ts',
   'statement-import.ts',
   'supplies-view.ts',
@@ -62,7 +61,6 @@ const PENDING: readonly string[] = [
   'tenant.ts',
   'tenants-data.ts',
   'tenants.ts',
-  'trial-folder.ts',
   'view-util.ts',
 ];
 
@@ -72,6 +70,8 @@ const EXCEPTIONS: Readonly<Record<string, string>> = {
     'its two sentences are needed before the language and the catalogues are loaded: written there in both languages',
   'demo-data.ts':
     'invented data, as a person would write them in the folder: they stay as they are',
+  'trial-folder.ts':
+    'the invented records of the trial folder and its folder names, written into it as a person would: data, not screen texts',
 };
 
 const sources = import.meta.glob<string>('../src/*.ts', {

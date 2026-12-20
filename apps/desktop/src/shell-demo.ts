@@ -19,7 +19,7 @@ import './guide.css';
 import './loading.css';
 // «Robin è pronto» (01d) after the steps of «Inizia da zero» is drawn from here.
 import './first-run.css';
-import { ExtractionResultSchema, liveUsers, rentParts, setupCounts } from '@bollette/core';
+import { liveUsers, rentParts, setupCounts } from '@bollette/core';
 import type { Cents, ExtractionResult } from '@bollette/core';
 import type { ISODate, ModuleKind, Store, TransferPurpose, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
@@ -78,9 +78,14 @@ import { excludedCard, renderMovements } from './movements';
 import type { MovementRow, MovementsIo } from './movements-data';
 import {
   DEMO_APARTMENTS,
-  DEMO_EXPENSE,
-  DEMO_GIRO,
+  DEMO_MOVEMENT_ROWS,
+  DEMO_OPERATION,
+  DEMO_REGISTRATION,
+  DEMO_REVIEW,
+  DEMO_TENANT_FOLDER,
   DEMO_TODAY,
+  DEMO_USER_NAME,
+  DEMO_VERSIONS,
   demoBalances,
   demoBills,
   demoCondo,
@@ -149,7 +154,6 @@ import { correctRent, detachRent, loadPayments, registerPayment } from './paymen
 import type { PaymentsInput } from './payment-panel';
 import { renderRent } from './rent';
 import { registrationLines, saveRegistration } from './registration-data';
-import type { RegistrationLine } from './registration-data';
 import { addRegistration, renderTenants } from './tenants';
 import type { TenantsState } from './tenants';
 import { loadTenantsData } from './tenants-data';
@@ -249,6 +253,7 @@ import type { ExtraCard, GroupActions, GroupRow, SettingsState } from './setting
 import { loadSettingsPage, saveImuTolerance, saveRate, saveThresholds } from './settings-data';
 import type { SettingsData } from './settings-data';
 import { renderAppearanceCard, setTextSize, watchTheme } from './theme';
+import { TEXT } from './shell-demo.text';
 import { createToaster } from './toast';
 import type { Toast } from './toast';
 import { el } from './view-util';
@@ -259,7 +264,7 @@ type Loaded = Extract<HomeData, { status: 'loaded' }>;
 const DEMO: Loaded = {
   status: 'loaded',
   apartments: DEMO_APARTMENTS,
-  userName: 'Elena',
+  userName: DEMO_USER_NAME,
   dashboard: {
     apartments: [
       {
@@ -330,13 +335,13 @@ function demoFolder(
   const forms: FormLine[] = [
     {
       kind: 'conferma-cauzione',
-      file: '20261103_Persona uno__cauzione_conferma.docx',
+      file: DEMO_TENANT_FOLDER.form,
       on: '2026-11-03' as ISODate,
       needsSignature: true,
     },
   ];
   return {
-    path: 'Casa/2026-2027/Inquilini/Persona uno',
+    path: DEMO_TENANT_FOLDER.path,
     forms,
     make: none,
     prepare: () => undefined,
@@ -344,20 +349,11 @@ function demoFolder(
     reload: () => undefined,
     markSigned: none,
     files: {
-      names: ['scansione 12.pdf'],
+      names: [DEMO_TENANT_FOLDER.scan],
       suggest: () =>
         Promise.resolve({
           readable: true,
-          suggestions: [
-            {
-              label: 'È «Cauzione o conferma» firmato',
-              name: '20261103_Persona uno__cauzione_conferma_firmato.pdf',
-            },
-            {
-              label: 'È «Cauzione o conferma» (da firmare)',
-              name: '20261103_Persona uno__cauzione_conferma.pdf',
-            },
-          ],
+          suggestions: DEMO_TENANT_FOLDER.suggestions,
         }),
       rename: none,
       dismiss: none,
@@ -365,25 +361,11 @@ function demoFolder(
   };
 }
 
-const DEV_ONLY = 'Con i dati fissi non si salva: apri la cartella di prova dall’avviso in alto.';
-const NOT_SAVED = 'Non è stato possibile salvare. Riprova tra poco.';
+const DEV_ONLY = TEXT.devOnly;
+const NOT_SAVED = TEXT.notSaved;
 
-/** «Registrazione del contratto» with the fixed data: one receipt found, one contract registered. */
-const DEMO_REGISTRATION: RegistrationLine[] = [
-  {
-    contractId: 'demo-contract-old',
-    months: 'ott 2025 – set 2026',
-    registered: { code: 'TXX24T123456000AA', date: '2025-10-20' as ISODate },
-  },
-  {
-    contractId: 'demo-contract',
-    months: 'ott 2026 – set 2027',
-    found: { file: 'ricevuta.pdf', code: 'TXX24T123456000AA', date: '2026-10-29' as ISODate },
-  },
-];
 // Excel and saved messages would land in memory, where nobody can open them (plan 45).
-const NO_FILES =
-  'Nella cartella di prova l’Excel e il messaggio non si salvano: si provano nell’app.';
+const NO_FILES = TEXT.noFiles;
 
 // Invented reasons for the banners of screen 21, with `?stati` in the address (development only).
 const DEMO_REASONS: ReadOnlyReason[] = [
@@ -393,128 +375,10 @@ const DEMO_REASONS: ReadOnlyReason[] = [
   { code: 'diverged', paths: ['_app/dati/bill/b2.json'] },
 ];
 
-// One invented document to review, the case of the Figma screen 03 (development only).
-const at = (page: number) => ({
-  page,
-  box: [60, 300, 160, 316] as [number, number, number, number],
-  text: '',
-});
-const DEMO_REVIEW: ReviewDoc[] = [
-  {
-    pendingId: 'doc-demo',
-    apartmentId: 'demo-2',
-    apartmentName: 'Corte degli Olmi 2',
-    path: 'Corte_degli_Olmi_2/Da_smistare/2026-11-23_Gas_Gasnova_2026-10.pdf',
-    fileName: '2026-11-23_Gas_Gasnova_2026-10.pdf',
-    bytes: new Uint8Array(),
-    reading: ExtractionResultSchema.parse({
-      v: 1,
-      engineVersion: 'demo',
-      fileHash: '0'.repeat(64),
-      fileName: '2026-11-23_Gas_Gasnova_2026-10.pdf',
-      pages: 2,
-      pageRange: [1, 2],
-      status: 'da-confermare',
-      profileId: 'demo',
-      profileRev: 1,
-      kind: 'bill',
-      documentKind: 'bill',
-      category: 'gas',
-      fields: {
-        supplier: { value: 'Gasnova', confidence: 'high', source: at(1) },
-        dueDate: { value: null, confidence: 'missing', source: at(1) },
-        number: { value: null, confidence: 'missing', source: null },
-        periodStart: { value: '2026-10-01', confidence: 'high', source: at(1) },
-        periodEnd: { value: '2026-10-31', confidence: 'high', source: at(1) },
-        amount: { value: 4620, confidence: 'high', source: at(1) },
-      },
-      parts: [],
-      identifiers: [],
-      checks: [],
-      warnings: [],
-      textSource: 'pdf',
-      ocrPages: [],
-    }),
-    reasons: ['La scadenza non si legge con sicurezza.'],
-    checks: [],
-  },
-];
-
 // Four invented movements: the cases of the Figma screen 04, a transfer between two accounts
 // (plan 47) and an outgoing to classify (plan 48). Development only.
 function demoMovements(): Parameters<typeof renderMovements>[1] {
-  const rows: MovementRow[] = [
-    {
-      transactionId: 'tx-demo-1',
-      apartmentId: 'demo-2',
-      apartmentName: 'Corte degli Olmi 2',
-      date: '2026-11-05' as MovementRow['date'],
-      amount: 86000 as MovementRow['amount'],
-      description: 'Bonifico «affitto camera 1»',
-      counterparty: 'M. Rossi',
-      proposal: {
-        kind: 'income',
-        id: 'p-demo',
-        reason: 'new-payer',
-        tenants: [{ id: 'u1', name: 'Giulia R.' }],
-        newPayer: true,
-        noGuess: false,
-      },
-    },
-    {
-      transactionId: 'tx-demo-2',
-      apartmentId: 'demo-1',
-      apartmentName: 'Via dei Tigli 4',
-      date: '2026-11-12' as MovementRow['date'],
-      amount: -2990 as MovementRow['amount'],
-      description: 'Addebito diretto Rete Fibra Uno',
-      proposal: {
-        kind: 'match',
-        itemType: 'bill',
-        itemId: 'b-demo',
-        reason: 'amount-differs',
-        what: 'Bolletta Rete Fibra Uno · ottobre 2026',
-        expected: 2790 as MovementRow['amount'],
-      },
-    },
-    {
-      transactionId: DEMO_GIRO.id,
-      apartmentId: 'demo-2',
-      apartmentName: 'Corte degli Olmi 2',
-      date: DEMO_GIRO.date,
-      amount: DEMO_GIRO.amount,
-      description: DEMO_GIRO.description,
-      proposal: {
-        kind: 'transfer',
-        id: `p-giro-${DEMO_GIRO.id}`,
-        reason: 'new-pair',
-        from: 'Corte degli Olmi 2 · Conto',
-        to: 'Via dei Tigli 4 · Conto',
-        legs: [],
-        sameFlat: false,
-        manual: [],
-      },
-    },
-    {
-      transactionId: DEMO_EXPENSE.id,
-      apartmentId: 'demo-1',
-      apartmentName: 'Via dei Tigli 4',
-      date: DEMO_EXPENSE.date,
-      amount: DEMO_EXPENSE.amount,
-      description: DEMO_EXPENSE.description,
-      counterparty: 'Termoidraulica Alfa',
-      proposal: {
-        kind: 'outgoing',
-        id: `p-uscita-${DEMO_EXPENSE.id}`,
-        f24: false,
-        reason: 'new-counterparty',
-        apartments: [...DEMO_APARTMENTS].sort((a, b) => a.name.localeCompare(b.name, 'it')),
-        canRemember: true,
-        toTenant: false,
-        tenants: [],
-      },
-    },
-  ];
+  const rows = DEMO_MOVEMENT_ROWS;
   const months = ['2026-10', '2026-11', '2026-12', '2027-01'].map((month, i) => ({
     month: month as YearMonth,
     due: 43000 as MovementRow['amount'],
@@ -535,7 +399,7 @@ function demoMovements(): Parameters<typeof renderMovements>[1] {
     onRejectBill: (row) =>
       Promise.resolve({
         ok: true,
-        text: `${row.proposal.kind === 'match' ? row.proposal.what : 'La bolletta'} non sarà più proposta per questo movimento.`,
+        text: TEXT.notProposed(row.proposal.kind === 'match' ? row.proposal.what : undefined),
       }),
     onConfirmTransfer: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
     onConfirmExpense: () => Promise.resolve({ status: 'refused', reason: 'inconsistent-store' }),
@@ -656,21 +520,7 @@ export async function showShellDemo(
     raise: () => Promise.resolve(),
     repair: () => Promise.resolve('repaired'),
     canKeep: true,
-    versions: () =>
-      Promise.resolve([
-        {
-          opId: 'a',
-          who: 'Elena',
-          at: '2026-11-23T17:02:00Z',
-          summary: 'Canone di Tommaso F.: € 370,00 al mese.',
-        },
-        {
-          opId: 'b',
-          who: 'Paolo',
-          at: '2026-11-23T17:05:00Z',
-          summary: 'Canone di Tommaso F.: € 380,00 al mese.',
-        },
-      ]),
+    versions: () => Promise.resolve(DEMO_VERSIONS),
     keep: () => Promise.resolve(),
   };
   let scan = (): Promise<InboxResult | undefined> => Promise.resolve(undefined);
@@ -679,21 +529,7 @@ export async function showShellDemo(
   let operations: (limit: number, filter: LogFilter) => Promise<RecentOperation[]> = (
     _limit,
     filter,
-  ) =>
-    Promise.resolve(
-      [
-        {
-          id: 'demo-op',
-          at: '2026-11-20T08:00:00Z',
-          who: 'Elena',
-          whoId: 'auto',
-          summary: 'Registrata bolletta Elettra Energia 2026-10-01–2026-10-31',
-          automatic: true,
-          undoable: true,
-          icon: 'bill-electricity',
-        },
-      ].filter((o) => passes(filter, o)),
-    );
+  ) => Promise.resolve([DEMO_OPERATION].filter((o) => passes(filter, o)));
   // The people of the group, for the filter of Cronologia (R560): a folder only.
   let people = (): Promise<{ id: string; name: string }[]> => Promise.resolve([]);
   // What an undo of the chosen rows of Cronologia would run into (R560): a folder only.
@@ -764,7 +600,7 @@ export async function showShellDemo(
     Promise.resolve({ refused: false });
   let pdf: PdfRenderer = {
     render: (container) => {
-      container.textContent = "L'anteprima si vede nell'app.";
+      container.textContent = TEXT.previewInApp;
       return Promise.resolve({ pages: 1 });
     },
   };
@@ -1083,8 +919,8 @@ export async function showShellDemo(
       const mark = el('span', 'icon icon-info');
       mark.setAttribute('aria-hidden', 'true');
       const text = el('div', 'banner-text');
-      text.append(el('p', 'banner-title', `È disponibile Robin ${updateVersion}`));
-      const go = el('a', 'btn btn-small btn-tone btn-tone-neutral', 'Aggiorna');
+      text.append(el('p', 'banner-title', TEXT.updateAvailable(updateVersion)));
+      const go = el('a', 'btn btn-small btn-tone btn-tone-neutral', TEXT.update);
       go.href = routeHash({ page: 'impostazioni' });
       // Impostazioni has no side menu (16 Dec 2026): the page opens on its updates card.
       go.addEventListener('click', (event) => {
@@ -1115,26 +951,14 @@ export async function showShellDemo(
       const other = el(
         'a',
         'btn btn-small btn-tone btn-tone-neutral',
-        trial === undefined ? 'Apri la cartella di prova' : 'Torna ai dati fissi',
+        trial === undefined ? TEXT.openTrial : TEXT.backToFixed,
       );
       // Another address: the page is loaded again, with the other data.
       // `?lingua=en` of the development browser stays (plan 106).
       other.href = `${location.pathname}${searchWithLanguage(trial === undefined ? '?prova' : '', language())}${plainHash(route)}`;
       text.append(
-        el(
-          'p',
-          'banner-title',
-          trial === undefined
-            ? 'Versione di sviluppo: dati fissi, inventati.'
-            : 'Cartella di prova: dati inventati, salvataggi veri.',
-        ),
-        el(
-          'p',
-          'banner-detail',
-          trial === undefined
-            ? 'Qui non si salva niente. Nella cartella di prova conferme e modifiche funzionano come nell’app.'
-            : 'Quello che salvi resta finché non ricarichi la pagina: la cartella è in memoria, niente va sul disco.',
-        ),
+        el('p', 'banner-title', trial === undefined ? TEXT.fixedTitle : TEXT.trialTitle),
+        el('p', 'banner-detail', trial === undefined ? TEXT.fixedDetail : TEXT.trialDetail),
       );
       box.append(mark, text, other);
       status.append(box);
@@ -1249,13 +1073,10 @@ export async function showShellDemo(
         renderTenants(outlet, home.kind === 'error' ? home : { kind: 'loading' });
       }
     } else if (route.page !== 'appartamento') {
-      outlet.append(
-        el('h1', '', pageTitle(route.page)),
-        el('p', 'muted', 'Questa pagina non è ancora pronta.'),
-      );
+      outlet.append(el('h1', '', pageTitle(route.page)), el('p', 'muted', TEXT.pageNotReady));
     } else if (data?.apartments.some((a) => a.id === route.apartmentId) === true) {
       // The tabs still to come say so, as the pages of the side bar do.
-      outlet.append(el('p', 'muted', 'Questa scheda non è ancora pronta.'));
+      outlet.append(el('p', 'muted', TEXT.tabNotReady));
     }
     if (focus === 'selector') root.querySelector<HTMLElement>('.topbar select')?.focus();
     // Without scrolling: the browser would line `main` up under the sticky top bar.
@@ -1267,10 +1088,10 @@ export async function showShellDemo(
   // The two tabs of «Da rivedere» (Figma 03, 04), with the counts of the dashboard.
   const reviewTabs = (current: 'documenti' | 'movimenti'): HTMLElement => {
     const nav = el('nav', 'tabs');
-    nav.setAttribute('aria-label', 'Da rivedere');
+    nav.setAttribute('aria-label', pageTitle('da-rivedere'));
     for (const [id, label, hash] of [
-      ['documenti', 'Documenti', '#/da-rivedere'],
-      ['movimenti', 'Movimenti', '#/movimenti'],
+      ['documenti', TEXT.documents, '#/da-rivedere'],
+      ['movimenti', TEXT.movements, '#/movimenti'],
     ] as const) {
       const a = el('a', '', label);
       a.href = hash;
@@ -1306,7 +1127,7 @@ export async function showShellDemo(
     }
     return updateMachineSettings(tauriSettingsBackend, patch);
   };
-  const GONE = "Questo gruppo non è più nell'elenco di questo computer.";
+  const GONE = TEXT.groupGone;
   const openFrom = async (): Promise<(f: string) => TauriStoreType> => {
     const { TauriStore, tauriFsBackend } = await import('./tauri-store');
     return (f) => new TauriStore(f, tauriFsBackend);
@@ -1370,7 +1191,7 @@ export async function showShellDemo(
         return { ok: true, text: '' };
       }
       await readGroups();
-      return { ok: true, text: `Nuova posizione salvata per «${entry.name}».` };
+      return { ok: true, text: TEXT.relocated(entry.name) };
     },
     forget: async (target) => {
       const done = await changeSettings(async () => {
@@ -1381,9 +1202,7 @@ export async function showShellDemo(
         return true;
       });
       if (done) await readGroups();
-      return done
-        ? { ok: true, text: "Cartella tolta dall'elenco: i file restano dove sono." }
-        : { ok: false, text: 'Il gruppo aperto non si toglie: apri prima un altro gruppo.' };
+      return done ? { ok: true, text: TEXT.forgotten } : { ok: false, text: TEXT.openNotForgotten };
     },
     add: addGroupFolder,
   };
@@ -1578,7 +1397,7 @@ export async function showShellDemo(
         if (!o.ok) toast(o.text);
       },
       // The opener answers every failure itself: only an unexpected one lands here.
-      () => toast('Robin non ha potuto aprirlo: forse è stato spostato o rinominato.'),
+      () => toast(TEXT.notOpened),
     );
   /** The action that opens `path` of the group; none with the fixed data or the trial folder. */
   const openAt = (path: string): (() => void) | undefined => {
@@ -1617,7 +1436,7 @@ export async function showShellDemo(
         after();
       })()
         .catch(() => {
-          toast('Non è stato possibile importare i file. Riprova tra poco.');
+          toast(TEXT.notImported);
         })
         .finally(() => {
           importing = false;
@@ -1638,7 +1457,7 @@ export async function showShellDemo(
       after();
     })()
       .catch(() => {
-        toast('Non è stato possibile importare i file. Riprova tra poco.');
+        toast(TEXT.notImported);
       })
       .finally(() => {
         importing = false;
@@ -1758,8 +1577,8 @@ export async function showShellDemo(
   let settlementTurn = 0;
   const copyText = (text: string): Promise<ActionOutcome> =>
     navigator.clipboard.writeText(text).then(
-      (): ActionOutcome => ({ ok: true, text: 'Testo copiato.' }),
-      (): ActionOutcome => ({ ok: false, text: 'Non è stato possibile copiare il testo.' }),
+      (): ActionOutcome => ({ ok: true, text: TEXT.copied }),
+      (): ActionOutcome => ({ ok: false, text: TEXT.notCopied }),
     );
   const showSettlement = (outlet: HTMLElement, apartmentId: string, focusPeriod = false): void => {
     const mine = (settlementTurn += 1);
@@ -1904,7 +1723,7 @@ export async function showShellDemo(
     },
     dismiss: async (file) =>
       (await dismissFile(io, tenancyId, file)).ok
-        ? { ok: true, text: 'Fatto: il file non verrà più segnalato.' }
+        ? { ok: true, text: TEXT.dismissed }
         : { ok: false, text: NOT_SAVED },
   });
 
@@ -2209,14 +2028,12 @@ export async function showShellDemo(
                 opener.disabled = false;
                 if (picked === null || !slot.isConnected) return;
                 if (picked === undefined) {
-                  toast('Robin non riesce a leggere questo file.');
+                  toast(TEXT.unreadableFile);
                   return;
                 }
                 const file = data.readPastFile(picked.name, picked.table);
                 if (file === undefined) {
-                  toast(
-                    'In questo file Robin non trova il registro delle bollette né il foglio Conguagli.',
-                  );
+                  toast(TEXT.noRegister);
                   return;
                 }
                 const panel = view.pastImportPanel(
@@ -2236,7 +2053,7 @@ export async function showShellDemo(
               },
               () => {
                 opener.disabled = false;
-                toast('Non è stato possibile leggere la cartella. Riprova tra poco.');
+                toast(TEXT.folderUnread);
               },
             );
           };
@@ -2292,8 +2109,8 @@ export async function showShellDemo(
     outlet: HTMLElement,
     read: (store: SettlementIo['store']) => Promise<T | undefined>,
     make: (choices: T, io: SettlementIo, close: () => void) => HTMLElement,
-    gone = 'L’appartamento non c’è più: ricarica la pagina.',
-    what = 'l’appartamento',
+    gone = TEXT.apartmentGone,
+    unread = TEXT.apartmentUnread,
   ): void => {
     const io = settlementIo;
     if (io === undefined) return;
@@ -2314,7 +2131,7 @@ export async function showShellDemo(
         outlet.before(panel);
         panel.querySelector<HTMLElement>('h2')?.focus();
       },
-      () => toast(`Non è stato possibile leggere ${what}: riprova.`),
+      () => toast(unread),
     );
   };
   const editApartment = (outlet: HTMLElement, apartmentId: string): void =>
@@ -2382,8 +2199,8 @@ export async function showShellDemo(
           },
           close,
         ),
-      'Questo inquilino non ha più una presenza in questo appartamento: ricarica la pagina.',
-      'l’inquilino',
+      TEXT.tenantGone,
+      TEXT.tenantUnread,
     );
 
   let tenantsTurn = 0;
@@ -2671,7 +2488,7 @@ export async function showShellDemo(
     const kept = movementsShown !== undefined;
     const content = movementsShown ?? el('div', 'page');
     movementsShown = content;
-    const heading = el('h1', '', 'Da rivedere');
+    const heading = el('h1', '', pageTitle('da-rivedere'));
     heading.tabIndex = -1;
     // The same height as the head of «Documenti»: the tabs do not jump from one to the other.
     const head = movementsHead(heading);
@@ -2685,7 +2502,7 @@ export async function showShellDemo(
     const names = el('div', 'names-fill');
     const statements = statementIo;
     if (statements !== undefined) {
-      const open = el('button', 'btn btn-primary', 'Importa estratto conto');
+      const open = el('button', 'btn btn-primary', TEXT.importStatement);
       open.type = 'button';
       open.addEventListener('click', () => {
         if (slot.childElementCount > 0) return;
@@ -2704,14 +2521,14 @@ export async function showShellDemo(
                 pick: async () => {
                   const read = await reader.pickStatementFile();
                   // Not read: said at once, and nothing shown as picked (re-review m3).
-                  if (read === undefined) toast('Robin non riesce a leggere questo file.');
+                  if (read === undefined) toast(TEXT.unreadableFile);
                   if (read === null || read === undefined) return null;
                   file = read;
                   return read.name;
                 },
                 run: async (_name, newAccount) => {
                   return file === undefined
-                    ? { ok: false, text: 'Robin non riesce a leggere questo file.' }
+                    ? { ok: false, text: TEXT.unreadableFile }
                     : data.importStatementFile(statements, file, newAccount);
                 },
                 toast,
@@ -2730,7 +2547,7 @@ export async function showShellDemo(
           },
           () => {
             open.disabled = false;
-            toast('Non è stato possibile leggere la cartella. Riprova tra poco.');
+            toast(TEXT.folderUnread);
           },
         );
       });
@@ -2739,7 +2556,7 @@ export async function showShellDemo(
       void import('./statement-import-data').then(async (data) => {
         const count = await data.namesToFill(statements.store).catch(() => 0);
         if (count === 0 || mine !== movementsTurn || !names.isConnected) return;
-        const read = el('button', 'btn btn-outline', 'Leggi i nomi');
+        const read = el('button', 'btn btn-outline', TEXT.readNames);
         read.type = 'button';
         read.addEventListener('click', () => {
           read.disabled = true;
@@ -2747,23 +2564,14 @@ export async function showShellDemo(
           content.inert = true;
           void data
             .fillNames(statements)
-            .catch(() => ({ text: 'Robin non ha potuto leggere i nomi: riprova tra poco.' }))
+            .catch(() => ({ text: TEXT.namesUnread }))
             .then((outcome) => {
               toast(outcome.text, 'undo' in outcome ? outcome.undo : undefined);
               movementsFocus = true;
               load();
             });
         });
-        names.replaceChildren(
-          el(
-            'p',
-            'muted',
-            count === 1
-              ? 'Un movimento importato prima non ha il nome di chi ha pagato o ricevuto: Robin può leggerlo dalla descrizione.'
-              : `${String(count)} movimenti importati prima non hanno il nome di chi ha pagato o ricevuto: Robin può leggerlo dalla descrizione.`,
-          ),
-          read,
-        );
+        names.replaceChildren(el('p', 'muted', TEXT.namesToRead(count)), read);
       });
     }
     // R518 (review I4): the excluded movement Cerca opened, above the list.
@@ -2774,13 +2582,7 @@ export async function showShellDemo(
         const view = await data.excludedMovement(shownIo, movement).catch(() => undefined);
         if (mine !== movementsTurn || !excluded.isConnected) return;
         if (view === undefined) {
-          excluded.replaceChildren(
-            el(
-              'p',
-              'muted',
-              'Questo movimento non è più escluso: se aspetta una conferma, è qui sotto.',
-            ),
-          );
+          excluded.replaceChildren(el('p', 'muted', TEXT.notExcluded));
           return;
         }
         excluded.replaceChildren(
@@ -2793,14 +2595,14 @@ export async function showShellDemo(
                   load();
                 }
               },
-              () => toast('Non è stato possibile annullare. Riprova tra poco.'),
+              () => toast(TEXT.notUndone),
             );
           }),
         );
       });
     }
     outlet.replaceChildren(head, names, slot, excluded, reviewTabs('movimenti'), content);
-    const robin = loadingRobin('Carico i movimenti…');
+    const robin = loadingRobin(TEXT.loadingMovements);
     if (!kept) content.append(robin);
     // The old list cannot be used while the new one is read: its rows may be confirmed already.
     content.inert = kept;
@@ -2842,9 +2644,7 @@ export async function showShellDemo(
           el(
             'p',
             'banner-error',
-            page === 'refused'
-              ? 'I movimenti si rivedono quando la cartella è a posto: guarda il suo stato.'
-              : 'Non è stato possibile leggere i movimenti.',
+            page === 'refused' ? TEXT.movementsRefused : TEXT.movementsUnread,
           ),
         );
         return;
@@ -2880,8 +2680,8 @@ export async function showShellDemo(
   let reviewTurn = 0;
   const showReview = (outlet: HTMLElement): void => {
     const mine = (reviewTurn += 1);
-    const robin = loadingRobin('Carico i documenti…');
-    outlet.replaceChildren(el('h1', '', 'Da rivedere'), robin);
+    const robin = loadingRobin(TEXT.loadingDocuments);
+    outlet.replaceChildren(el('h1', '', pageTitle('da-rivedere')), robin);
     afterRobin(robin, reviewDocs()).then(
       (docs) => {
         // A newer reading is on its way, or the person left the page meanwhile.
@@ -2922,8 +2722,8 @@ export async function showShellDemo(
         if (mine !== reviewTurn) return;
         if (!loading) afterAction = false;
         outlet.replaceChildren(
-          el('h1', '', 'Da rivedere'),
-          el('p', 'banner-error', 'Non è stato possibile leggere i documenti da rivedere.'),
+          el('h1', '', pageTitle('da-rivedere')),
+          el('p', 'banner-error', TEXT.documentsUnread),
         );
       },
     );
@@ -2935,8 +2735,8 @@ export async function showShellDemo(
   let logFilter: LogFilter = NO_FILTER;
   // «Guida» (R528): the pages of docs/wiki, loaded the first time the guide is opened.
   const showGuide = (outlet: HTMLElement, slug: string | undefined): void => {
-    const robin = loadingRobin('Carico la guida…');
-    outlet.replaceChildren(el('h1', '', 'Guida'), robin);
+    const robin = loadingRobin(TEXT.loadingGuide);
+    outlet.replaceChildren(el('h1', '', pageTitle('guida')), robin);
     const hash = location.hash;
     afterRobin(robin, guidePages()).then(
       (pages) => {
@@ -2946,8 +2746,8 @@ export async function showShellDemo(
       () => {
         if (location.hash === hash) {
           outlet.replaceChildren(
-            el('h1', '', 'Guida'),
-            el('p', 'muted', 'Robin non riesce a caricare la guida.'),
+            el('h1', '', pageTitle('guida')),
+            el('p', 'muted', TEXT.guideUnread),
           );
         }
       },
@@ -2955,8 +2755,8 @@ export async function showShellDemo(
   };
   // «Cronologia»: the journal, read each time the page is shown.
   const showNotifications = (outlet: HTMLElement): void => {
-    const robin = loadingRobin('Carico il registro…');
-    outlet.replaceChildren(el('h1', '', 'Cronologia'), robin);
+    const robin = loadingRobin(TEXT.loadingLog);
+    outlet.replaceChildren(el('h1', '', pageTitle('cronologia')), robin);
     const filterControls = (): Element[] => [
       ...outlet.querySelectorAll('.log-filters button, .log-filters select'),
     ];
@@ -3060,12 +2860,12 @@ export async function showShellDemo(
               logShown = from;
               more.disabled = false;
               more.focus();
-              toast('Non è stato possibile leggere altre modifiche. Riprova tra poco.');
+              toast(TEXT.moreUnread);
               return;
             }
             outlet.replaceChildren(
-              el('h1', '', 'Cronologia'),
-              el('p', 'banner-error', 'Non è stato possibile leggere il registro delle modifiche.'),
+              el('h1', '', pageTitle('cronologia')),
+              el('p', 'banner-error', TEXT.logUnread),
             );
           },
         );
@@ -3359,13 +3159,13 @@ export async function showShellDemo(
       },
       () => {
         // A mistake of the app, not of the folder (no detail: it may hold paths).
-        scanned = 'Qualcosa non ha funzionato nella lettura delle cartelle Da_smistare.';
+        scanned = TEXT.scanFailed;
       },
     )
     .then(() =>
       reconcile().catch(() => ({
         // A mistake of the app is always said, even with the folder blocked.
-        text: 'Qualcosa non ha funzionato nella riconciliazione automatica.',
+        text: TEXT.reconcileFailed,
         refused: false,
       })),
     )
