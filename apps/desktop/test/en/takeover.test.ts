@@ -96,6 +96,42 @@ describe('«Subentro» in English', () => {
     );
     expect(document.querySelector('p')?.textContent).toBe('No. Write it in Settings.');
   });
+
+  it('a deduction typed by the person is not marked Italian', async () => {
+    const statement: DepositStatement = {
+      state: 'computed',
+      lines: [{ label: 'Caparra', amount: euro(90000) }],
+      total: euro(90000),
+      toCheck: [],
+      waiting: 0,
+      missing: [],
+    };
+    const act = actions();
+    vi.mocked(act.statement).mockResolvedValue({
+      ...statement,
+      lines: [...statement.lines, { label: 'Cleaning', amount: euro(-5000) }],
+      total: euro(85000),
+    });
+    document.body.replaceChildren(depositCard(statement, act));
+    const press = (name: string) =>
+      [...document.querySelectorAll('button')].find((b) => b.textContent === name)?.click();
+    const type = (id: string, value: string) => {
+      const input = document.getElementById(id) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    press('Add a deduction');
+    type('trattenuta-voce', 'Cleaning');
+    type('trattenuta-importo', '50,00');
+    press('Add');
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Cleaning'));
+    const terms = [...document.querySelectorAll('dt')];
+    expect(terms.map((dt) => [dt.textContent, dt.lang])).toEqual([
+      ['Caparra', 'it'],
+      ['Cleaning', ''],
+      ['Balance, to transfer', ''],
+    ]);
+  });
 });
 
 describe('the takeover and the deposit on the folder in English', () => {
