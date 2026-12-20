@@ -8,7 +8,7 @@ Mettilo nella cartella `Da_smistare` dell'appartamento, dentro la cartella del g
 
 ### Non ho il PDF della bolletta: come la registro?
 
-Nella scheda «Bollette» dell'appartamento premi «Aggiungi bolletta» e scrivi i dati a mano. Conta nel conguaglio come una letta da Robin. Quando hai il PDF, premi «Collega il PDF» nella sua riga. Vedi [Bollette](05-bollette.md).
+Nella scheda «Bollette» dell'appartamento premi «Aggiungi bolletta» e scrivi i dati a mano. Conta nel conguaglio come una letta da Robin. Quando hai il PDF, premi l'icona del file con il «+» («Collega il PDF») nella sua riga. Vedi [Bollette](05-bollette.md).
 
 ### Posso cambiare i codici delle utenze o la rubrica dall'app?
 
