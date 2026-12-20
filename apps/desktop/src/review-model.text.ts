@@ -51,7 +51,8 @@ function checkText(check: ProposalCheck, consumption?: ConsumptionAlarm): string
   if (about === undefined) {
     return check.code === 'consumption-alarm' && consumption !== undefined
       ? alarmText(consumption)
-      : check.message;
+      : // shortcut: shown without lang="it" (a banner line is a string); none lacks `about` today.
+        check.message;
   }
   switch (about.what) {
     case 'extraction':
@@ -187,7 +188,7 @@ function reasonText(r: RegistrationReason, consumption?: ConsumptionAlarm): stri
     case 'apartment-codes-unknown':
       return 'No code of the apartment is known: check the reading.';
     case 'undone-registration':
-      return 'A recording of this file was undone: a person decides.';
+      return 'A record of this file was undone: a person decides.';
   }
 }
 

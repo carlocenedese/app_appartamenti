@@ -65,11 +65,11 @@ export const TEXT = texts<{
     blocked: 'The folder needs checking: nothing can be written for now.',
     taken: 'This PDF already belongs to another bill.',
     notCopied:
-      'Robin could not copy the PDF into the Bills folder of the apartment: nothing was saved.',
+      'Robin could not copy the PDF into the apartment’s Bollette folder: nothing was saved.',
     linkNotThere:
-      'Robin could not copy the PDF: the bill is linked to a PDF that is not in the Bills folder of the apartment. Undo the link from History and try again.',
+      'Robin could not copy the PDF: the bill is linked to a PDF that is not in the apartment’s Bollette folder. Undo the link from History and try again.',
     notThere:
-      'Robin could neither copy the PDF nor remove the bill: the bill is saved but its PDF is not in the Bills folder of the apartment. Undo it from History and try again.',
+      'Robin could neither copy the PDF nor remove the bill: the bill is saved but its PDF is not in the apartment’s Bollette folder. Undo it from History and try again.',
     sameName: (supplier, number, months) =>
       `${number === undefined ? supplier : `${supplier} · No. ${number}`} (${months})`,
     samePeriod: (names) =>

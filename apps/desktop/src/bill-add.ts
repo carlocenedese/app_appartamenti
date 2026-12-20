@@ -91,8 +91,14 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
   // Leaving either date says the order again, after the check of the field itself.
   for (const field of [start, end]) {
     field.wrap.querySelector('input')?.addEventListener('blur', () => {
-      if (inverted()) end.say(PERIOD_ORDER);
-      else if (end.wrap.querySelector('.field-error')?.textContent === PERIOD_ORDER) end.read();
+      // The mark, not the text on screen, says the error under the end is the order.
+      if (inverted()) {
+        end.say(PERIOD_ORDER);
+        end.wrap.dataset.error = 'period-order';
+      } else if (end.wrap.dataset.error === 'period-order') {
+        delete end.wrap.dataset.error;
+        end.read();
+      }
     });
   }
   const issue = dueField('bolletta-emissione', TEXT.issue);
@@ -172,6 +178,7 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
       const [who, no, from, to, euro, issued, dueDate] = values;
       // The end before the start: said under the end, with the other fields.
       const order = inverted() && !end.say(PERIOD_ORDER);
+      if (order) end.wrap.dataset.error = 'period-order';
       if (order || values.some((v) => v === null) || who == null || from == null || to == null) {
         return undefined;
       }

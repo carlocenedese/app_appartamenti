@@ -41,7 +41,7 @@ export const TEXT = texts<{
   },
   en: {
     tari: 'TARI notice',
-    bill: (supplier, from, to) => `bill ${supplier} ${from}–${to}`,
+    bill: (supplier, from, to) => `${supplier} bill ${from}–${to}`,
     registered: (n, stayed) => {
       const what = n === 1 ? 'one bill' : `${String(n)} bills`;
       const where =
@@ -57,7 +57,7 @@ export const TEXT = texts<{
       return `Robin recorded ${what} by itself${where}: you will find ${n === 1 ? 'it' : 'them'} in History.`;
     },
     emptyFiles: (paths) =>
-      `${paths.length === 1 ? 'Remove by hand the empty file' : 'Remove by hand the empty files'} in ${list(paths)}.`,
+      `${paths.length === 1 ? 'Remove the empty file' : 'Remove the empty files'} in ${list(paths)} by hand.`,
     samePeriod: (items) =>
       `Note: there is already a bill of the same type and the same period for ${list(items)}: check in Bills.`,
     item: (what, apartment) => `${what} (${apartment})`,

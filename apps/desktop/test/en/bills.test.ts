@@ -94,7 +94,7 @@ describe('«Bollette» in English', () => {
       'Count in the settlement',
       'paid: in the bank statement or marked by hand',
       'Awaiting payment',
-      '1 item: outside the settlement until there is the debit',
+      '1 item: outside the settlement until it is debited',
     ]);
     expect(texts('th').slice(-2)).toEqual(['Amount', 'Debit']);
     expect(texts('th').join(' ')).toContain('Bill Status');

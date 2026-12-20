@@ -22,9 +22,16 @@ import { TEXT as MODEL_TEXT } from './review-model.text';
 import { TEXT } from './review.text';
 import { told } from './toast';
 import type { Toast } from './toast';
-import { el, robinBox } from './view-util';
+import { el, italian, robinBox } from './view-util';
 import { infoTip, withInfo } from './info-tip';
 import { rowMenu } from './row-menu';
+
+/** The error under a field; the order of the period is also marked, read back instead of the text. */
+function sayError(node: HTMLElement, message: string | undefined): void {
+  node.textContent = message ?? '';
+  if (message === PERIOD_ORDER) node.dataset.error = 'period-order';
+  else delete node.dataset.error;
+}
 
 export interface ReviewInput {
   docs: readonly ReviewDoc[];
@@ -637,15 +644,16 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
           const found =
             correctionsFrom([field], { [field.name]: control.value }).errors[0] ??
             all.find((e) => e.name === field.name);
-          error.textContent = found?.message ?? '';
+          sayError(error, found?.message);
           markInvalid(control, found !== undefined);
           // The order of the two dates is said under the end, whichever of the two was left.
           const end = inputs.get('periodEnd');
           const endError = errors.get('periodEnd');
           if (field.name === 'periodStart' && end !== undefined && endError !== undefined) {
             const order = all.some((e) => e.message === PERIOD_ORDER);
-            if (order || endError.textContent === PERIOD_ORDER) {
-              endError.textContent = order ? PERIOD_ORDER : '';
+            // The mark, not the text on screen, says the error under the end is the order.
+            if (order || endError.dataset.error === 'period-order') {
+              sayError(endError, order ? PERIOD_ORDER : undefined);
               markInvalid(end, order);
             }
           }
@@ -701,7 +709,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         ? { corrections: {}, errors: [] }
         : correctionsFrom(fields, typed);
       for (const [name, node] of errors)
-        node.textContent = found.find((e) => e.name === name)?.message ?? '';
+        sayError(node, found.find((e) => e.name === name)?.message);
       for (const [name, control] of inputs) {
         markInvalid(
           control,
@@ -740,6 +748,9 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
                 : result.status === 'possible-duplicate'
                   ? TEXT.maybeAlready
                   : TEXT.saveCheck;
+          // A rejection without a code (the demo) keeps the core's Italian sentence.
+          problem.removeAttribute('lang');
+          if (result.status === 'rejected' && result.code === undefined) italian(problem);
         },
         () => {
           actions.busy(false);

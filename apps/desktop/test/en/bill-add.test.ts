@@ -4,6 +4,11 @@ import { billsAdd } from '../../src/bill-add';
 import type { BillAddActions } from '../../src/bill-add';
 import { renderBills } from '../../src/bills';
 import type { BillRow, BillsList } from '../../src/bills-data';
+import { BillSchema, apartmentFolder, cents, isoDate, loadAll, recordPath } from '@bollette/core';
+import { addBill, markBillPaid } from '../../src/bill-add-data';
+import { recentOperations } from '../../src/notifications';
+import { TauriStore } from '../../src/tauri-store';
+import { MemoryFs } from '../helpers/memory-fs';
 
 const row = (over: Partial<BillRow>): BillRow => ({
   itemType: 'bill',
@@ -112,5 +117,71 @@ describe('«Aggiungi bolletta» and «Segna pagata» in English', () => {
     expect(actions.toast.mock.calls[0]?.[0]).toBe(
       'Bill marked as paid by hand. It can be undone from History. Gas not marked: This bill is already paid.',
     );
+  });
+});
+
+describe('what «Aggiungi bolletta» and «Segna pagata» write, in English (plan 106)', () => {
+  it('Italian journal summaries and the Italian Bollette folder, with English messages', async () => {
+    const ROOT = '/Dropbox/Gruppo';
+    const fs = new MemoryFs();
+    fs.dirs.add('/Dropbox');
+    fs.dirs.add(ROOT);
+    const store = new TauriStore(ROOT, fs);
+    let ids = 0;
+    const io = {
+      store,
+      profileId: 'u-1',
+      clock: () => '2026-12-08T09:00:00.000Z',
+      newId: () => `id-${String(ids++)}`,
+    };
+    await store.writeJsonAtomic(recordPath('apartment', 'apt-1'), {
+      id: 'apt-1',
+      v: 1,
+      rev: 1,
+      name: 'Flat One',
+      locatore: 'Landlord',
+      posti: 2,
+      annualitaStart: { month: 10, day: 1 },
+    });
+    await store.writeJsonAtomic(recordPath('contract', 'c1'), {
+      id: 'c1',
+      v: 1,
+      rev: 1,
+      apartmentId: 'apt-1',
+      type: '1+1',
+      start: '2025-10',
+      end: '2027-09',
+      settlement: 'annuale',
+    });
+    const added = await addBill(
+      io,
+      'apt-1',
+      {
+        category: 'elettricita',
+        supplier: 'Power One',
+        number: '42',
+        periodStart: isoDate('2026-10-01'),
+        periodEnd: isoDate('2026-10-31'),
+        amount: cents(4620),
+      },
+      { name: 'chosen.pdf', bytes: new TextEncoder().encode('%PDF one') },
+    );
+    expect(added).toMatchObject({ ok: true, text: 'Bill added with its PDF.' });
+    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
+    expect(bill?.filePath).toMatch(/^Bollette\/Elettricita\/2026\/.+\.pdf$/);
+    expect(fs.files.has(`${ROOT}/${apartmentFolder('Flat One')}/${bill?.filePath ?? ''}`)).toBe(
+      true,
+    );
+    const today = isoDate('2026-12-08');
+    expect(
+      await markBillPaid(io, bill?.id ?? '', { date: today, note: 'By post' }, today),
+    ).toMatchObject({
+      ok: true,
+      text: 'Bill marked as paid by hand. It can be undone from History.',
+    });
+    expect((await recentOperations(store)).map((o) => o.summary)).toEqual([
+      'Bolletta segnata pagata a mano: By post',
+      'Registrata bolletta Power One 2026-10-01–2026-10-31',
+    ]);
   });
 });

@@ -184,7 +184,7 @@ export const TEXT = texts<{
     countedNote: 'paid: in the bank statement or marked by hand',
     waiting: 'Awaiting payment',
     waitingNote: (n) =>
-      `${String(n)} ${n === 1 ? 'item' : 'items'}: outside the settlement until there is the debit`,
+      `${String(n)} ${n === 1 ? 'item' : 'items'}: outside the settlement until it is debited`,
     crossing: 'Spans another period',
     crossingIn: (amount) => `Spans two periods: ${amount} in this one`,
     select: (title) => `Select: ${title}`,

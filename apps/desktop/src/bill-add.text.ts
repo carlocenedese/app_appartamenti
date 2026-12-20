@@ -102,12 +102,12 @@ export const TEXT = texts<{
     notShared: 'Not shared with tenants',
     creditNote: 'Credit note',
     options: 'Options',
-    creditHelp: 'Write a credit note with a positive amount: Robin counts it as less.',
+    creditHelp: 'Write a credit note with a positive amount: Robin subtracts it.',
     noPdf: 'No PDF chosen.',
     choosePdf: 'Choose the PDF…',
     pdf: 'PDF',
     pdfHelp:
-      'Robin puts a copy in the Bills folder of the apartment; the file you chose stays where it is.',
+      'Robin puts a copy in the apartment’s Bollette folder; the file you chose stays where it is.',
     add: 'Add bill',
     addAbout:
       'A bill written by hand, with or without a PDF: it counts in the settlement like a bill read by Robin.',

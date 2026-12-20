@@ -553,7 +553,9 @@ lettura di Da_smistare e delle importazioni che il glossario non aveva, scelte s
 | Letti con sicurezza                            | Read with certainty                                     | I campi che la lettura non mette in dubbio.                                            |
 | Allarme consumi; giallo, rosso                 | Consumption alarm; yellow, red                          | «Consumption alarm: amount +38,00 % compared with the same period of the year before». |
 | N. (numero della bolletta)                     | No.                                                     | «Power One · No. 2026/97120».                                                          |
-| Scade il, Addebito, Pagata a mano il           | Due on, Debited, Paid by hand on                        | La colonna «Debit» delle bollette.                                                     |
+| Scade il, Addebito il, Pagata a mano il        | Due on, Debited, Paid by hand on                        | Nella cella di una bolletta («Debited 12/11/2026»); la colonna resta «Debit».          |
+| cartella Bollette                              | Bollette folder                                         | Nome di cartella, resta italiano: «the apartment’s Bollette folder».                   |
+| Attenzione: (in un messaggio)                  | Note:                                                   | «Note: there is already a bill of the same type…».                                     |
 | A cavallo con un altro periodo                 | Spans another period                                    | «Spans two periods: € 12,00 in this one».                                              |
 | conguaglio supplementare                       | supplementary settlement                                |                                                                                        |
 | Segna pagate le N                              | Mark all N as paid                                      | Come «Record all N».                                                                   |
