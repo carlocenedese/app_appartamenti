@@ -4,14 +4,15 @@
  * core (plan 30, R418). Amounts in integer cents, dates `YYYY-MM-DD`; the screen writes
  * `€ 46,20` and `gg/mm/aaaa`, and reads them back here, never computing anything else.
  */
-import { BillCorrectionsSchema, FIELD_LABELS, formatEuro, italianDate } from '@bollette/core';
+import { BillCorrectionsSchema, formatEuro, italianDate } from '@bollette/core';
 import type {
   BillCorrections,
+  ConsumptionAlarm,
   ExtractionResult,
   ProposalCheck,
   RegistrationReason,
 } from '@bollette/core';
-import { list } from './view-util';
+import { TEXT } from './review-model.text';
 
 export type FieldName =
   | 'category'
@@ -36,33 +37,13 @@ export interface ReviewField {
   help?: string;
 }
 
-export const CATEGORY_LABELS: Record<string, string> = {
-  elettricita: 'Luce',
-  gas: 'Gas',
-  acqua: 'Acqua',
-  internet: 'Internet',
-  altro: 'Altro',
-};
+/** The kinds of bill a person chooses, in their order. */
+export const CATEGORY_LABELS: Record<string, string> = TEXT.categories;
 
-const LABELS: Record<FieldName, string> = {
-  category: 'Tipo',
-  supplier: 'Fornitore',
-  number: 'Numero fattura',
-  issueDate: 'Data di emissione',
-  dueDate: 'Scadenza',
-  periodStart: 'Inizio del periodo',
-  periodEnd: 'Fine del periodo',
-  amount: 'Importo',
-};
+const LABELS: Record<FieldName, string> = TEXT.labels;
 const REQUIRED = new Set<FieldName>(['category', 'supplier', 'periodStart', 'periodEnd', 'amount']);
 /** What a required field left empty says. */
-const MISSING: Partial<Record<FieldName, string>> = {
-  category: 'Scegli il tipo.',
-  supplier: 'Scrivi il fornitore.',
-  periodStart: "Scrivi l'inizio del periodo.",
-  periodEnd: 'Scrivi la fine del periodo.',
-  amount: "Scrivi l'importo.",
-};
+const MISSING: Partial<Record<FieldName, string>> = TEXT.missing;
 const DATES = new Set<FieldName>(['issueDate', 'dueDate', 'periodStart', 'periodEnd']);
 const ORDER: readonly FieldName[] = [
   'category',
@@ -115,9 +96,7 @@ export function reviewFields(result: ExtractionResult): ReviewField[] {
         ? {}
         : { source: { page: field.source.page, box: field.source.box } }),
       // An empty number: what Robin does without it (the asterisk marks what is required, R543).
-      ...(value === null && name === 'number'
-        ? { help: 'Se manca, Robin usa un identificativo interno.' }
-        : {}),
+      ...(value === null && name === 'number' ? { help: TEXT.noNumber } : {}),
     };
   });
 }
@@ -131,6 +110,8 @@ export function reviewFields(result: ExtractionResult): ReviewField[] {
 export function bannerLines(
   reasons: readonly RegistrationReason[],
   checks: readonly ProposalCheck[] = [],
+  /** What the consumption alarm among the checks says (plan 106). */
+  consumption?: ConsumptionAlarm,
 ): { shown: string[]; more: string[] } {
   // A reason of a document with nothing to register already holds its failed checks.
   const said = new Set(
@@ -146,17 +127,16 @@ export function bannerLines(
   const kept = all.filter((r) => !(worded && r.kind === 'reading-status'));
   const notRead = (r: RegistrationReason) => r.kind === 'field' && r.state === 'not-read';
   const unread = kept.flatMap((r) =>
-    r.kind === 'field' && notRead(r) ? [FIELD_LABELS[r.field]] : [],
+    r.kind === 'field' && notRead(r) ? [TEXT.fieldName(r.field)] : [],
   );
-  const fields =
-    unread.length === 0
-      ? ''
-      : unread.length === 1
-        ? `1 campo non letto: ${list(unread)}`
-        : `${String(unread.length)} campi non letti: ${list(unread)}`;
+  const fields = unread.length === 0 ? '' : TEXT.unread(unread);
   const first = kept.findIndex(notRead);
   const joined = [
-    ...new Set(kept.flatMap((r, i) => (!notRead(r) ? [r.message] : i === first ? [fields] : []))),
+    ...new Set(
+      kept.flatMap((r, i) =>
+        !notRead(r) ? [TEXT.reason(r, consumption)] : i === first ? [fields] : [],
+      ),
+    ),
   ];
   if (joined.length <= 3) return { shown: joined, more: [] };
   const top = unread.length > 0 ? fields : (joined[0] ?? '');
@@ -195,7 +175,7 @@ export function parseDate(text: string): string | undefined {
 export type FieldError = { name: FieldName; message: string };
 
 /** The error of a period that ends before it starts: it is of the two dates together. */
-export const PERIOD_ORDER = 'Il periodo finisce prima di cominciare.';
+export const PERIOD_ORDER = TEXT.periodOrder;
 
 /**
  * What the person typed, compared with what was read: the corrections for the core (only the
@@ -212,24 +192,24 @@ export function correctionsFrom(
     const text = (typed[field.name] ?? field.text).trim();
     if (sameValue(field, text)) {
       if (field.required && text === '') {
-        errors.push({ name: field.name, message: MISSING[field.name] ?? 'Campo obbligatorio.' });
+        errors.push({ name: field.name, message: MISSING[field.name] ?? TEXT.required });
       }
       continue;
     }
     if (text === '') {
       if (field.required)
-        errors.push({ name: field.name, message: MISSING[field.name] ?? 'Campo obbligatorio.' });
+        errors.push({ name: field.name, message: MISSING[field.name] ?? TEXT.required });
       continue;
     }
     if (field.name === 'amount') {
       const amount = parseAmount(text);
       if (amount === undefined) {
-        errors.push({ name: field.name, message: 'Scrivi un importo come 46,20.' });
+        errors.push({ name: field.name, message: TEXT.amountLike });
       } else out.amount = amount;
     } else if (DATES.has(field.name)) {
       const iso = parseDate(text);
       if (iso === undefined) {
-        errors.push({ name: field.name, message: 'Scrivi una data come 20/12/2026.' });
+        errors.push({ name: field.name, message: TEXT.dateLike });
       } else out[field.name] = iso;
     } else {
       out[field.name] = text;
@@ -253,7 +233,7 @@ export function correctionsFrom(
   const names: FieldName[] = refused.length > 0 ? refused : ['amount'];
   return {
     corrections: {},
-    errors: names.map((name) => ({ name, message: 'Valore non accettato.' })),
+    errors: names.map((name) => ({ name, message: TEXT.notAccepted })),
   };
 }
 
