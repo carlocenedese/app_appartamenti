@@ -493,6 +493,8 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
   );
   for (const year of page.years) {
     const row = el('div', 'tenant-year');
+    // R589 (user1, 20 Dec 2026, P3): a month not paid is confirmed in a box under its year.
+    const pop = el('div', 'payables-slot month-pop-slot');
     const label = el('div', 'tenant-year-label');
     label.append(
       el('span', 'list-title-plain', year.label),
@@ -515,10 +517,15 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
         return (t.state === 'unpaid' || t.state === 'unchecked') && due !== undefined
           ? tile(
               t,
-              (from) =>
-                openIn(slot, from, (close) =>
+              (from) => {
+                // Under the tile clicked, as far as the card lets it.
+                // The row, not the slot: an empty slot is not drawn and has no place.
+                const x = from.getBoundingClientRect().left - row.getBoundingClientRect().left;
+                pop.style.setProperty('--tile-x', `${String(Math.max(0, x))}px`);
+                openIn(pop, from, (close) =>
                   monthPaymentPanel(payments, page.tenantId, t.month, due, close),
-                ),
+                );
+              },
               undefined,
               'confirm',
             )
@@ -526,7 +533,7 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
       }),
     );
     row.append(label, list);
-    card.append(row);
+    card.append(row, pop);
   }
   if (payments !== undefined) {
     const mine = payments.payers.some((p) => p.id === page.tenantId) ? page.tenantId : '';

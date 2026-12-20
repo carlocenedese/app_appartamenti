@@ -11,7 +11,6 @@ import {
   PayableSchema,
   UnreadableRecordsError,
   assignImuF24,
-  formatEuro,
   imuYearEffects,
   loadAll,
   loadImuF24sToAssign,
@@ -37,8 +36,8 @@ import type {
   SetPayablePaidResult,
   Store,
 } from '@bollette/core';
-import { owing } from './taxes-data';
 import { undoOf } from './settlement-data';
+import { TEXT } from './payables-data.text';
 import type { ActionOutcome } from './settlement-data';
 
 export interface PayableRow {
@@ -252,23 +251,18 @@ export interface PayableFields {
   repeatYearly: boolean;
 }
 
-export const AGAIN = 'Non è stato possibile salvare. Riprova tra poco.';
-const STALE = 'I dati sono cambiati: riapri «Scadenze e pagamenti» e riprova.';
+export const AGAIN = TEXT.again;
+const STALE = TEXT.stale;
 type Refusal = Extract<
   SavePayableResult | RepeatPayableResult | SetPayablePaidResult,
   { status: 'refused' }
 >['reason'];
 /** In words for the screen, never the core's text. `AGAIN`: what these panels cannot cause. */
 const REFUSALS: Record<Refusal, string> = {
-  'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
-  'unknown-apartment': 'Questo appartamento non è più nel gruppo: scegline un altro.',
+  ...TEXT.refusals,
   'unknown-payable': STALE,
-  'bad-amount': 'L’importo deve essere maggiore di zero.',
-  'bad-year': 'L’anno non è valido.',
   'bad-voice': AGAIN,
   'not-repeating': STALE,
-  'already-repeated': 'La voce dell’anno dopo c’è già.',
-  'already-paid': 'Questa voce è già segnata pagata.',
   'unknown-transaction': AGAIN,
   'transaction-not-classified': AGAIN,
   'transaction-used': AGAIN,
@@ -299,8 +293,8 @@ export async function addPayable(io: PayablesIo, fields: PayableFields): Promise
   const result = await savePayable(io.store, toInput(fields), ...who(io));
   if (result.status === 'refused') return refused(result.reason);
   return result.status === 'unchanged'
-    ? { ok: false, text: 'Questa voce c’è già.' }
-    : { ok: true, text: 'Voce aggiunta.', ...undoOf(result) };
+    ? { ok: false, text: TEXT.exists }
+    : { ok: true, text: TEXT.added, ...undoOf(result) };
 }
 
 /** «Modifica»: the item as the panel holds it. An id that is not live is never created here. */
@@ -313,8 +307,8 @@ export async function editPayable(
   const result = await savePayable(io.store, { id, ...toInput(fields) }, ...who(io));
   if (result.status === 'refused') return refused(result.reason);
   return result.status === 'unchanged'
-    ? { ok: false, text: 'Niente da salvare: la voce è già così.' }
-    : { ok: true, text: 'Voce salvata.', ...undoOf(result) };
+    ? { ok: false, text: TEXT.unchanged }
+    : { ok: true, text: TEXT.saved, ...undoOf(result) };
 }
 
 /** «Inserisci importo»: the record as it is now, with the amount typed. */
@@ -336,8 +330,8 @@ export async function setPayableAmount(
   );
   if (result.status === 'refused') return refused(result.reason);
   return result.status === 'unchanged'
-    ? { ok: false, text: 'Niente da salvare: la voce è già così.' }
-    : { ok: true, text: 'Importo salvato.', ...undoOf(result) };
+    ? { ok: false, text: TEXT.unchanged }
+    : { ok: true, text: TEXT.amountSaved, ...undoOf(result) };
 }
 
 /** «Segna pagata» on a day: no receipt and no movement (plan 44, R-G16). */
@@ -349,7 +343,7 @@ export async function markPayablePaid(
   const result = await setPayablePaid(io.store, { payableId: id, date: on }, ...who(io));
   return result.status === 'refused'
     ? refused(result.reason)
-    : { ok: true, text: 'Voce segnata pagata. Si annulla da Cronologia.', ...undoOf(result) };
+    : { ok: true, text: TEXT.markedPaid, ...undoOf(result) };
 }
 
 /** «Ripeti»: the item of the year after, with the date (and amount, year) the person typed. */
@@ -361,7 +355,7 @@ export async function repeatPayableItem(
   const result = await repeatPayable(io.store, { payableId: id, ...next }, ...who(io));
   return result.status === 'refused'
     ? refused(result.reason)
-    : { ok: true, text: 'Voce ripetuta: la nuova è nell’elenco.', ...undoOf(result) };
+    : { ok: true, text: TEXT.repeated, ...undoOf(result) };
 }
 
 // --- The IMU of the year (plan 51) ---------------------------------------------------------------
@@ -385,13 +379,6 @@ const IMU_INPUT = (fields: ImuYearFields) => ({
   rates: fields.rates.map((r, i) => ({ index: i + 1, ...r })),
 });
 
-const RATE_WORDS = {
-  attesa: 'in attesa',
-  'importo-mancante': 'senza importo atteso',
-  pagata: 'pagata',
-  'da-riconciliare': 'da riconciliare',
-} as const;
-
 /** What a save would move in rates with an F24 and in the balance, in words (#56); nothing written. */
 export async function previewImuYear(io: PayablesIo, fields: ImuYearFields): Promise<string[]> {
   const { rates, balance } = await imuYearEffects(io.store, IMU_INPUT(fields));
@@ -399,24 +386,9 @@ export async function previewImuYear(io: PayablesIo, fields: ImuYearFields): Pro
   const names = new Map(
     (await loadAll(io.store, 'apartment', ApartmentSchema)).records.map((a) => [a.id, a.name]),
   );
-  const expected = (e: Cents | undefined) => (e === undefined ? 'senza importo' : formatEuro(e));
   return [
-    ...rates.map((r) => {
-      const [b, a] = [r.before, r.after];
-      const moved =
-        b.expected === a.expected
-          ? []
-          : [`l’atteso passa da ${expected(b.expected)} a ${expected(a.expected)}`];
-      const state =
-        b.status === a.status
-          ? `la rata resta «${RATE_WORDS[a.status]}»`
-          : `la rata diventa «${RATE_WORDS[a.status]}» (prima «${RATE_WORDS[b.status]}»)`;
-      return `La rata ${String(r.rateIndex)} del ${r.year} ha già il suo F24 (${formatEuro(r.paid)}): ${[...moved, state].join(' e ')}.`;
-    }),
-    ...balance.map(
-      (c) =>
-        `Saldo tra conti: ${owing(names, c.first, c.second, c.after)} (prima ${owing(names, c.first, c.second, c.before)}).`,
-    ),
+    ...rates.map((r) => TEXT.rateMoves(r)),
+    ...balance.map((c) => TEXT.balanceMoves(names, c.first, c.second, c.before, c.after)),
   ];
 }
 
@@ -431,24 +403,22 @@ export async function saveImuYear(io: PayablesIo, fields: ImuYearFields): Promis
     // of what it just moved (#56, D5): `changed` is only there then.
     return {
       ok: true,
-      text: `IMU del ${fields.year} salvata per ${fields.apartment}.${result.changed === undefined ? '' : ' Si annulla da Cronologia.'}`,
+      text: TEXT.imuSaved(fields.year, fields.apartment, result.changed !== undefined),
       ...(result.changed === undefined ? {} : undoOf(result)),
     };
   }
   if (result.status === 'unchanged') {
-    return { ok: false, text: 'Niente da salvare: l’IMU è già così.' };
+    return { ok: false, text: TEXT.imuUnchanged };
   }
   const texts: Record<typeof result.reason, string> = {
     'inconsistent-store': REFUSALS['inconsistent-store'],
     'unknown-apartment': REFUSALS['unknown-apartment'],
-    'bad-rates': 'Gli importi devono essere maggiori di zero.',
+    'bad-rates': TEXT.badRates,
     // The panel holds the rates to those of the group: only a page read before a change gets here.
     'rates-mismatch': STALE,
-    'mixed-taxpayers':
-      'Un F24 è di un solo contribuente: scegli un appartamento dello stesso locatore o un F24 a parte.',
+    'mixed-taxpayers': TEXT.mixedTaxpayers,
     // The ids of the records are never shown.
-    'has-dependents':
-      'Una rata di quest’anno ha già il suo F24: si cambiano importi e scadenze, non il numero di rate né con chi è pagata.',
+    'has-dependents': TEXT.hasDependents,
   };
   return { ok: false, text: texts[result.reason] };
 }
@@ -480,26 +450,25 @@ export async function assignF24(
   if (result.status === 'assigned') {
     return {
       ok: true,
-      text: 'F24 assegnato alla rata. Si annulla da Cronologia.',
+      text: TEXT.f24Assigned,
       ...undoOf(result),
     };
   }
   // True, and the page that offered it is old: it rereads.
   if (result.status === 'unchanged') {
-    return { ok: true, text: 'Questo F24 è già assegnato a questa rata.' };
+    return { ok: true, text: TEXT.f24Already };
   }
-  const used = 'Questo movimento paga già un’altra voce.';
+  const used = TEXT.used;
   const texts: Record<typeof result.reason, string> = {
     'inconsistent-store': REFUSALS['inconsistent-store'],
     // The list is of the page as it was read: someone assigned or classified it since.
     'not-imu-candidate': STALE,
     'unknown-rate': STALE,
     'payer-not-in-group': STALE,
-    'rate-already-paid': 'Questa rata ha già il suo F24: riapri «Scadenze e pagamenti».',
+    'rate-already-paid': TEXT.rateAlreadyPaid,
     'payable-linked': used,
     'tax-assigned': used,
-    'rule-conflict-dates':
-      'Per questo conto è già ricordato un altro gruppo da una data uguale o successiva: togli la spunta «Ricorda» e assegna solo questo F24.',
+    'rule-conflict-dates': TEXT.ruleConflictDates,
   };
   return { ok: false, text: texts[result.reason] };
 }

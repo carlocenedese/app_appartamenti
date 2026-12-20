@@ -718,12 +718,17 @@ describe('quick confirmation of a month not paid (R556)', () => {
       'novembre 2026, Non incassato: conferma il pagamento',
     );
     nov?.click();
-    const panel = outlet.querySelector('.settle-panel');
+    // R589 (user1, 20 Dec 2026, P3): under the tiles of its year, not at the end of the card.
+    const panel = outlet.querySelector('.tenant-year + .month-pop-slot .settle-panel');
+    expect(panel?.classList.contains('month-pop')).toBe(true);
     expect(panel?.querySelector('h2')?.textContent).toBe('Pagamento di novembre 2026');
     expect(outlet.querySelector('#pagamento-chi')).toBeNull();
+    expect(panel?.querySelector(':scope > .field-help')).toBeNull();
     expect(infoText(panel ?? outlet, 'Informazioni su Pagamento di novembre 2026')).toBe(
-      'In un mese di un conguaglio chiuso conta nel supplementare.',
+      'Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte.\nIn un mese di un conguaglio chiuso conta nel supplementare.',
     );
+    // «* Campo obbligatorio» stays in sight (user1, 20 Dec 2026).
+    expect(panel?.querySelector('form > .field-help')?.textContent).toBe('* Campo obbligatorio');
     expect([value('pagamento-data'), value('pagamento-importo')]).toEqual(['05/11/2026', '480,00']);
     panel?.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(register).toHaveBeenCalledWith({

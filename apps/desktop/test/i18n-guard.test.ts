@@ -10,17 +10,11 @@ const PENDING: readonly string[] = [
   'demo.ts',
   'documents.ts',
   'history.ts',
-  'movements-data.ts',
-  'movements.ts',
   'notifications.ts',
   'open-file.ts',
-  'payables-data.ts',
-  'payables.ts',
   'payment-data.ts',
   'payment-panel.ts',
   'pdf-reader-tauri.ts',
-  'statement-import-data.ts',
-  'statement-import.ts',
 ];
 
 /** Never converted, and why. */

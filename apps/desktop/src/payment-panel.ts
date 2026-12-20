@@ -2,12 +2,16 @@
  * The panels of the rent payments (plan 66, Figma 10b): one recorded by hand, one corrected with
  * its reason. Opened from «Affitti e pagamenti» and from the page of a tenant.
  */
-import { formatEuro } from '@bollette/core';
+import { addMonths, formatEuro } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import { amountField, dateField, fieldOf, formPanel, selectField, textInput } from './payables';
 import type { NewPayment, Payer, PaymentCorrection, RentPayment } from './payment-data';
 import type { ActionOutcome } from './settlement-data';
 import { button, day, el, monthName } from './view-util';
+
+/** Shown under the title until R589; now first in the «i» (user1, 20 Dec 2026). */
+const TWICE =
+  'Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte.';
 
 export interface PaymentActions {
   register: (payment: NewPayment) => Promise<ActionOutcome>;
@@ -50,9 +54,11 @@ function whoAndMonth(
   tenantId: string,
   month = '',
   onMonths: (months: readonly string[]) => void = () => undefined,
+  /** R589: the ids of a row after the first. */
+  suffix = '',
 ) {
   const who = selectField(
-    'pagamento-chi',
+    `pagamento-chi${suffix}`,
     'Inquilino',
     [
       ...(tenantId === '' ? [['', 'Scegli l’inquilino'] as const] : []),
@@ -61,7 +67,7 @@ function whoAndMonth(
     tenantId,
     { required: true },
   );
-  const which = selectField('pagamento-mese', 'Mese', [], '', { required: true });
+  const which = selectField(`pagamento-mese${suffix}`, 'Mese', [], '', { required: true });
   const fill = (chosen: string): void => {
     const months: string[] = payers.find((p) => p.id === who.node.value)?.months.slice() ?? [];
     // The month the payment has now can be outside the stays of its tenant: it stays choosable.
@@ -76,6 +82,8 @@ function whoAndMonth(
   who.node.addEventListener('change', () => fill(which.node.value));
   return {
     wraps: [who.wrap, which.wrap],
+    who: who.node,
+    which: which.node,
     /** Without `withMonth` (a deposit, R548) the month is not asked. */
     read: (withMonth = true): { tenantId: string; month: YearMonth } | null => {
       const goodWho = who.say(who.node.value === '' ? 'Scegli l’inquilino.' : '');
@@ -124,11 +132,9 @@ export function monthPaymentPanel(
     input.today,
   );
   const sum = amountField('pagamento-importo', true, amount);
-  return formPanel({
+  const panel = formPanel({
     title: `Pagamento di ${monthName(month)}`,
-    intro:
-      'Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte.',
-    about: ['In un mese di un conguaglio chiuso conta nel supplementare.'],
+    about: [TWICE, 'In un mese di un conguaglio chiuso conta nel supplementare.'],
     fields: [date.wrap, sum.wrap],
     submit: 'Conferma il pagamento',
     run: () => {
@@ -140,40 +146,45 @@ export function monthPaymentPanel(
     actions: input.actions,
     onClose,
   });
+  // R589 (user1, 20 Dec 2026, P3): a small box under the tile, date and amount side by side.
+  panel.classList.add('month-pop');
+  return panel;
 }
 
-export function newPaymentPanel(
+/** One payment of «Registra un pagamento» (R589): who, month, day and amount, with what is proposed. */
+interface PaymentRow {
+  node: HTMLElement;
+  take: HTMLElement;
+  who: HTMLSelectElement;
+  which: HTMLSelectElement;
+  propose: () => void;
+  read: () => NewPayment | null;
+}
+
+function paymentRow(
   input: PaymentsInput,
+  n: number,
   tenantId: string,
-  onClose: () => void,
-): HTMLElement {
-  // R548 (user1, 16 Dec 2026): the deposit too, of no month.
-  const what = selectField(
-    'pagamento-cosa',
-    'Cosa',
-    [
-      ['canone', 'Affitto'],
-      ['caparra', 'Caparra'],
-    ],
-    'canone',
-  );
-  const deposit = (): boolean => what.node.value === 'caparra';
-  const who = whoAndMonth(input.payers, tenantId);
-  const [, monthWrap] = who.wraps;
-  const date = dateField('pagamento-data', 'Data del pagamento', '', input.today);
-  const amount = amountField('pagamento-importo', true);
-  const note = textInput('', () => undefined);
-  const noteField = fieldOf('pagamento-nota', 'Nota', note);
+  /** On the page of a tenant, that tenant only (user1, 20 Dec 2026). */
+  fixed: boolean,
+  deposit: () => boolean,
+  onRemove: () => void,
+): PaymentRow {
+  const suffix = n === 1 ? '' : `-${String(n)}`;
+  const who = whoAndMonth(input.payers, tenantId, '', undefined, suffix);
+  const [whoWrap, monthWrap] = who.wraps;
+  if (fixed && whoWrap !== undefined) whoWrap.hidden = true;
+  const date = dateField(`pagamento-data${suffix}`, 'Data', '', input.today);
+  const amount = amountField(`pagamento-importo${suffix}`, true);
   // The 5th of the month and its rent plus forfait are proposed, over a field left empty or
   // still holding the last proposal: never over what was typed (user1, 16 Dec 2026). A deposit:
   // today and the deposit expected (R548).
   const proposed = { date: '', amount: '' };
-  const euro = (amount: Cents | undefined): string =>
-    amount === undefined ? '' : formatEuro(amount).replace(/[€\s]/g, '');
+  const euro = (cents: Cents | undefined): string =>
+    cents === undefined ? '' : formatEuro(cents).replace(/[€\s]/g, '');
   const propose = (): void => {
-    const tenant = who.wraps[0]?.querySelector('select')?.value ?? '';
-    const month = (monthWrap?.querySelector('select')?.value ?? '') as YearMonth | '';
-    const payer = input.payers.find((p) => p.id === tenant);
+    const month = who.which.value as YearMonth | '';
+    const payer = input.payers.find((p) => p.id === who.who.value);
     if (monthWrap !== undefined) monthWrap.hidden = deposit();
     const next = deposit()
       ? { date: day(input.today), amount: euro(payer?.deposit) }
@@ -191,36 +202,170 @@ export function newPaymentPanel(
       proposed[key] = next[key];
     }
   };
-  for (const wrap of who.wraps) wrap.querySelector('select')?.addEventListener('change', propose);
-  what.node.addEventListener('change', propose);
-  const panel = formPanel({
-    title: 'Registra un pagamento',
-    // Only the warning against counting it twice stays in sight (R542).
-    intro:
-      'Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte.',
-    about: [
-      'Un affitto o una caparra che gli estratti conto non mostrano. In un mese di un conguaglio chiuso conta nel supplementare.',
-    ],
-    fields: [what.wrap, ...who.wraps, date.wrap, amount.wrap, noteField.wrap],
-    submit: 'Registra il pagamento',
-    run: () => {
+  who.who.addEventListener('change', propose);
+  who.which.addEventListener('change', propose);
+  // Named by its place in `shape` of the panel.
+  const node = el('div', 'payment-row');
+  node.setAttribute('role', 'group');
+  node.append(...who.wraps, date.wrap, amount.wrap);
+  // On every row, the rows aligned; not shown while a row is alone (CSS).
+  const take = el('button', 'icon-button payment-row-remove', '×');
+  take.type = 'button';
+  take.addEventListener('click', onRemove);
+  node.append(take);
+  return {
+    node,
+    take,
+    who: who.who,
+    which: who.which,
+    propose,
+    read: () => {
       const w = who.read(!deposit());
       const d = date.read();
       const a = amount.read();
-      if (w === null || d === null || a === null || a === undefined) return undefined;
+      if (w === null || d === null || a === null || a === undefined) return null;
+      return deposit()
+        ? { tenantId: w.tenantId, kind: 'caparra', date: d, amount: a }
+        : { tenantId: w.tenantId, forMonth: w.month, date: d, amount: a };
+    },
+  };
+}
+
+/**
+ * R589: the payments of several rows, one `register` after the other (each reads what the one
+ * before wrote: the same one twice is refused), told in one message with «Annulla» for all.
+ */
+async function registerAll(
+  input: PaymentsInput,
+  all: readonly NewPayment[],
+): Promise<ActionOutcome> {
+  const undo: string[] = [];
+  const said: string[] = [];
+  let written = 0;
+  for (const p of all) {
+    let outcome: ActionOutcome;
+    try {
+      outcome = await input.actions.register(p);
+    } catch (error) {
+      // What was written keeps its «Annulla».
+      if (written === 0 && said.length === 0) throw error;
+      said.push('Gli altri non sono stati salvati: riprova tra poco.');
+      break;
+    }
+    if (outcome.ok) {
+      written += 1;
+      undo.push(...(outcome.undo ?? []));
+      continue;
+    }
+    const name = input.payers.find((x) => x.id === p.tenantId)?.name ?? '';
+    said.push(`${name}, ${p.forMonth === undefined ? '' : monthName(p.forMonth)}: ${outcome.text}`);
+  }
+  if (written === 0) return { ok: false, text: said.join(' ') };
+  const done =
+    written === 1 ? '1 pagamento registrato.' : `${String(written)} pagamenti registrati.`;
+  return {
+    ok: true,
+    text: [done, ...said, 'Si annulla da Cronologia.'].join(' '),
+    ...(undo.length === 0 ? {} : { undo }),
+  };
+}
+
+export function newPaymentPanel(
+  input: PaymentsInput,
+  tenantId: string,
+  onClose: () => void,
+): HTMLElement {
+  // R548 (user1, 16 Dec 2026): the deposit too, of no month.
+  const what = selectField(
+    'pagamento-cosa',
+    'Cosa',
+    [
+      ['canone', 'Affitto'],
+      ['caparra', 'Caparra'],
+    ],
+    'canone',
+  );
+  const rows: PaymentRow[] = [];
+  let made = 0;
+  const single = (): boolean => rows.length === 1;
+  // A deposit is one per tenant: with one row only, as the note (user1, 20 Dec 2026).
+  const deposit = (): boolean => single() && what.node.value === 'caparra';
+  const list = el('div', 'payment-rows');
+  const note = textInput('', () => undefined);
+  const noteField = fieldOf('pagamento-nota', 'Nota', note);
+  const add = button('+ Aggiungi un pagamento', () => {
+    addRow();
+    shape();
+    rows.at(-1)?.which.focus();
+  });
+  add.className = 'btn btn-link';
+  const shape = (): void => {
+    what.wrap.hidden = !single();
+    noteField.wrap.hidden = !single();
+    add.hidden = deposit();
+    rows.forEach((r, i) => {
+      r.node.setAttribute('aria-label', `Pagamento ${String(i + 1)}`);
+      r.take.setAttribute('aria-label', `Togli il pagamento ${String(i + 1)}`);
+    });
+    const confirm = panel.querySelector('button[type="submit"]');
+    if (confirm !== null) {
+      confirm.textContent = single()
+        ? 'Registra il pagamento'
+        : `Registra i ${String(rows.length)} pagamenti`;
+    }
+  };
+  // A new row: the tenant of the row above and the month after its own.
+  const addRow = (): void => {
+    made += 1;
+    const last = rows.at(-1);
+    const row: PaymentRow = paymentRow(
+      input,
+      made,
+      last?.who.value ?? tenantId,
+      tenantId !== '',
+      deposit,
+      () => {
+        if (single()) return;
+        rows.splice(rows.indexOf(row), 1);
+        row.node.remove();
+        rows[0]?.propose();
+        shape();
+        add.focus();
+      },
+    );
+    if (last !== undefined && last.which.value !== '') {
+      row.which.value = addMonths(last.which.value as YearMonth, 1);
+    }
+    rows.push(row);
+    list.append(row.node);
+    row.propose();
+  };
+  addRow();
+  what.node.addEventListener('change', () => {
+    rows[0]?.propose();
+    shape();
+  });
+  const panel = formPanel({
+    title: 'Registra un pagamento',
+    about: [
+      TWICE,
+      'Un affitto o una caparra che gli estratti conto non mostrano. In un mese di un conguaglio chiuso conta nel supplementare.',
+    ],
+    fields: [what.wrap, list, add, noteField.wrap],
+    submit: 'Registra il pagamento',
+    run: () => {
+      const all = rows.map((r) => r.read()).filter((p): p is NewPayment => p !== null);
+      const [first] = all;
+      if (all.length < rows.length || first === undefined) return undefined;
+      if (!single()) return registerAll(input, all);
       const text = note.value.trim();
-      return input.actions.register({
-        tenantId: w.tenantId,
-        ...(deposit() ? { kind: 'caparra' as const } : { forMonth: w.month }),
-        date: d,
-        amount: a,
-        ...(text === '' ? {} : { note: text }),
-      });
+      return input.actions.register({ ...first, ...(text === '' ? {} : { note: text }) });
     },
     actions: input.actions,
     onClose,
   });
-  propose();
+  panel.classList.add('payment-panel');
+  shape();
   return panel;
 }
 
