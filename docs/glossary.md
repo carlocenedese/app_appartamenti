@@ -1,8 +1,11 @@
 # Glossario italiano-inglese
 
-Interfaccia, messaggi, documenti ed Excel generati sono in italiano; nomi nel codice e commenti
-interni sono in inglese (decisione del 10 novembre 2026). Questa tabella fissa la traduzione dei
-termini del dominio: va aggiornata quando ne compare uno nuovo, prima di usarlo nel codice.
+Documenti ed Excel generati sono in italiano; interfaccia e messaggi sono in italiano e in inglese
+(piano 106, decisione di user1 del 20 dicembre 2026; l'italiano è la lingua di partenza); nomi nel
+codice e commenti interni sono in inglese (decisione del 10 novembre 2026). Questa tabella fissa la
+traduzione dei termini del dominio per i nomi nel codice: va aggiornata quando ne compare uno nuovo,
+prima di usarlo nel codice. Le parole inglesi che si leggono sulle schermate sono in
+`docs/glossary-schermate.md`.
 
 ## Contratti e periodi
 

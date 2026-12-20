@@ -3,8 +3,12 @@
  * missing choice is «Chiaro», «Come il computer» follows `prefers-color-scheme`. The themes differ
  * only in the values of the tokens, selected by `data-theme` on the root element.
  */
+import { language } from './i18n';
+import type { Language } from './i18n';
 import { updateMachineSettings } from './machine-settings';
 import type { MachineSettings, SettingsBackend } from './machine-settings';
+import { withInfo } from './info-tip';
+import { TEXT } from './theme.text';
 import { el } from './view-util';
 
 export type ThemeChoice = NonNullable<MachineSettings['theme']>;
@@ -45,53 +49,94 @@ export function watchTheme(root: HTMLElement, media: DarkSchemeQuery): ThemeWatc
   };
 }
 
-const CHOICES: readonly (readonly [ThemeChoice, string])[] = [
-  ['light', 'Chiaro'],
-  ['dark', 'Scuro'],
-  ['system', 'Come il computer'],
-];
+/** «Dimensione del testo» (R574): tokens.css multiplies every size of type by its scale. */
+export type TextSize = NonNullable<MachineSettings['textSize']>;
+export function setTextSize(root: HTMLElement, size: TextSize): void {
+  root.dataset.textSize = size;
+}
 
-/** The «Aspetto» card of the settings (screen 18): the change is immediate, then saved. */
+const THEMES = (['light', 'dark', 'system'] as const).map((v) => [v, TEXT.themes[v]] as const);
+const SIZES = (['small', 'normal', 'large', 'xlarge'] as const).map(
+  (v) => [v, TEXT.sizes[v]] as const,
+);
+const LANGUAGES = (['it', 'en'] as const).map((v) => [v, TEXT.languages[v]] as const);
+
+/**
+ * The «Aspetto» card of the settings (screen 18): a change is immediate, then saved. «Lingua»
+ * is there only with `onLanguage` (plan 106: development builds, until every screen is
+ * translated), which saves the choice and loads the window again.
+ */
 export function renderAppearanceCard(
   card: HTMLElement,
-  input: { settings: SettingsBackend; theme: ThemeWatch },
+  input: {
+    settings: SettingsBackend;
+    theme: ThemeWatch;
+    root?: HTMLElement;
+    onLanguage?: (next: Language) => Promise<void>;
+  },
 ): void {
   card.classList.add('card', 'appearance');
-  const text = el('div', 'setting-text');
-  text.append(
-    el('p', 'setting-name', 'Tema'),
-    el(
-      'p',
-      'setting-help',
-      'Vale solo per questo computer. «Come il computer» segue il tema di macOS o Windows.',
-    ),
-  );
-  const group = el('fieldset', 'segmented');
-  group.append(el('legend', 'visually-hidden', 'Tema'));
+  const root = input.root ?? document.documentElement;
   const problem = el('p', 'setting-problem');
   problem.setAttribute('role', 'alert');
-
-  for (const [value, label] of CHOICES) {
-    const option = el('label');
-    const radio = el('input');
-    radio.type = 'radio';
-    radio.name = 'theme';
-    radio.value = value;
-    radio.checked = input.theme.choice === value;
-    radio.addEventListener('change', () => {
-      input.theme.set(value);
-      problem.textContent = '';
-      updateMachineSettings(input.settings, { theme: value }).catch(() => {
-        // A fixed message: the error may hold paths.
-        problem.textContent =
-          'Non è stato possibile salvare la scelta: vale fino alla chiusura di Robin.';
+  /** A row: its name and a segmented control; `change` applies a choice and saves it for this computer. */
+  const row = <T extends string>(
+    name: string,
+    group: string,
+    choices: readonly (readonly [T, string])[],
+    current: T,
+    change: (value: T) => Promise<void>,
+    // A fixed message: the error may hold paths.
+    failed: string = TEXT.notSaved,
+    title: HTMLElement = el('p', 'setting-name', name),
+  ): HTMLElement => {
+    const control = el('fieldset', 'segmented');
+    control.append(el('legend', 'visually-hidden', name));
+    for (const [value, label] of choices) {
+      const option = el('label');
+      const radio = el('input');
+      radio.type = 'radio';
+      radio.name = group;
+      radio.value = value;
+      radio.checked = current === value;
+      radio.addEventListener('change', () => {
+        problem.textContent = '';
+        change(value).catch(() => {
+          problem.textContent = failed;
+        });
       });
-    });
-    option.append(radio, el('span', '', label));
-    group.append(option);
-  }
-
-  const row = el('div', 'setting');
-  row.append(text, group);
-  card.replaceChildren(el('h2', '', 'Aspetto'), row, problem);
+      option.append(radio, el('span', '', label));
+      control.append(option);
+    }
+    const text = el('div', 'setting-text');
+    text.append(title);
+    const line = el('div', 'setting');
+    line.append(text, control);
+    return line;
+  };
+  const size = SIZES.find(([value]) => value === root.dataset.textSize)?.[0] ?? 'normal';
+  const { onLanguage } = input;
+  card.replaceChildren(
+    el('h2', '', TEXT.title),
+    row(
+      TEXT.theme,
+      'theme',
+      THEMES,
+      input.theme.choice,
+      (theme) => {
+        input.theme.set(theme);
+        return updateMachineSettings(input.settings, { theme });
+      },
+      TEXT.notSaved,
+      withInfo(el('p', 'setting-name', TEXT.theme), 'tema-info', [TEXT.themeInfo]),
+    ),
+    row(TEXT.textSize, 'text-size', SIZES, size, (textSize) => {
+      setTextSize(root, textSize);
+      return updateMachineSettings(input.settings, { textSize });
+    }),
+    ...(onLanguage === undefined
+      ? []
+      : [row(TEXT.language, 'language', LANGUAGES, language(), onLanguage, TEXT.languageNotSaved)]),
+    problem,
+  );
 }

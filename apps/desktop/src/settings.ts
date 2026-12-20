@@ -179,7 +179,8 @@ export function renderSettings(
       { id: 'regole', cards: [toleranceCard(state)] },
       { id: 'soglie', cards: [thresholdsCard(state)] },
       { id: 'tassi', cards: [ratesCard(state)] },
-      { id: 'ricordate', cards: [rulesCard(state)] },
+      // R574: with no remembered rule the card is not drawn.
+      { id: 'ricordate', cards: state.view.rules.length === 0 ? [] : [rulesCard(state)] },
     );
   }
   for (const { id, card } of extras) sections.push({ id, cards: [card] });
@@ -190,7 +191,11 @@ export function renderSettings(
   const focus = state.kind === 'ready' ? state.focus : undefined;
   const first = sections.find((section) => section.id === focus)?.cards[0];
   const title = first?.querySelector<HTMLElement>('h2');
-  if (first === undefined || title === null || title === undefined) return;
+  if (first === undefined || title === null || title === undefined) {
+    // The card of the section is gone (the last remembered rule taken away): the page's title.
+    if (focus !== undefined) heading.focus({ preventScroll: true });
+    return;
+  }
   title.tabIndex = -1;
   title.focus({ preventScroll: true });
   first.scrollIntoView({ block: 'start' });
@@ -231,35 +236,50 @@ function groupButton(
 
 function folderCard(state: Ready): HTMLElement {
   const card = el('section', 'card');
-  const status = el('p', 'settings-status');
-  // A folder that needs something says what in the band at the top of the page.
-  status.append(
-    signOf(state.writable ? ['ok', 'In regola'] : ['todo', 'Da controllare']),
-    el('span', '', state.writable ? 'Cartella leggibile e scrivibile' : 'Cartella da controllare'),
-  );
-  card.append(el('h2', '', 'Cartelle dei gruppi'));
+  // R574: one sign, on the folder in use; what it means (in use, and whether it can be written) is
+  // its name, on hover and for screen readers. A folder that needs something says what in the band
+  // at the top of the page.
+  const signed = (row: HTMLElement, current: boolean): HTMLElement => {
+    const place = el('span', 'settings-sign');
+    if (current) {
+      place.append(
+        signOf(
+          state.writable
+            ? ['ok', 'In uso · cartella leggibile e scrivibile']
+            : ['todo', 'In uso · cartella da controllare'],
+        ),
+      );
+    }
+    row.prepend(place);
+    return row;
+  };
+  const head = el('div', 'settings-head');
+  head.append(el('h2', '', 'Cartelle dei gruppi'));
+  card.append(head);
   const group = state.actions.groups;
   if (state.groups === undefined || group === undefined) {
     card.append(
-      settingRow(
-        state.view.groupName,
-        state.folder === undefined
-          ? 'Dati inventati: nessuna cartella su questo computer.'
-          : `${state.folder} · percorso di questo computer. Dropbox deve tenere i file «sempre su questo dispositivo».`,
+      signed(
+        settingRow(
+          state.view.groupName,
+          state.folder === undefined
+            ? 'Dati inventati: nessuna cartella su questo computer.'
+            : `${state.folder} · percorso di questo computer. Dropbox deve tenere i file «sempre su questo dispositivo».`,
+        ),
+        true,
       ),
-      status,
     );
     return card;
   }
+  const add = el('button', 'btn btn-small btn-outline', 'Aggiungi cartella');
+  add.type = 'button';
+  add.addEventListener('click', group.add);
+  head.append(add);
   const slot = el('div', 'payables-slot');
   const rows = [...state.groups].sort((a, b) => Number(b.current) - Number(a.current));
   for (const row of rows) {
     const buttons = el('div', 'setting-actions');
-    if (row.current) {
-      const inUse = el('span', 'settings-you');
-      inUse.append(signOf(['ok', 'In uso']), el('span', '', 'In uso'));
-      buttons.append(inUse);
-    } else if (rows.length > 1) {
+    if (!row.current && rows.length > 1) {
       buttons.append(groupButton(state, 'Apri', row.label, () => group.open(row.folder), true));
     }
     buttons.append(
@@ -273,17 +293,17 @@ function folderCard(state: Ready): HTMLElement {
       );
     }
     card.append(
-      settingRow(
-        row.label,
-        row.userName === undefined ? row.folder : `${row.folder} · tu sei ${row.userName}`,
-        buttons,
+      signed(
+        settingRow(
+          row.label,
+          row.userName === undefined ? row.folder : `${row.folder} · tu sei ${row.userName}`,
+          buttons,
+        ),
+        row.current,
       ),
     );
   }
-  const add = el('button', 'btn btn-small btn-outline', 'Aggiungi cartella');
-  add.type = 'button';
-  add.addEventListener('click', group.add);
-  card.append(add, slot, status);
+  card.append(slot);
   return card;
 }
 
@@ -634,9 +654,7 @@ function rulesCard(state: Ready): HTMLElement {
     el(
       'p',
       'setting-help',
-      state.view.rules.length === 0
-        ? 'Nessuna: si ricordano in «Da rivedere · Movimenti», quando si classifica un’uscita.'
-        : 'Con «Togli» Robin non usa più quella regola: le uscite già classificate restano come sono. Una regola finita perché un’altra ne ha preso il posto resta finita.',
+      'Con «Togli» Robin non usa più quella regola: le uscite già classificate restano come sono. Una regola finita perché un’altra ne ha preso il posto resta finita.',
     ),
   );
   for (const rule of state.view.rules) {

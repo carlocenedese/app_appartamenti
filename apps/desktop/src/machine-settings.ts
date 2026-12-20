@@ -1,5 +1,5 @@
 /**
- * Settings of this machine only: which folder, «who am I», the language, the theme, the update switch and an
+ * Settings of this machine only: which folder, «who am I», the language, the theme, the text size, the update switch and an
  * unfinished group creation. They live in the app's config folder, never in the shared folder (design of plan 6,
  * choices 3 and 4).
  */
@@ -21,12 +21,18 @@ export type KnownGroup = z.infer<typeof KnownGroupSchema>;
 const MachineSettingsSchema = z.looseObject({
   folder: z.string().min(1).optional(),
   userId: z.string().min(1).optional(),
-  language: z.string().min(1).optional(),
+  /**
+   * The language of the screens (plan 106); missing or unknown means Italian, and an unknown one
+   * does not make the rest forgotten.
+   */
+  language: z.enum(['it', 'en']).optional().catch(undefined),
   /**
    * Light, dark or «Come il computer»; missing means light (REGOLE-FRONTEND §7). A value this
    * version does not know reads as missing, so the folder and the rest are not forgotten with it.
    */
   theme: z.enum(['light', 'dark', 'system']).optional().catch(undefined),
+  /** «Dimensione del testo» (R574); missing or unknown means normal. */
+  textSize: z.enum(['small', 'normal', 'large', 'xlarge']).optional().catch(undefined),
   /**
    * The update check, the app's only network call: missing means on (R285); updates.ts reads it
    * raw, and a missing or corrupt file means off (R286).

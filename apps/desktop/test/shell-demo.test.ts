@@ -161,6 +161,42 @@ describe('showShellDemo', () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain('Cartella di prova'));
   });
 
+  it('applies the text size of this computer as the frame starts (R574)', async () => {
+    delete document.documentElement.dataset.textSize;
+    hoisted.saved = JSON.stringify({ textSize: 'large' });
+    history.replaceState(null, '', '/#/home');
+    await showShellDemo(true);
+    expect(document.documentElement.dataset.textSize).toBe('large');
+    hoisted.saved = JSON.stringify({});
+    await showShellDemo(true);
+    expect(document.documentElement.dataset.textSize).toBe('normal');
+  });
+
+  it('«Lingua» of «Aspetto» is in development builds only (plan 106)', async () => {
+    const legends = () =>
+      [...document.querySelectorAll('.appearance legend')].map((l) => l.textContent);
+    history.replaceState(null, '', '/#/impostazioni');
+    await showShellDemo(true);
+    await vi.waitFor(() => expect(legends()).toEqual(['Tema', 'Dimensione del testo', 'Lingua']));
+    // The installed app: the card without the row.
+    await group();
+    hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1', language: 'en' });
+    hoisted.tauri = true;
+    await showShellDemo(false);
+    await vi.waitFor(() => expect(legends()).toEqual(['Tema', 'Dimensione del testo']));
+  });
+
+  it('the link to the trial folder keeps ?lingua=en (plan 106)', async () => {
+    // The modules are fresh in every test (`resetModules` above): the language does not leak.
+    (await import('../src/i18n')).setLanguage('en');
+    history.replaceState(null, '', '/?lingua=en#/home');
+    await showShellDemo(true);
+    await vi.waitFor(() => expect(document.querySelector('.banner a')).not.toBeNull());
+    const href = document.querySelector('.banner a')?.getAttribute('href') ?? '';
+    const query = new URLSearchParams(href.split('#')[0]?.split('?')[1]);
+    expect([query.has('prova'), query.get('lingua')]).toEqual([true, 'en']);
+  });
+
   it('the invented Home shows a cash balance on every card (#35)', async () => {
     history.replaceState(null, '', '/?stati#/home');
     await showShellDemo(true);

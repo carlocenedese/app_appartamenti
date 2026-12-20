@@ -28,7 +28,7 @@ describe('machine settings', () => {
     const settings = {
       folder: '/Dropbox/Gruppo',
       userId: 'u-1',
-      language: 'it',
+      language: 'it' as const,
       theme: 'system' as const,
       pendingWorkspace: { folder: '/Dropbox/Altro', workspaceId: 'ws-1', userId: 'u-2' },
     };
@@ -46,6 +46,27 @@ describe('machine settings', () => {
   it('reads an unknown theme as no choice, keeping the rest', async () => {
     const backend = memoryBackend('{"folder":"/Dropbox/Gruppo","theme":"seppia"}');
     expect(await loadMachineSettings(backend)).toEqual({ folder: '/Dropbox/Gruppo' });
+  });
+
+  it('keeps the text size and reads an unknown one as no choice (R574)', async () => {
+    expect(await loadMachineSettings(memoryBackend('{"textSize":"large"}'))).toEqual({
+      textSize: 'large',
+    });
+    expect(await loadMachineSettings(memoryBackend('{"folder":"/x","textSize":"huge"}'))).toEqual({
+      folder: '/x',
+    });
+  });
+
+  it('keeps the language and reads an unknown one as no choice, keeping the rest (plan 106)', async () => {
+    expect(await loadMachineSettings(memoryBackend('{"language":"en"}'))).toEqual({
+      language: 'en',
+    });
+    expect(await loadMachineSettings(memoryBackend('{"folder":"/x","language":"fr"}'))).toEqual({
+      folder: '/x',
+    });
+    expect(await loadMachineSettings(memoryBackend('{"folder":"/x","language":7}'))).toEqual({
+      folder: '/x',
+    });
   });
 
   it('keeps the side bar choice and reads an unknown one as no choice', async () => {

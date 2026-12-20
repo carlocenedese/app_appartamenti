@@ -107,16 +107,16 @@ Cosa succede dopo: l'annualità compare in «Annualità importate», chiusa e in
 
 Apri «Impostazioni» dalla riga con il tuo nome, in basso nella barra laterale. Le schede sono una sotto l'altra, in una sola colonna:
 
-| Scheda              | Cosa contiene                                                                                      |
-| ------------------- | -------------------------------------------------------------------------------------------------- |
-| Cartelle dei gruppi | le cartelle dei gruppi su questo computer                                                          |
-| Persone del gruppo  | chi usa Robin in questo gruppo                                                                     |
-| Regole e controlli  | «Tolleranza dell’F24 dell’IMU»                                                                     |
-| Soglie dei consumi  | le soglie dell'allarme (vedi [Rubrica e allarme consumi](12-rubrica-e-consumi.md))                 |
-| Tasso legale        | un tasso per anno, per gli interessi della caparra                                                 |
-| Regole ricordate    | le regole imparate in «Da rivedere · Movimenti», con «Togli»                                       |
-| Aggiornamenti       | controllo delle versioni nuove, solo nell'app (vedi [Aggiornamenti dell'app](14-aggiornamenti.md)) |
-| Aspetto             | il tema                                                                                            |
+| Scheda              | Cosa contiene                                                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Cartelle dei gruppi | le cartelle dei gruppi su questo computer                                                                                      |
+| Persone del gruppo  | chi usa Robin in questo gruppo                                                                                                 |
+| Regole e controlli  | «Tolleranza dell’F24 dell’IMU»                                                                                                 |
+| Soglie dei consumi  | le soglie dell'allarme (vedi [Rubrica e allarme consumi](12-rubrica-e-consumi.md))                                             |
+| Tasso legale        | un tasso per anno, per gli interessi della caparra                                                                             |
+| Regole ricordate    | le regole imparate in «Da rivedere · Movimenti», con «Togli»; c'è solo se ne hai almeno una                                    |
+| Aggiornamenti       | la versione installata e il controllo delle versioni nuove, solo nell'app (vedi [Aggiornamenti dell'app](14-aggiornamenti.md)) |
+| Aspetto             | il tema e la dimensione del testo                                                                                              |
 
 Gli aggiornamenti sono solo qui: «Aggiorna» negli avvisi apre Impostazioni direttamente sulla scheda «Aggiornamenti».
 
@@ -124,13 +124,12 @@ Salvo l'aspetto, gli aggiornamenti e la cartella locale, che sono di questo comp
 
 ### Cartelle dei gruppi
 
-Questa scheda elenca i gruppi che questo computer conosce, uno per riga: il nome, il percorso della cartella e «tu sei» con il tuo nome in quel gruppo. Robin apre un gruppo alla volta; la riga di stato sotto l'elenco («Cartella leggibile e scrivibile») è quella del gruppo aperto. Nei gruppi con lo stesso nome (per esempio una copia della cartella) il nome è seguito dalle ultime due cartelle del percorso. L'elenco è solo di questo computer: non è nella cartella condivisa.
+Questa scheda elenca i gruppi che questo computer conosce, uno per riga: il nome, il percorso della cartella e «tu sei» con il tuo nome in quel gruppo. Robin apre un gruppo alla volta: quello aperto ha un segno a sinistra del nome. Il segno è verde se la cartella si legge e si scrive, giallo se è da controllare; fermandoci sopra il puntatore, o letto da un lettore di schermo, dice «In uso · cartella leggibile e scrivibile» oppure «In uso · cartella da controllare» (cosa serve lo dice la fascia in cima alla pagina). Nei gruppi con lo stesso nome (per esempio una copia della cartella) il nome è seguito dalle ultime due cartelle del percorso. L'elenco è solo di questo computer: non è nella cartella condivisa.
 
-- **In uso**: segna il gruppo aperto.
 - **Apri**: apre un altro gruppo (c'è solo con due o più gruppi). Robin prima controlla la cartella; se va bene si riapre su quel gruppo, e se la persona di quel gruppo non è nota chiede «Chi sei?».
 - **Cambia posizione**: per una cartella spostata, rinominata o su un altro disco. Scegli la nuova cartella: Robin la accetta solo se contiene lo stesso gruppo e salva il nuovo percorso (se è il gruppo aperto si riapre; altrimenti dice «Nuova posizione salvata per «Nome».»).
 - **Togli dall'elenco**: solo per un gruppo non aperto, con due o più gruppi. Chiede conferma: «Robin dimentica questa cartella su questo computer. I file restano dove sono.» Il permesso che il sistema ha dato a Robin su quella cartella non si toglie.
-- **Aggiungi cartella**: apre un altro gruppo o ne crea uno nuovo; vedi [Primo avvio](01-primo-avvio.md).
+- **Aggiungi cartella**, in alto a destra nella scheda: apre un altro gruppo o ne crea uno nuovo; vedi [Primo avvio](01-primo-avvio.md).
 
 Messaggi di rifiuto di **Apri** e **Cambia posizione** (non salvano niente):
 
@@ -183,11 +182,11 @@ Un tasso già scritto per lo stesso anno viene sostituito. «Modifica» lo cambi
 
 ### Regole ricordate
 
-Quando in «Da rivedere · Movimenti» classifichi un'uscita e chiedi di ricordare la regola, la regola compare qui. «Togli» fa sì che Robin non la usi più: le uscite già classificate restano come sono.
+Quando in «Da rivedere · Movimenti» classifichi un'uscita e chiedi di ricordare la regola, la regola compare qui. «Togli» fa sì che Robin non la usi più: le uscite già classificate restano come sono. Finché non c'è nessuna regola ricordata, la scheda non c'è.
 
 ### Aspetto
 
-Sotto «Tema» scegli «Chiaro», «Scuro» o «Come il computer» (segue il tema di macOS o Windows). Il cambio è immediato e vale solo per questo computer.
+In «Tema» scegli «Chiaro», «Scuro» o «Come il computer» (segue il tema di macOS o Windows). In «Dimensione del testo» scegli «Piccolo», «Normale», «Grande» o «Molto grande»: cambia la grandezza delle scritte in tutta l'app, per leggere meglio; si parte da «Normale». I due cambi sono immediati e valgono solo per questo computer.
 
 Le operazioni di «Impostazioni» (soglie, tasso, regole) si annullano da «Cronologia».
 

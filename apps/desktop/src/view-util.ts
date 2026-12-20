@@ -1,4 +1,5 @@
-import { ClosedPeriodError, ClosingUndoError, MONTH_NAMES } from '@bollette/core';
+import { ClosedPeriodError, ClosingUndoError } from '@bollette/core';
+import { TEXT } from './view-util.text';
 
 /** Basis points from what the user typed («33,33»): at most two decimals, empty means 0. */
 export function parsePercent(text: string): number | undefined {
@@ -98,15 +99,23 @@ export function robinBox(mood: 'sleep' | 'confused', ...words: HTMLElement[]): H
   return box;
 }
 
-/** «novembre» for `2026-11`. */
-export const monthOnly = (m: string): string => MONTH_NAMES[Number(m.slice(5, 7)) - 1] ?? m;
+/** «novembre» for `2026-11`; «November» in English. */
+export const monthOnly = (m: string): string => TEXT.months[Number(m.slice(5, 7)) - 1] ?? m;
 /** «novembre 2026» for `2026-11`. */
 export const monthName = (m: string): string => `${monthOnly(m)} ${m.slice(0, 4)}`;
 
-/** «A», «A e B», «A, B e C». */
+/** «A», «A e B», «A, B e C»; «A, B and C» in English. */
 export const list = (words: readonly string[]): string =>
-  words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} e ${words.at(-1) ?? ''}`;
+  words.length < 2
+    ? words.join('')
+    : `${words.slice(0, -1).join(', ')} ${TEXT.and} ${words.at(-1) ?? ''}`;
 
-/** `2026-11-12` as `12/11/2026`. */
+/** `2026-11-12` as `12/11/2026`, in every language (user1, 20 December 2026). */
 export const day = (iso: string): string =>
   `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+/**
+ * The locale for the names of days and months in `Intl.DateTimeFormat` (`it-IT`, `en-GB`): only
+ * for names, a date in figures stays `12/11/2026`.
+ */
+export const DATE_LOCALE: string = TEXT.dateLocale;

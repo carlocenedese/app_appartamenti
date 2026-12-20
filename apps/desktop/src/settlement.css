@@ -142,7 +142,7 @@
   background: transparent;
   color: var(--testo-secondario);
   font: inherit;
-  font-size: 20px;
+  font-size: calc(20px * var(--scala-testo));
   cursor: pointer;
 }
 .shell .icon-button:hover {

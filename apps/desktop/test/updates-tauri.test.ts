@@ -7,6 +7,7 @@ const plugin = vi.hoisted(() => ({
   close: vi.fn(),
 }));
 vi.mock('@tauri-apps/plugin-updater', () => ({ check: plugin.check }));
+vi.mock('@tauri-apps/api/app', () => ({ getVersion: () => Promise.resolve('0.1.9') }));
 vi.mock('@tauri-apps/plugin-process', () => ({ relaunch: plugin.relaunch }));
 
 const { CHECK_TIMEOUT_MS, tauriUpdateBackend } = await import('../src/updates-tauri');
@@ -31,5 +32,9 @@ describe('tauriUpdateBackend', () => {
   it('gives null when there is nothing newer', async () => {
     plugin.check.mockResolvedValue(null);
     expect(await tauriUpdateBackend.check()).toBeNull();
+  });
+
+  it('asks the app for the installed version (R574)', async () => {
+    expect(await tauriUpdateBackend.currentVersion?.()).toBe('0.1.9');
   });
 });

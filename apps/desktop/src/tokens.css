@@ -127,7 +127,8 @@
   --raggio-pulsante: 24px;
   --raggio-tondo: 999px;
 
-  --barra-larghezza: 240px;
+  /* Wider with a larger text, so its longest voice is not cut; never narrower (R574). */
+  --barra-larghezza: max(240px, calc(240px * var(--scala-testo, 1)));
   --barra-voce: 36px;
   --campo-altezza: 44px;
   --pulsante-altezza: 44px;
@@ -135,21 +136,33 @@
   --bersaglio-riga: 32px;
   --ombra-piccola: 0 1px 2px rgb(0 0 0 / 10%);
 
+  /* «Dimensione del testo» of this computer (R574): every size of type is multiplied by it. */
+  --scala-testo: 1;
   --carattere: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --tipo-titolo-1: 28px;
-  --tipo-titolo-2: 18px;
-  --tipo-titolo-3: 20px;
-  --tipo-cifra-grande: 52px;
-  --tipo-cifra: 24px;
-  --tipo-corpo: 15px;
-  --tipo-voce: 14.5px;
-  --tipo-etichetta: 13.5px;
-  --tipo-piccolo: 12.5px;
-  --tipo-sovratitolo: 12px;
-  --tipo-pulsante: 15px;
+  --tipo-titolo-1: calc(28px * var(--scala-testo));
+  --tipo-titolo-2: calc(18px * var(--scala-testo));
+  --tipo-titolo-3: calc(20px * var(--scala-testo));
+  --tipo-cifra-grande: calc(52px * var(--scala-testo));
+  --tipo-cifra: calc(24px * var(--scala-testo));
+  --tipo-corpo: calc(15px * var(--scala-testo));
+  --tipo-voce: calc(14.5px * var(--scala-testo));
+  --tipo-etichetta: calc(13.5px * var(--scala-testo));
+  --tipo-piccolo: calc(12.5px * var(--scala-testo));
+  --tipo-sovratitolo: calc(12px * var(--scala-testo));
+  --tipo-pulsante: calc(15px * var(--scala-testo));
   --peso-normale: 400;
   --peso-medio: 500;
   --peso-forte: 600;
+}
+
+:root[data-text-size='small'] {
+  --scala-testo: 0.9;
+}
+:root[data-text-size='large'] {
+  --scala-testo: 1.125;
+}
+:root[data-text-size='xlarge'] {
+  --scala-testo: 1.25;
 }
 
 :root[data-theme='dark'] {

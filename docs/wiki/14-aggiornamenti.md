@@ -13,18 +13,18 @@ Quando serve: vuoi controllare a mano, accendere o spegnere il controllo automat
 
 Gli aggiornamenti sono una scelta di questo computer, non del gruppo: ognuno decide per il suo. Lo stesso riquadro compare anche sotto le schermate del primo avvio, per esempio quando la cartella è di una versione più nuova della tua (vedi [Primo avvio](01-primo-avvio.md)).
 
-Cosa succede dopo: nel riquadro vedi la casella **Controlla gli aggiornamenti all'avvio**, il pulsante **Controlla ora** e, sotto, una riga che dice come è andata.
+Cosa succede dopo: nel riquadro vedi, sotto il titolo, la versione installata (per esempio «Robin 0.1.9») e accanto come è andato l'ultimo controllo; a destra il pulsante **Controlla ora**; sotto, l'interruttore **Controlla all'avvio**.
 
 ## Il controllo all'avvio
 
 Quando serve: vuoi che Robin controlli da solo.
 
-1. Nella scheda **Aggiornamenti** spunta **Controlla gli aggiornamenti all'avvio**.
-2. Per spegnerlo, togli la spunta.
+1. Nella scheda **Aggiornamenti** accendi l'interruttore **Controlla all'avvio**.
+2. Per spegnerlo, premi di nuovo l'interruttore.
 
-Cosa succede dopo: con la spunta, Robin controlla una volta a ogni avvio. Se c'è una versione nuova, in cima a ogni pagina compare un avviso «È disponibile Robin» con la versione, e il pulsante **Aggiorna**. L'avviso resta finché Robin è aperto. Senza la spunta, la riga dice «Controllo degli aggiornamenti disattivato.» e puoi controllare solo con **Controlla ora**. Se non riesce a salvare la tua scelta, ti dice «Non è stato possibile salvare.» e lascia la casella com'era.
+Cosa succede dopo: con l'interruttore acceso, Robin controlla una volta a ogni avvio. Se c'è una versione nuova, in cima a ogni pagina compare un avviso «È disponibile Robin» con la versione, e il pulsante **Aggiorna**. L'avviso resta finché Robin è aperto. Con l'interruttore spento, la riga dice «Controllo degli aggiornamenti disattivato.» e anche **Controlla ora** è spento: Robin non si collega a internet. Se non riesce a salvare la tua scelta, ti dice «Non è stato possibile salvare.» e lascia l'interruttore com'era.
 
-La primissima volta che apri Robin su un computer il controllo automatico non parte da solo, per lasciarti vedere la casella prima: **Controlla ora** funziona comunque. Dai prossimi avvii, se la casella è spuntata, Robin controlla.
+La primissima volta che apri Robin su un computer il controllo automatico non parte da solo, per lasciarti vedere l'interruttore prima: **Controlla ora** funziona comunque. Dai prossimi avvii, se l'interruttore è acceso, Robin controlla.
 
 ## Controllare e installare
 
@@ -42,8 +42,8 @@ Cosa succede dopo: Robin si riapre con la versione nuova e i tuoi dati ci sono a
 | Messaggio                                                                                                     | Cosa significa                                                                                    |
 | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | Controllo in corso…                                                                                           | Robin sta cercando una versione nuova.                                                            |
-| Stai usando la versione più recente.                                                                          | Non c'è niente da fare.                                                                           |
-| Controllo degli aggiornamenti disattivato.                                                                    | La casella è senza spunta: usa **Controlla ora** o spunta la casella.                             |
+| è l'ultima versione                                                                                           | Non c'è niente da fare.                                                                           |
+| Controllo degli aggiornamenti disattivato.                                                                    | L'interruttore è spento: per controllare, accendilo.                                              |
 | Non è stato possibile controllare gli aggiornamenti. Controlla la connessione a internet e riprova più tardi. | Manca internet, o il servizio non risponde. Riprova più tardi.                                    |
 | Scaricamento e installazione in corso…                                                                        | Aspetta: Robin si riaprirà da solo.                                                               |
 | Non è stato possibile installare l'aggiornamento. L'app resta com'era: riprova più tardi.                     | L'installazione non è riuscita. Non è cambiato niente: puoi continuare a usare Robin e riprovare. |

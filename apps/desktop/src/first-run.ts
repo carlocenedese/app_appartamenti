@@ -11,6 +11,8 @@ import './shell.css';
 import './home.css';
 import './folder-status.css';
 import './review.css';
+// The «i» of the updates panel (R574).
+import './apartments.css';
 import './first-run.css';
 import {
   CORE_VERSION,
@@ -60,7 +62,7 @@ import type { Person } from './settings-data';
 import { isTooBroadFolder } from './tauri-store';
 import type { SettingsBackend } from './machine-settings';
 import { once } from './boot';
-import { watchTheme } from './theme';
+import { setTextSize, watchTheme } from './theme';
 import { noteLaunch, renderUpdatesPanel } from './updates';
 import type { UpdateBackend } from './updates';
 import { count, firstRunHead, readyData, renderReady } from './ready';
@@ -1211,6 +1213,7 @@ export function renderFirstRun<S extends Store>(
 
   void load().then((s) => {
     theme.set(s.theme ?? 'light');
+    setTextSize(document.documentElement, s.textSize ?? 'normal');
     if (input.otherFolder !== undefined) showJoin();
     else if (s.folder === undefined) {
       if (input.mode === 'join') showJoin();
