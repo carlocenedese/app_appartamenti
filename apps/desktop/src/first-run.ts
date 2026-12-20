@@ -27,7 +27,6 @@ import {
   liveUsers,
   othersActive,
   raiseDataFormat,
-  readOnlyMessage,
   readPresence,
   recordPath,
   repairDiverged,
@@ -67,6 +66,7 @@ import { noteLaunch, renderUpdatesPanel } from './updates';
 import type { UpdateBackend } from './updates';
 import { firstRunHead, readyData, renderReady } from './ready';
 import { TEXT as READY } from './ready.text';
+import { TEXT } from './first-run.text';
 import { button, el } from './view-util';
 import { renderWelcome } from './welcome';
 
@@ -104,10 +104,10 @@ export interface FirstRunInput<S extends Store = Store> {
 }
 
 const APP = { version: CORE_VERSION, schemaVersion: DATA_FORMAT };
-const NO_FOLDER = 'Scegli la cartella del gruppo.';
-const NOT_FOUND = 'Non trovo la cartella di Robin';
-const NOT_SAVED = 'Non è stato possibile salvare. Riprova tra poco.';
-const NO_PICKER = 'Non è stato possibile aprire la scelta della cartella.';
+const NO_FOLDER = TEXT.noFolder;
+const NOT_FOUND = TEXT.notFound;
+const NOT_SAVED = TEXT.notSaved;
+const NO_PICKER = TEXT.noPicker;
 
 /** `schedule` on the clock of the window. */
 export const everyInterval: FirstRunInput['schedule'] = (ms, tick) => {
@@ -153,8 +153,8 @@ export function startPresence(input: {
 
 /** «Lucia sta lavorando»: the others of `startPresence`, by name; `''` when nobody else is. */
 export function presenceText(others: string[], names: ReadonlyMap<string, string>): string {
-  const who = others.map((id) => names.get(id) ?? 'Un altro utente').join(', ');
-  return others.length === 0 ? '' : `${who} ${others.length === 1 ? 'sta' : 'stanno'} lavorando`;
+  const who = others.map((id) => names.get(id) ?? TEXT.anotherUser).join(', ');
+  return others.length === 0 ? '' : TEXT.working(who, others.length);
 }
 
 /** Whether the folder says «aggiorna l'app»: the updates panel must be there to do it. */
@@ -232,7 +232,7 @@ export function renderFirstRun<S extends Store>(
       const bar = el('div', 'steps-bar');
       bar.setAttribute('aria-hidden', 'true');
       for (let i = 1; i <= of; i++) bar.append(el('span', i <= n ? 'step step-done' : 'step'));
-      steps.append(el('p', 'steps-label', `PASSO ${String(n)} DI ${String(of)} · ${name}`), bar);
+      steps.append(el('p', 'steps-label', TEXT.stepOf(n, of, name)), bar);
       parts.push(steps);
     }
     page.replaceChildren(...parts, ...children);
@@ -277,7 +277,7 @@ export function renderFirstRun<S extends Store>(
   }
   /** While a folder is read: one line in the card, announced. */
   function opening(): void {
-    const line = el('p', 'opening', 'Apro la cartella…');
+    const line = el('p', 'opening', TEXT.opening);
     line.setAttribute('role', 'status');
     page.replaceChildren(line);
   }
@@ -309,7 +309,7 @@ export function renderFirstRun<S extends Store>(
   function field(name: string, label: string, help?: string) {
     const box = el('div', 'field');
     const id = `first-run-${name}`;
-    const caption = el('label', 'field-label', `${label} *`);
+    const caption = el('label', 'field-label', TEXT.required(label));
     caption.htmlFor = id;
     const input = el('input', 'field-input');
     input.id = id;
@@ -345,7 +345,7 @@ export function renderFirstRun<S extends Store>(
     const row = el('div', 'folder-row');
     const icon = el('span', 'icon icon-folder');
     icon.setAttribute('aria-hidden', 'true');
-    const path = el('span', 'folder-path', 'Nessuna cartella scelta');
+    const path = el('span', 'folder-path', TEXT.noFolderChosen);
     const pick = action(pickLabel, onPick);
     pick.classList.add('btn-small', 'folder-pick');
     const error = el('p', 'field-error');
@@ -361,7 +361,7 @@ export function renderFirstRun<S extends Store>(
       box,
       pick,
       set(folder: string | undefined): void {
-        path.textContent = folder === undefined ? 'Nessuna cartella scelta' : shortPath(folder);
+        path.textContent = folder === undefined ? TEXT.noFolderChosen : shortPath(folder);
         path.title = folder ?? '';
       },
       say(text: string): void {
@@ -395,7 +395,7 @@ export function renderFirstRun<S extends Store>(
       title,
       {},
       el('p', '', text),
-      actions(action("Scegli un'altra cartella", () => showJoin(), 'primary')),
+      actions(action(TEXT.otherFolder, () => showJoin(), 'primary')),
     );
   }
   /**
@@ -436,7 +436,7 @@ export function renderFirstRun<S extends Store>(
   ): void {
     const retry = (): void => open(folder, '', true);
     const again = action(
-      'Riprova',
+      TEXT.tryAgain,
       () => {
         again.disabled = true;
         retry();
@@ -466,7 +466,7 @@ export function renderFirstRun<S extends Store>(
     const others = all.filter((g) => !sameFolder(g.folder, folder));
     const buttons: HTMLElement[] = [];
     if (title === NOT_FOUND) {
-      const search = action('Cerca la cartella spostata', () =>
+      const search = action(TEXT.findMoved, () =>
         attempt(search, async () => {
           const picked = await input.pickFolder().catch(() => undefined);
           if (picked === undefined) return NO_PICKER;
@@ -490,7 +490,7 @@ export function renderFirstRun<S extends Store>(
       buttons.push(search);
     }
     for (const g of others) {
-      const go = action(`Apri «${groupLabel(g, all)}»`, () =>
+      const go = action(TEXT.openGroup(groupLabel(g, all)), () =>
         attempt(go, async () => {
           const check = await checkGroupFolder(
             input.openStore,
@@ -515,7 +515,7 @@ export function renderFirstRun<S extends Store>(
       el('p', '', text),
       actions(
         ...buttons,
-        action("Scegli un'altra cartella", () => showJoin()),
+        action(TEXT.otherFolder, () => showJoin()),
         again,
       ),
       problem,
@@ -525,7 +525,7 @@ export function renderFirstRun<S extends Store>(
   function confirmMoved(from: string, picked: string, name: string): void {
     const problem = errorLine();
     const yes = action(
-      'Sì, aprila',
+      TEXT.yesOpen,
       () => {
         yes.disabled = true;
         load()
@@ -540,11 +540,11 @@ export function renderFirstRun<S extends Store>(
       'primary',
     );
     show(
-      'È la cartella spostata?',
+      TEXT.isMoved,
       {},
-      el('p', '', `Ho trovato il gruppo «${name}». È la cartella spostata?`),
+      el('p', '', TEXT.foundMoved(name)),
       actions(
-        action('Indietro', () => notFound(from)),
+        action(TEXT.back, () => notFound(from)),
         yes,
       ),
       problem,
@@ -556,15 +556,10 @@ export function renderFirstRun<S extends Store>(
       // These errors carry a relative path and say what to do; any other stays generic. At start
       // the saved folder is kept, with «Riprova», as when it is not found (final review I2).
       const known = error instanceof FileAccessError || error instanceof UnreadableRecordsError;
-      if (known && auto) notFound(folder, 'Sola lettura', error.message);
-      else if (known) message('Sola lettura', error.message);
-      else if (auto)
-        notFound(
-          folder,
-          'Cartella non raggiungibile',
-          'Non è stato possibile leggere la cartella.',
-        );
-      else message('Cartella non raggiungibile', 'Non è stato possibile leggere la cartella.');
+      if (known && auto) notFound(folder, TEXT.readOnlyTitle, error.message);
+      else if (known) message(TEXT.readOnlyTitle, error.message);
+      else if (auto) notFound(folder, TEXT.unreachable, TEXT.unreadable);
+      else message(TEXT.unreachable, TEXT.unreadable);
     });
   };
 
@@ -578,12 +573,12 @@ export function renderFirstRun<S extends Store>(
   /** 01a: the names and the folder, then «Avanti» creates the group. */
   function showCreate(): void {
     cameFrom = showCreate;
-    const group = field('group', 'Nome del gruppo');
-    const me = field('me', 'Il tuo nome', 'Lo vedono gli altri nel registro delle modifiche.');
+    const group = field('group', TEXT.groupName);
+    const me = field('me', TEXT.yourName, TEXT.yourNameHelp);
     let folder: string | undefined;
     const where = folderField(
-      'Cartella del gruppo *',
-      'Scegli',
+      TEXT.groupFolder,
+      TEXT.choose,
       () => {
         input.pickFolder().then(
           (picked) => {
@@ -596,10 +591,10 @@ export function renderFirstRun<S extends Store>(
           () => where.say(NO_PICKER),
         );
       },
-      'Scegli una cartella vuota dentro la cartella condivisa. Robin ci crea solo la sottocartella _app.',
+      TEXT.emptyFolderHelp,
     );
     const problem = errorLine();
-    const next = action('Avanti', () => void run(), 'primary');
+    const next = action(TEXT.next, () => void run(), 'primary');
     next.classList.add('first-run-wide');
     /** Set from the first write on; cleared only by a failure (the screen goes on otherwise). */
     let creating = false;
@@ -611,8 +606,8 @@ export function renderFirstRun<S extends Store>(
       where.say(folder === undefined ? NO_FOLDER : '');
       // Every field says what is wrong; the keyboard goes to the first of them.
       const first = [
-        group.say(name === '' ? 'Scrivi il nome del gruppo.' : '') ? group.input : undefined,
-        me.say(userName === '' ? 'Scrivi il tuo nome.' : '') ? me.input : undefined,
+        group.say(name === '' ? TEXT.writeGroupName : '') ? group.input : undefined,
+        me.say(userName === '' ? TEXT.writeYourName : '') ? me.input : undefined,
         folder === undefined ? where.pick : undefined,
       ].find((x) => x !== undefined);
       if (first !== undefined || folder === undefined) {
@@ -662,33 +657,22 @@ export function renderFirstRun<S extends Store>(
           const current = await load();
           delete current.pendingWorkspace;
           await saveMachineSettings(input.settings, current).catch(() => undefined);
-          failed(
-            'Questa cartella contiene già dei dati di un gruppo. Per entrarci usa «Apri una ' +
-              'cartella di Robin»; per crearne uno nuovo scegli una cartella vuota.',
-          );
+          failed(TEXT.alreadyGroup);
           return;
         }
-        failed(
-          'Non è stato possibile creare il gruppo. Se la cartella contiene già un gruppo, usa ' +
-            '«Apri una cartella di Robin»; altrimenti riprova con la stessa cartella: il lavoro ' +
-            'fatto non si perde.',
-        );
+        failed(TEXT.notCreated);
       }
     }
-    const footer = el('p', 'first-run-footer', 'Hai già una cartella di Robin? ');
-    footer.append(link('Aprila', () => showJoin()));
+    const footer = el('p', 'first-run-footer', TEXT.haveFolder);
+    footer.append(link(TEXT.openIt, () => showJoin()));
     show(
-      'Crea il gruppo',
-      { subtitle: 'Prima volta con Robin', step: [1, 5, 'GRUPPO E CARTELLA'] },
-      el(
-        'p',
-        '',
-        'Il gruppo è la cartella dove Robin salva tutto. Chi la condivide con te ne fa parte e vede gli stessi dati.',
-      ),
+      TEXT.createGroup,
+      { subtitle: TEXT.firstTime, step: [1, 5, TEXT.stepGroup] },
+      el('p', '', TEXT.groupIntro),
       group.box,
       me.box,
       where.box,
-      el('p', 'field-help', '* Campo obbligatorio'),
+      el('p', 'field-help', TEXT.requiredNote),
       problem,
       next,
       footer,
@@ -715,7 +699,7 @@ export function renderFirstRun<S extends Store>(
     const result = el('p', 'visually-hidden');
     result.setAttribute('role', 'status');
     result.setAttribute('aria-live', 'polite');
-    const where = folderField('Cartella', 'Scegli', () => {
+    const where = folderField(TEXT.folder, TEXT.choose, () => {
       input.pickFolder().then(
         (picked) => {
           if (picked !== null) void check(picked);
@@ -724,7 +708,7 @@ export function renderFirstRun<S extends Store>(
       );
     });
     const next = action(
-      'Avanti',
+      TEXT.next,
       () => {
         if (chosen === undefined) {
           where.say(NO_FOLDER);
@@ -740,7 +724,7 @@ export function renderFirstRun<S extends Store>(
     );
     const sync = (): void => {
       next.disabled = leaving || (chosen !== undefined && !usable);
-      where.pick.textContent = chosen === undefined ? 'Scegli' : 'Cambia';
+      where.pick.textContent = chosen === undefined ? TEXT.choose : TEXT.change;
     };
     async function check(picked: string, note = ''): Promise<void> {
       const mine = ++turn;
@@ -770,19 +754,15 @@ export function renderFirstRun<S extends Store>(
     const create = recovery === undefined && input.otherFolder !== undefined;
     const footer = el('p', 'first-run-footer');
     // From «Scegli un'altra cartella» of the Home a new group can still be made (plan 85).
-    if (create) footer.append(link('Crea il gruppo', showCreate));
+    if (create) footer.append(link(TEXT.createGroup, showCreate));
     show(
-      'Apri una cartella di Robin',
-      { subtitle: 'Ritrovi appartamenti, inquilini, bollette e storico', step: [1, 2, 'CARTELLA'] },
-      el(
-        'p',
-        '',
-        'Indica la cartella di Robin, anche se è condivisa su Dropbox. Robin la riconosce da sola.',
-      ),
+      TEXT.openFolder,
+      { subtitle: TEXT.openSubtitle, step: [1, 2, TEXT.stepFolder] },
+      el('p', '', TEXT.openIntro),
       where.box,
       result,
       notices,
-      actions(action('Indietro', back), next),
+      actions(action(TEXT.back, back), next),
       ...(create ? [footer] : []),
     );
     if (folder !== undefined) void check(folder);
@@ -801,9 +781,7 @@ export function renderFirstRun<S extends Store>(
       if (assessment.compat === 'invalid')
         return {
           usable: false,
-          notices: [
-            notice('problem', el('p', 'banner-title', readOnlyMessage('invalid-workspace'))),
-          ],
+          notices: [notice('problem', el('p', 'banner-title', TEXT.readOnly['invalid-workspace']))],
         };
       // Saved only by «Avanti» (`openFolder`): a folder only looked at is not this computer's
       // group (final review M3).
@@ -818,7 +796,7 @@ export function renderFirstRun<S extends Store>(
       const text =
         error instanceof FileAccessError || error instanceof UnreadableRecordsError
           ? error.message
-          : 'Non è stato possibile leggere la cartella.';
+          : TEXT.unreadable;
       return { usable: false, notices: [notice('problem', el('p', 'banner-title', text))] };
     }
   }
@@ -839,14 +817,12 @@ export function renderFirstRun<S extends Store>(
       const line = [
         READY.apartments(counts.apartments),
         READY.tenants(counts.tenants),
-        ...(last?.lastAt === undefined
-          ? []
-          : [`aggiornato da ${last.name} il ${localTime(last.lastAt)}`]),
+        ...(last?.lastAt === undefined ? [] : [TEXT.updatedBy(last.name, localTime(last.lastAt))]),
       ].join(' · ');
       return [
         notice(
           'ok',
-          el('p', 'banner-title', `Trovato il gruppo «${group.groupName}»`),
+          el('p', 'banner-title', TEXT.foundGroup(group.groupName)),
           el('p', 'banner-detail', line),
         ),
       ];
@@ -858,7 +834,7 @@ export function renderFirstRun<S extends Store>(
   async function openFolder(folder: string, note: string, auto: boolean): Promise<void> {
     stopPresence();
     if (isTooBroadFolder(folder)) {
-      message('Cartella troppo ampia', TOO_BROAD);
+      message(TEXT.tooBroadTitle, TOO_BROAD);
       return;
     }
     const store = input.openStore(folder);
@@ -866,7 +842,7 @@ export function renderFirstRun<S extends Store>(
     if (assessment.compat === 'invalid') {
       // The saved folder held a group: gone at start, it is not there now (or not yet synchronised).
       if (auto) notFound(folder);
-      else message('Cartella non valida', 'Questa cartella non contiene un gruppo valido.');
+      else message(TEXT.invalidTitle, TEXT.invalid);
       return;
     }
     const settings = await load();
@@ -880,11 +856,11 @@ export function renderFirstRun<S extends Store>(
       recheck.classList.remove('btn-small');
       notices.append(...parts);
       show(
-        'Sola lettura',
+        TEXT.readOnlyTitle,
         {},
         notices,
         actions(
-          action("Scegli un'altra cartella", () => showJoin()),
+          action(TEXT.otherFolder, () => showJoin()),
           recheck,
         ),
       );
@@ -937,11 +913,11 @@ export function renderFirstRun<S extends Store>(
         extra.push(list);
       }
       if (code === 'older-format' && only) {
-        const raise = button('Aggiorna i dati della cartella', () => {
+        const raise = button(TEXT.raise, () => {
           raise.disabled = true;
           raiseDataFormat(store).then(
             () => after(''),
-            () => after('Non è stato possibile aggiornare i dati della cartella.'),
+            () => after(TEXT.notRaised),
           );
         });
         raise.className = tone(code);
@@ -949,7 +925,7 @@ export function renderFirstRun<S extends Store>(
       }
       if (code === 'diverged') {
         // Only a diverged record is repaired, and only when the user asks; the rest is reported.
-        const repair = button('Ripara', () => {
+        const repair = button(TEXT.repair, () => {
           repair.disabled = true;
           void (async () => {
             let failed = '';
@@ -957,10 +933,7 @@ export function renderFirstRun<S extends Store>(
               try {
                 await repairDiverged(store, p.path);
               } catch {
-                failed =
-                  'Alcuni dati non si possono riparare da soli: il dato sul disco non è uno stato ' +
-                  'da cui parte il registro. Aspetta che Dropbox finisca la sincronizzazione e ' +
-                  'ricontrolla; se resta, serve scegliere a mano.';
+                failed = TEXT.notRepaired;
               }
             }
             after(failed);
@@ -973,7 +946,7 @@ export function renderFirstRun<S extends Store>(
       if (code === 'forked' && forked !== undefined) {
         // R529: the choice of the frame, here too; only a user of this group signs it.
         const panel = el('div', 'fork-panel');
-        const choose = button('Scegli la versione', () => {
+        const choose = button(TEXT.chooseVersion, () => {
           choose.disabled = true;
           (async () => {
             const { userId } = await load();
@@ -998,10 +971,7 @@ export function renderFirstRun<S extends Store>(
                 actions,
                 toast: () => {},
                 // «Chi sei?» comes only once the folder can be written.
-                unknownUser:
-                  'Su questo computer Robin non sa ancora chi sei, e finché la cartella è in sola ' +
-                  'lettura non te lo può chiedere: la versione la tiene chi usa già Robin con ' +
-                  'questo gruppo, dal suo computer.',
+                unknownUser: TEXT.unknownUser,
               },
               panel,
             );
@@ -1013,9 +983,9 @@ export function renderFirstRun<S extends Store>(
         choose.className = tone(code);
         extra.push(choose, panel);
       }
-      return notice(readOnlyTone(code), el('p', 'banner-message', readOnlyMessage(code)), ...extra);
+      return notice(readOnlyTone(code), el('p', 'banner-message', TEXT.readOnly[code]), ...extra);
     });
-    const recheck = action('Ricontrolla', () => after(''));
+    const recheck = action(TEXT.recheck, () => after(''));
     recheck.classList.add('btn-small');
     return [...banners, errorLine(note), recheck];
   }
@@ -1030,7 +1000,7 @@ export function renderFirstRun<S extends Store>(
     const loaded = group?.status === 'loaded' ? group : undefined;
     const people: Pick<Person, 'id' | 'name' | 'lastAt'>[] = loaded?.people ?? users;
     const list = el('fieldset', 'people');
-    list.append(el('legend', 'visually-hidden', 'Chi sei?'));
+    list.append(el('legend', 'visually-hidden', TEXT.whoAreYou));
     const row = (value: string, ...parts: HTMLElement[]): HTMLLabelElement => {
       const label = el('label', 'person');
       const radio = el('input', 'visually-hidden');
@@ -1048,20 +1018,18 @@ export function renderFirstRun<S extends Store>(
       const text = el('span', 'person-text');
       // As «Persone del gruppo» of «Impostazioni» says it (settings.ts).
       const last =
-        person.lastAt === undefined
-          ? 'nessuna modifica'
-          : `ultima modifica ${localTime(person.lastAt)}`;
+        person.lastAt === undefined ? TEXT.noChanges : TEXT.lastChange(localTime(person.lastAt));
       text.append(el('span', 'person-name', person.name), el('span', 'person-last', last));
       list.append(row(person.id, avatar, text));
     }
     const plus = el('span', 'person-plus', '+');
     plus.setAttribute('aria-hidden', 'true');
     const other = el('span', 'person-text');
-    other.append(el('span', 'person-name', "Sono un'altra persona"));
+    other.append(el('span', 'person-name', TEXT.someoneElse));
     list.append(row('', plus, other));
-    const me = field('me', 'Il tuo nome');
+    const me = field('me', TEXT.yourName);
     // Only for another person, so with the name field (REGOLE §4 «Campi»).
-    me.box.append(el('p', 'field-help', '* Campo obbligatorio'));
+    me.box.append(el('p', 'field-help', TEXT.requiredNote));
     const picked = (): string | undefined =>
       list.querySelector<HTMLInputElement>('input:checked')?.value;
     const sync = (): void => {
@@ -1081,7 +1049,7 @@ export function renderFirstRun<S extends Store>(
       me.input.value = created.name;
       me.input.readOnly = true;
       // Why the field does not change (M5 of the review of Task 3).
-      const why = el('p', 'field-help', `Sei già nel gruppo come «${created.name}».`);
+      const why = el('p', 'field-help', TEXT.alreadyIn(created.name));
       why.id = 'first-run-me-made';
       me.input.setAttribute(
         'aria-describedby',
@@ -1090,17 +1058,17 @@ export function renderFirstRun<S extends Store>(
       me.input.after(why);
     }
     const go = action(
-      'Apri Robin',
+      TEXT.openRobin,
       () => {
         if (busy) return;
         problem.textContent = '';
         let userId = picked();
         if (userId === undefined) {
           // Robin never signs for someone by itself.
-          problem.textContent = 'Scegli chi sei.';
+          problem.textContent = TEXT.chooseWho;
           return;
         }
-        if (userId === '' && me.say(me.input.value.trim() === '' ? 'Scrivi il tuo nome.' : '')) {
+        if (userId === '' && me.say(me.input.value.trim() === '' ? TEXT.writeYourName : '')) {
           me.input.focus();
           return;
         }
@@ -1127,12 +1095,10 @@ export function renderFirstRun<S extends Store>(
             // Not enabled again: `open` replaces this screen whatever it finds.
             open(folder);
           } catch {
-            if (created === undefined) problem.textContent = 'Non è stato possibile salvare.';
+            if (created === undefined) problem.textContent = TEXT.notSavedShort;
             else {
               me.input.readOnly = true;
-              problem.textContent =
-                `Non è stato possibile salvare. Sei già nel gruppo come «${created.name}»: ` +
-                'riprova con «Apri Robin».';
+              problem.textContent = TEXT.notSavedIn(created.name);
             }
             busy = false;
             go.disabled = false;
@@ -1142,21 +1108,17 @@ export function renderFirstRun<S extends Store>(
       'primary',
     );
     show(
-      'Chi sei?',
+      TEXT.whoAreYou,
       {
-        ...(loaded === undefined ? {} : { subtitle: `Gruppo «${loaded.groupName}»` }),
-        step: [2, 2, 'CHI SEI'],
+        ...(loaded === undefined ? {} : { subtitle: TEXT.groupTitle(loaded.groupName) }),
+        step: [2, 2, TEXT.stepWho],
       },
-      el(
-        'p',
-        '',
-        "Serve per firmare le modifiche nel registro. Non è un account e non c'è password.",
-      ),
+      el('p', '', TEXT.whoIntro),
       list,
       me.box,
       problem,
       actions(
-        action('Indietro', () => showJoin(folder)),
+        action(TEXT.back, () => showJoin(folder)),
         go,
       ),
     );

@@ -1,0 +1,99 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createWorkspace } from '@bollette/core';
+import { presenceText, renderFirstRun } from '../../src/first-run';
+import type { FirstRunInput } from '../../src/first-run';
+import type { SettingsBackend } from '../../src/machine-settings';
+import { TauriStore } from '../../src/tauri-store';
+import { MemoryFs } from '../helpers/memory-fs';
+
+const ROOT = '/Dropbox/Gruppo';
+const NOW = '2026-11-13T10:00:00.000Z';
+
+function setup() {
+  const fs = new MemoryFs();
+  fs.dirs.add('/Dropbox');
+  fs.dirs.add(ROOT);
+  const store = new TauriStore(ROOT, fs);
+  let saved: string | undefined;
+  const settings: SettingsBackend = {
+    exists: () => Promise.resolve(saved !== undefined),
+    readText: () =>
+      saved === undefined ? Promise.reject(new Error('missing')) : Promise.resolve(saved),
+    writeText: (text) => {
+      saved = text;
+      return Promise.resolve();
+    },
+  };
+  let ids = 0;
+  const input = (over: Partial<FirstRunInput> = {}): FirstRunInput => ({
+    settings,
+    pickFolder: vi.fn(() => Promise.resolve(ROOT)),
+    openStore: () => store,
+    seeds: () => Promise.resolve([]),
+    clock: () => NOW,
+    newId: () => `id-${String(ids++)}`,
+    schedule: () => () => undefined,
+    onReady: vi.fn(),
+    mode: 'new',
+    ...over,
+  });
+  const root = document.createElement('div');
+  document.body.replaceChildren(root);
+  sessionStorage.clear();
+  return { fs, store, root, input };
+}
+
+describe('the first start in English', () => {
+  it('«Crea il gruppo»: title, step, fields and buttons', async () => {
+    const { root, input } = setup();
+    renderFirstRun(root, input());
+    await vi.waitFor(() => expect(root.querySelector('h2')?.textContent).toBe('Create the group'));
+    expect(root.querySelector('.first-run-subtitle')?.textContent).toBe('First time with Robin');
+    expect(root.querySelector('.steps-label')?.textContent).toBe('STEP 1 OF 5 · GROUP AND FOLDER');
+    expect([...root.querySelectorAll('.field-label')].map((l) => l.textContent)).toEqual([
+      'Group name *',
+      'Your name *',
+      'Group folder *',
+    ]);
+    expect([...root.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+      'Choose',
+      'Next',
+      'Open it',
+    ]);
+  });
+
+  it('«Apri una cartella di Robin»: the group found, with its counts', async () => {
+    const { fs, root, input } = setup();
+    let n = 0;
+    await createWorkspace(
+      new TauriStore(ROOT, fs),
+      { workspaceId: 'ws-1', name: 'Gruppo', user: { id: 'u-1', name: 'user1' } },
+      [],
+      () => NOW,
+      () => `seed-op-${String(n++)}`,
+    );
+    renderFirstRun(root, input({ mode: 'join' }));
+    await vi.waitFor(() =>
+      expect(root.querySelector('h2')?.textContent).toBe('Open a Robin folder'),
+    );
+    [...root.querySelectorAll('button')].find((b) => b.textContent === 'Choose')?.click();
+    await vi.waitFor(() =>
+      expect(root.querySelector('.banner-ok .banner-title')?.textContent).toBe(
+        'Group «Gruppo» found',
+      ),
+    );
+    expect(root.querySelector('.banner-ok .banner-detail')?.textContent).toMatch(
+      /^0 apartments · 0 tenants · updated by user1 on \d\d\/\d\d\/2026 \d\d:\d\d$/,
+    );
+  });
+
+  it('who else is working, singular and plural', () => {
+    const names = new Map([
+      ['a', 'user1'],
+      ['b', 'user2'],
+    ]);
+    expect(presenceText(['a'], names)).toBe('user1 is working');
+    expect(presenceText(['a', 'b'], names)).toBe('user1, user2 are working');
+    expect(presenceText(['x'], names)).toBe('Another user is working');
+  });
+});
