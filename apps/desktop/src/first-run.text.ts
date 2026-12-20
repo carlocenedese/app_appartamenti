@@ -213,7 +213,7 @@ export const TEXT = texts({
     requiredNote: '* Required field',
     folder: 'Folder',
     openFolder: 'Open a Robin folder',
-    openSubtitle: 'You find apartments, tenants, bills and history again',
+    openSubtitle: 'You find apartments, tenants, bills and past periods again',
     stepFolder: 'FOLDER',
     openIntro:
       'Point to the Robin folder, even if it is shared on Dropbox. Robin recognises it by itself.',

@@ -53,6 +53,7 @@ describe('the banners of a read-only folder in English', () => {
     await flush();
     expect(one.querySelector('h2')?.textContent).toBe('Choose the version to keep');
     expect(one.querySelector('.fork-summary')?.textContent).toBe('Canone cambiato.');
+    expect(one.querySelector('.fork-summary')?.getAttribute('lang')).toBe('it');
     expect(one.querySelector('.fork-version button')?.textContent).toBe('Keep this one');
   });
 });

@@ -7,6 +7,7 @@
  */
 import type { ReadOnlyCode, ReadOnlyReason } from '@bollette/core';
 import { TEXT } from './folder-status.text';
+import { language } from './i18n';
 import { routeHash } from './shell';
 import { el } from './view-util';
 
@@ -95,6 +96,13 @@ export function localTime(iso: string): string {
   return `${part('day')}/${part('month')}/${part('year')} ${part('hour')}:${part('minute')}`;
 }
 
+/** A line of the journal, as it is written: Italian, said so to screen readers in English (plan 106). */
+function summaryLine(summary: string): HTMLElement {
+  const p = el('p', 'fork-summary', summary);
+  if (language() !== 'it') p.lang = 'it';
+  return p;
+}
+
 function toneButton(label: string, tone: Tone, onClick: () => void): HTMLButtonElement {
   const b = el('button', `btn btn-small btn-tone btn-tone-${tone}`, label);
   b.type = 'button';
@@ -143,7 +151,7 @@ export function forkPanel(path: string, input: FolderStatusInput, panel: HTMLEle
         card.append(
           head,
           el('p', 'muted small', localTime(version.at)),
-          el('p', 'fork-summary', version.summary),
+          summaryLine(version.summary),
         );
         if (actions.canKeep) {
           const keep = el('button', 'btn btn-small btn-secondary', TEXT.keep);

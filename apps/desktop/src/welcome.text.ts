@@ -64,6 +64,6 @@ export const TEXT = texts({
     start: 'Start from scratch',
     startNote: 'You create the group and the first apartment.',
     open: 'Open a Robin folder',
-    openNote: 'You find apartments, tenants, bills and history again.',
+    openNote: 'You find apartments, tenants, bills and past periods again.',
   },
 });

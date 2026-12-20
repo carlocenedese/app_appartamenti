@@ -21,7 +21,7 @@ describe('«Robin è pronto» in English', () => {
       'This is what it found in the folder',
     );
     expect(root.querySelector('.ready-list li')?.textContent).toBe(
-      '3 apartments, 1 tenant, history from 2023-24',
+      '3 apartments, 1 tenant, past periods from 2023-24',
     );
     expect([...root.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Go to Home']);
     expect(draw(1, 2).querySelector('.ready-list li')?.textContent).toBe('1 apartment, 2 tenants');

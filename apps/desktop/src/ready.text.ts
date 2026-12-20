@@ -15,7 +15,7 @@ export const TEXT = texts({
   en: {
     apartments: (n: number) => `${String(n)} ${n === 1 ? 'apartment' : 'apartments'}`,
     tenants: (n: number) => `${String(n)} ${n === 1 ? 'tenant' : 'tenants'}`,
-    historyFrom: (label: string) => `history from ${label}`,
+    historyFrom: (label: string) => `past periods from ${label}`,
     openReview: 'Open To review',
     goHome: 'Go to Home',
     title: 'Robin is ready',
