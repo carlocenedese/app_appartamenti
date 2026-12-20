@@ -98,7 +98,7 @@ describe('a form written in English', () => {
       /^Form saved in [^/[]+\/Contratti\/\d{4}-\d{4}\/Inquilini\/.+__impegno_canone\.docx\.$/,
     );
     expect((await createModule({ store }, choice, values, today)).text).toBe(
-      'This form of today already exists: move or rename it to make a new one.',
+      'Today’s form already exists: move or rename it to make a new one.',
     );
     await store.writeNewFile('Modelli/altro.docx', starterDocx('restituzione'));
     const other = await moduleNeeds(

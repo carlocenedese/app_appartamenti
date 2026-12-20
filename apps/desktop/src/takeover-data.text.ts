@@ -99,7 +99,7 @@ export const TEXT = texts<{
         'The folder needs checking: the statement cannot be calculated for now.',
       'no-deposit': 'No deposit paid and confirmed: there is nothing to return.',
       'period-reopened':
-        'A period of this tenant is reopened: the statement is calculated when it is closed again.',
+        'A period of this tenant has been reopened: the statement will be calculated once it is closed again.',
       'partial-return':
         'The deposit has already been partly returned: Robin does not calculate what is left.',
       'several-stays':
@@ -128,22 +128,21 @@ export const TEXT = texts<{
       'unknown-tenant': 'This person is no longer there: reload the page.',
       'no-contract':
         'The stay is not in exactly one contract: the tenant change cannot be recorded.',
-      'end-required': 'Choose the last month of who comes in.',
-      'same-tenant': 'Who comes in is the same person who leaves.',
+      'end-required': 'Choose the last month of the tenant moving in.',
+      'same-tenant': 'The tenant moving in is the same person as the one moving out.',
       'name-taken': 'There is already a person with this name: choose them from the list.',
       'has-recoveries':
-        'An expense to recover is also shared with who leaves, in a period when they would no longer be there: change the expense first.',
+        'An expense to recover is also shared with the tenant moving out, in a period when they would no longer be there: change the expense first.',
     },
     bedsConflict: (overlap, month) => {
       const from = month === undefined ? '' : ` from ${month}`;
       return overlap
-        ? `Who comes in already has a bed in this apartment${from}.`
-        : `The beds${from} are not enough, or the room belongs to another tenant.`;
+        ? `The tenant moving in already has a bed in this apartment${from}.`
+        : `There are not enough beds${from}, or the room belongs to another tenant.`;
     },
     takeoverFailed: 'Check the months and the amounts: Robin cannot save them.',
     saved: 'Tenant change recorded. It can be undone from History.',
     unchanged: 'No change to save.',
-    interrupted:
-      'The write stopped: reload the page and look at what is there before trying again.',
+    interrupted: 'Writing stopped: reload the page and look at what is there before trying again.',
   },
 });

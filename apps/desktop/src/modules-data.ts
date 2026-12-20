@@ -146,6 +146,8 @@ export async function loadModulesPage(
 /** The name a person reads of a field of a template. */
 export function fieldLabel(field: string): string {
   if (Object.hasOwn(APP_FIELDS, field)) return TEXT.fields[field as keyof typeof APP_FIELDS];
+  // shortcut: a placeholder of the owners' template shows its own name made readable, never
+  // translated or lang-marked (its language is unknown); upgrade if user1 wants English names too.
   const words = field.replaceAll('_', ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

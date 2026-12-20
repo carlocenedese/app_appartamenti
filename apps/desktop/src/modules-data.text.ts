@@ -2,6 +2,7 @@ import { APP_FIELDS } from '@bollette/core';
 import type { ModuleKind } from '@bollette/core';
 import type { DocumentRefusalReason } from './documents';
 import { texts } from './i18n';
+import { list } from './view-util';
 
 /** The refusals said as a sentence; `unknown-fields` and `bad-value` also name the fields. */
 type Refusal = Extract<
@@ -119,11 +120,11 @@ export const TEXT = texts<{
     refused: {
       'newer-data': 'Some data are from a newer version of Robin: update Robin.',
       'inconsistent-store': 'The folder needs checking: nothing can be written for now.',
-      'file-exists': 'This form of today already exists: move or rename it to make a new one.',
+      'file-exists': 'Today’s form already exists: move or rename it to make a new one.',
       'bad-default-folder':
         'The folder of the tenant cannot be used: check that there is no file with the same name.',
       'write-interrupted':
-        'The write stopped: delete the half-written file in the folder of the tenant and try again.',
+        'Writing stopped: delete the half-written file in the folder of the tenant and try again.',
       'bad-template-file':
         'The template cannot be read: choose another Word .docx file or try again.',
       'missing-fields': 'The data or the template have changed: close and prepare the form again.',
@@ -141,9 +142,9 @@ export const TEXT = texts<{
         'To write the advance payment by hand the note is needed, with {{nota_acconto}} in the template.',
     },
     unknownFields: (fields) =>
-      `The template has placeholders this form does not know${fields.length === 0 ? '' : `: ${fields.join(', ')}`}.`,
+      `The template has placeholders this form does not know${fields.length === 0 ? '' : `: ${list(fields)}`}.`,
     badValue: (fields) =>
-      `A value has characters the form cannot contain${fields.length === 0 ? '' : `: ${fields.join(', ')}`}.`,
+      `A value has characters the form cannot contain${fields.length === 0 ? '' : `: ${list(fields)}`}.`,
     failed: 'The form could not be prepared.',
     saved: (path) => `Form saved in ${path}.`,
     titles: {

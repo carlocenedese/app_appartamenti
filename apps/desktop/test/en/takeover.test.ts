@@ -50,12 +50,12 @@ describe('«Subentro» in English', () => {
     open?.click();
     const text = document.body.textContent ?? '';
     expect(text).toContain(
-      'user1 leaves camera 1 and another person takes the place, in the same contract.',
+      'user1 leaves camera 1 and another person takes their place, in the same contract.',
     );
     expect(text).toContain('Last month of user1');
     expect(text).toContain('No end for now');
-    expect(text).toContain('In euros. Who leaves: € 450,00 per month.');
-    expect(text).toContain('In euros. Who leaves: € 30,00 per month. 0,00 is allowed.');
+    expect(text).toContain('In euros. Tenant moving out: € 450,00 per month.');
+    expect(text).toContain('In euros. Tenant moving out: € 30,00 per month. 0,00 is allowed.');
     expect(text).toContain('Expected deposit');
     document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(document.getElementById('subentro-mese-errore')?.textContent).toBe('Choose the month.');

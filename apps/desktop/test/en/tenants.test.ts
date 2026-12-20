@@ -86,10 +86,10 @@ describe('«Inquilini» in English', () => {
     expect(rows[2]?.textContent).toContain('not set');
     expect(rows[0]?.textContent).toContain('paid 22/09/2025');
     expect(label(rows[0]?.querySelector('.documents [role=img]'))).toBe(
-      'Documents incomplete: missing the contract, the registration',
+      'Documents incomplete: the contract and the registration are missing',
     );
     expect(label(rows[1]?.querySelector('.documents [role=img]'))).toBe(
-      'Signature missing · missing the tenant change form',
+      'Signature missing · the tenant change form is missing',
     );
     expect(label(rows[1]?.querySelector('td.state [role=img]'))).toBe('Arriving');
     expect(outlet.textContent).toContain('Add tenant');

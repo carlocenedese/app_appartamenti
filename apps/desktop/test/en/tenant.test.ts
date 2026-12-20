@@ -95,7 +95,7 @@ describe('the page of a tenant in English', () => {
       reminder: { copy: vi.fn(() => Promise.resolve({ ok: true, text: '' })), toast: vi.fn() },
     });
     expect(text('.tenant-maybe li')).toBe(
-      'A bank transfer of € 480,00 of 05/10/2026 could be from Anna V. or from another tenant.',
+      'A bank transfer of € 480,00 on 05/10/2026 may be from Anna V. or from another tenant.',
     );
     expect(text('.tenant-maybe p')).toBe('Check it in To review before preparing a reminder.');
     [...outlet.querySelectorAll<HTMLButtonElement>('button')]

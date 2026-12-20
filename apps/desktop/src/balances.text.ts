@@ -74,11 +74,11 @@ export const TEXT = texts<{
     cancelOut: 'the items cancel each other out',
     owes: (debtor, creditor) => `${debtor} owes ${creditor}`,
     accounts: 'Accounts',
-    since: (date) => `Items since the accounts were even on ${date}`,
+    since: (date) => `Items since nothing was owed, on ${date}`,
     document: 'Document',
     documentOf: (title) => `Document: ${title}`,
     from: 'From account',
-    fromHelp: 'The account of who pays back.',
+    fromHelp: 'The account of the person paying back.',
     to: 'To account',
     toHelp: 'The account that had paid.',
     sameApartment: 'The two accounts belong to the same apartment: no balance would change.',
@@ -87,7 +87,7 @@ export const TEXT = texts<{
     repayIntro:
       'An internal transfer read from a bank statement is confirmed in To review: recorded here too, it would count twice.',
     repayAbout:
-      'For a repayment that does not go through a bank statement: from the account of who owes, it lowers the balance at once. It goes in the change log: it can be undone from History.',
+      'For a repayment that does not go through a bank statement: from the account of the person who owes, it lowers the balance at once. It goes in the change log: it can be undone from History.',
     title: 'Balance between accounts',
     about: [
       'When an account pays an expense of another apartment, here you see how much must go back and which items it comes from.',

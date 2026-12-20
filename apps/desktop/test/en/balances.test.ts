@@ -105,10 +105,10 @@ describe('«Saldo tra conti» in English', () => {
     expect(outlet.querySelector('h1')?.textContent).toBe('Balance between accounts');
     expect(outlet.querySelector('.balance-title')?.textContent).toBe('Flat Two owes Flat One');
     expect(outlet.textContent).toContain('2 items still to clarify: the balance may change.');
-    expect(outlet.textContent).toContain('Items since the accounts were even on 10/01/2026');
+    expect(outlet.textContent).toContain('Items since nothing was owed, on 10/01/2026');
     outlet.querySelector<HTMLButtonElement>('.page-head .btn-primary')?.click();
     expect(outlet.querySelector('.payables-slot h2')?.textContent).toBe('Record repayment');
-    expect(outlet.textContent).toContain('The account of who pays back.');
+    expect(outlet.textContent).toContain('The account of the person paying back.');
     renderBalances(outlet, {
       kind: 'ready',
       cards: [],

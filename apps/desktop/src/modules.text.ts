@@ -1,5 +1,6 @@
 import type { ModuleKind } from '@bollette/core';
 import { texts } from './i18n';
+import { list } from './view-util';
 
 /** Which line of help the Word template gets in the first step. */
 export type TemplateHelp = 'none' | 'first' | 'remembered' | 'gone';
@@ -121,7 +122,7 @@ export const TEXT = texts<{
   en: {
     when: {
       promessa: 'A new tenant reserves the room, before signing',
-      subentro: 'A new tenant takes the place of who leaves',
+      subentro: 'A new tenant takes the place of one moving out',
       'conferma-cauzione': 'A new tenant pays the deposit, or confirms it on a renewal',
       'impegno-canone': 'Renewal: highest rent of the room for the next year',
       'aumento-prezzi': 'Renewal with new rents',
@@ -132,19 +133,19 @@ export const TEXT = texts<{
     stay: (tenant, room, from, to) =>
       `${tenant}${room === undefined ? '' : `, ${room}`} (from ${from}${to === undefined ? '' : ` to ${to}`})`,
     writeValue: 'Write this value.',
-    advance: 'Advance payment for expenses other than the contract',
-    advanceHelp: 'Empty: the one of the contract applies.',
+    advance: 'Advance payment for expenses, if different from the contract',
+    advanceHelp: 'Leave empty to use the contract’s amount.',
     note: 'Note on the advance payment',
     noteHelp: (typed) =>
       typed
         ? 'Needed because the advance payment does not come from the contract.'
         : 'Needed if you change the advance payment. Empty: it does not appear in the form.',
-    noteNeeded: 'You change the advance payment: write the note.',
+    noteNeeded: 'You changed the advance payment: write the note.',
     valuesIntro: (stay, template, filled, missing) =>
       `${stay === undefined ? '' : `For ${stay}, from the template ${template}. `}${
         filled.length === 0
           ? 'No value comes from the records.'
-          : `From the records: ${filled.join(', ')}.`
+          : `From the records: ${list(filled)}.`
       } ${
         missing
           ? 'The rest is written here and is only for this document; write «—» if there is none.'

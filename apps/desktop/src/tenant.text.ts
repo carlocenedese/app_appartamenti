@@ -230,7 +230,7 @@ export const TEXT = texts<{
     noForms: 'No forms in the folder.',
     signed: (file, on) =>
       `Signed: ${file !== undefined ? `yes (${file})` : on !== undefined ? `yes (received on ${on})` : 'missing'}`,
-    signedReceived: ' Signed copy received',
+    signedReceived: ' Signed form received',
     naming:
       'Correct name: YYYYMMDD_Name__form.pdf, and _firmato at the end for the signed copy. Forms: promessa, subentro, cauzione_conferma, impegno_canone, aumento_prezzi, conferma_disdetta, restituzione. To keep a file without Robin reading it: _archivio at the end of the name.',
     notAForm: 'Not a form',
@@ -257,7 +257,7 @@ export const TEXT = texts<{
     tile: (month, state, paidOn, verb) =>
       `${month}${state === undefined ? '' : `, ${state}`}${paidOn === undefined ? '' : `, ${paidOn}`}: ${verb === 'correct' ? 'correct' : 'confirm the payment'}`,
     whichPayment: 'Which payment?',
-    correctOne: (amount, date) => `Correct ${amount} of ${date}`,
+    correctOne: (amount, date) => `Correct ${amount} paid on ${date}`,
     cancel: 'Cancel',
     monthsOf: (name) => `Months of ${name}`,
     monthsLegend: 'Month legend',
@@ -280,7 +280,7 @@ export const TEXT = texts<{
     transfersToCheck: 'Bank transfers to check',
     // «Sofia B.» ends the sentence with its own full stop.
     maybeTheirs: (amount, date, name, others) =>
-      `A bank transfer of ${amount} of ${date} could be from ${name}${others ? ' or from another tenant.' : ''}`.replace(
+      `A bank transfer of ${amount} on ${date} may be from ${name}${others ? ' or from another tenant.' : ''}`.replace(
         /\.?$/,
         '.',
       ),

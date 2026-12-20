@@ -1,5 +1,6 @@
 import type { DocumentGap, Situation } from './tenants-data';
 import { texts } from './i18n';
+import { list } from './view-util';
 
 /** The texts of tenants.ts, «Inquilini» of an apartment. */
 export const TEXT = texts<{
@@ -146,8 +147,11 @@ export const TEXT = texts<{
       none: 'Folder not created or not readable',
     },
     unsignedMissing: (gaps) =>
-      gaps.length === 0 ? 'Signature missing' : `Signature missing · missing ${gaps.join(', ')}`,
-    partialMissing: (gaps) => `Documents incomplete: missing ${gaps.join(', ')}`,
+      gaps.length === 0
+        ? 'Signature missing'
+        : `Signature missing · ${list(gaps)} ${gaps.length === 1 ? 'is' : 'are'} missing`,
+    partialMissing: (gaps) =>
+      `Documents incomplete: ${list(gaps)} ${gaps.length === 1 ? 'is' : 'are'} missing`,
     pageToDo: 'Page to complete',
     depositDetail: {
       restituita: 'returned',
@@ -179,8 +183,8 @@ export const TEXT = texts<{
     stay: 'Stay',
     rentAndForfait: 'Rent + flat-rate contribution',
     documentsTitle: 'Documents',
-    successorForm: 'Successor: the form is the tenant change one',
-    leavingForm: 'Who leaves: the signed deposit return too',
+    successorForm: 'Successor: the tenant change form instead',
+    leavingForm: 'Tenant moving out: the signed deposit return too',
     notesTitle: 'Notes',
     tableOf: (period) => `Tenants, ${period}`,
     loading: 'Loading the data…',
