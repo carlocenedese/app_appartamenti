@@ -1273,7 +1273,14 @@ export const DEMO_REVIEW: ReviewDoc[] = [
       textSource: 'pdf',
       ocrPages: [],
     }),
-    reasons: ['La scadenza non si legge con sicurezza.'],
+    reasons: [
+      {
+        kind: 'field',
+        field: 'dueDate',
+        state: 'doubtful',
+        message: 'La scadenza non si legge con sicurezza.',
+      },
+    ],
     checks: [],
   },
 ];

@@ -7,7 +7,7 @@
  * above the list, and a bill without a PDF has «Collega il PDF» (plan 87). Left out: the menu of
  * each row (plan 37).
  */
-import { formatEuro, monthRangeLabel } from '@bollette/core';
+import { formatEuro } from '@bollette/core';
 import type { CostCategory } from '@bollette/core';
 import { legendHeader } from './apartments';
 import { periodName, shownLabel } from './period-title';
@@ -19,7 +19,8 @@ import type { PeriodChoice } from './settlement-data';
 import type { FiledDocument } from './open-file';
 import { closedNote, closedNotes as lockNotes, lockedButton } from './closed-note';
 import { tabInfo } from './info-tip';
-import { button, day, el, monthName, monthOnly } from './view-util';
+import { button, day, el, monthName, monthOnly, monthRange } from './view-util';
+import { TEXT } from './bills.text';
 
 export type BillsState =
   | { kind: 'loading' }
@@ -41,14 +42,15 @@ export type BillsState =
       late?: readonly string[];
     };
 
+/** Each kind of expense: its word and the name of its tint and icon (bills.css). */
 export const CATEGORIES: Record<CostCategory, [string, string]> = {
-  elettricita: ['Luce', 'electricity'],
-  gas: ['Gas', 'gas'],
-  acqua: ['Acqua', 'water'],
-  internet: ['Internet', 'internet'],
-  altro: ['Altro', 'other'],
-  tari: ['TARI', 'tari'],
-  condominio: ['Condominio', 'condominium'],
+  elettricita: [TEXT.categories.elettricita, 'electricity'],
+  gas: [TEXT.categories.gas, 'gas'],
+  acqua: [TEXT.categories.acqua, 'water'],
+  internet: [TEXT.categories.internet, 'internet'],
+  altro: [TEXT.categories.altro, 'other'],
+  tari: [TEXT.categories.tari, 'tari'],
+  condominio: [TEXT.categories.condominio, 'condominium'],
 };
 
 /**
@@ -58,14 +60,14 @@ export const CATEGORIES: Record<CostCategory, [string, string]> = {
 type Tone = 'ok' | 'todo' | 'different' | 'none';
 /** The tone and the word of each state, in the order of the legend. */
 const STATES: Record<BillState, readonly [Tone, string]> = {
-  paid: ['ok', 'Pagata'],
-  waiting: ['todo', 'In attesa di pagamento'],
-  different: ['different', 'Importo diverso'],
-  unchecked: ['todo', 'Da verificare'],
-  check: ['todo', 'Da controllare'],
-  excluded: ['none', 'Fuori conguaglio'],
+  paid: ['ok', TEXT.states.paid],
+  waiting: ['todo', TEXT.states.waiting],
+  different: ['different', TEXT.states.different],
+  unchecked: ['todo', TEXT.states.unchecked],
+  check: ['todo', TEXT.states.check],
+  excluded: ['none', TEXT.states.excluded],
 };
-const CREDIT_NOTE = 'Nota di credito';
+const CREDIT_NOTE = TEXT.creditNote;
 
 function euroMark(tone: Tone, word: string): HTMLElement {
   const node = el('span', `icon bill-euro bill-euro-${tone}`);
@@ -97,28 +99,25 @@ function iconButton(icon: string, label: string, hint: string, run: () => void):
 export function billTitle(row: BillRow): string {
   if (row.instalment !== undefined) {
     const { index, count, esercizio } = row.instalment;
-    const what = row.category === 'tari' ? 'TARI · avviso' : 'Condominio · rata';
-    return `${what} ${String(index)}/${String(count)} ${esercizio}`;
+    return TEXT.instalment(row.category === 'tari', index, count, esercizio);
   }
   const supplier = row.supplier ?? CATEGORIES[row.category][0];
-  return row.number === undefined ? supplier : `${supplier} · N. ${row.number}`;
+  return row.number === undefined ? supplier : TEXT.numbered(supplier, row.number);
 }
 
 /** The debit column: when it was debited (and how much, when different), else when it is due. */
 export function debitText(row: BillRow): string {
-  if (row.byHand !== undefined) return `Pagata a mano il ${day(row.byHand.date)}`;
+  if (row.byHand !== undefined) return TEXT.paidByHand(day(row.byHand.date));
   if (row.debitDates.length > 0) {
-    const dates = row.debitDates.map(day).join(' e ');
+    const dates = row.debitDates.map(day);
     return row.debited === undefined
-      ? `Addebito ${dates}`
-      : `Addebito ${dates} di ${formatEuro(row.debited)}`;
+      ? TEXT.debit(dates)
+      : TEXT.debit(dates, formatEuro(row.debited));
   }
-  return row.dueDate === undefined || row.state === 'excluded'
-    ? ''
-    : `Scade il ${day(row.dueDate)}`;
+  return row.dueDate === undefined || row.state === 'excluded' ? '' : TEXT.dueOn(day(row.dueDate));
 }
 
-export const voci = (n: number): string => `${String(n)} ${n === 1 ? 'voce' : 'voci'}`;
+export const voci = (n: number): string => TEXT.items(n);
 
 export function figure(label: string, value: string, note: string): HTMLElement {
   const box = el('div', 'figure');
@@ -132,23 +131,15 @@ export function figure(label: string, value: string, note: string): HTMLElement 
 
 function box(list: BillsList, annual: boolean): HTMLElement {
   const section = el('section', 'rent-box');
-  section.setAttribute('aria-label', 'Riepilogo');
+  section.setAttribute('aria-label', TEXT.summary);
   section.append(
     figure(
-      annual ? "Bollette dell'annualità" : 'Bollette del periodo',
+      TEXT.billsOf(annual),
       formatEuro(list.total.amount),
-      `${voci(list.total.count)} da ${annual ? monthOnly(list.from) : monthName(list.from)}`,
+      TEXT.since(list.total.count, annual ? monthOnly(list.from) : monthName(list.from)),
     ),
-    figure(
-      'Contano nel conguaglio',
-      formatEuro(list.counted.amount),
-      "pagate: nell'estratto conto o segnate a mano",
-    ),
-    figure(
-      'In attesa di pagamento',
-      formatEuro(list.waiting.amount),
-      `${voci(list.waiting.count)}: fuori dal conguaglio finché non c'è l'addebito`,
-    ),
+    figure(TEXT.counted, formatEuro(list.counted.amount), TEXT.countedNote),
+    figure(TEXT.waiting, formatEuro(list.waiting.amount), TEXT.waitingNote(list.waiting.count)),
   );
   return section;
 }
@@ -197,8 +188,8 @@ export function crossingText(row: BillRow): string | undefined {
   const { crossing } = row;
   if (crossing === undefined) return undefined;
   return crossing.inPeriod === undefined
-    ? 'A cavallo con un altro periodo'
-    : `A cavallo: ${formatEuro(crossing.inPeriod)} in questo periodo`;
+    ? TEXT.crossing
+    : TEXT.crossingIn(formatEuro(crossing.inPeriod));
 }
 
 function rowOf(
@@ -215,7 +206,7 @@ function rowOf(
     if (markable(row)) {
       const check = el('input');
       check.type = 'checkbox';
-      check.setAttribute('aria-label', `Seleziona: ${billTitle(row)}`);
+      check.setAttribute('aria-label', TEXT.select(billTitle(row)));
       check.addEventListener('change', () => tick(row, check.checked));
       // The box inside a target of 32 px (REGOLE §6).
       const target = el('label', 'check-target');
@@ -233,23 +224,20 @@ function rowOf(
   const { document } = row;
   if (document !== undefined && openDocument !== undefined) {
     title.append(
-      iconButton('icon-file-pdf', `Documento: ${billTitle(row)}`, 'Apri il PDF', () =>
+      iconButton('icon-file-pdf', TEXT.document(billTitle(row)), TEXT.openPdf, () =>
         openDocument(document),
       ),
     );
   }
   const link = add?.link;
   if (row.linkable === true && link !== undefined) {
-    const pick = iconButton(
-      'icon-file-plus',
-      `Collega il PDF: ${billTitle(row)}`,
-      'Collega il PDF',
-      () => link(row),
+    const pick = iconButton('icon-file-plus', TEXT.linkPdf(billTitle(row)), TEXT.link, () =>
+      link(row),
     );
     // Plan 88 (answer 7), review M2: what a closing counted is read only until it is reopened.
     title.append(row.locked === undefined ? pick : lockedButton(pick, row.locked));
   }
-  const detail = el('span', 'list-detail', monthRangeLabel(row.from, row.to));
+  const detail = el('span', 'list-detail', monthRange(row.from, row.to));
   const crossing = crossingText(row);
   if (crossing !== undefined) detail.append(' · ', el('span', 'bill-crossing', crossing));
   text.append(title, detail);
@@ -266,7 +254,7 @@ function rowOf(
   if (paid !== undefined && open !== undefined && markable(row)) {
     // R585: the yellow € opens «Segna pagata»; on hover, the state and the action.
     sign.removeAttribute('title');
-    const mark = iconButton('', `Segna pagata: ${billTitle(row)}`, `${word} · Segna pagata`, () =>
+    const mark = iconButton('', TEXT.markPaid(billTitle(row)), TEXT.markHint(word), () =>
       open((onClose) => paid(row, onClose), mark),
     );
     mark.replaceChildren(sign);
@@ -298,7 +286,7 @@ export function select(
   return pill;
 }
 
-const count = (n: number): string => `${String(n)} ${n === 1 ? 'bolletta' : 'bollette'}`;
+const count = (n: number): string => TEXT.bills(n);
 
 function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): HTMLElement {
   let category = '';
@@ -306,7 +294,7 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   const body = el('tbody');
   const shown = el('span', 'muted', '');
   shown.setAttribute('aria-live', 'polite');
-  const empty = el('p', 'muted', 'Nessuna bolletta con questi filtri.');
+  const empty = el('p', 'muted', TEXT.noneFiltered);
   const table = el('table', 'table bills-table');
   const wrap = el('div', 'table-wrap');
   const slot = el('div');
@@ -345,7 +333,7 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   };
 
   const present = <T extends string>(of: (r: BillRow) => T): T[] => [...new Set(list.rows.map(of))];
-  const tally = (pick: (r: BillRow) => boolean): string => String(list.rows.filter(pick).length);
+  const tally = (pick: (r: BillRow) => boolean): number => list.rows.filter(pick).length;
   const categories = (Object.keys(CATEGORIES) as CostCategory[]).filter((c) =>
     present((r) => r.category).includes(c),
   );
@@ -355,12 +343,15 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   const filters = el('div', 'bills-filters');
   filters.append(
     select(
-      'Tipologia',
+      TEXT.type,
       [
-        ['', `Tipologia: tutte (${String(list.rows.length)})`],
+        ['', TEXT.allTypes(list.rows.length)],
         ...categories.map((c): [string, string] => [
           c,
-          `${CATEGORIES[c][0]} (${tally((r) => r.category === c)})`,
+          TEXT.typeCount(
+            CATEGORIES[c][0],
+            tally((r) => r.category === c),
+          ),
         ]),
       ],
       (value) => {
@@ -369,8 +360,8 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
       },
     ),
     select(
-      'Stato',
-      [['', 'Stato: tutti'], ...states.map((s): [string, string] => [s, STATES[s][1]])],
+      TEXT.state,
+      [['', TEXT.allStates], ...states.map((s): [string, string] => [s, STATES[s][1]])],
       (value) => {
         state = value;
         draw();
@@ -397,14 +388,14 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   if (many !== undefined) {
     const pick = th('');
     pick.className = 'visually-hidden-th';
-    pick.append(el('span', 'visually-hidden', 'Seleziona'));
+    pick.append(el('span', 'visually-hidden', TEXT.selectHead));
     head.append(pick);
   }
   head.append(
-    th('Bolletta'),
-    legendHeader('Stato', 'bills-legend', legend),
-    th('Importo', 'num'),
-    th('Addebito'),
+    th(TEXT.bill),
+    legendHeader(TEXT.state, 'bills-legend', legend),
+    th(TEXT.amount, 'num'),
+    th(TEXT.debitHead),
   );
   const thead = el('thead');
   thead.append(head);
@@ -442,13 +433,7 @@ function closedNotes(state: Extract<BillsState, { kind: 'ready' }>): HTMLElement
   const others = list.rows.map((r) => (r.locked === list.label ? undefined : r.locked));
   notes.push(...lockNotes(others, 'bills-closed-note', href));
   for (const label of late.filter((l) => l !== list.label || list.closed !== true)) {
-    notes.push(
-      note(
-        `Il conguaglio ${label} è chiuso: la bolletta aggiunta conta nel suo conguaglio supplementare. Per riaprirlo: `,
-        label,
-        `Conguaglio ${label}`,
-      ),
-    );
+    notes.push(note(TEXT.lateNote(label), label, TEXT.lateLink(label)));
   }
   return notes;
 }
@@ -473,7 +458,7 @@ export function renderBills(
   else outlet.removeAttribute('aria-busy');
 
   if (state.kind === 'loading') {
-    const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+    const status = el('p', 'visually-hidden', TEXT.loading);
     status.setAttribute('role', 'status');
     outlet.replaceChildren(
       status,
@@ -490,7 +475,7 @@ export function renderBills(
   if (openInbox !== undefined || add !== undefined || importPdfs !== undefined) {
     const bar = el('div', 'bills-actions');
     if (add !== undefined) {
-      const adding = button('Aggiungi bolletta', () => {
+      const adding = button(TEXT.add, () => {
         if (outlet.querySelector('.bill-add-panel') !== null) return;
         const panel = add.panel(() => {
           panel.remove();
@@ -504,23 +489,21 @@ export function renderBills(
       bar.append(adding);
     }
     if (importPdfs !== undefined) {
-      const importing = button('Importa da un’altra cartella', importPdfs);
+      const importing = button(TEXT.importOther, importPdfs);
       importing.className = 'btn btn-secondary';
       bar.append(importing);
     }
     if (openInbox !== undefined) {
-      const open = button('Apri la cartella Da_smistare', openInbox);
+      const open = button(TEXT.openInbox, openInbox);
       open.className = 'btn btn-secondary';
       bar.append(open);
     }
     field.push(bar);
   }
   const notes = {
-    missing: 'Questo appartamento non è nel gruppo.',
-    'no-period':
-      'Nessun periodo di conguaglio in corso: le bollette si vedono quando un contratto copre oggi.',
-    'not-computable':
-      'Il conguaglio di questo periodo non si può calcolare: controlla contratti e inquilini.',
+    missing: TEXT.missing,
+    'no-period': TEXT.noPeriod,
+    'not-computable': TEXT.notComputable,
   } as const;
   if (state.kind !== 'ready') {
     outlet.replaceChildren(...field, el('p', 'muted', notes[state.kind]));
@@ -535,13 +518,13 @@ export function renderBills(
   let chip: HTMLElement = el(
     'p',
     'period-chip',
-    current === undefined ? `${annual ? 'Annualità' : 'Contratto'} ${label}` : periodName(current),
+    current === undefined ? TEXT.chip(annual, label) : periodName(current),
   );
   if (choosing) {
     // A lease year of shorter periods is offered whole too, before its periods (user1, 16 Dec 2026).
     const years = leaseYears(periods);
     chip = select(
-      'Periodo',
+      TEXT.period,
       periods.flatMap((p): [string, string][] => {
         const year = years.find((y) => y.periods[0] === p.label);
         return [
@@ -550,7 +533,7 @@ export function renderBills(
             : [
                 [
                   `${LEASE_YEAR}${year.label}`,
-                  `Annualità ${shownLabel(year.label, year.from, year.to)}`,
+                  TEXT.leaseYear(shownLabel(year.label, year.from, year.to)),
                 ] as [string, string],
               ]),
           [p.label, periodName(p)],
@@ -563,28 +546,13 @@ export function renderBills(
   }
   // The «i» of the tab before the period (R542).
   const top = el('div', 'condo-bar');
-  top.append(
-    tabInfo('Bollette', 'bills-info', [
-      !annual
-        ? 'Ordinate dalla più recente.'
-        : choosing
-          ? 'Ordinate dalla più recente. Le annualità precedenti si scelgono nel periodo.'
-          : 'Ordinate dalla più recente. Le annualità precedenti sono nello Storico.',
-    ]),
-    chip,
-  );
+  top.append(tabInfo(TEXT.title, 'bills-info', [TEXT.order(annual, choosing)]), chip);
   if (list.rows.length === 0) {
     outlet.replaceChildren(
       ...field,
       top,
       ...closedNotes(state),
-      el(
-        'p',
-        'muted',
-        `Nessuna bolletta ${list.label.startsWith(LEASE_YEAR) ? 'nell’annualità' : 'nel periodo'} ${label}. Quelle dei periodi passati ${
-          choosing ? 'si scelgono nel periodo' : 'sono nella scheda «Storico»'
-        }.`,
-      ),
+      el('p', 'muted', TEXT.none(list.label.startsWith(LEASE_YEAR), label, choosing)),
     );
     return;
   }

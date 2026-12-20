@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ExtractionResultSchema } from '@bollette/core';
-import type { ExtractionResult } from '@bollette/core';
+import { ExtractionResultSchema, FIELD_LABELS } from '@bollette/core';
+import type { ExtractionResult, ProposalCheck, RegistrationReason } from '@bollette/core';
 import {
   bannerLines,
   correctionsFrom,
@@ -166,30 +166,63 @@ describe('correctionsFrom', () => {
 describe('bannerLines (R543)', () => {
   const STATUS = 'Lettura da confermare: fornitore nuovo o cambiato, o campi dubbi.';
   const RAW = 'La lettura è «da-confermare», non «riconosciuta».';
-  const unread = (label: string) => `Il campo «${label}» non è stato letto.`;
+  const status: RegistrationReason = {
+    kind: 'check',
+    check: { code: 'status', severity: 'warn', message: STATUS, about: { what: 'to-confirm' } },
+    message: STATUS,
+  };
+  const raw: RegistrationReason = { kind: 'reading-status', status: 'da-confermare', message: RAW };
+  const unread = (field: 'number' | 'dueDate' | 'consumption'): RegistrationReason => ({
+    kind: 'field',
+    field,
+    state: 'not-read',
+    message: `Il campo «${FIELD_LABELS[field]}» non è stato letto.`,
+  });
+  const other = (message: string): RegistrationReason => ({ kind: 'ocr', message });
 
   it('says the status once, and the fields not read in one line', () => {
-    expect(bannerLines([RAW, unread('numero'), STATUS])).toEqual({
+    expect(bannerLines([raw, unread('number'), status])).toEqual({
       shown: ['1 campo non letto: numero', STATUS],
       more: [],
     });
     // Without the line that says it in words, the status stays.
-    expect(bannerLines([RAW])).toEqual({ shown: [RAW], more: [] });
-    expect(bannerLines([unread('numero'), unread('scadenza'), unread('consumo')]).shown).toEqual([
-      '3 campi non letti: numero, scadenza e consumo',
-    ]);
+    expect(bannerLines([raw])).toEqual({ shown: [RAW], more: [] });
+    expect(bannerLines([unread('number'), unread('dueDate'), unread('consumption')]).shown).toEqual(
+      ['3 campi non letti: numero, scadenza e consumo'],
+    );
   });
 
   it('past three lines shows the fields line, or the first, and keeps the others', () => {
     const others = ['Uno.', 'Due.', 'Tre.'];
-    expect(bannerLines([...others, unread('numero'), unread('scadenza')])).toEqual({
+    expect(bannerLines([...others.map(other), unread('number'), unread('dueDate')])).toEqual({
       shown: ['2 campi non letti: numero e scadenza'],
       more: others,
     });
-    expect(bannerLines([...others, 'Quattro.'])).toEqual({
+    expect(bannerLines([...others, 'Quattro.'].map(other))).toEqual({
       shown: ['Uno.'],
       more: ['Due.', 'Tre.', 'Quattro.'],
     });
-    expect(bannerLines(others)).toEqual({ shown: others, more: [] });
+    expect(bannerLines(others.map(other))).toEqual({ shown: others, more: [] });
+  });
+
+  it('adds the checks no reason says, once (plan 106: by the check, not its sentence)', () => {
+    const alarm: ProposalCheck = {
+      code: 'consumption-alarm',
+      severity: 'warn',
+      message: 'Allarme.',
+    };
+    const ok: ProposalCheck = { code: 'apartment-codes', severity: 'ok', message: 'Codice ok.' };
+    const said: RegistrationReason = { kind: 'check', check: alarm, message: 'Allarme.' };
+    expect(bannerLines([other('Uno.')], [alarm, ok]).shown).toEqual(['Uno.', 'Allarme.']);
+    expect(bannerLines([said], [alarm]).shown).toEqual(['Allarme.']);
+    const failed: ProposalCheck = { code: 'kind', severity: 'fail', message: 'Tipo no.' };
+    const nothing: RegistrationReason = {
+      kind: 'nothing',
+      failed: [failed],
+      message: 'Nessun documento da registrare. Tipo no.',
+    };
+    expect(bannerLines([nothing], [failed]).shown).toEqual([
+      'Nessun documento da registrare. Tipo no.',
+    ]);
   });
 });

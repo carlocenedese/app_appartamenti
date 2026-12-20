@@ -58,7 +58,7 @@ const doc = (over: Partial<ReviewDoc> = {}): ReviewDoc => ({
   fileName: 'gas.pdf',
   bytes: new Uint8Array([1]),
   reading: reading(),
-  reasons: ['Fornitore da confermare.'],
+  reasons: [{ kind: 'profile', why: 'first-bill', message: 'Fornitore da confermare.' }],
   checks: [
     { code: 'consumption-alarm', severity: 'warn', message: 'Allarme consumi: importo +38,00 %.' },
   ],
@@ -195,11 +195,38 @@ describe('renderReview', () => {
     input.docs = [
       doc({
         reasons: [
-          'Prima bolletta di questo fornitore: va confermata a mano.',
-          'La lettura è «da-confermare», non «riconosciuta».',
-          'Il campo «numero» non è stato letto.',
-          'Il campo «data di emissione» non è stato letto.',
-          'Lettura da confermare: fornitore nuovo o cambiato, o campi dubbi.',
+          {
+            kind: 'profile',
+            why: 'first-bill',
+            message: 'Prima bolletta di questo fornitore: va confermata a mano.',
+          },
+          {
+            kind: 'reading-status',
+            status: 'da-confermare',
+            message: 'La lettura è «da-confermare», non «riconosciuta».',
+          },
+          {
+            kind: 'field',
+            field: 'number',
+            state: 'not-read',
+            message: 'Il campo «numero» non è stato letto.',
+          },
+          {
+            kind: 'field',
+            field: 'issueDate',
+            state: 'not-read',
+            message: 'Il campo «data di emissione» non è stato letto.',
+          },
+          {
+            kind: 'check',
+            check: {
+              code: 'status',
+              severity: 'warn',
+              message: 'Lettura da confermare: fornitore nuovo o cambiato, o campi dubbi.',
+              about: { what: 'to-confirm' },
+            },
+            message: 'Lettura da confermare: fornitore nuovo o cambiato, o campi dubbi.',
+          },
         ],
       }),
     ];

@@ -22,6 +22,8 @@ import { billTitle } from './bills';
 import type { ISODate } from '@bollette/core';
 import type { ActionOutcome } from './settlement-data';
 import { el } from './view-util';
+import { TEXT } from './bill-add.text';
+import type { When } from './bill-add.text';
 
 export interface BillAddActions {
   add: (fields: ManualBill, pdf?: PickedPdf) => Promise<ActionOutcome>;
@@ -36,7 +38,7 @@ export interface BillAddActions {
   reload: () => void;
 }
 
-const UNREAD = 'Robin non ha potuto leggere il PDF scelto.';
+const UNREAD = TEXT.unreadPdf;
 
 /** A line of text; with `missing`, the error of a line left empty (then it is required). */
 function lineField(id: string, label: string, missing?: string, help?: string) {
@@ -69,15 +71,15 @@ function checkRow(id: string, label: string) {
 function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
   const category = selectField(
     'bolletta-tipo',
-    'Tipo',
+    TEXT.type,
     Object.entries(CATEGORY_LABELS),
     'elettricita',
     { required: true },
   );
-  const supplier = lineField('bolletta-fornitore', 'Fornitore', 'Scrivi il fornitore.');
-  const number = lineField('bolletta-numero', 'Numero');
-  const start = dateField('bolletta-dal', 'Inizio del periodo', '');
-  const end = dateField('bolletta-al', 'Fine del periodo', '');
+  const supplier = lineField('bolletta-fornitore', TEXT.supplier, TEXT.writeSupplier);
+  const number = lineField('bolletta-numero', TEXT.number);
+  const start = dateField('bolletta-dal', TEXT.start, '');
+  const end = dateField('bolletta-al', TEXT.end, '');
   const amount = amountField('bolletta-importo', true);
   // The order of the period, read without saying anything under the dates.
   const dayOf = (field: { wrap: HTMLElement }) =>
@@ -89,28 +91,30 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
   // Leaving either date says the order again, after the check of the field itself.
   for (const field of [start, end]) {
     field.wrap.querySelector('input')?.addEventListener('blur', () => {
-      if (inverted()) end.say(PERIOD_ORDER);
-      else if (end.wrap.querySelector('.field-error')?.textContent === PERIOD_ORDER) end.read();
+      // The mark, not the text on screen, says the error under the end is the order.
+      if (inverted()) {
+        end.say(PERIOD_ORDER);
+        end.wrap.dataset.error = 'period-order';
+      } else if (end.wrap.dataset.error === 'period-order') {
+        delete end.wrap.dataset.error;
+        end.read();
+      }
     });
   }
-  const issue = dueField('bolletta-emissione', 'Data di emissione');
-  const due = dueField('bolletta-scadenza', 'Scadenza');
+  const issue = dueField('bolletta-emissione', TEXT.issue);
+  const due = dueField('bolletta-scadenza', TEXT.due);
   // Plan 87, addendum (user1, 8 Dec 2026): the fields the core already has; a credit note is
   // the amount below zero.
-  const outOf = checkRow('bolletta-fuori-conguaglio', 'Fuori conguaglio');
-  const notShared = checkRow('bolletta-non-condivisa', 'Non condivisa con gli inquilini');
-  const credit = checkRow('bolletta-nota-credito', 'Nota di credito');
+  const outOf = checkRow('bolletta-fuori-conguaglio', TEXT.outside);
+  const notShared = checkRow('bolletta-non-condivisa', TEXT.notShared);
+  const credit = checkRow('bolletta-nota-credito', TEXT.creditNote);
   const options = el('div', 'field');
   options.append(
-    el('span', 'field-label', 'Opzioni'),
+    el('span', 'field-label', TEXT.options),
     outOf.row,
     notShared.row,
     credit.row,
-    el(
-      'p',
-      'field-help',
-      'Una nota di credito si scrive con l’importo positivo: Robin lo conta in meno.',
-    ),
+    el('p', 'field-help', TEXT.creditHelp),
   );
   const fields = [
     category.wrap,
@@ -127,9 +131,9 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
   let pdf: PickedPdf | undefined;
   const { pick } = actions;
   if (pick !== undefined) {
-    const chosen = el('span', 'muted', 'Nessun PDF scelto.');
+    const chosen = el('span', 'muted', TEXT.noPdf);
     chosen.setAttribute('aria-live', 'polite');
-    const choose = el('button', 'btn btn-secondary', 'Scegli il PDF…');
+    const choose = el('button', 'btn btn-secondary', TEXT.choosePdf);
     choose.type = 'button';
     choose.addEventListener('click', () => {
       void pick().then(
@@ -147,25 +151,19 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
     });
     const wrap = el('div', 'field');
     wrap.append(
-      el('span', 'field-label', 'PDF'),
+      el('span', 'field-label', TEXT.pdf),
       choose,
       chosen,
-      el(
-        'p',
-        'field-help',
-        'Robin ne mette una copia nella cartella Bollette dell’appartamento; il file scelto resta dov’è.',
-      ),
+      el('p', 'field-help', TEXT.pdfHelp),
     );
     fields.push(wrap);
   }
 
   return formPanel({
-    title: 'Aggiungi bolletta',
-    about: [
-      'Una bolletta scritta a mano, con o senza PDF: conta nel conguaglio come una bolletta letta da Robin.',
-    ],
+    title: TEXT.add,
+    about: [TEXT.addAbout],
     fields,
-    submit: 'Aggiungi bolletta',
+    submit: TEXT.add,
     run: () => {
       // Every field is read: each says what is wrong with it.
       const values = [
@@ -180,6 +178,7 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
       const [who, no, from, to, euro, issued, dueDate] = values;
       // The end before the start: said under the end, with the other fields.
       const order = inverted() && !end.say(PERIOD_ORDER);
+      if (order) end.wrap.dataset.error = 'period-order';
       if (order || values.some((v) => v === null) || who == null || from == null || to == null) {
         return undefined;
       }
@@ -223,7 +222,7 @@ export function pickAndLink(
         told(actions.toast, outcome.text, outcome.ok ? outcome.undo : undefined);
         if (outcome.ok) actions.reload();
       })
-      .catch(() => actions.toast('Non è stato possibile salvare. Riprova tra poco.'));
+      .catch(() => actions.toast(TEXT.notSaved));
   };
 }
 
@@ -232,11 +231,7 @@ const proposedDay = (row: BillRow, today: ISODate): ISODate =>
   row.dueDate !== undefined && row.dueDate <= today ? row.dueDate : today;
 
 /** R585: «Data» of several bills marked paid together; «alla scadenza» is `proposedDay`. */
-const WHEN = [
-  ['due', 'alla scadenza'],
-  ['today', 'oggi'],
-  ['other', 'altra data…'],
-] as const;
+const WHEN: readonly When[] = ['due', 'today', 'other'];
 
 /**
  * R585: the bar of the bills ticked in «Bollette»: their number, «Data» and «Segna pagate le N».
@@ -253,15 +248,15 @@ function paidBar(
   const count = el('span', 'selection-count');
   count.setAttribute('aria-live', 'polite');
   const when = el('select', 'field-input select-small');
-  when.setAttribute('aria-label', 'Data del pagamento');
-  for (const [value, label] of WHEN) {
-    const option = el('option', '', label);
+  when.setAttribute('aria-label', TEXT.payDate);
+  for (const value of WHEN) {
+    const option = el('option', '', TEXT.when[value]);
     option.value = value;
     when.append(option);
   }
   // «altra data…»: one day for all, never after today (read when the bar is drawn).
   // Its «not after today» is checked on the click: a page left open past midnight moves on.
-  const other = dateField('bollette-pagate-data', 'Data del pagamento', '');
+  const other = dateField('bollette-pagate-data', TEXT.payDate, '');
   other.wrap.classList.add('bills-other-date');
   other.wrap.hidden = true;
   // In the bar the menu says what the day is: the label is for screen readers.
@@ -276,19 +271,9 @@ function paidBar(
   let running = false;
   const changed = (): void => {
     const n = chosen().length;
-    count.textContent =
-      n === 0
-        ? 'Nessuna bolletta selezionata'
-        : n === 1
-          ? '1 bolletta selezionata'
-          : `${String(n)} bollette selezionate`;
-    run.textContent = n > 1 ? `Segna pagate le ${String(n)}` : 'Segna pagata';
-    run.setAttribute(
-      'aria-label',
-      n > 1
-        ? `Segna pagate le ${String(n)} bollette selezionate`
-        : 'Segna pagata la bolletta selezionata',
-    );
+    count.textContent = TEXT.selected(n);
+    run.textContent = TEXT.markMany(n);
+    run.setAttribute('aria-label', TEXT.markManyLabel(n));
     run.disabled = running || n === 0;
   };
   run.addEventListener('click', () => {
@@ -296,7 +281,7 @@ function paidBar(
     const day = today();
     let fixed = when.value === 'other' ? other.read() : when.value === 'today' ? day : undefined;
     if (fixed !== null && fixed !== undefined && fixed > day) {
-      other.say('La data non può essere dopo oggi.');
+      other.say(TEXT.notAfterToday);
       fixed = null;
     }
     if (fixed === null) other.wrap.querySelector('input')?.focus();
@@ -311,12 +296,12 @@ function paidBar(
         // One after the other: each write reads the journal the one before left.
         const outcome = await paid(row.id, { date: fixed ?? proposedDay(row, day) }).catch(() => ({
           ok: false as const,
-          text: 'Non è stato possibile salvare. Riprova tra poco.',
+          text: TEXT.notSaved,
         }));
         if (outcome.ok) undo.push(...(outcome.undo ?? []));
         else
           failed.push(
-            rows.length === 1 ? outcome.text : `${billTitle(row)} non segnata: ${outcome.text}`,
+            rows.length === 1 ? outcome.text : TEXT.notMarked(billTitle(row), outcome.text),
           );
       }
       running = false;
@@ -327,16 +312,7 @@ function paidBar(
         run.focus();
         return;
       }
-      told(
-        actions.toast,
-        [
-          done === 1
-            ? 'Bolletta segnata pagata a mano. Si annulla da Cronologia.'
-            : `${String(done)} bollette segnate pagate a mano. Si annulla da Cronologia.`,
-          ...failed,
-        ].join(' '),
-        undo,
-      );
+      told(actions.toast, [TEXT.marked(done), ...failed].join(' '), undo);
       actions.reload();
     })();
   });
@@ -355,16 +331,16 @@ function paidPanel(
 ): HTMLElement {
   const on = dateField(
     'bolletta-pagata-data',
-    'Data del pagamento',
+    TEXT.payDate,
     screenDate(proposedDay(row, today)),
     today,
   );
-  const note = lineField('bolletta-pagata-nota', 'Nota');
+  const note = lineField('bolletta-pagata-nota', TEXT.note);
   return formPanel({
-    title: `Segna pagata · ${billTitle(row)}`,
-    about: ['Conta nel conguaglio finché non si abbina un addebito. Si annulla da Cronologia.'],
+    title: TEXT.markTitle(billTitle(row)),
+    about: [TEXT.markAbout],
     fields: [on.wrap, note.wrap],
-    submit: 'Segna pagata',
+    submit: TEXT.mark,
     run: () => {
       const [date, text] = [on.read(), note.read()];
       if (date === null || text === null) return undefined;
