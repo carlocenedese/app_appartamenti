@@ -494,7 +494,7 @@ scelte secondo il «Tono».
 | Vista                                                              | View                                                       | Solo per i lettori di schermo.                                                          |
 | Altro (tipo di contratto)                                          | Other, other type                                          | «other type» nel riepilogo di «Add apartment»; «other» nel sottotitolo di «Apartments». |
 
-## Fase 3 (R587), da approvare da user1
+## Fase 3 (R587), approvate da user1 il 20 dicembre 2026
 
 Parole di «Inquilini», della pagina di un inquilino, di «Affitti e pagamenti», del subentro,
 di «Saldo tra conti» e di «Moduli» che il glossario non aveva, scelte secondo il «Tono».
