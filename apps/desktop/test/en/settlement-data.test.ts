@@ -23,6 +23,7 @@ import {
 } from '../../src/settlement-data';
 import type { SettlementView, TenantRow } from '../../src/settlement-data';
 import { openTrialFolder } from '../../src/trial-folder';
+import { TEXT } from '../../src/settlement-data.text';
 
 const row = (over: Partial<TenantRow>): TenantRow => ({
   tenantId: 't',
@@ -81,6 +82,15 @@ describe('the words of «Conguaglio» in English', () => {
       'Ciao a tutti, ecco il conguaglio 2025-26 di Flat One: costi € 1.873,00, forfait versati € 1.740,00. ' +
         'Da pagare: Marco € 58,60, Inquilino € 58,60, Luca € 10,00.',
     );
+  });
+
+  it('says data that changed without «again» twice', () => {
+    const stale = 'The data have changed: open the settlement again and retry.';
+    expect([TEXT.stale, TEXT.close['unknown-apartment'], TEXT.close['unknown-period']]).toEqual([
+      stale,
+      stale,
+      stale,
+    ]);
   });
 
   it('words an Excel written or refused', () => {

@@ -110,7 +110,7 @@ describe('«Conguaglio» in English', () => {
     expect(texts('thead th')).toContain('Remaining');
     expect(
       [...outlet.querySelectorAll('tbody [role=img]')].map((s) => s.getAttribute('aria-label')),
-    ).toEqual(['To receive', 'Refunded with the deposit']);
+    ).toEqual(['To receive', 'To refund with the deposit']);
     expect(texts('.category-row .list-detail')).toEqual(['1 bill', '3 instalments']);
     expect(texts('.category-row .list-title-plain')).toEqual(['Electricity', 'Building fees']);
     expect(buttons().map((b) => b.textContent)).toEqual([

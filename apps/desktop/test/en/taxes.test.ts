@@ -9,6 +9,7 @@ import {
 } from '../../src/taxes';
 import type { TaxActions, TaxesState } from '../../src/taxes';
 import { exportTaxes, owing } from '../../src/taxes-data';
+import { TEXT as DATA } from '../../src/taxes-data.text';
 import type { TaxDebit, TaxLine, TaxpayerView } from '../../src/taxes-data';
 import { recentOperations } from '../../src/notifications';
 import { openTrialFolder } from '../../src/trial-folder';
@@ -140,7 +141,7 @@ describe('«Tasse e stime» in English', () => {
       ['a', 'Anna'],
       ['b', 'Bruno'],
     ]);
-    expect(owing(names, 'a', 'b', 0 as never)).toBe('Anna and Bruno are even');
+    expect(owing(names, 'a', 'b', 0 as never)).toBe('nothing owed between Anna and Bruno');
     expect(owing(names, 'a', 'b', 500 as never)).toBe('Bruno owes € 5,00 to Anna');
   });
 
@@ -161,5 +162,44 @@ describe('«Tasse e stime» in English', () => {
     expect((await exportTaxes(io, { year: '2026', today: DEMO_TODAY as ISODate })).text).toBe(
       'The 2026 file already exists: move or rename it to make a new one.',
     );
+  });
+});
+
+describe('the money writes of «Tasse e stime» in English', () => {
+  it('say one and two names, the IMU or not, and the refusals', () => {
+    expect(DATA.estimates(1, false)).toBe('Estimate saved. It can be undone from History.');
+    expect(DATA.estimates(1, true)).toBe('Estimate removed. It can be undone from History.');
+    expect(DATA.estimates(2, false)).toBe(
+      '2 estimates changed. They can be undone together from History.',
+    );
+    expect(DATA.haveEstimates(['Flat One'], '2026')).toBe(
+      'Flat One already has estimates in 2026: nothing was copied.',
+    );
+    expect(DATA.haveEstimates(['Flat One', 'Flat Two'], '2026')).toBe(
+      'Flat One and Flat Two already have estimates in 2026: nothing was copied.',
+    );
+    expect(DATA.copied('2025', ['Flat One'], [])).toBe(
+      'The 2025 estimates were copied for Flat One: check them. They can be undone from History.',
+    );
+    expect(DATA.copied('2025', ['Flat One', 'Flat Two'], ['Flat Three'])).toBe(
+      'The 2025 estimates were copied for Flat One and Flat Two: check them. They can be undone from History. In 2025 there were no estimates for Flat Three.',
+    );
+    expect(DATA.sum('€ 100,00', true)).toBe(
+      'The parts must add up to less than € 100,00: the rest of the F24 pays the IMU instalment.',
+    );
+    expect(DATA.sum('€ 100,00', false)).toBe(
+      'The parts must add up to € 100,00, the amount of the outgoing.',
+    );
+    expect(DATA.reassign['imu-assigned']).toBe(
+      'This F24 is on an IMU instalment: remove it from the instalment first (History).',
+    );
+    expect(DATA.reassign['recovery-linked']).toBe(
+      'This F24 is in the recovery from the tenants: undo the recovery first.',
+    );
+    expect(DATA.moved('Flat One')).toBe('F24 moved to Flat One. It can be undone from History.');
+    expect(DATA.exportRefused('newer-data', '2026')).toBe(
+      'Some data are from a newer version of Robin: update Robin.',
+    );
+    expect(DATA.exportRefused(undefined, '2026')).toBe('The file could not be created.');
   });
 });

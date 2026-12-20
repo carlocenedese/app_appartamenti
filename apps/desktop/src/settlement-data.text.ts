@@ -215,7 +215,7 @@ export const TEXT = texts<{
   en: {
     noCard: 'Tenant without details',
     again: 'The change could not be saved. Try again in a moment.',
-    stale: 'The data have changed: open the settlement again and try again.',
+    stale: 'The data have changed: open the settlement again and retry.',
     mark: {
       'inconsistent-store': 'The folder needs checking: nothing can be written for now.',
       'not-closed':
@@ -259,8 +259,8 @@ export const TEXT = texts<{
       `${tari ? 'TARI' : 'Building fees'} instalment ${String(index)}, due ${due}: ${why}.`,
     close: {
       'inconsistent-store': 'The folder needs checking: nothing can be written for now.',
-      'unknown-apartment': 'The data have changed: open the settlement again and try again.',
-      'unknown-period': 'The data have changed: open the settlement again and try again.',
+      'unknown-apartment': 'The data have changed: open the settlement again and retry.',
+      'unknown-period': 'The data have changed: open the settlement again and retry.',
       'ambiguous-period': 'Two contracts give this period different dates: check the contracts.',
       'already-closed': 'The settlement is already closed.',
       'settlement-error':

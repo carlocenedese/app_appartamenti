@@ -167,7 +167,7 @@ export const TEXT = texts<{
         'This F24 pays an item of «Due dates and payments»: remove it from there first.',
       'recovery-linked': 'This F24 is in the recovery from the tenants: undo the recovery first.',
     },
-    even: (a, b) => `${a} and ${b} are even`,
+    even: (a, b) => `nothing owed between ${a} and ${b}`,
     owes: (debtor, amount, creditor) => `${debtor} owes ${amount} to ${creditor}`,
     balance: (now, before) => `Balance between accounts: ${now} (before: ${before}).`,
     moves: (apartment) => `The F24 moves to the taxes of ${apartment}.`,
