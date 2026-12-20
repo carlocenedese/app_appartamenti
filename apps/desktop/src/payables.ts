@@ -27,6 +27,8 @@ import type { Signed } from './signs';
 import { infoTip, withInfo } from './info-tip';
 import { day, el, list } from './view-util';
 import { rowMenu } from './row-menu';
+import { TEXT } from './payables.text';
+import { TEXT as INFO } from './info-tip.text';
 
 /** The filters, kept by the frame over a redraw: a write reads the page again. */
 export interface PayablesView {
@@ -84,28 +86,31 @@ type Ready = {
 export type PayablesState = { kind: 'loading' } | Extract<HomeState, { kind: 'error' }> | Ready;
 
 /** The word of each kind, and its category (word and tile of bills.css), in the order of the menu. */
-const KINDS: Record<PayableItemKind, [string, string, string]> = {
-  imu: ['IMU', 'Imposte', 'taxes'],
-  condominio: ['Condominio', 'Condominio', 'condominium'],
-  tari: ['TARI', 'TARI', 'tari'],
-  registro: ['Imposta di registro', 'Imposte', 'taxes'],
-  bollo: ['Imposta di bollo', 'Imposte', 'taxes'],
-  cedolare: ['Cedolare secca', 'Imposte', 'taxes'],
-  f24: ['F24', 'Imposte', 'taxes'],
-  altro: ['Altra voce', 'Altro', 'other'],
+const TILES: Record<PayableItemKind, string> = {
+  imu: 'taxes',
+  condominio: 'condominium',
+  tari: 'tari',
+  registro: 'taxes',
+  bollo: 'taxes',
+  cedolare: 'taxes',
+  f24: 'taxes',
+  altro: 'other',
 };
+const KINDS = Object.fromEntries(
+  (Object.keys(TILES) as PayableItemKind[]).map((k) => [k, [...TEXT.kinds[k], TILES[k]]] as const),
+) as Record<PayableItemKind, readonly [string, string, string]>;
 /** The kinds typed by hand, in the order of the panel. */
 const HAND_KINDS: readonly PayableKind[] = ['registro', 'bollo', 'cedolare', 'f24', 'altro'];
 
 /** The signs of the legend, in its order. One shape, one meaning (signs.ts). */
 const SIGNS = {
-  paid: ['ok', 'Pagata'],
-  late: ['late', 'In ritardo'],
-  different: ['partial', 'Importo diverso'],
-  reconcile: ['partial', 'Da riconciliare'],
-  due: ['todo', 'In scadenza'],
-  amount: ['todo', 'Importo da inserire'],
-  planned: ['soon', 'Programmata'],
+  paid: ['ok', TEXT.signs.paid],
+  late: ['late', TEXT.signs.late],
+  different: ['partial', TEXT.signs.different],
+  reconcile: ['partial', TEXT.signs.reconcile],
+  due: ['todo', TEXT.signs.due],
+  amount: ['todo', TEXT.signs.amount],
+  planned: ['soon', TEXT.signs.planned],
 } as const satisfies Record<string, Signed>;
 
 /** «IMU · rata 2/2 2026», «TARI · avviso 1/3 2026», «Cedolare secca 2026»: as in «Bollette». */
@@ -113,7 +118,7 @@ export function payableTitle(row: PayableRow): string {
   const [word] = KINDS[row.kind];
   if (row.rate !== undefined) {
     const { index, count, label } = row.rate;
-    return `${word} · ${row.kind === 'tari' ? 'avviso' : 'rata'} ${String(index)}/${String(count)} ${label}`;
+    return TEXT.rateTitle(word, row.kind === 'tari', index, count, label);
   }
   return row.taxYear === undefined ? word : `${word} ${String(row.taxYear)}`;
 }
@@ -139,14 +144,14 @@ export function payableSign(row: PayableRow): Signed {
 /** How it was paid, or what does not check; empty when there is nothing to say. */
 export function paymentText(row: PayableRow): string {
   if (row.state === 'pagata') {
-    return row.paidOn === undefined ? 'pagata' : `pagata il ${day(row.paidOn)}`;
+    return row.paidOn === undefined ? TEXT.paid : TEXT.paidOn(day(row.paidOn));
   }
-  if (row.check === 'importo-diverso') return 'addebito di importo diverso';
-  if (row.check === 'da-riconciliare') return "F24 diverso dall'atteso";
-  if (row.check === 'importo-mancante') return "F24 trovato, manca l'importo atteso";
+  if (row.check === 'importo-diverso') return TEXT.differentDebit;
+  if (row.check === 'da-riconciliare') return TEXT.f24Differs;
+  if (row.check === 'importo-mancante') return TEXT.f24NoAmount;
   // No statement can cover a day still to come: said only once the item is late.
   return row.check === 'periodo-senza-estratto' && row.state === 'in-ritardo'
-    ? 'nessun estratto copre la scadenza'
+    ? TEXT.noStatement
     : '';
 }
 
@@ -169,7 +174,7 @@ export function fieldOf(
   control.id = id;
   control.classList.add('field-input');
   const wrap = el('div', 'field');
-  const name = el('label', 'field-label', options.required === true ? `${label} *` : label);
+  const name = el('label', 'field-label', options.required === true ? TEXT.required(label) : label);
   name.htmlFor = id;
   if (options.required === true) control.setAttribute('aria-required', 'true');
   const error = el('p', 'field-error');
@@ -178,7 +183,7 @@ export function fieldOf(
   if (options.info === undefined) wrap.append(name, control);
   else {
     const head = el('div', 'title-info');
-    head.append(name, infoTip(`Informazioni su ${label}`, `${id}-info`, [options.info]));
+    head.append(name, infoTip(INFO.about(label), `${id}-info`, [options.info]));
     wrap.append(head, control);
   }
   if (options.help !== undefined) {
@@ -225,18 +230,12 @@ export function dateField(
   const read = (): ISODate | null => {
     const iso = parseDate(input.value);
     const late = iso !== undefined && notAfter !== undefined && iso > notAfter;
-    return say(
-      iso === undefined
-        ? 'Scrivi una data come 24/11/2026.'
-        : late
-          ? 'La data non può essere dopo oggi.'
-          : '',
-    )
+    return say(iso === undefined ? TEXT.dateHint : late ? TEXT.dateNotAfter : '')
       ? (iso as ISODate)
       : null;
   };
   const input = textInput(value, read);
-  input.placeholder = 'gg/mm/aaaa';
+  input.placeholder = TEXT.datePlaceholder;
   const { wrap, say } = fieldOf(id, label, input, { required: true });
   return { wrap, read, say };
 }
@@ -260,19 +259,16 @@ export function amountField(
       cents !== undefined
         ? undefined
         : /^-?\d+\.\d{1,2}$/.test(bare)
-          ? "Scrivi l'importo con la virgola, come 67,50."
+          ? TEXT.amountComma
           : /,\d{3,}$/.test(bare)
-            ? 'Al massimo due cifre dopo la virgola, come 67,50.'
+            ? TEXT.amountDigits
             : undefined;
     return say(
       over && !bad && more.below !== undefined
-        ? `Scrivi meno di ${formatEuro(more.below)}.`
+        ? TEXT.amountBelow(formatEuro(more.below))
         : !bad
           ? ''
-          : (form ??
-            (more.zero === true
-              ? 'Scrivi un importo, come 67,00; anche 0,00.'
-              : 'Scrivi un importo maggiore di zero, come 67,00.')),
+          : (form ?? (more.zero === true ? TEXT.amountZero : TEXT.amountPositive)),
     )
       ? (cents as Cents)
       : null;
@@ -281,7 +277,7 @@ export function amountField(
   input.inputMode = 'decimal';
   // How an amount is written is shown in the field, not said under it (R543).
   input.placeholder = '0,00';
-  const { wrap, say } = fieldOf(id, more.label ?? 'Importo', input, {
+  const { wrap, say } = fieldOf(id, more.label ?? TEXT.amount, input, {
     required,
     ...(more.help === undefined ? {} : { help: more.help }),
     ...(more.info === undefined ? {} : { info: more.info }),
@@ -293,7 +289,7 @@ export function amountField(
 export function textField(id: string, label: string, help: string, value = ''): Field<string> {
   const read = (): string | null => {
     const text = input.value.trim();
-    return say(text === '' ? 'Scrivi una nota.' : '') ? text : null;
+    return say(text === '' ? TEXT.writeNote : '') ? text : null;
   };
   const input = textInput(value, read);
   const { wrap, say } = fieldOf(id, label, input, { required: true, help });
@@ -308,16 +304,14 @@ export function yearField(
   const read = (): number | undefined | null => {
     const text = input.value.trim();
     if (text === '') {
-      return say(more.required === true ? 'Scrivi l’anno, come 2026.' : '') ? undefined : null;
+      return say(more.required === true ? TEXT.writeYear : '') ? undefined : null;
     }
-    return say(/^\d{4}$/.test(text) ? '' : 'Scrivi un anno di quattro cifre, come 2026.')
-      ? Number(text)
-      : null;
+    return say(/^\d{4}$/.test(text) ? '' : TEXT.yearDigits) ? Number(text) : null;
   };
   const input = textInput(value === undefined ? '' : String(value), read);
   input.inputMode = 'numeric';
   input.placeholder = '2026';
-  const { wrap, say } = fieldOf(id, more.label ?? 'Anno di riferimento', input, {
+  const { wrap, say } = fieldOf(id, more.label ?? TEXT.referenceYear, input, {
     ...(more.help === undefined ? {} : { help: more.help }),
     ...(more.required === true ? { required: true } : {}),
   });
@@ -367,11 +361,11 @@ export function formPanel(input: {
   title.tabIndex = -1;
   const close = el('button', 'icon-button', '×');
   close.type = 'button';
-  close.setAttribute('aria-label', 'Chiudi');
+  close.setAttribute('aria-label', TEXT.close);
   close.addEventListener('click', input.onClose);
   const top = el('div', 'settle-head');
   top.append(input.about === undefined ? title : withInfo(title, 'voce-info', input.about), close);
-  const cancel = el('button', 'btn btn-secondary', 'Annulla');
+  const cancel = el('button', 'btn btn-secondary', TEXT.cancel);
   cancel.type = 'button';
   cancel.addEventListener('click', input.onClose);
   const confirm = el('button', 'btn btn-primary', input.submit);
@@ -421,7 +415,7 @@ export function formPanel(input: {
   form.noValidate = true;
   // The line about «*» with a required field only (REGOLE «Campi»).
   form.append(...input.fields);
-  if (input.allOptional !== true) form.append(el('p', 'field-help', '* Campo obbligatorio'));
+  if (input.allOptional !== true) form.append(el('p', 'field-help', TEXT.requiredField));
   form.append(buttons);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -464,7 +458,7 @@ const showNew = (state: Ready, write: Promise<ActionOutcome>): Promise<ActionOut
 
 /** Whose the item is, for the first line of its panel. */
 const where = (row: PayableRow): string =>
-  row.apartments.length === 0 ? 'Appartamento non più nel gruppo' : list(row.apartments);
+  row.apartments.length === 0 ? TEXT.notInGroup : list(row.apartments);
 
 /** «Aggiungi voce» and «Modifica»: every field, because a change sends them all. */
 const itemPanel: PanelOf = (state, row, onClose, adding) => {
@@ -472,14 +466,14 @@ const itemPanel: PanelOf = (state, row, onClose, adding) => {
   const now = row?.edit;
   const flat = selectField(
     'voce-appartamento',
-    'Appartamento',
+    TEXT.apartment,
     state.apartments.map((a) => [a.id, a.name] as const),
     now?.apartmentId ?? adding?.apartmentId ?? state.apartments[0]?.id ?? '',
     { required: true },
   );
   const kind = selectField(
     'voce-tipo',
-    'Tipo',
+    TEXT.type,
     (adding === undefined ? HAND_KINDS : ADD_KINDS).map((k) => [k, KINDS[k][0]] as const),
     now?.kind ?? (adding === undefined || adding.kind === 'imu' ? 'registro' : adding.kind),
     { required: true },
@@ -490,21 +484,21 @@ const itemPanel: PanelOf = (state, row, onClose, adding) => {
   });
   const due = dateField(
     'voce-scadenza',
-    'Scadenza',
+    TEXT.dueDate,
     row?.dueDate === undefined ? '' : screenDate(row.dueDate),
   );
   const amount = amountField('voce-importo', false, row?.expected);
   const year = yearField('voce-anno', row?.taxYear);
   const voice = selectField(
     'voce-tasse',
-    'Voce nella tabella delle tasse',
+    TEXT.taxVoice,
     [
-      ['', 'Nessuna'],
-      ['cedolare', 'Cedolare secca'],
-      ['registro', 'Imposta di registro'],
+      ['', TEXT.noVoice],
+      ['cedolare', TEXT.cedolare],
+      ['registro', TEXT.registro],
     ],
     now?.taxVoice ?? '',
-    { help: 'Dove contarla in «Tasse e stime».' },
+    { help: TEXT.taxVoiceHelp },
   );
   const showVoice = (): void => {
     voice.wrap.hidden = ownVoice(kind.node.value);
@@ -515,30 +509,24 @@ const itemPanel: PanelOf = (state, row, onClose, adding) => {
   repeat.type = 'checkbox';
   repeat.id = 'voce-ripete';
   repeat.checked = now?.repeatYearly === true;
-  const repeatLabel = el('label', '', 'Si ripete ogni anno');
+  const repeatLabel = el('label', '', TEXT.repeats);
   repeatLabel.htmlFor = repeat.id;
   const repeatRow = el('div', 'check-row');
   repeatRow.append(repeat, repeatLabel);
-  const repeatHelp = el(
-    'p',
-    'field-help',
-    'Robin non crea da solo la voce dell’anno dopo: la aggiungi tu con «Ripeti».',
-  );
+  const repeatHelp = el('p', 'field-help', TEXT.repeatsHelp);
   repeatHelp.id = 'voce-ripete-aiuto';
   repeat.setAttribute('aria-describedby', repeatHelp.id);
   const repeatWrap = el('div', 'field');
   repeatWrap.append(repeatRow, repeatHelp);
   return formPanel({
-    title: row === undefined ? 'Aggiungi voce' : `Modifica · ${payableTitle(row)}`,
-    about: [
-      'Una voce scritta a mano: IMU, registro, bollo, cedolare, F24 o altro. Con il tipo «IMU» compaiono le rate dell’anno. Condominio e TARI arrivano dai loro documenti.',
-    ],
+    title: row === undefined ? TEXT.addItem : TEXT.editOf(payableTitle(row)),
+    about: [TEXT.itemAbout],
     fields: [kind.wrap, flat.wrap, due.wrap, amount.wrap, year.wrap, voice.wrap, repeatWrap],
     // The core takes away no item that is paid.
     ...(row === undefined || row.paidOn !== undefined
       ? {}
-      : { remove: { label: 'Togli la voce', run: () => actions.remove('payable', row.id) } }),
-    submit: row === undefined ? 'Aggiungi voce' : 'Salva',
+      : { remove: { label: TEXT.removeItem, run: () => actions.remove('payable', row.id) } }),
+    submit: row === undefined ? TEXT.addItem : TEXT.save,
     run: () => {
       // Every field is read: each says what is wrong with it.
       const [dueDate, expected, taxYear] = [due.read(), amount.read(), year.read()];
@@ -568,12 +556,10 @@ export function dueField(id: string, label: string, value?: ISODate): Field<ISOD
   const read = (): ISODate | undefined | null => {
     if (input.value.trim() === '') return say('') ? undefined : null;
     const iso = parseDate(input.value);
-    return say(iso === undefined ? 'Scrivi una data come 24/11/2026.' : '')
-      ? (iso as ISODate)
-      : null;
+    return say(iso === undefined ? TEXT.dateHint : '') ? (iso as ISODate) : null;
   };
   const input = textInput(value === undefined ? '' : screenDate(value), read);
-  input.placeholder = 'gg/mm/aaaa';
+  input.placeholder = TEXT.datePlaceholder;
   const { wrap, say } = fieldOf(id, label, input);
   return { wrap, read };
 }
@@ -601,7 +587,7 @@ const f24Panel: PanelOf = (state, row, onClose) => {
     'F24',
     [
       // Several: none is picked for the person, not even the newest.
-      ...(list_.length > 1 ? [['', 'Scegli l’F24'] as const] : []),
+      ...(list_.length > 1 ? [['', TEXT.chooseF24] as const] : []),
       ...list_.map(
         (f) =>
           [
@@ -610,8 +596,8 @@ const f24Panel: PanelOf = (state, row, onClose) => {
               screenDate(f.date),
               formatEuro(f.amount),
               f.description.trim(),
-              `dal conto di ${nameOf.get(f.apartmentId) ?? 'un appartamento non più nel gruppo'}`,
-              known.includes(f) ? 'riconosciuto da Robin' : '',
+              TEXT.fromAccountOf(nameOf.get(f.apartmentId) ?? TEXT.aGoneApartment),
+              known.includes(f) ? TEXT.recognised : '',
             ]
               .filter((part) => part !== '')
               .join(' · '),
@@ -625,7 +611,7 @@ const f24Panel: PanelOf = (state, row, onClose) => {
         : '',
     {
       required: true,
-      help: 'Gli addebiti riconosciuti come F24, o confermati come F24 in «Da rivedere», dai conti degli appartamenti di questa rata.',
+      help: TEXT.f24Help,
     },
   );
   choice.node.addEventListener('change', () => choice.say(''));
@@ -633,23 +619,19 @@ const f24Panel: PanelOf = (state, row, onClose) => {
   remember.type = 'checkbox';
   remember.id = 'f24-ricorda';
   remember.checked = true;
-  const rememberLabel = el(
-    'label',
-    '',
-    'Ricorda il gruppo: i prossimi F24 di questo conto con la stessa controparte saranno proposti per questa rata, sempre da confermare. Si toglie da Impostazioni.',
-  );
+  const rememberLabel = el('label', '', TEXT.rememberGroup);
   rememberLabel.htmlFor = remember.id;
   const rememberRow = el('div', 'check-row');
   rememberRow.append(remember, rememberLabel);
   return formPanel({
-    title: `Assegna F24 · ${row === undefined ? '' : payableTitle(row)}`,
+    title: TEXT.assignOf(row === undefined ? '' : payableTitle(row)),
     // The outcome of the write stays in sight (R542).
-    intro: `${row === undefined ? '' : `${where(row)}. `}Se l’importo corrisponde all’atteso la rata risulta pagata; altrimenti resta da pagare e la riga dice perché.`,
-    about: ['Va nel registro delle modifiche: si annulla da Cronologia.'],
+    intro: TEXT.assignIntro(row === undefined ? undefined : where(row)),
+    about: [TEXT.journalUndo],
     fields: [choice.wrap, rememberRow],
-    submit: 'Assegna',
+    submit: TEXT.assign,
     run: () =>
-      row?.imu === undefined || !choice.say(choice.node.value === '' ? 'Scegli un F24.' : '')
+      row?.imu === undefined || !choice.say(choice.node.value === '' ? TEXT.pickF24 : '')
         ? undefined
         : state.actions.f24({
             transactionId: choice.node.value,
@@ -672,7 +654,7 @@ const imuPanel: PanelOf = (state, row, onClose, adding) => {
   const nameOf = new Map(state.apartments.map((a) => [a.id, a.name]));
   const flat = selectField(
     'imu-appartamento',
-    'Appartamento',
+    TEXT.apartment,
     state.apartments.map((a) => [a.id, a.name] as const),
     row?.imu?.apartmentIds.find((id) => nameOf.has(id)) ??
       adding?.apartmentId ??
@@ -683,7 +665,7 @@ const imuPanel: PanelOf = (state, row, onClose, adding) => {
   // From «Aggiungi voce» (R573): the type, which leads back to the fields of the other types.
   const kind = selectField(
     'voce-tipo',
-    'Tipo',
+    TEXT.type,
     ADD_KINDS.map((k) => [k, KINDS[k][0]] as const),
     'imu',
     { required: true },
@@ -693,31 +675,27 @@ const imuPanel: PanelOf = (state, row, onClose, adding) => {
   });
   const readYear = (): string | null => {
     const text = yearInput.value.trim();
-    return sayYear(/^\d{4}$/.test(text) ? '' : 'Scrivi un anno di quattro cifre, come 2026.')
-      ? text
-      : null;
+    return sayYear(/^\d{4}$/.test(text) ? '' : TEXT.yearDigits) ? text : null;
   };
   const yearInput = textInput(row?.imu?.year ?? state.today.slice(0, 4), readYear);
   yearInput.inputMode = 'numeric';
-  const { wrap: yearWrap, say: sayYear } = fieldOf('imu-anno', 'Anno', yearInput, {
+  const { wrap: yearWrap, say: sayYear } = fieldOf('imu-anno', TEXT.year, yearInput, {
     required: true,
   });
 
   // Under apartment and year: what the IMU of that pair holds now, or an empty one.
   const body = el('div', 'imu-body');
   // One select for every refill: a rebuilt node would lose the focus that is moving to it.
-  const group = selectField('imu-gruppo', 'Pagato con', [], '', {
-    help: 'Un F24 può pagare l’IMU di più appartamenti: allora hanno le stesse rate.',
-  });
+  const group = selectField('imu-gruppo', TEXT.paidWith, [], '', { help: TEXT.paidWithHelp });
   let total: Field<Cents | undefined>;
   let rates: { amount: Field<Cents | undefined>; due: Field<ISODate | undefined> }[] = [];
   const rateList = el('div', 'imu-rates');
   const rateOf = (index: number, now?: ImuYearView['rates'][number]) => {
     const n = String(index + 1);
     const amount = amountField(`imu-rata-${n}-importo`, false, now?.expected, {
-      label: `Rata ${n}: importo atteso`,
+      label: TEXT.rateAmount(n),
     });
-    const due = dueField(`imu-rata-${n}-scadenza`, `Rata ${n}: scadenza`, now?.dueDate);
+    const due = dueField(`imu-rata-${n}-scadenza`, TEXT.rateDue(n), now?.dueDate);
     const line = el('div', 'imu-rate');
     line.append(amount.wrap, due.wrap);
     rateList.append(line);
@@ -727,9 +705,9 @@ const imuPanel: PanelOf = (state, row, onClose, adding) => {
   const count = el('p', 'field-help');
   count.setAttribute('aria-live', 'polite');
   const totalSlot = el('div');
-  const add = el('button', 'btn btn-small btn-secondary', 'Aggiungi una rata');
+  const add = el('button', 'btn btn-small btn-secondary', TEXT.addRate);
   add.type = 'button';
-  const remove = el('button', 'btn btn-small btn-secondary', 'Togli l’ultima rata');
+  const remove = el('button', 'btn btn-small btn-secondary', TEXT.removeRate);
   remove.type = 'button';
   const buttons = el('div', 'imu-count');
   buttons.append(add, remove);
@@ -748,10 +726,7 @@ const imuPanel: PanelOf = (state, row, onClose, adding) => {
     }
     buttons.hidden = theirs !== undefined;
     remove.disabled = rates.length < 2;
-    count.textContent =
-      theirs === undefined
-        ? `Rate: ${String(rates.length)}.`
-        : `Rate: ${String(theirs)}, quante ne ha lo stesso F24.`;
+    count.textContent = TEXT.rates(theirs ?? rates.length, theirs !== undefined);
   };
   group.node.addEventListener('change', lock);
   add.addEventListener('click', () => {
@@ -796,17 +771,8 @@ const imuPanel: PanelOf = (state, row, onClose, adding) => {
       const names = (others.get(key) ?? []).map((y) => nameOf.get(y.apartmentId));
       const known = names.flatMap((name) => name ?? []);
       const gone = names.length - known.length;
-      const with_ = [
-        ...known,
-        ...(gone === 0
-          ? []
-          : [
-              gone === 1 ? 'un appartamento non più nel gruppo' : 'appartamenti non più nel gruppo',
-            ]),
-      ];
-      return with_.length === 0
-        ? 'Un F24 solo per questo appartamento'
-        : `Lo stesso F24 di ${list(with_)}`;
+      const with_ = [...known, ...(gone === 0 ? [] : [TEXT.gone(gone)])];
+      return with_.length === 0 ? TEXT.ownF24 : TEXT.sameF24(list(with_));
     };
     // The way out of a shared F24: a group of its own, unless another apartment holds that name.
     const alone = others.has(own) && !others.has(flat.node.value) ? [flat.node.value] : [];
@@ -829,9 +795,9 @@ const imuPanel: PanelOf = (state, row, onClose, adding) => {
     // another number of rates changes them (`lock`), and the line of the rates says so.
     if (shown === null || record !== shown) {
       total = amountField('imu-totale', false, record?.annualTotal, {
-        label: 'Totale dell’anno',
-        help: 'Se conosci solo il totale.',
-        info: 'Robin non lo divide tra le rate: lo confronta con la somma degli F24 solo se nessuna rata ha un importo (con un F24 comune: di nessun appartamento, e ognuno ha il suo totale).',
+        label: TEXT.yearTotal,
+        help: TEXT.yearTotalHelp,
+        info: TEXT.yearTotalInfo,
       });
       totalSlot.replaceChildren(total.wrap);
       rates = [];
@@ -847,26 +813,22 @@ const imuPanel: PanelOf = (state, row, onClose, adding) => {
   yearInput.addEventListener('change', fill);
 
   const panel = formPanel({
-    title: adding === undefined ? 'IMU dell’anno' : 'Aggiungi voce',
+    title: adding === undefined ? TEXT.imuOfYear : TEXT.addItem,
     // What it overwrites and what cannot be undone stay in sight (R542).
-    intro:
-      'Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Cronologia.',
-    about: [
-      'Gli importi dell’IMU di un appartamento per un anno, come li leggi sull’F24 o dal commercialista: Robin non li calcola.',
-      // The limit of the undo (R543).
-      'Con un F24 già assegnato alle rate, non si annulla un cambio del numero di rate né di con chi è pagata, salvo l’ingresso in un gruppo la cui rata era già pagata prima.',
-    ],
+    intro: TEXT.imuIntro,
+    // The second: the limit of the undo (R543).
+    about: TEXT.imuAbout,
     fields: [...(adding === undefined ? [] : [kind.wrap]), flat.wrap, yearWrap, body, effects],
     remove: {
-      label: 'Togli l’IMU dell’anno',
+      label: TEXT.removeImu,
       run: () =>
         shown == null ||
         shown.apartmentId !== flat.node.value ||
         shown.year !== yearInput.value.trim()
-          ? Promise.resolve({ ok: false, text: 'Non c’è ancora un’IMU di quest’anno.' })
+          ? Promise.resolve({ ok: false, text: TEXT.noImuYet })
           : state.actions.remove('imuYear', shown.id),
     },
-    submit: 'Salva',
+    submit: TEXT.save,
     run: () => {
       // Every field is read: each says what is wrong with it.
       const year = readYear();
@@ -907,7 +869,7 @@ const imuPanel: PanelOf = (state, row, onClose, adding) => {
         effects.hidden = lines.length === 0;
         const submitButton = panel.querySelector<HTMLButtonElement>('button[type="submit"]');
         if (submitButton !== null) {
-          submitButton.textContent = lines.length === 0 ? 'Salva' : 'Salva lo stesso';
+          submitButton.textContent = lines.length === 0 ? TEXT.save : TEXT.saveAnyway;
         }
         if (lines.length === 0) return send();
         warned = key;
@@ -923,7 +885,7 @@ const imuPanel: PanelOf = (state, row, onClose, adding) => {
     warned = undefined;
     effects.hidden = true;
     const submitButton = panel.querySelector<HTMLButtonElement>('button[type="submit"]');
-    if (submitButton !== null) submitButton.textContent = 'Salva';
+    if (submitButton !== null) submitButton.textContent = TEXT.save;
   });
   take = panel.querySelector('.form-remove');
   fill();
@@ -954,11 +916,11 @@ const amountPanel: PanelOf = (state, row, onClose) => {
   if (row === undefined) throw new Error('no item');
   const amount = amountField('voce-importo', true, row.expected);
   return formPanel({
-    title: `Inserisci importo · ${payableTitle(row)}`,
+    title: TEXT.amountOf(payableTitle(row)),
     intro: `${where(row)}.`,
-    about: ['L’importo atteso, come lo leggi sul documento.'],
+    about: [TEXT.amountAbout],
     fields: [amount.wrap],
-    submit: 'Salva importo',
+    submit: TEXT.saveAmount,
     run: () => {
       const expected = amount.read();
       return expected === null || expected === undefined
@@ -972,13 +934,13 @@ const amountPanel: PanelOf = (state, row, onClose) => {
 
 const paidPanel: PanelOf = (state, row, onClose) => {
   if (row === undefined) throw new Error('no item');
-  const on = dateField('voce-data', 'Data del pagamento', screenDate(state.today), state.today);
+  const on = dateField('voce-data', TEXT.paymentDate, screenDate(state.today), state.today);
   return formPanel({
-    title: `Segna pagata · ${payableTitle(row)}`,
+    title: TEXT.markPaidOf(payableTitle(row)),
     intro: `${where(row)}.`,
-    about: ['Va nel registro delle modifiche: si annulla da Cronologia.'],
+    about: [TEXT.journalUndo],
     fields: [on.wrap],
-    submit: 'Segna pagata',
+    submit: TEXT.markPaid,
     run: () => {
       const date = on.read();
       return date === null ? undefined : state.actions.paid(row.id, date);
@@ -991,15 +953,15 @@ const paidPanel: PanelOf = (state, row, onClose) => {
 const repeatPanel: PanelOf = (state, row, onClose) => {
   if (row === undefined) throw new Error('no item');
   // Empty: no date, amount or year is taken from the item before (the core computes none).
-  const due = dateField('voce-scadenza', 'Scadenza', '');
+  const due = dateField('voce-scadenza', TEXT.dueDate, '');
   const amount = amountField('voce-importo', false);
   const year = yearField('voce-anno');
   return formPanel({
-    title: `Ripeti · ${payableTitle(row)}`,
+    title: TEXT.repeatOf(payableTitle(row)),
     intro: `${where(row)}.`,
-    about: ['La voce dell’anno dopo: Robin non calcola data né importo, li scrivi tu.'],
+    about: [TEXT.repeatAbout],
     fields: [due.wrap, amount.wrap, year.wrap],
-    submit: 'Ripeti',
+    submit: TEXT.repeat,
     run: () => {
       const [dueDate, expected, taxYear] = [due.read(), amount.read(), year.read()];
       if (dueDate === null || expected === null || taxYear === null) return undefined;
@@ -1033,10 +995,10 @@ function rowOf(row: PayableRow, open: Open, f24s: readonly F24View[]): HTMLEleme
       'list-detail',
       [
         // The item of an apartment taken out of the group still says whose it was not.
-        row.apartments.length === 0 ? 'appartamento non più nel gruppo' : list(row.apartments),
+        row.apartments.length === 0 ? TEXT.goneApartment : list(row.apartments),
         // No gender in the data: «a nome di», not «intestataria».
-        row.taxpayers.length === 0 ? '' : `a nome di ${list(row.taxpayers)}`,
-        row.shared ? 'avviso comune' : '',
+        row.taxpayers.length === 0 ? '' : TEXT.inNameOf(list(row.taxpayers)),
+        row.shared ? TEXT.sharedNotice : '',
       ]
         .filter((part) => part !== '')
         .join(' · '),
@@ -1045,12 +1007,12 @@ function rowOf(row: PayableRow, open: Open, f24s: readonly F24View[]): HTMLEleme
   cell.append(categoryTile(category, tile), text);
   what.append(cell);
   const due = el('td', 'due');
-  due.append(row.dueDate === undefined ? dash('Senza scadenza') : day(row.dueDate));
+  due.append(row.dueDate === undefined ? dash(TEXT.noDueDate) : day(row.dueDate));
   const amount = el('td', 'num');
   // An amount that is not there shows «—», never a zero.
   amount.append(
     row.expected === undefined
-      ? dash('Senza importo')
+      ? dash(TEXT.noAmount)
       : el('span', 'amount', formatEuro(row.expected).replace(/ /g, ' ')),
   );
   const state = el('td', 'state');
@@ -1062,7 +1024,7 @@ function rowOf(row: PayableRow, open: Open, f24s: readonly F24View[]): HTMLEleme
   // and repeated, not changed.
   const here = row.apartments.length > 0;
   // Two items of the same kind and year differ by their apartment, or by their day.
-  const name = [title, where(row), row.dueDate === undefined ? '' : `scadenza ${day(row.dueDate)}`]
+  const name = [title, where(row), row.dueDate === undefined ? '' : TEXT.due(day(row.dueDate))]
     .filter((part) => part !== '')
     .join(', ');
   const ask = (label: string, panelOf: PanelOf): HTMLElement => {
@@ -1079,19 +1041,19 @@ function rowOf(row: PayableRow, open: Open, f24s: readonly F24View[]): HTMLEleme
   const inCell: [string, PanelOf] | undefined = !unpaid
     ? undefined
     : row.expected === undefined && here
-      ? ['Inserisci importo', amountPanel]
+      ? [TEXT.enterAmount, amountPanel]
       : row.state === 'in-ritardo' || row.state === 'in-scadenza'
-        ? ['Segna pagata', paidPanel]
+        ? [TEXT.markPaid, paidPanel]
         : undefined;
   if (inCell !== undefined) payment.append(ask(...inCell));
-  else payment.append(said === '' ? dash('Nessun pagamento') : said);
+  else payment.append(said === '' ? dash(TEXT.noPayment) : said);
 
   const more = el('td', 'more');
   if (row.edit !== undefined) {
     const items: [string, PanelOf][] = [];
-    if (unpaid && inCell?.[1] !== paidPanel) items.push(['Segna pagata', paidPanel]);
-    if (here) items.push(['Modifica', itemPanel]);
-    if (row.edit.repeatable) items.push(['Ripeti', repeatPanel]);
+    if (unpaid && inCell?.[1] !== paidPanel) items.push([TEXT.markPaid, paidPanel]);
+    if (here) items.push([TEXT.edit, itemPanel]);
+    if (row.edit.repeatable) items.push([TEXT.repeat, repeatPanel]);
     if (items.length > 0)
       more.append(
         rowMenu(
@@ -1108,10 +1070,10 @@ function rowOf(row: PayableRow, open: Open, f24s: readonly F24View[]): HTMLEleme
     const taken =
       row.state === 'pagata' || row.check === 'da-riconciliare' || row.check === 'importo-mancante';
     if (!taken && f24sOf(f24s, row).length > 0) {
-      items.push(['Assegna F24', f24Panel]);
+      items.push([TEXT.assignF24, f24Panel]);
     }
     // Also on a paid rate: a wrong expected amount is corrected here.
-    items.push(['Modifica l’IMU', imuPanel]);
+    items.push([TEXT.editImu, imuPanel]);
     more.append(
       rowMenu(
         name,
@@ -1127,9 +1089,9 @@ function rowOf(row: PayableRow, open: Open, f24s: readonly F24View[]): HTMLEleme
 }
 
 const FILTERS: readonly [PayablesView['filter'], string][] = [
-  ['todo', 'Da fare'],
-  ['paid', 'Pagate'],
-  ['all', 'Tutte'],
+  ['todo', TEXT.filters.todo],
+  ['paid', TEXT.filters.paid],
+  ['all', TEXT.filters.all],
 ];
 function listOf(
   state: Ready,
@@ -1163,10 +1125,7 @@ function listOf(
     shown.textContent = voci(rows.length);
     wrap.hidden = rows.length === 0;
     empty.hidden = rows.length > 0;
-    empty.textContent =
-      filter === 'todo' && kind === ''
-        ? 'Niente da fare: tutte le voci sono pagate.'
-        : 'Nessuna voce con questi filtri.';
+    empty.textContent = filter === 'todo' && kind === '' ? TEXT.nothingToDo : TEXT.noneFiltered;
     for (const [value, chip] of chips) chip.setAttribute('aria-pressed', String(value === filter));
   };
   const choose = (): void => {
@@ -1177,7 +1136,7 @@ function listOf(
   const filters = el('div', 'payables-filters');
   const group = el('div', 'payables-states');
   group.setAttribute('role', 'group');
-  const groupName = el('span', 'muted', 'Stato');
+  const groupName = el('span', 'muted', TEXT.state);
   groupName.id = 'payables-stato';
   group.setAttribute('aria-labelledby', groupName.id);
   group.append(groupName);
@@ -1203,14 +1162,14 @@ function listOf(
     return cell;
   };
   const more = th('', 'more');
-  more.append(el('span', 'visually-hidden', 'Azioni'));
+  more.append(el('span', 'visually-hidden', TEXT.actions));
   const head = el('tr');
   head.append(
-    th('Voce'),
-    th('Scadenza'),
-    th('Importo', 'num'),
-    legendHeader('Stato', 'payables-legend', legendOf(Object.values(SIGNS))),
-    th('Pagamento', 'payment'),
+    th(TEXT.item),
+    th(TEXT.dueDate),
+    th(TEXT.amount, 'num'),
+    legendHeader(TEXT.state, 'payables-legend', legendOf(Object.values(SIGNS))),
+    th(TEXT.payment, 'payment'),
     more,
   );
   const thead = el('thead');
@@ -1230,18 +1189,13 @@ export function renderPayables(outlet: HTMLElement, state: PayablesState): void 
 
   const head = el('header', 'page-head');
   const text = el('div', 'page-head-text');
-  const heading = el('h1', '', 'Scadenze e pagamenti');
+  const heading = el('h1', '', TEXT.title);
   heading.tabIndex = -1;
-  text.append(
-    withInfo(heading, 'scadenze-info', [
-      'Imposte, rate e altre voci dei proprietari, per tutti gli appartamenti. Una voce risulta pagata quando il suo addebito è abbinato nell’estratto conto, o quando è segnata pagata a mano.',
-      'Robin tiene traccia delle scadenze e cerca il pagamento negli estratti conto. Se non lo trova, la voce resta in ritardo qui e sulla Home.',
-    ]),
-  );
+  text.append(withInfo(heading, 'scadenze-info', TEXT.info));
   head.append(text);
 
   if (state.kind === 'loading') {
-    const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+    const status = el('p', 'visually-hidden', TEXT.loading);
     status.setAttribute('role', 'status');
     outlet.replaceChildren(head, status, placeholder('placeholder-table'));
     return;
@@ -1266,17 +1220,7 @@ export function renderPayables(outlet: HTMLElement, state: PayablesState): void 
   head.append(tools);
   const parts: HTMLElement[] = [];
   if (rows.length === 0) {
-    parts.push(
-      el(
-        'p',
-        'muted',
-        `Nessuna voce. Le rate di condominio e TARI compaiono qui quando sono registrate${
-          state.apartments.length === 0
-            ? '.'
-            : '; quelle dell’IMU quando le inserisci con «Aggiungi voce», tipo «IMU».'
-        }`,
-      ),
-    );
+    parts.push(el('p', 'muted', TEXT.none(state.apartments.length > 0)));
   } else {
     // Only the kinds that are there, in the order of the menu.
     const kinds = (Object.keys(KINDS) as PayableItemKind[]).filter((k) =>
@@ -1285,8 +1229,8 @@ export function renderPayables(outlet: HTMLElement, state: PayablesState): void 
     parts.push(
       ...listOf(state, open, (kind, onChange) => {
         const pill = select(
-          'Tipo',
-          [['', 'Tutti i tipi'], ...kinds.map((k): [string, string] => [k, KINDS[k][0]])],
+          TEXT.type,
+          [['', TEXT.allTypes], ...kinds.map((k): [string, string] => [k, KINDS[k][0]])],
           onChange,
         );
         const node = pill.querySelector('select');
@@ -1297,7 +1241,7 @@ export function renderPayables(outlet: HTMLElement, state: PayablesState): void 
   }
   // An item belongs to an apartment: without one there is nothing to add.
   if (state.apartments.length > 0) {
-    const add = el('button', 'btn btn-primary', 'Aggiungi voce');
+    const add = el('button', 'btn btn-primary', TEXT.addItem);
     add.type = 'button';
     add.addEventListener('click', () => open(addPanel, undefined, add));
     tools.append(add);
