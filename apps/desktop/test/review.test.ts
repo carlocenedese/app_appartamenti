@@ -77,7 +77,7 @@ let input: ReviewInput & {
 beforeEach(() => {
   outlet = document.createElement('div');
   document.body.replaceChildren(outlet);
-  // No document: what was typed in the test before goes.
+  // No document: what was typed in the test before goes, and the page held (R584).
   renderReview(document.createElement('div'), { docs: [] } as unknown as ReviewInput);
   pdf = { render: vi.fn(() => Promise.resolve({ pages: 2 })) };
   input = {
@@ -288,6 +288,12 @@ describe('renderReview', () => {
     input.index = 1;
     draw();
     expect(pdf.render.mock.calls[0]?.slice(2)).toEqual([1, undefined, 1]);
+    // An index past the end shows the last document, held now: its zoom stays.
+    tool('Ingrandisci')?.click();
+    pdf.render.mockClear();
+    input.index = 5;
+    draw();
+    expect(pdf.render.mock.calls[0]?.slice(2)).toEqual([1, undefined, 1.5]);
     // Back to the first: it starts again too.
     pdf.render.mockClear();
     input.index = 0;
@@ -309,6 +315,12 @@ describe('renderReview', () => {
     expect(outlet.querySelector('.review-pdf p')?.textContent).toBe('gas.pdf · 2 pagine');
     name?.click();
     expect(onOpenPdf).toHaveBeenCalledWith('AppartamentoUno/Da_smistare/gas.pdf');
+    // No name to show: no empty button.
+    const nameless = doc();
+    delete nameless.fileName;
+    input.docs = [nameless];
+    draw();
+    expect(outlet.querySelector('.review-pdf p button')).toBeNull();
   });
 
   it('keeps the tools still and the box as high as the window: only the page scrolls (R533)', async () => {

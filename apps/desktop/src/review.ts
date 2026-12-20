@@ -443,8 +443,8 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     if (!docs.some((d) => d.pendingId === id)) drafts.delete(id);
   }
   outlet.classList.add('review');
-  if (held !== undefined && docs[input.index]?.pendingId !== held.id) held = undefined;
   if (docs.length === 0) {
+    held = undefined;
     const head = heading(0, input.rescan, input.writable !== false);
     outlet.replaceChildren(head, empty());
     const title = head.querySelector('h1');
@@ -456,6 +456,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   }
   const index = Math.min(Math.max(input.index, 0), docs.length - 1);
   const doc = docs[index] as ReviewDoc;
+  if (held !== undefined && doc.pendingId !== held.id) held = undefined;
 
   // «‹ 1 di 3 ›» (R569): round arrows on each side of where it is, then what it is.
   const nav = el('div', 'review-nav');
@@ -516,8 +517,8 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     const { onOpenPdf } = input;
     const { path } = doc;
     // R584: inside the app the name opens the PDF with the system app (plan 79).
-    if (onOpenPdf !== undefined && path !== undefined) {
-      const name = el('button', 'btn-link', doc.fileName ?? '');
+    if (onOpenPdf !== undefined && path !== undefined && doc.fileName !== undefined) {
+      const name = el('button', 'btn-link', doc.fileName);
       name.type = 'button';
       name.title = 'Apri con il lettore del computer';
       name.addEventListener('click', () => onOpenPdf(path));
@@ -549,7 +550,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     const pages = Math.max(1, reading.pages);
     const byHand = (to: typeof view, level = zoom): void => {
       held = { id: doc.pendingId, page: to.page, zoom: level };
-      draw(to, level);
+      draw(to, level, true);
     };
     const back = tool('‹', 'Pagina precedente', () => byHand({ page: view.page - 1 }));
     const next = tool('›', 'Pagina successiva', () => byHand({ page: view.page + 1 }));
@@ -560,7 +561,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     let shown = '';
     // A slower render of a field left behind must not cover the one in focus.
     let renders = 0;
-    function draw(to: typeof view, level = zoom): void {
+    function draw(to: typeof view, level = zoom, hand = false): void {
       const key = `${String(to.page)}:${to.box?.join(',') ?? ''}:${String(level)}`;
       if (key === shown || doc.bytes === undefined) return;
       shown = key;
@@ -586,10 +587,10 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
           page.replaceChildren(...target.childNodes);
           if (turned) page.scrollTop = 0;
           // The box of the field in focus may be out of sight: only the page scrolls to it, never
-          // the window (its offsets are from the frame, at the top left of the page). Not where
-          // the person moved the page by hand (R584).
+          // the window (its offsets are from the frame, at the top left of the page). Not after a
+          // turn or a zoom by hand (R584).
           const mark = page.querySelector<HTMLElement>('.pdf-highlight');
-          if (mark !== null && held === undefined) {
+          if (mark !== null && !hand) {
             const { offsetTop: y, offsetLeft: x, offsetHeight: h, offsetWidth: w } = mark;
             if (y < page.scrollTop || y + h > page.scrollTop + page.clientHeight)
               page.scrollTop = Math.max(0, y - page.clientHeight / 3);
