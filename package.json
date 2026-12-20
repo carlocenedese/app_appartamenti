@@ -1,6 +1,6 @@
 {
   "name": "app-bollette",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "private": true,
   "description": "App per la gestione delle bollette degli appartamenti in affitto",
   "license": "UNLICENSED",
