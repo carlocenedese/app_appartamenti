@@ -2,12 +2,12 @@
  * «Condominio» of an apartment (Figma 11, plan 60). A view: the figures are the core's, the last
  * row of the table adds up the rows above it.
  */
-import { TRADES, formatEuro } from '@bollette/core';
+import { formatEuro } from '@bollette/core';
 import type { Cents } from '@bollette/core';
 import { legendHeader } from './apartments';
 import type { AvatarOf } from './avatar';
 import { CATEGORIES, categoryTile, figure, select, voci } from './bills';
-import { GONE_SUPPLIER, TRADE_ORDER } from './condo-data';
+import { TRADE_ORDER } from './condo-data';
 import type {
   CondoSupplier,
   CondoView,
@@ -28,6 +28,7 @@ import { withInfo } from './info-tip';
 import { AGAIN } from './payables-data';
 import { rowMenu } from './row-menu';
 import { day, el, monthName } from './view-util';
+import { TEXT } from './condo.text';
 
 export interface CondoActions {
   addDocument: (input: NewCondoDocument) => Promise<ActionOutcome>;
@@ -64,41 +65,38 @@ export type CondoState =
     };
 
 const STATES: Record<CondoView['rates'][number]['status'], Signed> = {
-  pagata: ['ok', 'Pagata'],
-  'importo-diverso': ['partial', 'Importo diverso'],
-  'da-verificare': ['todo', 'Da verificare'],
-  duplicato: ['todo', 'Addebitata due volte'],
-  'senza-addebito': ['late', 'Scaduta senza addebito'],
-  'in-programma': ['soon', 'In programma'],
+  pagata: ['ok', TEXT.states.pagata],
+  'importo-diverso': ['partial', TEXT.states['importo-diverso']],
+  'da-verificare': ['todo', TEXT.states['da-verificare']],
+  duplicato: ['todo', TEXT.states.duplicato],
+  'senza-addebito': ['late', TEXT.states['senza-addebito']],
+  'in-programma': ['soon', TEXT.states['in-programma']],
 };
-const KINDS = { preventivo: 'Preventivo', consuntivo: 'Consuntivo' } as const;
 
 const money = (amount: Cents): HTMLElement =>
   el('span', amount < 0 ? 'amount negative' : 'amount', formatEuro(amount));
 
 function box(view: CondoView): HTMLElement {
   const section = el('section', 'rent-box');
-  section.setAttribute('aria-label', 'Riepilogo');
+  section.setAttribute('aria-label', TEXT.summary);
   const { document: doc } = view;
   const or = (amount?: Cents): string => (amount === undefined ? '—' : formatEuro(amount));
-  const unknown = 'il documento non la dà';
+  const unknown = TEXT.unknown;
   section.append(
     figure(
-      'Totale dell’unità',
+      TEXT.total,
       or(doc?.total),
-      doc === undefined
-        ? 'nessun documento per questo esercizio'
-        : `dal ${doc.kind} ${view.esercizio ?? ''}`,
+      doc === undefined ? TEXT.noDocument : TEXT.fromDocument(doc.kind, view.esercizio ?? ''),
     ),
     figure(
-      'Quota conduttore',
+      TEXT.tenantsShare,
       or(doc?.tenants),
-      doc === undefined ? '' : doc.tenants === undefined ? unknown : 'agli inquilini',
+      doc === undefined ? '' : doc.tenants === undefined ? unknown : TEXT.toTenants,
     ),
     figure(
-      'Proprietà',
+      TEXT.owner,
       or(doc?.owner),
-      doc === undefined ? '' : doc.owner === undefined ? unknown : 'non addebitata',
+      doc === undefined ? '' : doc.owner === undefined ? unknown : TEXT.notCharged,
     ),
   );
   return section;
@@ -115,13 +113,13 @@ function ratesTable(view: CondoView): HTMLElement {
   const previous = view.rates.some((r) => r.previous !== 0);
   const headRow = el('tr');
   headRow.append(
-    th('Rata'),
-    th('Scadenza'),
-    th('Importo rata', 'num'),
-    ...(owner ? [th('di cui proprietà', 'num')] : []),
-    ...(previous ? [th('Conguaglio', 'num')] : []),
-    th('Addebito atteso', 'num'),
-    legendHeader('Stato', 'condo-legend', legendOf(Object.values(STATES))),
+    th(TEXT.rate),
+    th(TEXT.dueDate),
+    th(TEXT.rateAmount, 'num'),
+    ...(owner ? [th(TEXT.ofWhichOwner, 'num')] : []),
+    ...(previous ? [th(TEXT.settlement, 'num')] : []),
+    th(TEXT.expected, 'num'),
+    legendHeader(TEXT.status, 'condo-legend', legendOf(Object.values(STATES))),
   );
   const thead = el('thead');
   thead.append(headRow);
@@ -135,12 +133,8 @@ function ratesTable(view: CondoView): HTMLElement {
     const tr = el('tr');
     const which = el('td');
     which.append(
-      el(
-        'span',
-        'list-title-plain',
-        r.extraordinary ? 'Straordinaria' : `${String(r.index)}ª rata`,
-      ),
-      el('span', 'list-detail', `da ${monthName(r.from)} a ${monthName(r.to)}`),
+      el('span', 'list-title-plain', r.extraordinary ? TEXT.extraordinary : TEXT.nth(r.index)),
+      el('span', 'list-detail', TEXT.months(monthName(r.from), monthName(r.to))),
     );
     const state = el('td', 'state');
     state.append(signOf(STATES[r.status]));
@@ -156,7 +150,7 @@ function ratesTable(view: CondoView): HTMLElement {
     body.append(tr);
   }
   const total = el('tr', 'condo-total');
-  const name = el('th', '', 'Totale');
+  const name = el('th', '', TEXT.sum);
   name.scope = 'row';
   total.append(
     name,
@@ -170,7 +164,7 @@ function ratesTable(view: CondoView): HTMLElement {
   const foot = el('tfoot');
   foot.append(total);
   const table = el('table', 'table condo-table');
-  table.append(el('caption', 'visually-hidden', 'Rate dell’esercizio'), thead, body, foot);
+  table.append(el('caption', 'visually-hidden', TEXT.caption), thead, body, foot);
   const wrap = el('div', 'table-wrap');
   wrap.append(table);
   return wrap;
@@ -180,7 +174,7 @@ function lines(view: CondoView): HTMLElement[] {
   const all = view.document?.lines ?? [];
   if (all.length === 0) return [];
   const details = el('details', 'card condo-lines');
-  const summary = el('summary', '', 'Dettagli voce per voce');
+  const summary = el('summary', '', TEXT.lines);
   summary.append(el('span', 'muted', voci(all.length)));
   const list = el('ul', 'list');
   for (const line of all) {
@@ -191,9 +185,9 @@ function lines(view: CondoView): HTMLElement[] {
       el(
         'span',
         'list-detail',
-        line.quotaConduttore === undefined
-          ? 'quota conduttore non indicata'
-          : `quota conduttore ${formatEuro(line.quotaConduttore)}`,
+        TEXT.lineShare(
+          line.quotaConduttore === undefined ? undefined : formatEuro(line.quotaConduttore),
+        ),
       ),
     );
     row.append(text, money(line.amount));
@@ -206,9 +200,9 @@ function lines(view: CondoView): HTMLElement[] {
 function cards(view: CondoView): HTMLElement {
   const grid = el('div', 'condo-cards');
   const admin = el('section', 'card');
-  admin.append(el('h3', '', 'Amministratore'));
+  admin.append(el('h3', '', TEXT.manager));
   if (view.administrators.length === 0) {
-    admin.append(el('p', 'muted', 'Non è ancora nella rubrica.'));
+    admin.append(el('p', 'muted', TEXT.noManager));
   }
   for (const a of view.administrators) {
     const row = el('div', 'bill-cell');
@@ -216,42 +210,32 @@ function cards(view: CondoView): HTMLElement {
     const contact = [a.phone, a.email].filter((v) => v !== undefined).join(' · ');
     text.append(el('span', 'list-title-plain', a.name));
     if (contact !== '') text.append(el('span', 'list-detail', contact));
-    row.append(categoryTile('Condominio', 'condominium'), text);
+    row.append(categoryTile(TEXT.condo, 'condominium'), text);
     admin.append(row);
   }
   grid.append(admin);
   if (view.esercizio === undefined) return grid;
   const final = el('section', 'card');
-  final.append(el('h3', '', `Consuntivo ${view.esercizio}`));
-  const to = view.differenceTo === 'tenants' ? 'agli inquilini' : 'al proprietario';
+  final.append(el('h3', '', TEXT.finalOf(view.esercizio)));
+  const tenants = view.differenceTo === 'tenants';
   if (!view.hasConsuntivo) {
     final.append(
-      el('p', 'list-title-plain', 'Non ancora arrivato'),
-      el(
-        'p',
-        'muted',
-        `Quando arriva si vede la differenza col preventivo. Regola dell’appartamento: ${to}.`,
-      ),
+      el('p', 'list-title-plain', TEXT.notArrived),
+      el('p', 'muted', TEXT.whenArrives(tenants)),
     );
   } else if (view.difference === undefined) {
-    final.append(el('p', 'muted', 'Senza il preventivo non c’è una differenza da mostrare.'));
+    final.append(el('p', 'muted', TEXT.noBudget));
   } else {
-    const line = el('p', 'list-title-plain', 'Differenza col preventivo: ');
+    const line = el('p', 'list-title-plain', TEXT.difference);
     line.append(money(view.difference.difference));
     final.append(line);
     const share = view.difference.conduttore;
     if (share !== undefined) {
-      const own = el('p', '', 'Quota conduttore: ');
+      const own = el('p', '', TEXT.shareDifference);
       own.append(money(share.difference));
       final.append(own);
     }
-    final.append(
-      el(
-        'p',
-        'muted',
-        `Regola dell’appartamento per la differenza: ${to}. Qui non si scrive nulla.`,
-      ),
-    );
+    final.append(el('p', 'muted', TEXT.rule(tenants)));
   }
   grid.append(final);
   return grid;
@@ -265,12 +249,12 @@ function esercizioField(value?: string): Field<string> {
     const [first = '', second] = text.split('-');
     const good =
       YEAR.test(text) && (second === undefined || Number(second) === (Number(first) + 1) % 100);
-    return say(good ? '' : 'Scrivi un esercizio come 2026-27 o 2026.') ? text : null;
+    return say(good ? '' : TEXT.yearError) ? text : null;
   };
   const input = textInput(value ?? '', read);
-  const { wrap, say } = fieldOf('condo-esercizio', 'Esercizio', input, {
+  const { wrap, say } = fieldOf('condo-esercizio', TEXT.year, input, {
     required: true,
-    help: 'Come 2026-27, o 2026 per quello che comincia nel 2026.',
+    help: TEXT.yearHelp,
   });
   return { wrap, read };
 }
@@ -281,7 +265,7 @@ function choice<T extends string>(
   options: readonly (readonly [T, string])[],
   error: string | ((value: string) => string),
 ): Field<T> & { node: HTMLSelectElement } {
-  const { wrap, node, say } = selectField(id, label, [['', 'Scegli'], ...options], '', {
+  const { wrap, node, say } = selectField(id, label, [['', TEXT.choose], ...options], '', {
     required: true,
   });
   return {
@@ -300,28 +284,28 @@ const documentPanel: Panel = (view, actions, onClose) => {
   let written: string | undefined;
   const kind = choice(
     'condo-tipo',
-    'Documento',
+    TEXT.document,
     [
-      ['preventivo', KINDS.preventivo],
-      ['consuntivo', KINDS.consuntivo],
+      ['preventivo', TEXT.kinds.preventivo],
+      ['consuntivo', TEXT.kinds.consuntivo],
     ],
-    'Scegli il documento.',
+    TEXT.chooseDocument,
   );
   const year = esercizioField(view.esercizio);
   const total = amountField('condo-totale', true, undefined, {
-    label: 'Totale dell’unità',
+    label: TEXT.total,
     zero: true,
   });
   const tenants = amountField('condo-conduttore', false, undefined, {
-    label: 'Quota conduttore',
-    help: 'Se il documento la dà.',
+    label: TEXT.tenantsShare,
+    help: TEXT.ifGiven,
     zero: true,
   });
   return formPanel({
-    title: 'Aggiungi documento',
-    about: ['Gli importi di un preventivo o di un consuntivo, come li scrive l’amministratore.'],
+    title: TEXT.addDocument,
+    about: [TEXT.documentAbout],
     fields: [kind.wrap, year.wrap, total.wrap, tenants.wrap],
-    submit: 'Aggiungi documento',
+    submit: TEXT.addDocument,
     run: () => {
       const v = {
         kind: kind.read(),
@@ -349,9 +333,7 @@ const documentPanel: Panel = (view, actions, onClose) => {
 function signedField(id: string, label: string, help: string): Field<Cents> {
   const read = (): Cents | null => {
     const amount = input.value.trim() === '' ? 0 : parseAmount(input.value);
-    return say(amount === undefined ? 'Scrivi un importo come 48,00 o -48,00.' : '')
-      ? (amount as Cents)
-      : null;
+    return say(amount === undefined ? TEXT.signedError : '') ? (amount as Cents) : null;
   };
   const input = textInput('', read);
   const { wrap, say } = fieldOf(id, label, input, { help });
@@ -362,46 +344,42 @@ const ratePanel: Panel = (view, actions, onClose) => {
   let written: string | undefined;
   const year = esercizioField(view.esercizio);
   const counts = [1, 2, 3, 4, 6, 12].map((n): [string, string] => [String(n), String(n)]);
-  const count = choice('condo-rate', 'Rate nell’anno', counts, 'Scegli il numero di rate.');
+  const count = choice('condo-rate', TEXT.count, counts, TEXT.chooseCount);
   const places = Array.from({ length: 12 }, (_, i): [string, string] => [
     String(i + 1),
-    `${String(i + 1)}ª`,
+    TEXT.nthShort(i + 1),
   ]);
-  const index = choice('condo-rata', 'Quale rata', places, (value) =>
+  const index = choice('condo-rata', TEXT.which, places, (value) =>
     value === ''
-      ? 'Scegli la rata.'
+      ? TEXT.chooseRate
       : count.node.value !== '' && Number(value) > Number(count.node.value)
-        ? 'È oltre il numero di rate dell’anno.'
+        ? TEXT.beyond
         : '',
   );
-  const due = dateField('condo-scadenza', 'Scadenza', '');
+  const due = dateField('condo-scadenza', TEXT.dueDate, '');
   const kind = choice(
     'condo-genere',
-    'Genere',
+    TEXT.kind,
     [
-      ['ordinaria', 'Ordinaria'],
-      ['straordinaria', 'Straordinaria, tutta della proprietà'],
+      ['ordinaria', TEXT.ordinary],
+      ['straordinaria', TEXT.extraordinaryOwner],
     ],
-    'Scegli il genere.',
+    TEXT.chooseKind,
   );
   const rata = amountField('condo-importo', true, undefined, {
-    label: 'Importo rata',
-    help: 'In euro, senza il conguaglio dell’anno prima.',
+    label: TEXT.rateAmount,
+    help: TEXT.rateHelp,
     zero: true,
   });
   const owner = amountField('condo-proprieta', true, undefined, {
-    label: 'Quota della proprietà nell’anno',
-    help: 'Il totale dell’anno, uguale in ogni rata dell’esercizio. Anche 0,00.',
+    label: TEXT.ownerShare,
+    help: TEXT.ownerHelp,
     zero: true,
   });
-  const previous = signedField(
-    'condo-conguaglio',
-    'Conguaglio dell’anno prima',
-    'Con il meno se è un credito.',
-  );
+  const previous = signedField('condo-conguaglio', TEXT.previous, TEXT.previousHelp);
   return formPanel({
-    title: 'Aggiungi rata',
-    about: ['Una rata alla volta, come nel piano dell’amministratore.'],
+    title: TEXT.addRate,
+    about: [TEXT.rateAbout],
     fields: [
       year.wrap,
       kind.wrap,
@@ -412,7 +390,7 @@ const ratePanel: Panel = (view, actions, onClose) => {
       owner.wrap,
       previous.wrap,
     ],
-    submit: 'Aggiungi rata',
+    submit: TEXT.addRate,
     run: () => {
       const v = {
         esercizio: year.read(),
@@ -446,8 +424,7 @@ const ratePanel: Panel = (view, actions, onClose) => {
 
 // --- «Fornitori» (R565) ------------------------------------------------------------------------
 
-const AUTO_INFO =
-  'Vale per questo fornitore in tutti gli appartamenti. Spento: Robin chiede sempre conferma.';
+const AUTO_INFO = TEXT.autoInfo;
 /** The icon of a trade, among those the app has. */
 const TRADE_ICONS: Record<Trade, string> = {
   idraulico: 'water',
@@ -480,7 +457,7 @@ function supplierRow(title: string, detail: string, icon: string | HTMLElement):
 /** A supplier no longer there: the tab is read again, so its row goes too. */
 const gone = (actions: CondoActions, write: Promise<ActionOutcome>): Promise<ActionOutcome> =>
   write.then((outcome) => {
-    if (!outcome.ok && outcome.text === GONE_SUPPLIER) actions.refresh();
+    if (!outcome.ok && outcome.gone === true) actions.refresh();
     return outcome;
   });
 
@@ -500,19 +477,10 @@ function carry(write: Promise<ActionOutcome>, actions: CondoActions, undo?: () =
 }
 
 function utilitiesGroup(view: CondoView, actions: CondoActions, writable: boolean): HTMLElement[] {
-  const head = el('h3', '', 'Utenze (dalle bollette)');
-  const short =
-    view.utilitiesIncomplete === true
-      ? [
-          el(
-            'p',
-            'page-note',
-            'Alcuni dati dei fornitori non si leggono: qui può mancare un fornitore.',
-          ),
-        ]
-      : [];
+  const head = el('h3', '', TEXT.utilities);
+  const short = view.utilitiesIncomplete === true ? [el('p', 'page-note', TEXT.unreadable)] : [];
   if (view.utilities.length === 0) {
-    return [head, ...short, el('p', 'muted', 'Ancora nessuna bolletta per questo appartamento.')];
+    return [head, ...short, el('p', 'muted', TEXT.noBills)];
   }
   const list = el('ul', 'list');
   for (const [index, u] of view.utilities.entries()) {
@@ -521,12 +489,9 @@ function utilitiesGroup(view: CondoView, actions: CondoActions, writable: boolea
       u.profile === undefined
         ? undefined
         : u.profile.status === 'confermato'
-          ? 'fidato'
-          : 'da confermare una volta';
-    const detail = [
-      u.lastBill === undefined ? undefined : `Ultima bolletta ${day(u.lastBill)}`,
-      state,
-    ]
+          ? TEXT.trusted
+          : TEXT.toConfirm;
+    const detail = [u.lastBill === undefined ? undefined : TEXT.lastBill(day(u.lastBill)), state]
       .filter((t) => t !== undefined)
       .join(' · ');
     const row = supplierRow(`${u.supplier} · ${word}`, detail, icon);
@@ -537,8 +502,8 @@ function utilitiesGroup(view: CondoView, actions: CondoActions, writable: boolea
       box.checked = profile.autoRegister;
       box.disabled = !writable;
       const label = el('label', 'check-row');
-      label.append(box, 'Registra da solo');
-      box.setAttribute('aria-label', `Registra da solo: ${u.supplier} · ${word}`);
+      label.append(box, TEXT.auto);
+      box.setAttribute('aria-label', TEXT.autoOf(`${u.supplier} · ${word}`));
       box.addEventListener('change', () => {
         box.disabled = true;
         const on = box.checked;
@@ -564,9 +529,9 @@ function supplierPanel(
 ): HTMLElement {
   const trade = choice(
     'forn-mestiere',
-    'Mestiere',
-    TRADE_ORDER.map((t): [Trade, string] => [t, TRADES[t]]),
-    'Scegli il mestiere.',
+    TEXT.trade,
+    TRADE_ORDER.map((t): [Trade, string] => [t, TEXT.trades[t]]),
+    TEXT.chooseTrade,
   );
   if (row !== undefined) trade.node.value = row.trade;
   const optional = (id: string, label: string, value?: string) => {
@@ -575,17 +540,17 @@ function supplierPanel(
     return { wrap, read: () => input.value.trim() || undefined, input };
   };
   const nameInput = textInput(row?.name ?? '', () => readName());
-  const name = fieldOf('forn-nome', 'Nome', nameInput, { required: true });
+  const name = fieldOf('forn-nome', TEXT.name, nameInput, { required: true });
   const readName = (): string | null => {
     const text = nameInput.value.trim();
-    return name.say(text === '' ? 'Scrivi il nome.' : '') ? text : null;
+    return name.say(text === '' ? TEXT.writeName : '') ? text : null;
   };
-  const phone = optional('forn-telefono', 'Telefono', row?.phone);
+  const phone = optional('forn-telefono', TEXT.phone, row?.phone);
   phone.input.type = 'tel';
-  const email = optional('forn-email', 'Email', row?.email);
+  const email = optional('forn-email', TEXT.email, row?.email);
   email.input.type = 'email';
   const served = el('fieldset', 'field');
-  served.append(el('legend', 'field-label', 'Appartamenti serviti *'));
+  served.append(el('legend', 'field-label', TEXT.served));
   const ticks = view.apartments.map((a) => {
     const box = el('input');
     box.type = 'checkbox';
@@ -605,7 +570,7 @@ function supplierPanel(
   served.tabIndex = -1;
   const readServed = (): string[] | null => {
     const ids = ticks.filter(([, box]) => box.checked).map(([id]) => id);
-    servedError.textContent = ids.length === 0 ? 'Scegli almeno un appartamento.' : '';
+    servedError.textContent = ids.length === 0 ? TEXT.chooseApartment : '';
     if (ids.length === 0) served.setAttribute('aria-invalid', 'true');
     else served.removeAttribute('aria-invalid');
     return ids.length === 0 ? null : ids;
@@ -613,15 +578,15 @@ function supplierPanel(
   const notesInput = el('textarea');
   notesInput.value = row?.notes ?? '';
   notesInput.rows = 3;
-  const notes = fieldOf('forn-note', 'Note', notesInput, {
-    help: 'Riservate ai proprietari: interventi, costi, orari.',
+  const notes = fieldOf('forn-note', TEXT.notes, notesInput, {
+    help: TEXT.notesHelp,
   });
   // R566: the image of a supplier already saved, changed at once as in its row.
   const image: HTMLElement[] = [];
   if (row !== undefined && avatarOf !== undefined) {
     const wrap = el('div', 'field');
     wrap.append(
-      el('span', 'field-label', 'Immagine'),
+      el('span', 'field-label', TEXT.image),
       avatarOf({ kind: 'contact', id: row.id }, row.name, {
         className: 'condo-avatar',
         editable: true,
@@ -630,9 +595,9 @@ function supplierPanel(
     image.push(wrap);
   }
   return formPanel({
-    title: row === undefined ? 'Aggiungi fornitore' : `Modifica · ${row.name}`,
+    title: TEXT.supplierTitle(row?.name),
     fields: [...image, trade.wrap, name.wrap, phone.wrap, email.wrap, served, notes.wrap],
-    submit: 'Salva',
+    submit: TEXT.save,
     run: () => {
       const v = { trade: trade.read(), name: readName(), apartmentIds: readServed() };
       if (v.trade === null || v.name === null || v.apartmentIds === null) return;
@@ -681,33 +646,23 @@ function suppliersSection(
     slot.replaceChildren(panel);
     panel.querySelector<HTMLElement>('h2')?.focus();
   };
-  const add = el('button', 'btn btn-secondary', '+ Aggiungi fornitore');
+  const add = el('button', 'btn btn-secondary', TEXT.addSupplier);
   add.type = 'button';
   add.disabled = !writable;
   add.addEventListener('click', () => open(undefined, add));
   const heading = el('div', 'condo-heading');
-  const title = el('h2', '', 'Fornitori');
+  const title = el('h2', '', TEXT.suppliers);
   title.tabIndex = -1;
   heading.append(title, add);
-  const hired = el('h3', '', 'Manutenzione e altri contatti');
+  const hired = el('h3', '', TEXT.hired);
   const rows: HTMLElement[] = [];
   if (view.suppliers.length === 0) {
-    rows.push(
-      el(
-        'p',
-        'muted',
-        'Nessun contatto. Aggiungi l’idraulico o l’elettricista di fiducia con «+ Aggiungi fornitore».',
-      ),
-    );
+    rows.push(el('p', 'muted', TEXT.noContacts));
   } else {
     const list = el('ul', 'list');
     for (const s of view.suppliers) {
-      const title = `${TRADES[s.trade]} · ${s.name}`;
-      const detail = [
-        s.phone,
-        s.email,
-        s.others.length === 0 ? undefined : `anche ${s.others.join(', ')}`,
-      ]
+      const title = `${TEXT.trades[s.trade]} · ${s.name}`;
+      const detail = [s.phone, s.email, s.others.length === 0 ? undefined : TEXT.also(s.others)]
         .filter((t) => t !== undefined)
         .join(' · ');
       // R566: the image of the supplier; its trade stays in the words.
@@ -720,9 +675,9 @@ function suppliersSection(
       if (writable) {
         row.append(
           rowMenu(title, [
-            ['Modifica', (opener) => open(s, opener)],
+            [TEXT.edit, (opener) => open(s, opener)],
             // R82: a logical removal asks nothing; «Annulla» in its message and in Cronologia.
-            ['Togli', () => carry(gone(actions, actions.removeSupplier(s.id)), actions)],
+            [TEXT.remove, () => carry(gone(actions, actions.removeSupplier(s.id)), actions)],
           ]),
         );
       }
@@ -739,7 +694,7 @@ export function renderCondo(outlet: HTMLElement, state: CondoState): void {
   outlet.classList.add('condo');
   if (state.kind === 'loading') {
     outlet.setAttribute('aria-busy', 'true');
-    const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+    const status = el('p', 'visually-hidden', TEXT.loading);
     status.setAttribute('role', 'status');
     outlet.replaceChildren(
       status,
@@ -754,7 +709,7 @@ export function renderCondo(outlet: HTMLElement, state: CondoState): void {
     return;
   }
   if (state.kind === 'missing') {
-    outlet.replaceChildren(el('p', 'muted', 'Questo appartamento non è nel gruppo.'));
+    outlet.replaceChildren(el('p', 'muted', TEXT.missing));
     return;
   }
   const { view, actions } = state;
@@ -783,8 +738,8 @@ export function renderCondo(outlet: HTMLElement, state: CondoState): void {
   const bar = el('div', 'condo-bar');
   if (view.esercizi.length > 0) {
     const pill = select(
-      'Esercizio',
-      view.esercizi.map((e): [string, string] => [e, `Esercizio ${e}`]),
+      TEXT.year,
+      view.esercizi.map((e): [string, string] => [e, TEXT.esercizio(e)]),
       (value) => actions.reload(value),
     );
     const node = pill.querySelector('select');
@@ -795,44 +750,24 @@ export function renderCondo(outlet: HTMLElement, state: CondoState): void {
     bar.append(el('span', 'muted', `${day(view.range.from)} – ${day(view.range.to)}`));
   }
   const buttons = el('div', 'condo-buttons');
-  if (view.canAddRate) buttons.append(opener('Aggiungi rata', false, ratePanel));
-  buttons.append(opener('Aggiungi documento', true, documentPanel));
+  if (view.canAddRate) buttons.append(opener(TEXT.addRate, false, ratePanel));
+  buttons.append(opener(TEXT.addDocument, true, documentPanel));
   bar.append(buttons);
   const body: HTMLElement[] = [bar, slot];
   if (view.esercizio === undefined) {
-    body.push(el('p', 'muted', 'Non c’è ancora nessun documento e nessuna rata del condominio.'));
+    body.push(el('p', 'muted', TEXT.nothing));
   } else {
     const heading = el('div', 'condo-heading');
-    heading.append(
-      withInfo(el('h2', '', 'Rate dell’esercizio'), 'condo-rates-info', [
-        'Una rata entra nel conguaglio quando l’addebito è nell’estratto conto.',
-      ]),
-    );
+    heading.append(withInfo(el('h2', '', TEXT.caption), 'condo-rates-info', [TEXT.ratesInfo]));
     body.push(box(view), heading);
-    body.push(
-      view.rates.length === 0
-        ? el('p', 'muted', 'Nessuna rata per questo esercizio.')
-        : ratesTable(view),
-    );
+    body.push(view.rates.length === 0 ? el('p', 'muted', TEXT.noRates) : ratesTable(view));
     if (view.recoveryAbove) {
-      body.push(
-        el(
-          'p',
-          'page-note',
-          'Un recupero dagli inquilini supera la spesa da cui viene: va corretto.',
-        ),
-      );
+      body.push(el('p', 'page-note', TEXT.recoveryAbove));
     }
     body.push(...lines(view));
   }
   if (!view.canAddRate) {
-    body.push(
-      el(
-        'p',
-        'page-note',
-        'Per aggiungere le rate serve il mese in cui comincia l’esercizio del condominio di questo appartamento.',
-      ),
-    );
+    body.push(el('p', 'page-note', TEXT.noStart));
   }
   body.push(cards(view), suppliers.section);
   outlet.replaceChildren(...body);

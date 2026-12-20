@@ -7,23 +7,14 @@ import { humanTexts } from './helpers/human-texts';
  * here; every phase takes its files off the list.
  */
 const PENDING: readonly string[] = [
-  'condo-data.ts',
-  'condo.ts',
   'demo.ts',
   'documents.ts',
-  'excel.ts',
   'history.ts',
   'notifications.ts',
   'open-file.ts',
   'payment-data.ts',
   'payment-panel.ts',
   'pdf-reader-tauri.ts',
-  'registration-data.ts',
-  'settlement-data.ts',
-  'settlement.ts',
-  'taxes-data.ts',
-  'taxes.ts',
-  'view-util.ts',
 ];
 
 /** Never converted, and why. */

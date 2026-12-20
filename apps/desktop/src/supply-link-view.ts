@@ -46,8 +46,7 @@ export function renderSupplyLink(root: HTMLElement, input: SupplyLinkInput): voi
   // The problems of the core are Italian sentences without a code yet.
   const problem = italian(el('p', 'problem'));
   problem.setAttribute('role', 'status');
-  // The words of a failed save are not translated yet (view-util.ts).
-  const error = italian(el('p', 'error'));
+  const error = el('p', 'error');
   error.setAttribute('role', 'alert');
   const confirm = button(TEXT.confirm, () => void submit(), true);
 

@@ -1,6 +1,6 @@
 import type { Note, Supply } from '@bollette/core';
 import { TEXT } from './supplies-view.text';
-import { button, el, formatPercent, italian, saveErrorMessage } from './view-util';
+import { button, el, formatPercent, saveErrorMessage } from './view-util';
 
 export interface SuppliesInput {
   supplies: Supply[];
@@ -29,8 +29,7 @@ export function renderSupplies(root: HTMLElement, input: SuppliesInput): void {
       try {
         await action();
       } catch (e) {
-        // The words of a failed save are not translated yet (view-util.ts).
-        italian(error).textContent = saveErrorMessage(e);
+        error.textContent = saveErrorMessage(e);
       }
     };
 

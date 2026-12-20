@@ -17,56 +17,29 @@ export function formatPercent(basisPoints: number): string {
   return `${Math.trunc(basisPoints / 100)},${String(basisPoints % 100).padStart(2, '0')}%`;
 }
 
-const REOPEN = 'con «Riapri il conguaglio» nella scheda Conguaglio.';
-
 /**
  * Plan 88, R1-I4: a change refused by closed periods (`ClosedPeriodError.periodLabels`), for the
  * screen: never the core's text, which names an id, a data path and a command of the command
  * line. `apartmentName` when the screen does not say it already. `settlement` (re-review N1): the
  * settlement of a contract, where reopening leads nowhere, so no advice to reopen.
  */
-export function closedPeriodText(
+export const closedPeriodText = (
   labels: readonly string[],
   apartmentName?: string,
   settlement = false,
-): string {
-  const of = apartmentName === undefined ? '' : ` di ${apartmentName}`;
-  const last = labels.at(-1) ?? '';
-  if (settlement) {
-    return `Il conguaglio ${labels[0] ?? ''}${of} è chiuso: con periodi chiusi il conguaglio del contratto resta quello con cui sono stati chiusi.`;
-  }
-  return labels.length > 1
-    ? `I conguagli ${labels.slice(0, -1).join(', ')} e ${last}${of} sono chiusi: per questa modifica riaprili ${REOPEN}`
-    : `Il conguaglio ${last}${of} è chiuso: per questa modifica riaprilo ${REOPEN}`;
-}
-
-/** R1-I4: a refused undo of a closing or a reopening, for the screen. */
-function closingUndoText(error: ClosingUndoError): string {
-  const { periodLabel: label } = error;
-  if (error.reason === 'closing-unknown') {
-    return `Il conguaglio ${label} ora non si calcola: correggi prima i dati del periodo.`;
-  }
-  if (error.reason === 'deposit-marked') {
-    return 'La caparra ha già segnato il conguaglio alla chiusura: annulla prima in Cronologia la chiusura e quello che è venuto dopo, poi la restituzione.';
-  }
-  return error.reason === 'reopen-changed'
-    ? `Il conguaglio ${label} è cambiato dopo la riapertura: chiudilo di nuovo con «Chiudi il conguaglio» nella scheda Conguaglio.`
-    : `Il conguaglio ${label} è cambiato dopo la chiusura: riaprilo ${REOPEN}`;
-}
+): string => TEXT.closed(labels, apartmentName, settlement);
 
 /**
  * The message under a failed save. The text of an error is never shown: a closed period (F5) and
  * a refused undo of a closing are worded here (R1-I4).
  */
 export function saveErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.name === 'StaleWriteError') {
-    return "Un'altra persona ha cambiato questa utenza. Ricarica e riprova.";
-  }
+  if (error instanceof Error && error.name === 'StaleWriteError') return TEXT.stale;
   if (error instanceof ClosedPeriodError) {
     return closedPeriodText(error.periodLabels, undefined, error.settlement);
   }
-  if (error instanceof ClosingUndoError) return closingUndoText(error);
-  return 'Non è stato possibile salvare.';
+  if (error instanceof ClosingUndoError) return TEXT.undoRefused(error.reason, error.periodLabel);
+  return TEXT.notSaved;
 }
 
 /** Creates an element with a class and text. */

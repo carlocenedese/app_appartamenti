@@ -36,11 +36,9 @@ import {
   withContractEnds,
 } from '@bollette/core';
 import type {
-  Bill,
   Cents,
   CloseMissing,
   ClosePeriodResult,
-  CloseWaiting,
   ConguaglioResult,
   Contract,
   CostCategory,
@@ -58,9 +56,10 @@ import type {
 // Storico's count; move billsList to its own module if a top-level use or import/no-cycle appears.
 import { billsList } from './bills-data';
 import { excelPlace } from './bills-folder-data';
-import { day, monthName } from './view-util';
+import { day, list, monthName } from './view-util';
+import { MESSAGE, TEXT } from './settlement-data.text';
 import { localStamp, writeConguaglioExcel } from './documents';
-import type { DocumentRefusalReason, DocumentResult } from './documents';
+import type { DocumentResult } from './documents';
 import type { TauriStore } from './tauri-store';
 
 /**
@@ -73,7 +72,9 @@ export type TenantState =
 
 export interface TenantRow {
   tenantId: string;
+  /** In the language of the screen; `noCard`: the tenant has no record, the name is a fallback. */
   name: string;
+  noCard?: true;
   /** Months of the period with a tenancy of the tenant in the apartment. */
   months: number;
   /** Bills, condominium, commission and recovery: what the flat charge is compared with. */
@@ -204,7 +205,8 @@ export function settlementView(
     const supplementary = ((ledger?.remaining ?? 0) - main) as Cents;
     return {
       tenantId: t.tenantId,
-      name: input.tenants.find((n) => n.id === t.tenantId)?.name ?? 'Inquilino senza scheda',
+      ...(input.tenants.some((n) => n.id === t.tenantId) ? {} : { noCard: true as const }),
+      name: input.tenants.find((n) => n.id === t.tenantId)?.name ?? TEXT.noCard,
       months: present.length,
       costs: (t.due + t.forfaitIncassato) as Cents,
       forfait: t.forfaitIncassato,
@@ -304,42 +306,48 @@ export function namesList(
 ): string {
   const among = more.among ?? names;
   const short = shortNames(among);
-  const first = names.map((n) => `${short[among.indexOf(n)] ?? n}${more.note?.(n) ?? ''}`);
-  return first.length <= 1
-    ? (first[0] ?? '')
-    : `${first.slice(0, -1).join(', ')} e ${first.at(-1) ?? ''}`;
+  return list(names.map((n) => `${short[among.indexOf(n)] ?? n}${more.note?.(n) ?? ''}`));
 }
 
 /** «a Marco», «ad Anna»: the Italian «a», with its «d» before a vowel a. */
 export const toWhom = (names: string): string => `${/^[aA]/.test(names) ? 'ad' : 'a'} ${names}`;
 
-/** The message to the tenants (choice 4): the amounts of the core in one text, no IBAN. */
+/**
+ * The message to the tenants (choice 4): the amounts of the core in one text, no IBAN; Italian in
+ * every language (`MESSAGE`).
+ */
 export function tenantMessage(view: SettlementView, apartmentName: string): string {
-  const short = shortNames(view.rows.map((r) => r.name));
-  const first = (name: string) => short[view.rows.findIndex((r) => r.name === name)] ?? name;
+  // The fallback of a tenant without a record is the Italian one: the message is Italian.
+  const names = view.rows.map((r) => (r.noCard === true ? MESSAGE.noCard : r.name));
+  const short = shortNames(names);
+  const first = (row: TenantRow) =>
+    short[view.rows.indexOf(row)] ?? names[view.rows.indexOf(row)] ?? '';
   const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   const lines = [
-    `Ciao a tutti, ecco il conguaglio${view.step.state === 'provisional' ? ' provvisorio' : ''} ${view.label} di ${apartmentName}: costi ${formatEuro(view.costs)}, forfait versati ${formatEuro(view.forfait)}.`,
+    MESSAGE.hello(
+      view.step.state === 'provisional',
+      view.label,
+      apartmentName,
+      formatEuro(view.costs),
+      formatEuro(view.forfait),
+    ),
   ];
   const owe = view.rows.filter((r) => r.remaining > 0);
   if (owe.length > 0) {
-    const each = owe.map((r) => {
-      const paid = r.paid !== undefined && r.paid > 0 ? ` (già versati ${formatEuro(r.paid)})` : '';
-      return `${first(r.name)} ${formatEuro(r.remaining)}${paid}`;
-    });
-    lines.push(`Da pagare: ${each.join(', ')}.`);
+    const each = owe.map((r) =>
+      MESSAGE.owes(
+        first(r),
+        formatEuro(r.remaining),
+        r.paid !== undefined && r.paid > 0 ? formatEuro(r.paid) : undefined,
+      ),
+    );
+    lines.push(MESSAGE.toPay(each));
   }
   for (const r of view.rows.filter((x) => x.remaining < 0)) {
     const amount = formatEuro(-r.remaining as Cents);
-    lines.push(
-      r.state === 'deposit'
-        ? `${capital(toWhom(first(r.name)))} restituisco ${amount} insieme alla caparra.`
-        : `${capital(toWhom(first(r.name)))} restituisco ${amount}.`,
-    );
+    lines.push(MESSAGE.back(capital(toWhom(first(r))), amount, r.state === 'deposit'));
   }
-  if (owe.length === 0 && view.rows.every((r) => r.remaining >= 0)) {
-    lines.push('Nessuno deve niente.');
-  }
+  if (owe.length === 0 && view.rows.every((r) => r.remaining >= 0)) lines.push(MESSAGE.nobody);
   return lines.join(' ');
 }
 
@@ -522,8 +530,9 @@ export interface SettlementIo {
 
 /** What an action did, in words for the screen (never the core's text, R386). */
 /** `undo`: the operations written, oldest first, that the message offers to undo (R518). */
+/** `gone` (R594): the record the write was about is no longer there, so the page is read again. */
 export type ActionOutcome =
-  { ok: true; text: string; undo?: readonly string[] } | { ok: false; text: string };
+  { ok: true; text: string; undo?: readonly string[] } | { ok: false; text: string; gone?: true };
 
 /** The operation a write of the core made, for «Annulla» in its message (R518). */
 export const undoOf = (result: object): { undo?: readonly string[] } =>
@@ -532,25 +541,17 @@ export const undoOf = (result: object): { undo?: readonly string[] } =>
     : {};
 
 type MarkRefusal = Extract<MarkCloseResult, { status: 'refused' }>['reason'];
-const AGAIN = 'Non è stato possibile salvare. Riprova tra poco.';
-const STALE = 'I dati sono cambiati: apri di nuovo il conguaglio e riprova.';
 const MARK_REFUSALS: Record<MarkRefusal, string> = {
-  'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
-  'not-closed': 'Il conguaglio non è chiuso: il saldo si segna dopo la chiusura.',
-  'unknown-tenant': 'Questo inquilino non è nel conguaglio chiuso.',
-  'unknown-movement': STALE,
-  'missing-reason': AGAIN,
-  'no-supplementary': 'Per questo inquilino non resta niente da segnare.',
-  'nothing-to-check': STALE,
-  'nothing-to-mark': STALE,
-  'invalid-input': STALE,
-  'use-supplementary': STALE,
-  'invalid-amount': 'Scrivi un importo più di zero.',
-  'over-remaining': "L'importo è più di quanto resta.",
+  ...TEXT.mark,
+  'unknown-movement': TEXT.stale,
+  'missing-reason': TEXT.again,
+  'nothing-to-check': TEXT.stale,
+  'nothing-to-mark': TEXT.stale,
+  'invalid-input': TEXT.stale,
+  'use-supplementary': TEXT.stale,
 };
 
-const overText = (left: Cents): string =>
-  `L'importo è più di quanto resta (${formatEuro(left)}): un pagamento in più si registra come pagamento, non come saldo.`;
+const overText = (left: Cents): string => TEXT.over(formatEuro(left));
 /** The words of a refused mark; `over-remaining` says how much is left (E2). */
 const markRefusal = (result: Extract<MarkCloseResult, { status: 'refused' }>): string =>
   result.reason === 'over-remaining'
@@ -618,13 +619,11 @@ export async function markSettled(
   if (supPart !== 0) {
     const sup = await mark(true, asked === undefined ? undefined : supPart);
     // Nothing written: what the screen offered is not what the core would mark.
-    if (sup.status === 'unchanged' && mainPart === 0) return { ok: false, text: STALE };
+    if (sup.status === 'unchanged' && mainPart === 0) return { ok: false, text: TEXT.stale };
     if (sup.status === 'refused') {
       return mainPart === 0
         ? { ok: false, text: markRefusal(sup) }
-        : outcome(
-            `Saldo di ${row.name} segnato; il conguaglio supplementare non si è potuto segnare: riprova.`,
-          );
+        : outcome(TEXT.supplementaryFailed(row.name));
     }
     written(sup);
   }
@@ -632,12 +631,10 @@ export async function markSettled(
     // What is left of each, signed as the panel shows it: no amount stays hidden in the text.
     const larger = mainBig ? settle.main : settle.supplementary;
     const left = formatEuro(((larger > 0 ? 1 : -1) * rest) as Cents);
-    return outcome(`Saldo parziale di ${row.name} segnato: resta da segnare ${left}.`);
+    return outcome(TEXT.partLeft(row.name, left));
   }
   return outcome(
-    rest > 0
-      ? `Saldo parziale di ${row.name} segnato: restano ${formatEuro(rest as Cents)}.`
-      : `Saldo di ${row.name} segnato.`,
+    rest > 0 ? TEXT.partial(row.name, formatEuro(rest as Cents)) : TEXT.marked(row.name),
   );
 }
 
@@ -650,22 +647,6 @@ export interface CloseLine {
 /** «Chiudi il conguaglio»: the words of the outcome, with the lines of a `cannot-close`. */
 export type CloseOutcome = ActionOutcome & { lines?: CloseLine[] };
 
-const BILL_WORDS: Record<Bill['category'], string> = {
-  elettricita: 'della luce',
-  gas: 'del gas',
-  acqua: "dell'acqua",
-  internet: 'di internet',
-  altro: 'di altro tipo',
-};
-
-const WAITING_WORDS: Record<CloseWaiting, string> = {
-  debit: 'in attesa di pagamento',
-  unverified: 'da verificare',
-  'amount-differs': 'importo diverso',
-  'owner-share': 'la parte della proprietà è maggiore della rata',
-  recovery: 'il recupero aspetta il pagamento della rata',
-};
-
 /**
  * The lines of what holds the period open (`cannot-close`), in the order of the core: rents and
  * flat charges month by month, then the items with their reason. Pure.
@@ -676,33 +657,37 @@ export function closeLines(
 ): CloseLine[] {
   return missing.map((m): CloseLine => {
     if (m.kind !== 'item') {
-      const name = input.tenants.find((t) => t.id === m.tenantId)?.name ?? 'Inquilino senza scheda';
-      const what = m.kind === 'rent' ? 'Affitto' : 'Forfait';
+      const name = input.tenants.find((t) => t.id === m.tenantId)?.name ?? TEXT.noCard;
       return {
-        text: `${what} di ${monthName(m.month)} di ${name}: mancano ${formatEuro(m.amount)}.`,
+        text: TEXT.missingMoney(m.kind === 'rent', monthName(m.month), name, formatEuro(m.amount)),
         target: { tenantId: m.tenantId },
       };
     }
-    const why = WAITING_WORDS[m.reason];
+    const why = TEXT.waiting[m.reason];
     if (m.itemType === 'bill') {
       const bill = input.bills.find((b) => b.id === m.itemId);
       // A credit note waits for money coming in: the words only, not what holds the period.
       const waits =
-        bill !== undefined && bill.amount < 0 && m.reason === 'debit'
-          ? "in attesa dell'accredito"
-          : why;
+        bill !== undefined && bill.amount < 0 && m.reason === 'debit' ? TEXT.waitingCredit : why;
       return {
         text:
           bill === undefined
-            ? `Una bolletta: ${why}.`
+            ? TEXT.someBill(why)
             : // Supplier and amount: two bills of one type and period are told apart.
-              `Bolletta ${BILL_WORDS[bill.category]} ${bill.supplier} di ${formatEuro(bill.amount)} dal ${day(bill.periodStart)} al ${day(bill.periodEnd)}: ${waits}.`,
+              TEXT.bill(
+                bill.category,
+                bill.supplier,
+                formatEuro(bill.amount),
+                day(bill.periodStart),
+                day(bill.periodEnd),
+                waits,
+              ),
         target: { tab: 'bollette' },
       };
     }
     const rate = input.instalments.find((i) => i.id === m.itemId);
-    if (rate === undefined) return { text: `Una rata: ${why}.` };
-    const text = `Rata ${String(rate.rateIndex)} ${rate.kind === 'tari' ? 'della TARI' : 'del condominio'}, scadenza ${day(rate.dueDate)}: ${why}.`;
+    if (rate === undefined) return { text: TEXT.someRate(why) };
+    const text = TEXT.rate(rate.rateIndex, rate.kind === 'tari', day(rate.dueDate), why);
     // The TARI rates are in «Scadenze e pagamenti».
     return {
       text,
@@ -710,19 +695,6 @@ export function closeLines(
     };
   });
 }
-
-type CloseRefusal = Exclude<
-  Extract<ClosePeriodResult, { status: 'refused' }>['reason'],
-  'cannot-close' | 'tari-december-missing'
->;
-const CLOSE_REFUSALS: Record<CloseRefusal, string> = {
-  'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
-  'unknown-apartment': STALE,
-  'unknown-period': STALE,
-  'ambiguous-period': 'Due contratti danno a questo periodo date diverse: controlla i contratti.',
-  'already-closed': 'Il conguaglio è già chiuso.',
-  'settlement-error': 'Il conguaglio di questo periodo non si può calcolare: controlla le rate.',
-};
 
 /**
  * «Chiudi il conguaglio» (R-G12, plan 83): `closePeriod`, whose refusals say why, a line for each
@@ -745,14 +717,10 @@ export async function closeSettlement(
 /** E7: the returned deposit marked the settlement of these tenants in the closing. */
 function depositSentence(ids: readonly string[] | undefined, input?: Pick<ExcelInput, 'tenants'>) {
   if (ids === undefined || ids.length === 0) return [];
-  const names = ids.map(
-    (id) => input?.tenants.find((t) => t.id === id)?.name ?? 'Inquilino senza scheda',
-  );
-  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names.at(-1)}` : names[0];
   return [
-    names.length > 1
-      ? `I saldi di ${list} sono segnati con la caparra.`
-      : `Il saldo di ${list} è segnato con la caparra.`,
+    TEXT.depositMarked(
+      ids.map((id) => input?.tenants.find((t) => t.id === id)?.name ?? TEXT.noCard),
+    ),
   ];
 }
 
@@ -769,15 +737,11 @@ export function closeOutcome(
     return {
       ok: true,
       text: [
-        'Conguaglio chiuso.',
-        ...(rents === 0
-          ? []
-          : [
-              `${rents === 1 ? 'Un canone non incassato resta' : `${String(rents)} canoni non incassati restano`} nel conguaglio come «Canone non incassato».`,
-            ]),
+        TEXT.closed,
+        ...(rents === 0 ? [] : [TEXT.rentsNotReceived(rents)]),
         ...(result.rentExcesses === undefined || result.rentExcesses.length === 0
           ? []
-          : ['Ci sono affitti pagati in più da decidere in Da rivedere.']),
+          : [TEXT.rentExcesses]),
         ...depositSentence(result.depositSettled, input),
       ].join(' '),
     };
@@ -786,20 +750,20 @@ export function closeOutcome(
     // R3: a December of the shared TARI notice not debited yet, a line like the others.
     return {
       ok: false,
-      text: 'Il conguaglio non si può ancora chiudere:',
+      text: TEXT.cannotClose,
       lines: [
         {
-          text: `Avviso TARI di ${monthName(result.month)}: in attesa di pagamento.`,
+          text: TEXT.tariDecember(monthName(result.month)),
           target: { page: 'scadenze' },
         },
       ],
     };
   }
-  if (result.reason !== 'cannot-close') return { ok: false, text: CLOSE_REFUSALS[result.reason] };
-  if (input === undefined) return { ok: false, text: STALE };
+  if (result.reason !== 'cannot-close') return { ok: false, text: TEXT.close[result.reason] };
+  if (input === undefined) return { ok: false, text: TEXT.stale };
   return {
     ok: false,
-    text: 'Il conguaglio non si può ancora chiudere:',
+    text: TEXT.cannotClose,
     lines: closeLines(result.missing, input),
   };
 }
@@ -814,12 +778,12 @@ export async function reopenSettlement(
 ): Promise<ActionOutcome> {
   const result = await reopenPeriod(io.store, input, io.profileId, io.clock, io.newId);
   if (result.status === 'saved') {
-    return { ok: true, text: 'Conguaglio riaperto: il calcolo è di nuovo provvisorio.' };
+    return { ok: true, text: TEXT.reopened };
   }
-  if (result.status === 'unchanged') return { ok: false, text: STALE };
+  if (result.status === 'unchanged') return { ok: false, text: TEXT.stale };
   const own: Partial<Record<MarkRefusal, string>> = {
-    'not-closed': 'Il conguaglio non è chiuso: non c’è niente da riaprire.',
-    'missing-reason': 'Scrivi il motivo della riapertura.',
+    'not-closed': TEXT.notClosed,
+    'missing-reason': TEXT.missingReason,
   };
   return { ok: false, text: own[result.reason] ?? markRefusal(result) };
 }
@@ -831,48 +795,22 @@ export async function markSent(
 ): Promise<ActionOutcome> {
   const result = await markPeriodSent(io.store, input, io.profileId, io.clock, io.newId);
   if (result.status === 'refused') return { ok: false, text: markRefusal(result) };
-  return { ok: true, text: 'Conguaglio segnato come inviato.' };
+  return { ok: true, text: TEXT.sent };
 }
 
 /** The words of an Excel written or refused (never the core's text). */
 export function excelText(result: DocumentResult): ActionOutcome {
   if (result.status === 'written') {
-    if (result.unchanged === true) {
-      return {
-        ok: true,
-        text: `L'Excel in ${result.path} è già aggiornato: non c'era niente di nuovo da salvare.`,
-      };
-    }
+    if (result.unchanged === true) return { ok: true, text: TEXT.excelSame(result.path) };
     // M6: on macOS the file is replaced under an open Excel, which would save the old numbers back.
-    const kept =
-      result.version === undefined
-        ? ''
-        : " La versione di prima è in _app/excel_versioni. Se l'Excel era aperto, chiudilo senza salvare e riaprilo.";
-    return { ok: true, text: `Excel salvato in ${result.path}.${kept}` };
+    return { ok: true, text: TEXT.excelSaved(result.path, result.version !== undefined) };
   }
   const reason = result.status === 'failed' ? undefined : result.reason;
-  const texts: Partial<Record<DocumentRefusalReason, string>> = {
-    // Plan 90: only a file that appears between the check and the write.
-    'file-exists': 'Un file con lo stesso nome è appena comparso: riprova.',
-    'newer-data': 'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.',
-    'missing-tenant': 'Manca la scheda di un inquilino del periodo: aggiungila e riprova.',
-    'settlement-input': 'Il conguaglio di questo periodo non si può calcolare: controlla le rate.',
-    'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
-    'ambiguous-period': 'Due contratti danno a questo periodo date diverse: controlla i contratti.',
-    'bad-periods': 'Le date del periodo non si possono usare: controlla i contratti.',
-    'bad-default-folder':
-      "La cartella dell'Excel non si può usare: controlla che non ci sia un file con lo stesso nome.",
-    'write-interrupted':
-      "La scrittura dell'Excel si è interrotta: cancella il file a metà nella cartella Excel e riprova.",
-    'old-unreadable':
-      "Robin non ha potuto leggere l'Excel che c'è già: controlla il file e riprova; non è stato toccato.",
-    'version-failed':
-      "Robin non ha potuto conservare l'Excel di prima in _app/excel_versioni: l'Excel non è stato rifatto ed è rimasto com'era.",
-    'replace-failed':
-      "Robin non ha potuto sostituire l'Excel: forse è aperto in un altro programma. Chiudilo e riprova; la versione di prima è già in _app/excel_versioni.",
-  };
-  const text = reason === undefined ? undefined : texts[reason];
-  return { ok: false, text: text ?? "Non è stato possibile creare l'Excel." };
+  const text =
+    reason !== undefined && Object.hasOwn(TEXT.excel, reason)
+      ? TEXT.excel[reason as keyof typeof TEXT.excel]
+      : undefined;
+  return { ok: false, text: text ?? TEXT.excelFailed };
 }
 
 /**
@@ -910,12 +848,9 @@ export async function saveMessage(
   try {
     await refuseNewerData(io.store);
   } catch {
-    return {
-      ok: false,
-      text: 'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.',
-    };
+    return { ok: false, text: TEXT.newer };
   }
-  const failed = { ok: false, text: 'Non è stato possibile salvare il messaggio.' } as const;
+  const failed = { ok: false, text: TEXT.messageFailed } as const;
   let place;
   try {
     const apartment = (await loadAll(io.store, 'apartment', ApartmentSchema)).records.find(
@@ -934,17 +869,11 @@ export async function saveMessage(
   const path = `${folder}/Messaggio_conguaglio_${name[1] ?? ''}_${input.today}.txt`;
   const outcome = await io.store.writeNewFile(path, new TextEncoder().encode(input.text));
   if (outcome === 'written') {
-    return { ok: true, text: `Messaggio salvato in ${path.normalize('NFC')}.` };
+    return { ok: true, text: TEXT.messageSaved(path.normalize('NFC')) };
   }
   return outcome === 'file-exists'
-    ? {
-        ok: false,
-        text: "Il messaggio di oggi c'è già: spostalo o rinominalo per farne uno nuovo.",
-      }
+    ? { ok: false, text: TEXT.messageExists }
     : outcome === 'write-interrupted'
-      ? {
-          ok: false,
-          text: 'La scrittura si è interrotta: cancella il file a metà e riprova.',
-        }
-      : { ok: false, text: 'Non è stato possibile salvare il messaggio.' };
+      ? { ok: false, text: TEXT.interrupted }
+      : failed;
 }
