@@ -135,11 +135,8 @@ const REFUSED: Record<string, string> = {
   'already-returned': 'La caparra è già stata restituita.',
 };
 
-/** The core names a recovery with its id, which is not for the screen. */
-const named = ({ label, amount }: ExtraCharge): ExtraCharge => ({
-  label: label.startsWith('Recupero ') ? 'Recupero di una spesa' : label,
-  amount,
-});
+/** The core names a recovery with its id, which is not for the screen: the label of the statement, Italian as its other lines. */
+const RECOVERY = 'Recupero di una spesa';
 
 /** The statement of the core, with the charges typed by the person (they are not stored). */
 export async function depositStatement(
@@ -161,10 +158,14 @@ export async function depositStatement(
     if (back.status === 'computed') {
       return {
         state: 'computed',
-        // The charges typed by the person come last, with their own words.
-        lines: back.statement.lines.map((line, i, all) =>
-          i < all.length - query.extraCharges.length ? named(line) : line,
-        ),
+        // The charges typed by the person come last, with their own words; the recoveries right
+        // before them (`recoveryLines`).
+        lines: back.statement.lines.map((line, i, all) => {
+          const typed = all.length - query.extraCharges.length;
+          return i < typed && i >= typed - (back.recoveryLines ?? 0)
+            ? { label: RECOVERY, amount: line.amount }
+            : line;
+        }),
         total: back.statement.total,
         toCheck: back.toCheck,
         waiting: back.recoveriesWaiting,
