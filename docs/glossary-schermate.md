@@ -304,7 +304,7 @@ Ogni stato ha una parola sola. Le quattro parole vicine («rivedere», «conferm
 | Scopo                  | Purpose                    | Di un giroconto.                                                                                        |
 | Restituzione tra conti | Repayment between accounts | Un conto rende denaro a un altro: conta in «Balance between accounts».                                  |
 | Registra restituzione  | Record repayment           | In «Saldo tra conti». Stessa parola di «Repayment between accounts»; «refund» è solo per gli inquilini. |
-| Mutuo                  | Mortgage                   |                                                                                                         |
+| Mutuo                  | Mortgage                   | Scopo di un giroconto e, da R590, tipo di un'uscita (la rata del mutuo): da approvare in quel senso.    |
 | saldo                  | balance                    | Senso 1: quanto c'è o chi deve a chi. Per il senso 2 vedi «Conguaglio».                                 |
 
 ## Scadenze, tasse e stime

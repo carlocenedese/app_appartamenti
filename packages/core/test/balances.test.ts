@@ -307,6 +307,34 @@ describe('accountBalances (plan 3c, task 9)', () => {
     expect(inBalance(cls('t-asso', { kind: 'escluso', excludeReason: 'doppione' }))).toBe(false);
   });
 
+  it('a mortgage instalment counts like «Altro»: only when it is of another apartment (R590)', () => {
+    const result = accountBalances({
+      accounts,
+      bills: [],
+      instalments: [],
+      matches: [],
+      unverified: [],
+      transactions: [
+        tx('t-mutuo-own', 'acc-app-a', '2027-02-01', -60000),
+        tx('t-mutuo-b', 'acc-app-a', '2027-03-01', -50000),
+      ],
+      classes: [
+        cls('t-mutuo-own', { kind: 'mutuo', apartmentId: 'app-a' }),
+        cls('t-mutuo-b', { kind: 'mutuo', apartmentId: 'app-b' }),
+      ],
+      transfers: [],
+      imuYears: [],
+    });
+    expect(result.pairs).toEqual([
+      {
+        creditorApartmentId: 'app-a',
+        debtorApartmentId: 'app-b',
+        amount: 50000,
+        items: [expect.objectContaining({ kind: 'uscita', amount: 50000, refId: 't-mutuo-b' })],
+      },
+    ]);
+  });
+
   it('lists an instalment to verify paid for another apartment apart, out of the net', () => {
     const presunta = instalment('condo-l-2025', {
       apartmentId: 'app-b',
