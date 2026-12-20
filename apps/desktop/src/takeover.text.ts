@@ -104,7 +104,7 @@ export const TEXT = texts<{
     chooseMonthOption: 'Choose the month',
     lastMonthHelp: 'The tenant moving in starts the month after, with the same room.',
     lastMonthIn: 'Last month of the tenant moving in',
-    lastMonthInHelp: 'At most the end of the contract, not the one of the tenant moving out.',
+    lastMonthInHelp: 'At most the end of the contract, not when the tenant moving out leaves.',
     noEnd: 'No end for now',
     who: 'Who moves in',
     choosePersonOption: 'Choose the person',
