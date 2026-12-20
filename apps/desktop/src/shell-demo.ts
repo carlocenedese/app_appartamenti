@@ -1467,26 +1467,35 @@ export async function showShellDemo(
   };
 
   // R583: «Controlla Da_smistare» of «Da rivedere»: the reading of the start, again, one at a
-  // time, never during an import; on a read-only folder too, as at the start. The button is off
-  // while no Da_smistare holds a PDF, checked by the names alone.
+  // time, never during an import; never on a read-only folder (R565). The button is off while no
+  // Da_smistare holds a PDF, checked by the names alone, and until the first listing answers.
   let rescanning = false;
-  let emptyNow = false;
+  let emptyNow: boolean | undefined;
+  // Only the latest listing counts: an older one that answers late is dropped.
+  let inboxTurn = 0;
   const checkInbox = (): void => {
     const check = inboxEmpty;
     if (check === undefined || document.querySelector('.rescan-button') === null) return;
-    void check().then(
-      (empty) => {
-        emptyNow = empty;
-        setRescanEmpty(document, empty);
-      },
-      // Not known: the button stays as it is.
-      () => undefined,
-    );
+    const mine = (inboxTurn += 1);
+    const show = (empty: boolean): void => {
+      if (mine !== inboxTurn) return;
+      emptyNow = empty;
+      setRescanEmpty(document, empty);
+    };
+    // Not known: on, as before there was a check.
+    void check().then(show, () => show(false));
   };
-  window.addEventListener('focus', checkInbox);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') checkInbox();
-  });
+  // Until the frame goes (pagehide), as the presence.
+  const listening = new AbortController();
+  window.addEventListener('pagehide', () => listening.abort(), { once: true });
+  window.addEventListener('focus', checkInbox, { signal: listening.signal });
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.visibilityState === 'visible') checkInbox();
+    },
+    { signal: listening.signal },
+  );
   const rescan = async (): Promise<void> => {
     // An import copies into Da_smistare and reads after: never a reading during the copy.
     // R565: no write offered while the folder is read-only (the button is off too).

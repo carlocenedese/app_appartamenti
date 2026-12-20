@@ -795,6 +795,21 @@ describe('R583: «Controlla Da_smistare»', () => {
     expect(off()).toBe(true);
   });
 
+  it('is off with nothing to say until the first listing answers, the paragraph of the tooltip kept', () => {
+    const run = vi.fn(() => Promise.resolve());
+    input.rescan = { run, busy: false, empty: undefined };
+    draw();
+    expect(off()).toBe(true);
+    expect(rescan()?.hasAttribute('aria-describedby')).toBe(false);
+    expect(tip()?.querySelector('.legend-paragraph')?.textContent).toBe('Controlla Da_smistare');
+    rescan()?.click();
+    expect(run).not.toHaveBeenCalled();
+    setRescanEmpty(outlet, true);
+    expect(tip()?.querySelector('.legend-paragraph')?.textContent).toBe('Da_smistare è vuota');
+    setRescanEmpty(outlet, false);
+    expect(off()).toBe(false);
+  });
+
   it('is off while the folder is read-only, saying so, even with PDFs to read (R565)', () => {
     const run = vi.fn(() => Promise.resolve());
     input.rescan = { run, busy: false, empty: false };

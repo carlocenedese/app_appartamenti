@@ -51,9 +51,9 @@ export interface ReviewInput {
   writable?: boolean;
   /**
    * R583: «Controlla Da_smistare» beside the title reads every Da_smistare again; absent, no
-   * button. `busy`: a reading is under way; `empty`: no PDF in any Da_smistare.
+   * button. `busy`: a reading is under way; `empty`: no PDF in any Da_smistare, `undefined` until known.
    */
-  rescan?: { run: () => Promise<void>; busy: boolean; empty: boolean };
+  rescan?: { run: () => Promise<void>; busy: boolean; empty: boolean | undefined };
   toast: Toast;
   /** Called after a document was confirmed or set aside: the list changes. */
   onDone: () => void;
@@ -89,25 +89,24 @@ const RESCAN_EMPTY = 'Da_smistare è vuota';
  * description, while the folder is read-only or no Da_smistare holds a PDF; the shell checks the
  * second again when Robin comes back in front.
  */
-export function setRescanEmpty(root: ParentNode, empty: boolean): void {
+export function setRescanEmpty(root: ParentNode, empty: boolean | undefined): void {
   const button = root.querySelector<HTMLButtonElement>('.rescan-button');
   const tip = button?.parentElement?.querySelector('[role="tooltip"]');
-  if (button === null || button === undefined || tip === null || tip === undefined) return;
+  const text = tip?.querySelector('.legend-paragraph');
+  if (button == null || tip == null || text == null) return;
   const why =
     button.dataset.readOnly === 'true'
       ? READ_ONLY_TEXT.readOnlyTitle
-      : empty
+      : empty === true
         ? RESCAN_EMPTY
         : undefined;
-  tip.textContent = why ?? RESCAN;
-  if (why === undefined) {
-    button.removeAttribute('aria-disabled');
-    // On: the tooltip says the name again, not read out twice.
-    button.removeAttribute('aria-describedby');
-  } else {
-    button.setAttribute('aria-disabled', 'true');
-    button.setAttribute('aria-describedby', tip.id);
-  }
+  text.textContent = why ?? RESCAN;
+  // Not known yet (the first listing has not answered): off, with nothing to say.
+  if (why === undefined && empty !== undefined) button.removeAttribute('aria-disabled');
+  else button.setAttribute('aria-disabled', 'true');
+  // On: the tooltip says the name again, not read out twice.
+  if (why === undefined) button.removeAttribute('aria-describedby');
+  else button.setAttribute('aria-describedby', tip.id);
 }
 
 /** R583: busy (the arrow drops in a loop) while Robin reads Da_smistare. */

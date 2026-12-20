@@ -123,6 +123,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  // The frame of this test goes, with what it listens to (R583).
+  window.dispatchEvent(new Event('pagehide'));
   vi.restoreAllMocks();
   history.replaceState(null, '', '/');
 });
