@@ -5,6 +5,7 @@ import {
   StatementSchema,
   loadAll,
   readJournal,
+  saveBankProfile,
 } from '@bollette/core';
 import type { ISODate, StatementCell, StatementTable } from '@bollette/core';
 import { ibanEndingWith } from '../../../../packages/core/test/helpers/iban-build';
@@ -97,6 +98,19 @@ describe('«Importa estratto conto» in English: the words change, the folder do
       ok: true,
       text: 'This bank statement was already imported.',
     });
+    // A changed bank profile is written again, with its Italian summary.
+    const older = { ...BANK_PROFILE, bank: 'Older bank name' };
+    await saveBankProfile(t.store, older, t.userId, t.clock, t.newId);
+    const before = (await readJournal(t.store)).operations.length;
+    expect((await importStatementFile(io(t), list)).text).toBe(
+      'This bank statement was already imported.',
+    );
+    const after = (await readJournal(t.store)).operations;
+    expect([after.length - before, after.at(-1)?.kind, after.at(-1)?.summary]).toEqual([
+      1,
+      'bank-profile.save',
+      'Profilo della banca salvato',
+    ]);
     const again = file({ ...statement('000000123456', 2), v: 1 }, 'novembre.xlsx');
     again.bytes = new TextEncoder().encode('altro file');
     expect((await importStatementFile(io(t), again)).text).toBe(

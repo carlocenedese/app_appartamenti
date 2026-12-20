@@ -83,9 +83,8 @@ export const TEXT = texts<{
   en: {
     refused: {
       'unknown-account': 'The account is no longer there: reload the page.',
-      'wrong-profile': 'The account is of another bank: reload the page.',
-      'wrong-account':
-        'The IBAN is not the one of the account written in the bank statement: check it.',
+      'wrong-profile': 'The account belongs to another bank: reload the page.',
+      'wrong-account': 'The IBAN does not match the account named in the bank statement: check it.',
       'bad-declared-account':
         'The account number in the bank statement is too short to recognise it.',
       'masked-account':

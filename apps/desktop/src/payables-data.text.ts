@@ -168,7 +168,7 @@ export const TEXT = texts<{
     mixedTaxpayers:
       'An F24 belongs to one taxpayer only: choose an apartment of the same landlord, or a separate F24.',
     hasDependents:
-      'An instalment of this year already has its F24: amounts and due dates can change, not the number of instalments or what it is paid together with.',
+      'An instalment of this year already has its F24: amounts and due dates can change, not the number of instalments or the apartments that share the F24.',
     f24Assigned: 'F24 assigned to the instalment. It can be undone from History.',
     f24Already: 'This F24 is already assigned to this instalment.',
     rateAlreadyPaid: 'This instalment already has its F24: reopen «Due dates and payments».',

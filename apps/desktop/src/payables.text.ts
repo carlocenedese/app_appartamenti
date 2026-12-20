@@ -336,10 +336,10 @@ export const TEXT = texts<{
     f24Help:
       'The debits recognised as F24, or confirmed as F24 in «To review», from the accounts of the apartments of this instalment.',
     rememberGroup:
-      'Remember the group: the next F24s of this account with the same counterparty will be proposed for this instalment, always to confirm. It is removed from Settings.',
+      'Remember the group: the next F24s of this account with the same counterparty will be proposed for this instalment, always to confirm. You can remove it in Settings.',
     assignOf: (title) => `Assign F24 · ${title}`,
     assignIntro: (where) =>
-      `${where === undefined ? '' : `${where}. `}If the amount matches the expected one, the instalment is paid; otherwise it stays to pay and the row says why.`,
+      `${where === undefined ? '' : `${where}. `}If the amount matches the expected one, the instalment is paid; otherwise it stays unpaid and the row says why.`,
     journalUndo: 'It goes into the change log: it can be undone from History.',
     assign: 'Assign',
     pickF24: 'Choose an F24.',
@@ -368,7 +368,7 @@ export const TEXT = texts<{
       'The instalments appear among the due dates; if that year is already there, you change it here. It goes into the change log: it can be undone from History.',
     imuAbout: [
       'The IMU amounts of an apartment for one year, as you read them on the F24 or get them from the accountant: Robin does not calculate them.',
-      'Once an F24 is assigned to the instalments, a change of the number of instalments, or of what they are paid together with, cannot be undone, unless it joins a group whose instalment was already paid before.',
+      'Once an F24 is assigned to the instalments, a change of the number of instalments, or of the apartments that share its F24, cannot be undone, unless the change is joining a group whose instalment was already paid.',
     ],
     removeImu: 'Remove the IMU of the year',
     noImuYet: 'There is no IMU for this year yet.',
@@ -404,7 +404,7 @@ export const TEXT = texts<{
     title: 'Due dates and payments',
     info: [
       'Taxes, instalments and other items of the owners, for all the apartments. An item is paid when its debit is matched in the bank statement, or when it is marked as paid by hand.',
-      'Robin keeps track of the due dates and looks for the payment in the bank statements. If it does not find it, the item stays late here and on the Home.',
+      'Robin keeps track of the due dates and looks for the payment in the bank statements. If it does not find it, the item stays late here and on Home.',
     ],
     loading: 'Loading the data…',
     none: (apartments) =>

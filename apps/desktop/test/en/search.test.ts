@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import { excludeMovement, listMovements } from '@bollette/core';
 import { openSearch } from '../../src/search';
 import type { SearchEntry } from '../../src/search-data';
-import { searchIndex } from '../../src/search-data';
+import { movementEntries, searchIndex } from '../../src/search-data';
+import { openTrialFolder } from '../../src/trial-folder';
 import { demoBalances, demoPayables } from '../../src/demo-data';
 
 const entry = (over: Partial<SearchEntry>): SearchEntry => ({
@@ -50,5 +52,21 @@ describe('«Cerca» in English', () => {
     const details = index.entries.map((e) => e.detail);
     expect(details).toContain('Rents and payments');
     expect(details.some((d) => d.startsWith('due on ') || d.includes(' · due on '))).toBe(true);
+  });
+
+  it('an excluded transaction says its reason in English', async () => {
+    const { store, clock, newId } = await openTrialFolder();
+    const [tx] = await listMovements(store);
+    if (tx === undefined) throw new Error('no transaction');
+    const done = await excludeMovement(
+      store,
+      { transactionId: tx.transactionId, reason: 'doppione' },
+      'u-1',
+      clock,
+      newId,
+    );
+    expect(done.status).toBe('excluded');
+    const found = (await movementEntries(store)).filter((m) => m.detail.includes('excluded'));
+    expect(found.map((m) => m.detail.endsWith(' · excluded: Duplicate'))).toEqual([true]);
   });
 });
