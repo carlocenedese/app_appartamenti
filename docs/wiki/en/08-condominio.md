@@ -39,9 +39,9 @@ Below the table, «Details item by item» lists the items of the document, each 
 
 At the bottom of the tab is the «Suppliers» part (see below).
 
-## Adding an instalment
+## Add an instalment
 
-When you need it: the building manager has sent you the instalment plan for the financial year.
+When: the building manager has sent you the instalment plan for the financial year.
 
 1. Open the apartment's «Building fees» tab.
 2. Press «Add instalment».
@@ -56,13 +56,13 @@ When you need it: the building manager has sent you the instalment plan for the 
 
 Example: first of three instalments of the 2025-26 financial year, due date 10/10/2025, amount € 150,00, owner's share € 18,00, previous year's settlement € 48,00. Robin works out the months covered by the instalment and expects a debit of € 198,00.
 
-What happens next: the instalment appears in the table, and the tab moves to the financial year you wrote. The message says «Instalment added. It can be undone from History.» (see [Undoing and repairing](13-annullare-e-riparare.md)). If the owner's share or the number of instalments is not the same as in the other instalments of the financial year, the message says so: until they match, the settlement is not calculated.
+What happens next: the instalment appears in the table, and the tab moves to the financial year you wrote. The message says «Instalment added. It can be undone from History.» (see [Undo and repair](13-annullare-e-riparare.md)). If the owner's share or the number of instalments is not the same as in the other instalments of the financial year, the message says so: until they match, the settlement is not calculated.
 
 If the «Add instalment» button is not there, the month in which the financial year of the building fees starts is missing: you write it in the apartment's data, with «Edit» (see [Apartments and utilities](02-appartamenti-e-utenze.md)).
 
-## Adding the budget or the final accounts
+## Add the budget or the final accounts
 
-When you need it: the building manager sends you the budget or the final accounts for the financial year.
+When: the building manager sends you the budget or the final accounts for the financial year.
 
 1. Open the «Building fees» tab.
 2. Press «Add document».
@@ -72,9 +72,9 @@ When you need it: the building manager sends you the budget or the final account
 
 What happens next: the three boxes at the top are updated. In the «Final accounts» box, when there are both the budget and the final accounts, you see the «Difference from the budget» and the tenants' share. Robin only says who the difference goes to, following the rule written in the apartment («to the owner» or «to the tenants»): it writes nothing here.
 
-## Checking an instalment
+## Check an instalment
 
-When you need it: you want to know whether an instalment has been debited.
+When: you want to know whether an instalment has been debited.
 
 1. Open the «Building fees» tab and choose the «Financial year».
 2. Look at the instalment's «Status» column.
@@ -94,9 +94,9 @@ At the bottom of the «Building fees» tab, the «Suppliers» part gathers whoev
 - «Utilities (from the bills)»: it fills itself. There is one row for each supplier and bill type of the apartment, for example «Gasnova · Gas», with the date of the last bill below and the supplier's status: «trusted» if Robin already has one of its bills confirmed just as it had read it, «to confirm once» if not yet. If the apartment has no bills, the group says «No bills for this apartment yet.».
 - «Maintenance and other contacts»: the contacts you write yourself, such as your trusted plumber or electrician, with phone, email and the other apartments they serve («also …»). Each one has its image, the robin in a colour or a photo: press it in the row, or in «Edit», to change it (see «Changing the image» in [Home, Search, Past periods and Settings](15-home-ricerca-storico.md)). The trade stays written in the row.
 
-### Adding a supplier
+### Add a supplier
 
-When you need it: you want to have the apartment's plumber, electrician or another trusted person close at hand.
+When: you want to have the apartment's plumber, electrician or another trusted person close at hand.
 
 1. Open the apartment's «Building fees» tab and scroll down to «Suppliers».
 2. Press «+ Add supplier».
@@ -106,11 +106,11 @@ When you need it: you want to have the apartment's plumber, electrician or anoth
 6. If you like, write the «Notes»: they are for the owners only (jobs, costs, hours).
 7. Press «Save».
 
-What happens next: the supplier appears in «Maintenance and other contacts» of every ticked apartment. With «⋯» on its row choose «Edit» to change it or «Remove» to remove it: «Remove» does not ask for confirmation, and it is undone with «Undo» in the message or from «History» (see [Undoing and repairing](13-annullare-e-riparare.md)).
+What happens next: the supplier appears in «Maintenance and other contacts» of every ticked apartment. With «⋯» on its row choose «Edit» to change it or «Remove» to remove it: «Remove» does not ask for confirmation, and it is undone with «Undo» in the message or from «History» (see [Undo and repair](13-annullare-e-riparare.md)).
 
 ### Record automatically
 
-When you need it: you want the bills of a trusted supplier to be recorded without going through «To review», or, the other way round, you want to always check them.
+When: you want the bills of a trusted supplier to be recorded without going through «To review», or, the other way round, you want to always check them.
 
 1. In «Utilities (from the bills)» find the supplier's row.
 2. Tick «Record automatically» to let Robin record by itself a bill that passes every check; untick it so that Robin always asks for confirmation.

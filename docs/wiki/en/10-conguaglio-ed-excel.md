@@ -7,9 +7,9 @@ The settlement (settlement of expenses) compares, for each tenant, the expenses 
 
 The settlement is in the «Settlement» section of every apartment, the Excel files in the «Excel» section. The period (for example «Lease year 2025-26») starts in the month written in the apartment's data; you choose it from the «Period» selector.
 
-## Looking at the settlement
+## Look at the settlement
 
-When you need it: you want to know how much each tenant owes.
+When: you want to know how much each tenant owes.
 
 1. Open «Apartments», choose the apartment and press «Settlement».
 2. Choose the «Period».
@@ -32,10 +32,10 @@ The Home tells you when there is something to do on the settlement (see [Home, S
 
 When a contract ends in the middle of a lease year and the new one starts straight after (or a few months later), the lease year has a single settlement, with the months of both contracts, as long as the tenants stay the same. If the tenants change when the contract changes (someone leaves or moves in in exactly that month), the lease year is split into two periods, one for each part, and you find both in the «Period» selector. The same applies to a quarter or a half year.
 
-Example: «Apartment A», lease year from October, a 3+2 until `03/2027` and a 4+4 from `04/2027`.
+Example: «Appartamento A», lease year from October, a 3+2 until `03/2027` and a 4+4 from `04/2027`.
 
-- Tenant One and Tenant Two live there in March and in April: there is a single period, «Lease year 2026-27», from October to September.
-- Tenant Two leaves in March: there are «Lease year 2026-27, fino a marzo» (from October to March) and «Lease year 2026-27, da aprile» (from April to September). Each is closed on its own and has its own Excel; closing the first does not close the second. The names of the parts stay in Italian, as Robin saves them.
+- Inquilino Uno and Inquilino Due live there in March and in April: there is a single period, «Lease year 2026-27», from October to September.
+- Inquilino Due leaves in March: there are «Lease year 2026-27, fino a marzo» (from October to March) and «Lease year 2026-27, da aprile» (from April to September). Each is closed on its own and has its own Excel; closing the first does not close the second. The names of the parts stay in Italian, as Robin saves them.
 
 Robin looks at who is there in the last month of the old contract and in the first month of the new one. A stay without a **Last month** ends with its contract: you tick whoever stays in **Who stays** when you press **New contract** (they are all ticked already), and Robin carries them into the new contract from `04/2027`; whoever is not ticked Robin counts as having left, and it splits the lease year. In «Bills» the two parts are also shown together, under «Lease year 2026-27».
 
@@ -43,9 +43,9 @@ If months without a contract are left between the two contracts, they belong to 
 
 A stay, a contract or an undo from History that would change the months of a period already closed, or one with a recovery of expenses, is not saved («With these months a closed period, or one with a recovery, would change.»). From the apartment's **Edit**, **Add tenant**, a tenant's **Edit**, **Record a tenant change** and **New contract**, however, the panel lets you choose the new period of the recovery, which is saved together with the change (see [Tenants and contracts](03-inquilini-e-contratti.md)). A closed period that gets longer can be changed after reopening it. If the closed period, reopened or not, is split and one of the parts has exactly its months (for example the lease year closed from October to March that becomes «2026-27, fino a marzo»), the closing moves to that part in the same change: same months, same amounts, only the name changes; the recoveries of the period follow it, and «Undo» puts everything back as it was. The Excel file already made keeps its old name. A split that cuts through the closed months, or a closed part that would join the other one, is not saved, not even when reopened.
 
-## Closing the settlement
+## Close the settlement
 
-When you need it: the period is over (its last month has passed) and all the payments have arrived. On a period still in progress the button is not there.
+When: the period is over (its last month has passed) and all the payments have arrived. On a period still in progress the button is not there.
 
 1. Open «Settlement» and choose the «Period».
 2. Press «Close the settlement».
@@ -62,17 +62,17 @@ When a period is closed, what the settlement counted cannot be changed. The tabs
 
 In «Settlement» the note says «Closed period: to change it, reopen it with «Reopen the settlement».» and a closed period shows three steps: «Closed on 05/12/2026», «To send» (then «Sent on …») and «Paid in full: 0/2».
 
-## Marking as sent
+## Mark as sent
 
-When you need it: you have sent the settlement to the tenants.
+When: you have sent the settlement to the tenants.
 
 1. In the closed period, next to «To send» press «Mark as sent».
 
 What happens next: the step becomes «Sent on …» and the message says «Settlement marked as sent.».
 
-## Recording a balance payment
+## Record a balance payment
 
-When you need it: a tenant has paid what they owed (all or part of it), or you have refunded what was due to them (all at once or in instalments).
+When: a tenant has paid what they owed (all or part of it), or you have refunded what was due to them (all at once or in instalments).
 
 1. In the closed period press «Record a balance payment».
 2. Choose the «Tenant». The list says how much is left to pay in full or to refund and, if there is already a partial balance payment, also how much is «recorded».
@@ -80,9 +80,9 @@ When you need it: a tenant has paid what they owed (all or part of it), or you h
 4. Write the «Date» (dd/mm/yyyy, not after today).
 5. Press «Mark as paid in full».
 
-Example: Tenant One owes € 550,00 and has paid € 300,00 of it. Write 300,00 in «Amount».
+Example: Inquilino Uno owes € 550,00 and has paid € 300,00 of it. Write 300,00 in «Amount».
 
-What happens next: with the whole amount the message says «Balance payment recorded for ….», the tenant's status becomes «Paid in full» and the «Paid in full» step counts one more. With a part the message says «Partial balance payment recorded for …: € 250,00 left.» and the tenant stays in the list with what is left. You can record more balance payments, one after the other: they add up to the total, and the period is paid in full only when the total is reached. If a supplementary settlement arrived after the closing, the amount pays the settlement first and then the supplementary one. It is undone from «History» or with «Undo» in the message (see [Undoing and repairing](13-annullare-e-riparare.md)).
+What happens next: with the whole amount the message says «Balance payment recorded for ….», the tenant's status becomes «Paid in full» and the «Paid in full» step counts one more. With a part the message says «Partial balance payment recorded for …: € 250,00 left.» and the tenant stays in the list with what is left. You can record more balance payments, one after the other: they add up to the total, and the period is paid in full only when the total is reached. If a supplementary settlement arrived after the closing, the amount pays the settlement first and then the supplementary one. It is undone from «History» or with «Undo» in the message (see [Undo and repair](13-annullare-e-riparare.md)).
 
 Things to know:
 
@@ -93,9 +93,9 @@ Things to know:
 - The «Remaining» column of the table does not change with the recorded balance payments: it is always what is due minus the settlement payments. What is left to record you see in the panel.
 - A tenant who leaves with a credit does not appear in the panel until the deposit is returned. After it is returned they appear, with what is left to record.
 
-## Reopening a closed period
+## Reopen a closed period
 
-When you need it: a piece of data is wrong, or a bill has changed, and the period is already closed.
+When: a piece of data is wrong, or a bill has changed, and the period is already closed.
 
 1. Open «Settlement», choose the period and press «Reopen the settlement».
 2. Write the «Reason»: it is required and goes into the change log with today's date.
@@ -107,7 +107,7 @@ A closing can also be removed with «Undo» in History, if nothing has changed s
 
 ## The supplementary settlement
 
-When you need it: after the closing a late bill arrives or a cost changes.
+When: after the closing a late bill arrives or a cost changes.
 
 The note «dopo la chiusura c'è un conguaglio supplementare» appears in the top row of the Excel (in Italian, like the whole file), and the Home points out the supplementary settlements to do. To record the balance payment you use the same «Record a balance payment» as above, partial too. In the list of the panel you see, for each tenant, how much is left to pay in full or to refund.
 
@@ -119,7 +119,7 @@ The Home counts the «flat-rate contributions to verify» and the «rents not re
 
 ## The Excel files
 
-When you need it: you want the file to send to the tenants or the one for the owners only.
+When: you want the file to send to the tenants or the one for the owners only.
 
 1. Open «Apartments», choose the apartment and press «Excel».
 2. Choose the «Period».
@@ -136,7 +136,7 @@ The file for the accountant, with the year's taxes, is something else: it is cre
 
 <!-- IMMAGINE: 10-conguaglio/02-excel-inquilini.png | La scheda Excel con le due schede dei file -->
 
-## Making an Excel again: the versions
+## Make an Excel again: the versions
 
 If you make an Excel that already exists, the button becomes «Create again». Robin keeps the earlier file in `_app/excel_versioni` and writes the new one in its place. The message says «Excel saved in …. The one before is in _app/excel_versioni. If the Excel was open, close it without saving and open it again.» The versions are never deleted.
 
@@ -151,4 +151,4 @@ Corrections are made in Robin: Robin does not read what you change by hand in th
 - [Bills](05-bollette.md)
 - [Due dates and taxes](09-tasse-e-scadenze.md)
 - [Deposit and Word forms](11-caparra-e-moduli.md)
-- [Undoing and repairing](13-annullare-e-riparare.md)
+- [Undo and repair](13-annullare-e-riparare.md)

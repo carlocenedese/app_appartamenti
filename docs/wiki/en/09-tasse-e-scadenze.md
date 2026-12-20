@@ -15,9 +15,9 @@ The statuses are: «Paid», «Late», «Different amount», «To reconcile», «
 
 The building fees instalments and the TARI (waste tax) notices come from their documents: they are not written here. Everything else is written by hand with «Add item»: the IMU (property tax) too, choosing the «Type» «IMU».
 
-### Adding an item by hand
+### Add an item by hand
 
-When you need it: a due date that Robin does not know, such as the balance payment of the cedolare secca (flat-rate tax on rent) or the registration tax.
+When: a due date that Robin does not know, such as the balance payment of the cedolare secca (flat-rate tax on rent) or the registration tax.
 
 1. Open «Due dates and payments» and press «Add item».
 2. Choose the «Type»: registration tax, stamp duty, cedolare secca, F24 or other (with «IMU» the fields change: see «IMU of the year» further down). Then choose the «Apartment».
@@ -28,9 +28,9 @@ When you need it: a due date that Robin does not know, such as the balance payme
 7. If the item comes back every year, tick «Repeats every year». Robin does not create the following year's item by itself: you add it with «Repeat».
 8. Press «Add item».
 
-Example: the balance payment of the cedolare secca of Apartment A, € 300,00 by 30/06/2026, reference year 2026.
+Example: the balance payment of the cedolare secca of Appartamento A, € 300,00 by 30/06/2026, reference year 2026.
 
-What happens next: the item appears in «To do». The change goes into the change log and is undone from «History» (see [Undoing and repairing](13-annullare-e-riparare.md)).
+What happens next: the item appears in «To do». The change goes into the change log and is undone from «History» (see [Undo and repair](13-annullare-e-riparare.md)).
 
 ### What to do on a row
 
@@ -45,7 +45,7 @@ The building fees instalments and the TARI notices have no «Edit»: they come f
 
 ### IMU of the year
 
-When you need it: you have the IMU instalments of an apartment for one year, as you read them on the F24 or get them from the accountant. Robin does not calculate them.
+When: you have the IMU instalments of an apartment for one year, as you read them on the F24 or get them from the accountant. Robin does not calculate them.
 
 1. Press «Add item» and choose the «Type» «IMU»: the IMU fields appear.
 2. Choose the «Apartment» and write the «Year».
@@ -56,9 +56,9 @@ When you need it: you have the IMU instalments of an apartment for one year, as 
 
 What happens next: the instalments appear among the due dates as «IMU · instalment 1/2 2026». «Remove the IMU of the year» removes it. It is undone from «History»; so is joining an F24 whose instalment is already paid, if the F24 was on the instalment before.
 
-### Assigning the paid F24 to an instalment
+### Assign the paid F24 to an instalment
 
-When you need it: you have paid the F24 and its debit is in the bank statement.
+When: you have paid the F24 and its debit is in the bank statement.
 
 1. In the row of the IMU instalment open the «⋯» menu and choose «Assign F24».
 2. Choose the F24 (day, amount and the account it was debited from). If there is more than one, Robin does not pick one for you.
@@ -82,9 +82,9 @@ The table has one row per item: «Cedolare secca», «IMU», «Registration tax 
 
 The statuses are «On track», «Discrepancy», «Difference confirmed» and «To verify». To find out why Robin cannot compare an item that is «To verify», hover over its sign in the «Status» column, or reach it with Tab: one reason per row appears (for example «the start-of-year estimate of at least one apartment is missing»). Under the name of the item stay the rows with an amount and, for a «Difference confirmed», your note («Note: …») with «Change the note».
 
-### Writing the start-of-year estimate
+### Write the start-of-year estimate
 
-When you need it: at the start of the year, for each item.
+When: at the start of the year, for each item.
 
 1. Open «Taxes and estimates» and choose the «Year» and the «Taxpayer».
 2. In the row of the item press «Estimate».
@@ -93,9 +93,9 @@ When you need it: at the start of the year, for each item.
 
 What happens next: the row is recalculated. To compare an item, every apartment needs an estimate. It is undone from «History».
 
-### Copying the previous year's estimates
+### Copy the previous year's estimates
 
-When you need it: the estimates are similar to last year's.
+When: the estimates are similar to last year's.
 
 1. Above the table you find the «Copy the 2025 estimates» button (the year before the one chosen). It appears only if the year before has estimates for the taxpayer's apartments. If there is no estimate at all for the current year, the button sits inside a warning that says so.
 2. Press it. If some apartments already have estimates, Robin says so and asks for confirmation with «Copy and replace».
@@ -110,9 +110,9 @@ When an item is in «Discrepancy», a box appears above the table that lines up 
 - «Change the estimate»: opens the same panel as «Estimate».
 - «Change the IMU of the year»: takes you to «Due dates and payments», where the IMU instalments are written.
 
-### Assigning the «Taxes» outgoings
+### Assign the «Taxes» outgoings
 
-When you need it: a debit has been recognised as a tax, but Robin does not know which item it goes to.
+When: a debit has been recognised as a tax, but Robin does not know which item it goes to.
 
 1. Under the table you find the list `2026 «Taxes» outgoings`, with day, transaction, amount and «Assigned to». While an outgoing is «to assign», Robin does not know which item it goes to: cedolare secca, IMU and registration tax stay «To verify».
 2. Press «Assign» (or «Split» for an F24 that also pays an IMU instalment, «Change» for a choice already made).
@@ -124,20 +124,20 @@ What happens next: Robin counts each part in the «Paid so far» of its item and
 
 ### An F24 confirmed for the wrong apartment
 
-When you need it: you confirmed an F24 for Apartment A, but it had been paid for Apartment B.
+When: you confirmed an F24 for Appartamento A, but it had been paid for Appartamento B.
 
 1. In «Taxes and estimates», in the list `«Taxes» outgoings`, find the row of the F24 and press «Change apartment». The button is there on F24s that are not yet on an IMU instalment and have no parts.
 2. Choose the «Apartment».
 3. Read «What changes»: before writing, Robin says how the balance between accounts of the two apartments changes.
 4. Press «Change».
 
-What happens next: the message is «F24 moved to Apartment B. It can be undone from History.» If the F24 is already on an IMU instalment, is assigned as a tax or pays an item of «Due dates and payments», Robin does not change it and says why: first remove that link.
+What happens next: the message is «F24 moved to Appartamento B. It can be undone from History.» If the F24 is already on an IMU instalment, is assigned as a tax or pays an item of «Due dates and payments», Robin does not change it and says why: first remove that link.
 
 ### An F24 paid for itself
 
 An F24 that an apartment pays for itself, from its own account, does not count among the items «still to clarify» of «Balance between accounts» and does not move money between the apartments. There is one exception: if that apartment has the IMU of that year in the same F24 group as other apartments, that F24 could also pay their part. Until you assign it to an instalment in «Due dates and payments», it stays among the items to clarify and the balance says «the balance may change». An F24 for which you have already said what it pays (assigned in «Taxes», or used to pay an item of «Due dates and payments») also leaves at once.
 
-**Example.** The € 800,00 F24 from the account of Apartment A pays the IMU of Apartment A (€ 500,00) and of Apartment B (€ 300,00). Until it is on the instalment, the A–B balance is not closed. When you assign it, Apartment B owes € 300,00 to Apartment A.
+**Example.** The € 800,00 F24 from the account of Appartamento A pays the IMU of Appartamento A (€ 500,00) and of Appartamento B (€ 300,00). Until it is on the instalment, the A–B balance is not closed. When you assign it, Appartamento B owes € 300,00 to Appartamento A.
 
 ### The file for the accountant
 
