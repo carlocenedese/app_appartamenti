@@ -104,3 +104,78 @@
   width: var(--bersaglio-riga);
   text-align: right;
 }
+
+/* R586: «Registra un pagamento», a row per payment: inquilino, mese, data, importo side by side. */
+.settle-panel.payment-panel {
+  max-width: 680px;
+}
+.payment-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-8);
+}
+.payment-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spazio-8);
+}
+.payment-row > .field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.payment-row > .field:nth-child(2) {
+  flex-grow: 1.4;
+}
+.payment-row > .field:nth-child(4) {
+  flex-grow: 0.8;
+}
+.payment-row:only-child .payment-row-remove {
+  visibility: hidden;
+}
+/* The labels once, over the first row; a screen reader still hears each. */
+.payment-row + .payment-row .field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.payment-row-remove {
+  flex: none;
+  margin-top: var(--spazio-6);
+}
+.payment-row:first-child .payment-row-remove {
+  margin-top: calc(var(--spazio-6) + 1.2em + var(--spazio-6));
+}
+.payment-panel .btn-link {
+  align-self: flex-start;
+}
+
+/* R586 (P3): a month not paid, confirmed in a box under its tile: date and amount side by side. */
+.month-pop-slot:not(:empty) {
+  margin-left: min(var(--tile-x, 0px), max(0px, 100% - 460px));
+  margin-block: var(--spazio-4) var(--spazio-8);
+}
+.settle-panel.month-pop {
+  max-width: 460px;
+  gap: var(--spazio-8);
+  padding: var(--spazio-12) var(--spazio-16);
+}
+.month-pop .settle-head h2 {
+  font-size: var(--tipo-corpo);
+}
+.month-pop .review-form {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--spazio-8) var(--spazio-12);
+}
+.month-pop .review-form > .field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.month-pop .review-form > .field-help,
+.month-pop .review-form > .review-actions {
+  flex-basis: 100%;
+}
