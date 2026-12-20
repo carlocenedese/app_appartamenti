@@ -13,8 +13,6 @@ const PENDING: readonly string[] = [
   'documents.ts',
   'excel.ts',
   'history.ts',
-  'movements-data.ts',
-  'movements.ts',
   'notifications.ts',
   'open-file.ts',
   'payment-data.ts',
