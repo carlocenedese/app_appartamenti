@@ -19,8 +19,6 @@ const PENDING: readonly string[] = [
   'history.ts',
   'import-pdfs-data.ts',
   'inbox.ts',
-  'modules-data.ts',
-  'modules.ts',
   'movements-data.ts',
   'movements.ts',
   'notifications.ts',

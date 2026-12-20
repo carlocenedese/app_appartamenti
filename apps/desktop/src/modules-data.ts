@@ -7,7 +7,6 @@ import {
   APP_FIELDS,
   ApartmentSchema,
   MODULE_KINDS,
-  MODULE_TITLES,
   MalformedJsonError,
   NewerDataError,
   TenancySchema,
@@ -26,9 +25,10 @@ import {
 } from '@bollette/core';
 import type { ISODate, ModuleKind, YearMonth } from '@bollette/core';
 import { TEMPLATES_FOLDER, prepareModulo, writeModulo } from './documents';
-import type { DocumentRefusalReason, DocumentResult, PreparedModulo } from './documents';
+import type { DocumentResult, PreparedModulo } from './documents';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import type { TauriStore } from './tauri-store';
+import { MODULE_FOLDERS, TEXT } from './modules-data.text';
 
 export interface ModuleStay {
   tenancyId: string;
@@ -96,8 +96,8 @@ export async function loadModulesPage(
       // the lease year is in Contratti/<anno>/Contratto (plan 74, plan 94).
       for (const where of [
         folder,
-        `${apartmentFolder(apartment.name)}/Contratti/${apartmentFolder(tenant.name)}`,
-        `${leaseYearPath(apartment, t.from)}/Contratto`,
+        `${apartmentFolder(apartment.name)}/${MODULE_FOLDERS.contracts}/${apartmentFolder(tenant.name)}`,
+        `${leaseYearPath(apartment, t.from)}/${MODULE_FOLDERS.contract}`,
       ]) {
         folders.set(where, (folders.get(where) ?? new Map()).set(tenant.id, tenant.name));
       }
@@ -124,7 +124,7 @@ export async function loadModulesPage(
           const made = last.get(kind);
           return {
             kind,
-            title: MODULE_TITLES[kind],
+            title: TEXT.titles[kind],
             ...(made === undefined ? {} : { last: made }),
           };
         }),
@@ -145,45 +145,21 @@ export async function loadModulesPage(
 
 /** The name a person reads of a field of a template. */
 export function fieldLabel(field: string): string {
-  if (Object.hasOwn(APP_FIELDS, field)) return APP_FIELDS[field as keyof typeof APP_FIELDS];
+  if (Object.hasOwn(APP_FIELDS, field)) return TEXT.fields[field as keyof typeof APP_FIELDS];
   const words = field.replaceAll('_', ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-const CHANGED = 'I dati o il modello sono cambiati: chiudi e prepara di nuovo il modulo.';
-const TEXTS: Partial<Record<DocumentRefusalReason, string>> = {
-  'newer-data': 'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.',
-  'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
-  'file-exists': 'Questo modulo di oggi c’è già: spostalo o rinominalo per farne uno nuovo.',
-  'bad-default-folder':
-    'La cartella dell’inquilino non si può usare: controlla che non ci sia un file con lo stesso nome.',
-  'write-interrupted':
-    'La scrittura si è interrotta: cancella il file a metà nella cartella dell’inquilino e riprova.',
-  'bad-template-file': 'Il modello non si può leggere: scegli un altro file Word .docx o riprova.',
-  'missing-fields': CHANGED,
-  'field-from-app': CHANGED,
-  'template-too-large': 'Il modello è troppo grande.',
-  'bad-template': 'Il modello non è un file Word che Robin sa leggere.',
-  'bad-placeholder': 'Nel modello un segnaposto è scritto male.',
-  'unclosed-placeholder': 'Nel modello un segnaposto non è chiuso con }}.',
-  'unfilled-elsewhere':
-    'Nel modello c’è un segnaposto dove Robin non può scrivere, come un commento.',
-  'unknown-fields': 'Nel modello ci sono segnaposto che questo modulo non conosce',
-  'bad-value': 'Un dato ha caratteri che il modulo non può contenere',
-  'ambiguous-contract': 'L’inquilino è in due contratti: controlla i contratti.',
-  'no-tenant-folder':
-    'Dal nome dell’inquilino non si ricava una cartella: serve almeno una lettera o una cifra.',
-  'advance-without-note':
-    'Per scrivere l’acconto a mano serve la nota, con {{nota_acconto}} nel modello.',
-};
+const REFUSED: Partial<Record<string, string>> = TEXT.refused;
 
 /** A refusal in words: names of fields only, never a value. */
 function refusal(result: Exclude<DocumentResult, { status: 'written' }>): string {
-  const text = result.status === 'failed' ? undefined : TEXTS[result.reason];
-  if (text === undefined) return 'Non è stato possibile preparare il modulo.';
-  if (text.endsWith('.')) return text;
-  const fields = 'fields' in result && Array.isArray(result.fields) ? result.fields : [];
-  return fields.length === 0 ? `${text}.` : `${text}: ${fields.join(', ')}.`;
+  if (result.status === 'failed') return TEXT.failed;
+  const fields =
+    'fields' in result && Array.isArray(result.fields) ? result.fields.map(String) : [];
+  if (result.reason === 'unknown-fields') return TEXT.unknownFields(fields);
+  if (result.reason === 'bad-value') return TEXT.badValue(fields);
+  return REFUSED[result.reason] ?? TEXT.failed;
 }
 
 export interface ModuleChoice {
@@ -229,7 +205,7 @@ export async function createModule(
       io.newId,
     ).catch(() => undefined);
   }
-  return { ok: true, text: `Modulo salvato in ${result.path}.` };
+  return { ok: true, text: TEXT.saved(result.path) };
 }
 
 /**
