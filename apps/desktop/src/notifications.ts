@@ -52,7 +52,8 @@ import { localTime } from './folder-status';
 import type { TauriStore } from './tauri-store';
 import type { Toast, ToastAction } from './toast';
 import { withInfo } from './info-tip';
-import { el } from './view-util';
+import { DATE_LOCALE, el, italian, list } from './view-util';
+import { JOURNAL, TEXT } from './notifications.text';
 import { rowMenu } from './row-menu';
 import { CATEGORIES } from './bills';
 
@@ -339,7 +340,7 @@ const ICON_OF_PREFIX: ReadonlyMap<string, string> = new Map([
 
 /** R566: Robin's bird in Cronologia: no target, so the change of a person never repaints it. */
 function robinFace(): HTMLElement {
-  const face = avatarNode({ kind: 'user', id: 'auto' }, ROBIN_LOOK, 'Robin', 'log-avatar');
+  const face = avatarNode({ kind: 'user', id: 'auto' }, ROBIN_LOOK, TEXT.robin, 'log-avatar');
   delete face.dataset.avatar;
   return face;
 }
@@ -462,7 +463,7 @@ export async function recentOperations(
       icon: operationIcon(operation.kind, operation.changes),
       id: operation.id,
       at: operation.at,
-      who: users.find((user) => user.id === operation.profileId)?.name ?? "Un'altra persona",
+      who: users.find((user) => user.id === operation.profileId)?.name ?? TEXT.someoneElse,
       whoId: automatic ? 'auto' : operation.profileId,
       ...(operation.apartmentId === undefined ? {} : { apartmentId: operation.apartmentId }),
       ...(() => {
@@ -472,7 +473,7 @@ export async function recentOperations(
       // The reason of a correction is for who reads the journal (plan 66).
       summary:
         PAYMENTS.includes(operation.kind) && operation.reason !== undefined
-          ? `${operation.summary} Motivo: ${operation.reason}`
+          ? JOURNAL.withReason(operation.summary, operation.reason)
           : operation.summary,
       automatic,
       ...(transfer === undefined
@@ -1067,11 +1068,7 @@ export async function undoAutomatic(
 }
 
 /** The purposes of a transfer, as «Da rivedere · Movimenti» names them. */
-const PURPOSES: [TransferPurpose, string][] = [
-  ['saldo', 'Restituzione tra conti'],
-  ['mutuo', 'Mutuo'],
-  ['altro', 'Altro'],
-];
+const PURPOSES = Object.entries(TEXT.purposes) as [TransferPurpose, string][];
 
 /** «Cambia lo scopo» of a confirmed transfer (R-G9): one operation, undone from its own row. */
 export async function changeTransferPurpose(
@@ -1091,26 +1088,14 @@ export async function changeTransferPurpose(
     if (error instanceof StaleWriteError) return 'stale' as const;
     throw error;
   });
-  if (result === 'stale') {
-    return { ok: false, text: 'Non si può cambiare: il giroconto è cambiato. Ricarica la pagina.' };
-  }
+  if (result === 'stale') return { ok: false, text: TEXT.purposeStale };
   if (result.status === 'changed') {
-    const before = 'Quelli che Robin ha già registrato da solo restano con lo scopo di prima.';
-    const pair: Record<typeof result.pair, string> = {
-      'one-off': '',
-      follows: `Questi due conti sono ricordati: anche i prossimi giroconti tra loro, in questo verso, si registreranno da soli con questo scopo. ${before} `,
-    };
-    return { ok: true, text: `Scopo cambiato. ${pair[result.pair]}Si annulla da qui.` };
+    return { ok: true, text: TEXT.purposeChanged(result.pair === 'follows') };
   }
-  if (result.status === 'unchanged') {
-    return { ok: false, text: 'Il giroconto ha già questo scopo.' };
-  }
+  if (result.status === 'unchanged') return { ok: false, text: TEXT.purposeSame };
   return {
     ok: false,
-    text:
-      result.reason === 'inconsistent-store'
-        ? 'Non si può cambiare: la cartella va controllata.'
-        : 'Non si può cambiare: il giroconto non c’è più o non è più confermato a mano. Ricarica la pagina.',
+    text: result.reason === 'inconsistent-store' ? TEXT.purposeFolder : TEXT.purposeGone,
   };
 }
 
@@ -1150,134 +1135,7 @@ export interface NotificationsInput {
   avatarOf?: AvatarOf;
 }
 
-const UNDO_TEXT: Record<Exclude<UndoAutomaticResult, `undone-class-rule-${number}`>, string> = {
-  undone: 'Registrazione annullata: il PDF è tornato in Da_smistare.',
-  'undone-owners':
-    'Registrazione annullata. Il PDF resta nella tua cartella delle bollette, dove era archiviato: Robin non la usa più.',
-  'undone-not-moved':
-    'Registrazione annullata. Il PDF non è tornato in Da_smistare da solo: spostalo tu.',
-  'undone-run': 'Annullato: i movimenti tornano in Da rivedere.',
-  'partial-run':
-    'Annullato in parte: quello che è cambiato dopo, da cui dipendono altri dati o che è in un periodo chiuso resta com’è.',
-  'refused-run':
-    'Non si può annullare: è cambiato dopo, altri dati dipendono da questi movimenti, il periodo è chiuso, o la cartella va controllata.',
-  'undone-change': 'Annullato: la voce è tornata com’era prima.',
-  'undone-new': 'Annullato: la voce non c’è più.',
-  'undone-dismiss': 'Annullato: il documento torna in Da rivedere.',
-  'undone-bill':
-    'Annullato. Le copie del PDF fatte da Robin, se c’erano, restano nella cartella Bollette dell’appartamento: toglile tu se non servono.',
-  'undone-transfer': 'Annullato: la restituzione non c’è più.',
-  'undone-giro': 'Annullato: il giroconto torna in Da rivedere.',
-  'undone-purpose': 'Annullato: il giroconto ha di nuovo lo scopo di prima.',
-  'undone-class':
-    'Annullato: il movimento torna in Da rivedere, e le regole ricordate tornano com’erano prima.',
-  'undone-exclusion': 'Annullato: il movimento non è più escluso e torna in Da rivedere.',
-  'refused-class':
-    'Non si può annullare: un’uscita che Robin aveva classificato con la regola ricordata qui è stata cambiata dopo (per esempio con «Cambia appartamento»). Annulla prima quella modifica da Cronologia, poi riprova.',
-  'refused-class-change':
-    'Non si può annullare: è già stato annullato, o l’uscita o la regola ricordata qui sono cambiate dopo. Una regola tolta va prima rimessa da qui.',
-  'refused-class-payable':
-    'Non si può annullare: questa uscita paga una voce di «Scadenze e pagamenti». Prima va annullato il pagamento di quella voce.',
-  'refused-class-recovery':
-    'Non si può annullare: questa uscita è la spesa di un recupero dagli inquilini. Prima va annullato quel recupero.',
-  'refused-class-tax':
-    'Non si può annullare: questa uscita è assegnata a una tassa in «Tasse e stime». Prima va tolta lì l’assegnazione («Cambia», poi «Togli l’assegnazione»).',
-  'undone-settings': 'Annullato: le impostazioni sono come prima.',
-  'refused-settings':
-    'Non si può annullare: è già stato annullato, questa impostazione è cambiata dopo, o la cartella va controllata.',
-  'undone-removal': 'Annullato: quello che era stato tolto c’è di nuovo.',
-  'refused-removal':
-    'Non si può annullare: è già stato annullato, al suo posto è stato scritto altro o manca quello a cui si riferiva, o la cartella va controllata.',
-  'undone-file': 'Annullato: il file ha di nuovo il suo nome.',
-  'refused-file':
-    'Non si può annullare: c’è già un file con il nome di prima, o il file non c’è più.',
-  'refused-file-owners':
-    'Non si può annullare: il file è nella tua cartella di prima, che Robin non usa più. Rinominalo tu, se serve.',
-  'refused-file-empty':
-    'Non si può annullare: il file non è stato rinominato (forse è aperto in un altro programma). È rimasto un file vuoto con il nome di prima: toglilo tu e riprova.',
-  'refused-file-stuck':
-    'Non si può annullare: il file ha di nuovo il nome di prima, ma Robin ricorda quello nuovo. Rinominalo tu con il nome nuovo, o riprova più tardi.',
-  'undone-record': 'Annullato: i dati sono tornati com’erano prima, o non ci sono più.',
-  'undone-apartment':
-    'Annullato: l’appartamento non c’è più. Le sue cartelle restano, Robin non toglie mai niente: toglile tu se non servono.',
-  'undone-statement':
-    'Annullato: l’estratto e i suoi movimenti non ci sono più. La copia del file in Riservato_proprietari resta: toglila tu se non serve.',
-  'refused-statement':
-    'Non si può annullare: è già stato annullato, dei suoi movimenti sono già confermati (prima vanno annullate quelle conferme), un altro estratto ha gli stessi movimenti, o la cartella va controllata.',
-  // A person written with the takeover goes with it (plan 82); one chosen from the list stays.
-  'undone-takeover': 'Annullato: chi esce è di nuovo presente come prima.',
-  'refused-takeover':
-    'Non si può annullare: è già stato annullato, chi entra ha già pagamenti o dati suoi, il contratto è cambiato dopo, un periodo è chiuso, o la cartella va controllata.',
-  'refused-record':
-    'Non si può annullare: è già stato annullato, altri dati dipendono da questo (prima vanno annullati quelli, dal più recente), è cambiato dopo, un periodo è chiuso, o la cartella va controllata.',
-  'undone-tenant-payment': 'Annullato: il pagamento all’inquilino non c’è più.',
-  'undone-keep': 'Annullato: la caparra non risulta più trattenuta.',
-  'undone-keep-mark':
-    'Annullato: la caparra non risulta più trattenuta, e il saldo segnato con lei è tolto.',
-  'refused-tenant-payment':
-    'Non si può annullare: è già stato annullato, altri dati dipendono da questo pagamento, è in un periodo chiuso (prima va riaperto), o la cartella va controllata.',
-  'refused-deposit-marked':
-    'La caparra ha già segnato il conguaglio alla chiusura: annulla prima in Cronologia la chiusura e quello che è venuto dopo, poi la restituzione.',
-  'undone-period-close': 'Annullato: il conguaglio è di nuovo provvisorio.',
-  'undone-period-close-mark':
-    'Annullato: il conguaglio è di nuovo provvisorio; il saldo segnato con la caparra è tolto.',
-  'undone-period-reopen': 'Annullato: il periodo è di nuovo chiuso.',
-  'undone-period-send': 'Annullato: il conguaglio risulta di nuovo da inviare.',
-  'undone-period-flat-check': 'Annullato: il forfait da verificare è di nuovo da verificare.',
-  'undone-period-rent-mark': 'Annullato: il canone non incassato non è più segnato.',
-  'refused-period-later':
-    'Non si può annullare: dopo è stata fatta un’altra operazione su questo conguaglio. Annulla prima quella, dalla più recente.',
-  'refused-closing-changed':
-    'Non si può annullare: i dati del periodo sono cambiati dopo la chiusura. Annulla prima in Cronologia le modifiche fatte dopo, dalla più recente, oppure riapri il conguaglio con «Riapri il conguaglio».',
-  'refused-closing-changed-deposit':
-    'Non si può annullare: i dati del periodo sono cambiati dopo la chiusura. Annulla prima in Cronologia le modifiche fatte dopo, dalla più recente.',
-  'refused-reopen-changed':
-    'Non si può annullare: i dati del periodo sono cambiati dopo la riapertura, e per questo non si richiude da qui. Annulla prima le modifiche fatte dopo, oppure chiudi di nuovo il conguaglio con «Chiudi il conguaglio».',
-  'refused-closing-unknown':
-    'Non si può annullare: il conguaglio ora non si calcola. Controlla i dati del periodo, poi riprova.',
-  'undone-tax-payment': 'Annullato: l’uscita è assegnata come prima.',
-  'undone-tax-payment-new': 'Annullato: l’uscita è senza assegnazione.',
-  'refused-tax-payment':
-    'Non si può annullare: è già stato annullato, l’assegnazione è stata cambiata dopo, o la cartella va controllata.',
-  'undone-match':
-    'Annullato: il movimento torna in Da rivedere, o con la classificazione che aveva.',
-  'undone-reject': 'Annullato: la bolletta torna proposta per questo movimento.',
-  'refused-match':
-    'Non si può annullare: è già stato annullato, il movimento o la sua commissione sono stati usati dopo (annulla prima quelle righe: annullare «Abbinate le voci» toglie tutti gli abbinamenti di quell’apertura), il periodo è chiuso, o la cartella va controllata.',
-  'undone-payment': 'Annullato: i pagamenti sono tornati com’erano prima.',
-  'undone-income':
-    'Annullato: i pagamenti di questo incasso non ci sono più e il movimento torna in «Da rivedere · Movimenti». Il pagante ricordato con questa conferma è tolto, o torna com’era prima.',
-  'refused-income':
-    'Non si può annullare: è già stato annullato, Robin ha già registrato altri incassi con il pagante ricordato qui (annulla prima quelle righe), i pagamenti sono cambiati dopo, il periodo è chiuso, o la cartella va controllata.',
-  'refused-payment':
-    'Non si può annullare: è già stato annullato, i pagamenti o il loro movimento sono stati cambiati o rimborsati dopo (annulla prima quelle righe), l’inquilino non ha più una presenza, il periodo è chiuso, o la cartella va controllata.',
-  'refused-giro':
-    'Non si può annullare: Robin gli ha collegato poi l’altro movimento, o è cambiato dopo. Lo scopo si cambia qui con «Cambia lo scopo…» nel «⋯» della riga; se non hai cambiato lo scopo, l’altro movimento si scollega dalla riga «Riconciliati i giroconti».',
-  'refused-already': 'Non si può annullare: è già stato annullato.',
-  'refused-closed':
-    'Non si può annullare: cambierebbe un periodo di conguaglio chiuso. Prima va riaperto in «Conguaglio».',
-  'refused-folder':
-    'Non si può annullare: la cartella va controllata. Guarda lo stato della cartella, poi riprova.',
-  'refused-change':
-    'Non si può annullare: prima vanno annullate le modifiche fatte dopo su questa voce, o la cartella va controllata.',
-  'undone-estimate': 'Annullato: le stime sono tornate com’erano prima.',
-  'undone-confirmation':
-    'Annullato: la differenza è di nuovo da confermare, o vale la conferma di prima.',
-  'undone-imu': 'Annullato: l’IMU di quell’anno è tornata com’era prima.',
-  'undone-imu-new': 'Annullato: l’IMU di quell’anno non c’è più.',
-  'undone-imu-f24': 'Annullato: l’F24 non è più assegnato alla rata.',
-  'refused-imu-f24':
-    'Non si può annullare: è già stato annullato, il movimento o la regola ricordata sono cambiati dopo (una regola tolta va prima rimessa da qui), paga ora anche un’altra voce, o la cartella va controllata.',
-  'refused-imu':
-    'Non si può annullare: è già stato annullato, l’IMU di quell’anno è stata cambiata dopo, un F24 è stato messo sulle sue rate dopo, o la cartella va controllata.',
-  'refused-tax':
-    'Non si può annullare: è già stato annullato, prima va annullato quello che è stato scritto dopo sulle stesse stime o sulla stessa conferma, o la cartella va controllata.',
-  'undone-empty-left':
-    'Registrazione annullata. Il PDF è rimasto nella cartella della bolletta e in Da_smistare ' +
-    "c'è un file vuoto con il suo nome: togli il file vuoto e sposta il PDF in Da_smistare.",
-  refused:
-    'Non si può annullare: forse un pagamento è già collegato a questa bolletta, o la cartella va riparata.',
-};
+const UNDO_TEXT = TEXT.undo;
 
 /**
  * «Annulla» in the message of an action (R518, answer 26): its operations, newest first, with the
@@ -1293,7 +1151,7 @@ export async function undoAll(
     said = await undo(id);
     if (!undoWrote(said)) {
       // Review M4: the newest went back, an older one did not; the page has changed anyway.
-      if (wrote) return { text: `Annullato in parte. ${undoText(said)}`, wrote };
+      if (wrote) return { text: TEXT.partly(undoText(said)), wrote };
       break;
     }
     wrote = true;
@@ -1305,11 +1163,7 @@ export async function undoAll(
 export function undoText(result: UndoAutomaticResult): string {
   const many = /^undone-class-rule-(\d+)$/.exec(result)?.[1];
   if (many === undefined) return UNDO_TEXT[result as keyof typeof UNDO_TEXT];
-  return `${UNDO_TEXT['undone-class']} ${
-    many === '1'
-      ? 'Torna da classificare anche l’uscita che Robin aveva classificato con questa regola.'
-      : `Tornano da classificare anche le ${many} uscite che Robin aveva classificato con questa regola.`
-  }`;
+  return `${UNDO_TEXT['undone-class']} ${TEXT.classRule(Number(many))}`;
 }
 
 /** Whether Cronologia can undo `ids` now: their newest, the first «Annulla» takes back (R518 I1). */
@@ -1341,7 +1195,7 @@ export function undoToast(input: {
         if (wrote) input.reload();
         show(text);
       },
-      () => show('Non è stato possibile annullare. Riprova tra poco.'),
+      () => show(TEXT.failed),
     );
   };
   return (text, ids) => {
@@ -1352,9 +1206,11 @@ export function undoToast(input: {
     void canUndo(input.store, ids).then(
       (ok) =>
         ok
-          ? show(text.includes('Cronologia') ? text : `${text} Si annulla anche da Cronologia.`, {
-              label: 'Annulla',
-              ariaLabel: 'Annulla l’operazione appena fatta',
+          ? // shortcut: whether the message names History already is read from its words, in the
+            // language of the screens; a mark from the callers when one of them words it otherwise.
+            show(text.includes(TEXT.history) ? text : TEXT.alsoUndo(text), {
+              label: TEXT.undoLabel,
+              ariaLabel: TEXT.undoJust,
               run: run(ids),
             })
           : show(text),
@@ -1373,11 +1229,9 @@ export const screenDates = (text: string): string =>
 /** An undo under way: the page is drawn again after it, its «⋯» off until it ends. */
 let undoing: Promise<unknown> | undefined;
 
-/** «X», «Y» e «Z». */
-const quoted = (texts: readonly string[]): string => {
-  const all = texts.map((t) => `«${screenDates(t)}»`);
-  return all.length < 2 ? (all[0] ?? '') : `${all.slice(0, -1).join(', ')} e ${String(all.at(-1))}`;
-};
+/** «X», «Y» e «Z»; «X», «Y» and «Z» in English. */
+const quoted = (texts: readonly string[]): string =>
+  list(texts.map((t) => TEXT.quote(screenDates(t))));
 
 /**
  * R560: the filters of the history, in the panel of «Filtra» since R562. A group of more than three choices besides
@@ -1427,27 +1281,27 @@ function logFilters(
     list.map((item) => [item.id, item.name] as const);
   group(
     'apartment',
-    'Appartamento',
-    [['', 'Tutti'], ...named(choices.apartments), ['-', 'Senza appartamento']],
+    TEXT.apartment,
+    [['', TEXT.all], ...named(choices.apartments), ['-', TEXT.noApartment]],
     choices.apartments.length > 3,
   );
   group(
     'who',
-    'Chi',
-    [['', 'Tutti'], ['auto', 'Robin'], ...named(choices.people)],
+    TEXT.who,
+    [['', TEXT.all], ['auto', TEXT.robin], ...named(choices.people)],
     1 + choices.people.length > 3,
   );
   const box = el('div', 'log-filter');
   const order = el(
     'button',
     'btn btn-small btn-secondary log-order',
-    filter.order === 'new' ? 'Più recenti prima' : 'Più vecchie prima',
+    filter.order === 'new' ? TEXT.newestFirst : TEXT.oldestFirst,
   );
   order.type = 'button';
   order.addEventListener('click', () =>
     onFilter({ ...filter, order: filter.order === 'new' ? 'old' : 'new' }),
   );
-  box.append(el('span', 'muted', 'Ordine'), order);
+  box.append(el('span', 'muted', TEXT.order), order);
   bar.append(box);
   return bar;
 }
@@ -1461,20 +1315,20 @@ function activeFilters(
   if (filter.apartment !== '') {
     active.push([
       filter.apartment === '-'
-        ? 'Senza appartamento'
-        : (choices.apartments.find((a) => a.id === filter.apartment)?.name ?? 'Un appartamento'),
+        ? TEXT.noApartment
+        : (choices.apartments.find((a) => a.id === filter.apartment)?.name ?? TEXT.anApartment),
       { ...filter, apartment: '' },
     ]);
   }
   if (filter.who !== '') {
     active.push([
       filter.who === 'auto'
-        ? 'Robin'
-        : (choices.people.find((p) => p.id === filter.who)?.name ?? "Un'altra persona"),
+        ? TEXT.robin
+        : (choices.people.find((p) => p.id === filter.who)?.name ?? TEXT.someoneElse),
       { ...filter, who: '' },
     ]);
   }
-  if (filter.order === 'old') active.push(['Più vecchie prima', { ...filter, order: 'new' }]);
+  if (filter.order === 'old') active.push([TEXT.oldestFirst, { ...filter, order: 'new' }]);
   return active;
 }
 
@@ -1490,23 +1344,19 @@ function filterMenu(
 ): HTMLElement {
   const host = el('span', 'log-filter-menu');
   const count = activeFilters(filter, choices).length;
-  const button = el(
-    'button',
-    'btn btn-small btn-secondary log-filter-open',
-    count === 0 ? 'Filtra' : `Filtra (${String(count)})`,
-  );
+  const button = el('button', 'btn btn-small btn-secondary log-filter-open', TEXT.filter(count));
   button.type = 'button';
   button.setAttribute('aria-haspopup', 'dialog');
   button.setAttribute('aria-expanded', 'false');
   const panel = el('div', 'log-filter-panel');
   panel.id = 'log-filter-panel';
   panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', 'Filtri');
+  panel.setAttribute('aria-label', TEXT.filters);
   panel.hidden = true;
   // A press on its empty part keeps the focus in it, for Esc and for the focus leaving it.
   panel.tabIndex = -1;
   button.setAttribute('aria-controls', panel.id);
-  const close = el('button', 'btn-link log-filter-close', 'Chiudi');
+  const close = el('button', 'btn-link log-filter-close', TEXT.close);
   close.type = 'button';
   panel.append(
     logFilters(filter, (next) => onFilter(next, true), choices),
@@ -1562,7 +1412,7 @@ function filterChips(
     const chip = el('span', 'log-chip', name);
     const remove = el('button', 'log-chip-remove', '×');
     remove.type = 'button';
-    remove.setAttribute('aria-label', `Togli il filtro: ${name}`);
+    remove.setAttribute('aria-label', TEXT.removeFilter(name));
     remove.addEventListener('click', () => onFilter(without));
     chip.append(remove);
     bar.append(chip);
@@ -1579,9 +1429,9 @@ export function dayName(day: string, today: string): string {
   };
   const at = utc(day);
   const now = utc(today);
-  if (at === now) return 'Oggi';
-  if (now - at === DAY_MS) return 'Ieri';
-  return new Intl.DateTimeFormat('it-IT', {
+  if (at === now) return TEXT.today;
+  if (now - at === DAY_MS) return TEXT.yesterday;
+  return new Intl.DateTimeFormat(DATE_LOCALE, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -1593,11 +1443,7 @@ export function dayName(day: string, today: string): string {
 export function renderNotifications(outlet: HTMLElement, input: NotificationsInput): void {
   const head = el('header', 'page-head');
   const text = el('div', 'page-head-text');
-  text.append(
-    withInfo(el('h1', '', 'Cronologia'), 'cronologia-info', [
-      'Quello che Robin ha fatto da solo e le ultime modifiche del gruppo, per giorno.',
-    ]),
-  );
+  text.append(withInfo(el('h1', '', TEXT.title), 'cronologia-info', [TEXT.info]));
   head.append(text);
 
   const section = el('section', 'home-todo log-history');
@@ -1623,11 +1469,11 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
   const neededBy = new Map<string, Set<string>>();
   // The «⋯» the selection started from, for «Fine».
   let startedFrom: HTMLElement | undefined;
-  const undoChosen = el('button', 'log-action log-undo', 'Annulla');
+  const undoChosen = el('button', 'log-action log-undo', TEXT.undoChosen(0));
   // R563: an «×» in place of the word «Fine»; the name stays «Fine».
   const done = el('button', 'log-action log-done', '×');
-  done.setAttribute('aria-label', 'Fine');
-  done.title = 'Fine';
+  done.setAttribute('aria-label', TEXT.done);
+  done.title = TEXT.done;
   for (const b of [undoChosen, done]) b.type = 'button';
   const problem = el('p', 'field-error log-problem');
   problem.setAttribute('role', 'alert');
@@ -1641,15 +1487,8 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
   const count = (): void => {
     const n = chosen.size;
     // R563: the button says only «Annulla N»; its name keeps the whole words.
-    undoChosen.textContent = n === 0 ? 'Annulla' : `Annulla ${String(n)}`;
-    undoChosen.setAttribute(
-      'aria-label',
-      n === 0
-        ? 'Annulla le modifiche'
-        : n === 1
-          ? 'Annulla 1 modifica'
-          : `Annulla ${String(n)} modifiche`,
-    );
+    undoChosen.textContent = TEXT.undoChosen(n);
+    undoChosen.setAttribute('aria-label', TEXT.undoChosenName(n));
     undoChosen.disabled = n === 0 || checking || conflicts.length > 0 || running;
   };
   const menus = (): HTMLButtonElement[] => [
@@ -1678,17 +1517,15 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         const line = el('p', 'log-conflict');
         const name = quoted([known.get(conflict.id)?.summary ?? '']);
         if (conflict.refused === true) {
-          line.append(`${name} non si può annullare ora.`);
+          line.append(TEXT.refusedNow(name));
           return line;
         }
         const { needs } = conflict;
         line.append(
-          `${name} si annulla solo insieme a ${quoted(needs.map((need) => need.summary))}, ${
-            needs.length === 1 ? 'fatta' : 'fatte'
-          } dopo.`,
+          TEXT.onlyWith(name, quoted(needs.map((need) => need.summary)), needs.length > 1),
         );
         if (needs.every((need) => need.offer)) {
-          const add = el('button', 'btn-link log-add', 'Aggiungi alla selezione');
+          const add = el('button', 'btn-link log-add', TEXT.addToSelection);
           add.type = 'button';
           add.addEventListener('click', () => {
             for (const need of needs) {
@@ -1710,7 +1547,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       ...[...chosen]
         .filter((id) => !boxes.has(id))
         .map((id) =>
-          el('p', 'log-conflict', `Scelta anche: ${quoted([known.get(id)?.summary ?? ''])}.`),
+          el('p', 'log-conflict', TEXT.alsoChosen(quoted([known.get(id)?.summary ?? '']))),
         ),
     );
   };
@@ -1785,18 +1622,16 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         ({ text, wrote }) => {
           // Something changed: the page is drawn again, the message says how it went.
           if (wrote) {
-            input.toast(
-              undone === ids.length && undone > 1 ? `Annullate ${String(undone)} modifiche.` : text,
-            );
+            input.toast(undone === ids.length && undone > 1 ? TEXT.undoneChanges(undone) : text);
             return;
           }
           refused(text);
         },
         () => {
-          const again = 'Non è stato possibile annullare. Riprova tra poco.';
+          const again = TEXT.failed;
           // Some went back before the failure: the page is drawn again, so a message says it.
           if (undone > 0) {
-            input.toast(`Annullato in parte. ${again}`);
+            input.toast(TEXT.partly(again));
             return;
           }
           refused(again);
@@ -1812,9 +1647,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       el(
         'p',
         'muted',
-        filter.apartment === '' && filter.who === ''
-          ? 'Ancora nessuna modifica.'
-          : 'Nessuna modifica con questi filtri.',
+        filter.apartment === '' && filter.who === '' ? TEXT.noChanges : TEXT.noFiltered,
       ),
     );
   } else {
@@ -1852,7 +1685,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       const detail = el(
         'span',
         'list-detail',
-        [op.automatic ? 'Robin' : op.who, localTime(op.at).slice(11), op.apartmentName]
+        [op.automatic ? TEXT.robin : op.who, localTime(op.at).slice(11), op.apartmentName]
           .filter((part) => part !== undefined)
           .join(' · '),
       );
@@ -1865,7 +1698,8 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
             : avatarOf({ kind: 'user', id: op.whoId }, op.who, { className: 'log-avatar' }),
         );
       }
-      body.append(el('span', 'list-title', screenDates(op.summary)), detail);
+      // Answer 3 of user1: the summary as the journal keeps it, in Italian.
+      body.append(italian(el('span', 'list-title', screenDates(op.summary))), detail);
       const mark = el('span', `icon log-icon ${op.icon ?? 'icon-history'}`);
       mark.setAttribute('aria-hidden', 'true');
       row.append(mark, body);
@@ -1874,7 +1708,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       if (op.undoable) {
         const box = el('input', 'log-check');
         box.type = 'checkbox';
-        box.setAttribute('aria-label', `Scegli: ${name}`);
+        box.setAttribute('aria-label', TEXT.choose(name));
         if (op.locked === undefined) {
           box.addEventListener('click', () => {
             if (box.checked) chosen.add(op.id);
@@ -1884,9 +1718,9 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
           boxes.set(op.id, box);
           row.prepend(box);
           items.push(
-            ['Annulla', (button) => undo([op.id], () => button)],
+            [TEXT.undoLabel, (button) => undo([op.id], () => button)],
             [
-              'Seleziona',
+              TEXT.select,
               (button) => {
                 startedFrom = button;
                 selecting(true);
@@ -1912,16 +1746,16 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         const box = el('span', 'log-purpose');
         box.hidden = true;
         const choice = el('select', 'field-input select-small');
-        choice.setAttribute('aria-label', `Scopo: ${name}`);
+        choice.setAttribute('aria-label', TEXT.purposeOf(name));
         for (const [value, label] of PURPOSES) {
           const option = el('option', '', label);
           option.value = value;
           choice.append(option);
         }
         choice.value = purpose;
-        const change = el('button', 'btn btn-small btn-secondary', 'Cambia lo scopo');
+        const change = el('button', 'btn btn-small btn-secondary', TEXT.changePurpose);
         change.type = 'button';
-        change.setAttribute('aria-label', `Cambia lo scopo: ${name}`);
+        change.setAttribute('aria-label', TEXT.changePurposeOf(name));
         const problem = el('span', 'field-error');
         problem.setAttribute('role', 'alert');
         change.addEventListener('click', () => {
@@ -1940,7 +1774,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
             () => {
               change.disabled = false;
               change.focus();
-              problem.textContent = 'Non è stato possibile cambiare lo scopo. Riprova tra poco.';
+              problem.textContent = TEXT.purposeFailed;
             },
           );
         });
@@ -1953,7 +1787,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         box.append(choice, change, problem);
         body.append(box);
         items.push([
-          'Cambia lo scopo…',
+          TEXT.changePurposeMenu,
           (button) => {
             opener = button;
             box.hidden = !box.hidden;
@@ -1982,7 +1816,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
     }
     const { onMore } = input;
     if (onMore !== undefined) {
-      const more = el('button', 'btn btn-secondary log-more', 'Mostra altre');
+      const more = el('button', 'btn btn-secondary log-more', TEXT.more);
       more.type = 'button';
       more.addEventListener('click', () => {
         more.disabled = true;

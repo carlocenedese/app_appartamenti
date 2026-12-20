@@ -8,9 +8,10 @@ import { holdsFile } from '@bollette/core';
 import type { Store } from '@bollette/core';
 import type { ActionOutcome } from './settlement-data';
 import type { TauriStore } from './tauri-store';
+import { TEXT } from './open-file.text';
 
-export const NOT_OPENED = 'Robin non ha potuto aprirlo: forse è stato spostato o rinominato.';
-export const NOT_FILED = 'Il PDF di questa bolletta non è dove Robin l’ha archiviato.';
+export const NOT_OPENED = TEXT.notOpened;
+export const NOT_FILED = TEXT.notFiled;
 
 /** A PDF Robin filed: opened only if the file at `path` is still that PDF (R502). */
 export interface FiledDocument {

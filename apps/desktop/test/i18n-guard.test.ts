@@ -7,18 +7,10 @@ import { humanTexts } from './helpers/human-texts';
  * here; every phase takes its files off the list.
  */
 const PENDING: readonly string[] = [
-  'demo.ts',
-  'documents.ts',
-  'history.ts',
   'movements-data.ts',
   'movements.ts',
-  'notifications.ts',
-  'open-file.ts',
   'payables-data.ts',
   'payables.ts',
-  'payment-data.ts',
-  'payment-panel.ts',
-  'pdf-reader-tauri.ts',
   'statement-import-data.ts',
   'statement-import.ts',
 ];
@@ -29,6 +21,11 @@ const EXCEPTIONS: Readonly<Record<string, string>> = {
     'its two sentences are needed before the language and the catalogues are loaded: written there in both languages',
   'demo-data.ts':
     'invented data, as a person would write them in the folder: they stay as they are',
+  'demo.ts': 'the invented apartments of the development demo of «Utenze»: data, not screen texts',
+  'documents.ts':
+    'the name of the folder Modelli, on the disk: folder names stay Italian (answer 5 of user1)',
+  'pdf-reader-tauri.ts':
+    'the message of a failed reading, as the Python reader writes its own in Italian: never shown on a screen',
   'trial-folder.ts':
     'the invented records of the trial folder and its folder names, written into it as a person would: data, not screen texts',
 };
