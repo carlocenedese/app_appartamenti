@@ -302,6 +302,7 @@ describe('the panels (plan 66)', () => {
       );
     const confirm = () => document.querySelector('button[type="submit"]')?.textContent;
     beforeEach(() => {
+      register.mockImplementation(done);
       toast.mockClear();
       reload.mockClear();
       input.payers = [
@@ -345,10 +346,9 @@ describe('the panels (plan 66)', () => {
         'op-2026-11',
       ]);
       expect(reload).toHaveBeenCalled();
-      register.mockImplementation(done);
     });
 
-    it('«✕» takes a row away; every row is checked before anything is written', () => {
+    it('«×» takes a row away; every row is checked before anything is written', () => {
       document.body.append(newPaymentPanel(input, 't1', vi.fn()));
       set('pagamento-mese', '2026-10');
       addButton()?.click();
@@ -362,6 +362,56 @@ describe('the panels (plan 66)', () => {
       expect(document.getElementById('pagamento-mese-2')).toBeNull();
       expect([hidden('pagamento-cosa'), hidden('pagamento-nota')]).toEqual([false, false]);
       expect(confirm()).toBe('Registra il pagamento');
+    });
+
+    it('the first row taken away: the next is first, numbered again, and may be a deposit', () => {
+      document.body.append(newPaymentPanel(input, 't1', vi.fn()));
+      set('pagamento-mese', '2026-10');
+      addButton()?.click();
+      addButton()?.click();
+      document
+        .querySelector<HTMLButtonElement>('button[aria-label="Togli il pagamento 1"]')
+        ?.click();
+      expect(document.getElementById('pagamento-mese')).toBeNull();
+      expect(
+        [...document.querySelectorAll('.payment-row')].map((r) => r.getAttribute('aria-label')),
+      ).toEqual(['Pagamento 1', 'Pagamento 2']);
+      expect(document.querySelector('button[aria-label="Togli il pagamento 3"]')).toBeNull();
+      // Ids never come back: a new row is the 4th.
+      addButton()?.click();
+      expect(document.getElementById('pagamento-mese-4')).not.toBeNull();
+      document
+        .querySelector<HTMLButtonElement>('button[aria-label="Togli il pagamento 3"]')
+        ?.click();
+      document
+        .querySelector<HTMLButtonElement>('button[aria-label="Togli il pagamento 2"]')
+        ?.click();
+      expect(hidden('pagamento-cosa')).toBe(false);
+      set('pagamento-cosa', 'caparra');
+      expect(hidden('pagamento-mese-2')).toBe(true);
+      set('pagamento-importo-2', '500,00');
+      submit();
+      expect(register).toHaveBeenCalledWith(
+        expect.objectContaining({ tenantId: 't1', kind: 'caparra' }),
+      );
+    });
+
+    it('a refusal, then a write that fails: both told, the panel stays', async () => {
+      register
+        .mockResolvedValueOnce({
+          ok: false as const,
+          text: 'La data non può essere dopo oggi.',
+        } as never)
+        .mockRejectedValueOnce(new Error('disk'));
+      document.body.append(newPaymentPanel(input, 't1', vi.fn()));
+      set('pagamento-mese', '2026-10');
+      addButton()?.click();
+      submit();
+      await settle();
+      expect(toast).toHaveBeenCalledWith(
+        'Anna V., ottobre 2026: La data non può essere dopo oggi. Gli altri non sono stati salvati: riprova tra poco.',
+      );
+      expect(reload).not.toHaveBeenCalled();
     });
 
     it('on the page of a tenant the tenant is fixed, in every row', () => {

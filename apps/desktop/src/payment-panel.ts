@@ -7,11 +7,11 @@ import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import { amountField, dateField, fieldOf, formPanel, selectField, textInput } from './payables';
 import type { NewPayment, Payer, PaymentCorrection, RentPayment } from './payment-data';
 import type { ActionOutcome } from './settlement-data';
+import { button, day, el, monthName } from './view-util';
 
 /** Shown under the title until R586; now first in the «i» (user1, 20 Dec 2026). */
 const TWICE =
   'Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte.';
-import { button, day, el, monthName } from './view-util';
 
 export interface PaymentActions {
   register: (payment: NewPayment) => Promise<ActionOutcome>;
@@ -154,6 +154,7 @@ export function monthPaymentPanel(
 /** One payment of «Registra un pagamento» (R586): who, month, day and amount, with what is proposed. */
 interface PaymentRow {
   node: HTMLElement;
+  take: HTMLElement;
   who: HTMLSelectElement;
   which: HTMLSelectElement;
   propose: () => void;
@@ -203,16 +204,18 @@ function paymentRow(
   };
   who.who.addEventListener('change', propose);
   who.which.addEventListener('change', propose);
+  // Named by its place in `shape` of the panel.
   const node = el('div', 'payment-row');
+  node.setAttribute('role', 'group');
   node.append(...who.wraps, date.wrap, amount.wrap);
   // On every row, the rows aligned; not shown while a row is alone (CSS).
   const take = el('button', 'icon-button payment-row-remove', '×');
   take.type = 'button';
-  take.setAttribute('aria-label', `Togli il pagamento ${String(n)}`);
   take.addEventListener('click', onRemove);
   node.append(take);
   return {
     node,
+    take,
     who: who.who,
     which: who.which,
     propose,
@@ -245,7 +248,7 @@ async function registerAll(
       outcome = await input.actions.register(p);
     } catch (error) {
       // What was written keeps its «Annulla».
-      if (written === 0) throw error;
+      if (written === 0 && said.length === 0) throw error;
       said.push('Gli altri non sono stati salvati: riprova tra poco.');
       break;
     }
@@ -300,6 +303,10 @@ export function newPaymentPanel(
     what.wrap.hidden = !single();
     noteField.wrap.hidden = !single();
     add.hidden = deposit();
+    rows.forEach((r, i) => {
+      r.node.setAttribute('aria-label', `Pagamento ${String(i + 1)}`);
+      r.take.setAttribute('aria-label', `Togli il pagamento ${String(i + 1)}`);
+    });
     const confirm = panel.querySelector('button[type="submit"]');
     if (confirm !== null) {
       confirm.textContent = single()
@@ -316,7 +323,7 @@ export function newPaymentPanel(
       made,
       last?.who.value ?? tenantId,
       tenantId !== '',
-      () => row === rows[0] && deposit(),
+      deposit,
       () => {
         if (single()) return;
         rows.splice(rows.indexOf(row), 1);
