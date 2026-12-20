@@ -36,11 +36,9 @@ import {
   withContractEnds,
 } from '@bollette/core';
 import type {
-  Bill,
   Cents,
   CloseMissing,
   ClosePeriodResult,
-  CloseWaiting,
   ConguaglioResult,
   Contract,
   CostCategory,
@@ -61,7 +59,7 @@ import { excelPlace } from './bills-folder-data';
 import { day, list, monthName } from './view-util';
 import { MESSAGE, TEXT } from './settlement-data.text';
 import { localStamp, writeConguaglioExcel } from './documents';
-import type { DocumentRefusalReason, DocumentResult } from './documents';
+import type { DocumentResult } from './documents';
 import type { TauriStore } from './tauri-store';
 
 /**
