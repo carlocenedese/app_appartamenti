@@ -16,6 +16,7 @@ import type { Signed } from './signs';
 import { shownLabel } from './period-title';
 import type { ApartmentFacts } from './home-data';
 import type { HomeCard, Level } from './home-model';
+import { TEXT } from './apartments.text';
 import { el, monthName, monthOnly } from './view-util';
 
 export type ApartmentsView = 'card' | 'tabella';
@@ -34,26 +35,11 @@ export interface ApartmentsInput {
 
 type Periods = readonly ApartmentFacts['periods'][number][];
 
-const TYPE_WORDS: Record<ApartmentFacts['contractTypes'][number], string> = {
-  '1+1': '1+1',
-  '3+2': '3+2',
-  '4+4': '4+4',
-  altro: 'di altro tipo',
-};
-
-const joinWords = (words: readonly string[]): string =>
-  words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} e ${words.at(-1) ?? ''}`;
-
 /** «5 posti · contratti 1+1»: the beds of the month and the contracts in course. */
-export function subtitle(facts: ApartmentFacts): string {
-  const beds = `${String(facts.posti)} ${facts.posti === 1 ? 'posto' : 'posti'}`;
-  const { contractTypes } = facts;
-  if (contractTypes.length === 0) return beds;
-  const types = [...new Set(contractTypes)].map((type) => TYPE_WORDS[type]);
-  return `${beds} · ${contractTypes.length === 1 ? 'contratto' : 'contratti'} ${joinWords(types)}`;
-}
+export const subtitle = (facts: ApartmentFacts): string =>
+  TEXT.subtitle(facts.posti, facts.contractTypes.length, [...new Set(facts.contractTypes)]);
 
-const NO_PERIOD = 'Nessun periodo in corso';
+const NO_PERIOD = TEXT.noPeriod;
 const span = (p: Periods[number]): string | undefined =>
   p.from === undefined || p.to === undefined
     ? undefined
@@ -79,11 +65,14 @@ export function periodCell(periods: Periods): [string, string][] {
     if (p.settlement === undefined || p.from === undefined || p.to === undefined) {
       return [p.label, ''];
     }
-    if (p.settlement === 'intero-contratto') return [`Contratto ${title(p)}`, span(p) ?? ''];
+    if (p.settlement === 'intero-contratto') return [TEXT.contract(title(p)), span(p) ?? ''];
     if (p.settlement !== 'annuale') return [p.label, span(p) ?? '']; // R515: the label says it
     // The last day from the calendar of the core: no `Date`, the same in every time zone.
     const last = Number(lastDayOfMonth(p.to).slice(8));
-    return [`Annualità ${title(p)}`, `1 ${monthOnly(p.from)} – ${String(last)} ${monthOnly(p.to)}`];
+    return [
+      TEXT.leaseYear(title(p)),
+      `1 ${monthOnly(p.from)} – ${String(last)} ${monthOnly(p.to)}`,
+    ];
   });
 }
 
@@ -127,9 +116,9 @@ function cardOf(
   if (facts !== undefined) {
     const list = el('dl', 'apartment-facts');
     for (const [term, value] of [
-      ['Periodo in corso', periodText(facts.periods)],
-      ['Inquilini', `${String(facts.tenants)}/${String(facts.posti)}`],
-      ['Locatore', facts.locatore],
+      [TEXT.currentPeriod, periodText(facts.periods)],
+      [TEXT.tenants, `${String(facts.tenants)}/${String(facts.posti)}`],
+      [TEXT.landlord, facts.locatore],
     ] as const) {
       const row = el('div');
       row.append(el('dt', '', term), el('dd', '', value));
@@ -139,7 +128,7 @@ function cardOf(
     cash.title = CASH_HINT;
     cash.append(cashAmount(card.cash));
     const row = el('div');
-    row.append(el('dt', '', 'Saldo di cassa'), cash);
+    row.append(el('dt', '', TEXT.cash), cash);
     list.append(row);
     a.append(el('span', 'card-rule'), list);
   }
@@ -171,14 +160,14 @@ export function legendHeader(
 ): HTMLElement {
   const th = el('th', 'state');
   th.scope = 'col';
-  const host = infoTip('Legenda degli stati', id, legendItems(entries), 'left', undefined, [th]);
+  const host = infoTip(TEXT.legend, id, legendItems(entries), 'left', undefined, [th]);
   th.append(label, host);
   return th;
 }
 
 const stateHeader = (): HTMLElement =>
   legendHeader(
-    'Stato',
+    TEXT.status,
     'apartments-legend',
     legendOf(
       LEGEND.map((level): Signed => {
@@ -196,17 +185,17 @@ function tableOf(
   const table = el('table', 'table apartments-table');
   const head = el('thead');
   const headRow = el('tr');
-  for (const label of ['Appartamento', 'Periodo in corso', 'Inquilini', 'Locatore']) {
+  for (const label of [TEXT.apartment, TEXT.currentPeriod, TEXT.tenants, TEXT.landlord]) {
     const th = el('th', '', label);
     th.scope = 'col';
     headRow.append(th);
   }
-  const cashHead = el('th', 'num', 'Saldo di cassa');
+  const cashHead = el('th', 'num', TEXT.cash);
   cashHead.scope = 'col';
   cashHead.title = CASH_HINT;
   const open = el('th');
   open.scope = 'col';
-  open.append(el('span', 'visually-hidden', 'Apri'));
+  open.append(el('span', 'visually-hidden', TEXT.open));
   headRow.append(cashHead, stateHeader(), open);
   head.append(headRow);
 
@@ -265,11 +254,9 @@ function tableOf(
 
 function viewChoice(input: ApartmentsInput, onChange: (view: ApartmentsView) => void): HTMLElement {
   const group = el('fieldset', 'segmented');
-  group.append(el('legend', 'visually-hidden', 'Vista'));
-  for (const [value, label] of [
-    ['card', 'Card'],
-    ['tabella', 'Tabella'],
-  ] as const) {
+  group.append(el('legend', 'visually-hidden', TEXT.view));
+  for (const value of ['card', 'tabella'] as const) {
+    const label = TEXT.views[value];
     const option = el('label');
     const radio = el('input');
     radio.type = 'radio';
@@ -293,16 +280,11 @@ export function renderApartments(outlet: HTMLElement, input: ApartmentsInput): v
 
   const head = el('header', 'page-head');
   const text = el('div', 'page-head-text');
-  text.append(
-    withInfo(el('h1', '', 'Appartamenti'), 'appartamenti-info', [
-      'Ogni appartamento ha il suo conto, le sue regole e il suo periodo di conguaglio.',
-      'Per correggere un appartamento aprilo e premi «Modifica»; gli inquilini si aggiungono da «Inquilini».',
-    ]),
-  );
+  text.append(withInfo(el('h1', '', TEXT.title), 'appartamenti-info', [...TEXT.about]));
   head.append(text);
 
   if (state.kind === 'loading') {
-    const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+    const status = el('p', 'visually-hidden', TEXT.loading);
     status.setAttribute('role', 'status');
     const cards = el('div', 'cards');
     for (let i = 0; i < 3; i += 1) cards.append(placeholder('placeholder-card'));
@@ -317,7 +299,7 @@ export function renderApartments(outlet: HTMLElement, input: ApartmentsInput): v
   const slot = el('div', 'payables-slot');
   const { add } = input;
   if (add !== undefined) {
-    const open = el('button', 'btn btn-primary', 'Aggiungi appartamento');
+    const open = el('button', 'btn btn-primary', TEXT.add);
     open.type = 'button';
     open.addEventListener('click', () => {
       open.disabled = true;
@@ -335,18 +317,14 @@ export function renderApartments(outlet: HTMLElement, input: ApartmentsInput): v
         },
         () => {
           open.disabled = false;
-          add.toast('Non è stato possibile leggere la cartella. Riprova tra poco.');
+          add.toast(TEXT.unreadable);
         },
       );
     });
     head.append(open);
   }
   if (cards.length === 0) {
-    outlet.replaceChildren(
-      head,
-      slot,
-      el('p', 'muted', 'Non ci sono ancora appartamenti nel gruppo.'),
-    );
+    outlet.replaceChildren(head, slot, el('p', 'muted', TEXT.none));
     return;
   }
 

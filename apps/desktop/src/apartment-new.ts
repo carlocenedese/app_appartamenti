@@ -19,14 +19,15 @@ import type {
   TenantEdit,
   TenantEditChoices,
 } from './apartment-new-data';
-import { CODES_IN_USE, PERIOD_OF_STAYS } from './apartment-new-data';
+import { APARTMENT_FOLDERS, PERIOD_OF_STAYS, whyRefused } from './apartment-new-data';
+import { TEXT } from './apartment-new.text';
 import { amountField, fieldOf, formPanel, selectField, textInput } from './payables';
 import type { Field } from './payables';
 import { parseDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
 import { periodChangeGuard } from './period-change-box';
 import type { Toast } from './toast';
-import { button, day, el, monthName, monthOnly } from './view-util';
+import { button, day, el, italian, list, monthName, monthOnly } from './view-util';
 
 export interface ApartmentNewActions {
   choices: () => Promise<NewApartmentChoices>;
@@ -39,6 +40,19 @@ const MONTHS = Array.from({ length: 12 }, (_, i): [string, string] => [
   String(i + 1),
   monthOnly(`2000-${String(i + 1).padStart(2, '0')}`),
 ]);
+const SETTLEMENTS = (['annuale', 'semestrale', 'trimestrale', 'intero-contratto'] as const).map(
+  (value) => [value, TEXT.settlements[value]] as const,
+);
+const CONTRACT_TYPES = [
+  ['1+1', '1+1'],
+  ['3+2', '3+2'],
+  ['4+4', '4+4'],
+  ['altro', TEXT.other],
+] as const;
+const DIFFERENCE_TO = [
+  ['tenants', TEXT.tenants],
+  ['owner', TEXT.owner],
+] as const;
 /** More rooms than this is a typing mistake, and would fill the page. */
 const MOST_BEDS = 20;
 // Never the id of a record.
@@ -82,7 +96,7 @@ export function monthField(
     const match = /^(\d{1,2})\/(\d{4})$/.exec(input.value.trim());
     const month = Number(match?.[1]);
     const good = match !== null && month >= 1 && month <= 12 && Number(match[2]) >= 1900;
-    return say(good ? '' : 'Scrivi un mese come 10/2026.')
+    return say(good ? '' : TEXT.writeMonth)
       ? (`${match?.[2] ?? ''}-${String(month).padStart(2, '0')}` as YearMonth)
       : null;
   };
@@ -90,7 +104,7 @@ export function monthField(
     value === undefined ? '' : `${value.slice(5, 7)}/${value.slice(0, 4)}`,
     read,
   );
-  input.placeholder = 'mm/aaaa';
+  input.placeholder = TEXT.monthPlaceholder;
   const { wrap, say } = fieldOf(
     id,
     label,
@@ -109,7 +123,7 @@ function choiceField<T extends string>(
   const { wrap, node, say } = selectField(
     id,
     label,
-    [['', more.none ?? 'Scegli'], ...options],
+    [['', more.none ?? TEXT.choose], ...options],
     more.value ?? '',
     {
       required: more.error !== undefined,
@@ -146,7 +160,7 @@ interface TenantFields {
 function dayField(id: string, label: string, value?: ISODate): Field<ISODate | undefined> {
   const field = lineField(id, label, {
     ...(value === undefined ? {} : { value: day(value) }),
-    check: (text) => (parseDate(text) === undefined ? 'Scrivi una data come 24/11/2026.' : ''),
+    check: (text) => (parseDate(text) === undefined ? TEXT.writeDate : ''),
   });
   return {
     wrap: field.wrap,
@@ -180,17 +194,22 @@ function unitFields(
   value?: CadastralUnit,
   help?: string,
 ): { wraps: HTMLElement[]; read: (required: boolean) => CadastralUnit | null | undefined } {
-  const sheet = lineField(`${prefix}-foglio`, 'Foglio', {
+  const sheet = lineField(`${prefix}-foglio`, TEXT.sheet, {
     ...(help === undefined ? {} : { help }),
     ...(value === undefined ? {} : { value: value.sheet }),
   });
-  const parcel = lineField(`${prefix}-particella`, 'Particella', {
+  const parcel = lineField(`${prefix}-particella`, TEXT.parcel, {
     ...(value === undefined ? {} : { value: value.parcel }),
   });
-  const sub = lineField(`${prefix}-subalterno`, 'Subalterno', {
+  const sub = lineField(`${prefix}-subalterno`, TEXT.sub, {
     ...(value === undefined ? {} : { value: value.sub }),
   });
   const fields = [sheet, parcel, sub];
+  // The land registry words stay Italian in every language (glossary): marked for screen readers.
+  for (const f of fields) {
+    const label = f.wrap.querySelector<HTMLElement>('.field-label');
+    if (label !== null) italian(label);
+  }
   return {
     wraps: fields.map((f) => f.wrap),
     read: (required) => {
@@ -199,12 +218,7 @@ function unitFields(
       if (s == null || p == null || u == null) {
         // Said under the first empty one.
         const empty = [s, p, u].findIndex((x) => x == null);
-        sayUnder(
-          fields[empty]?.wrap ?? sheet.wrap,
-          required
-            ? 'Scrivi foglio, particella e subalterno della pertinenza.'
-            : 'Scrivi foglio, particella e subalterno, o nessuno.',
-        );
+        sayUnder(fields[empty]?.wrap ?? sheet.wrap, required ? TEXT.unitAll : TEXT.unitOrNone);
         return null;
       }
       return { sheet: s, parcel: p, sub: u };
@@ -224,7 +238,7 @@ function cadastreFields(
   prefix: string,
   values: readonly CadastralUnit[] = [],
 ): { wraps: HTMLElement[]; read: () => CadastralUnit[] | null | undefined } {
-  const own = unitFields(prefix, values[0], 'Dati catastali, facoltativi: tutti e tre o nessuno.');
+  const own = unitFields(prefix, values[0], TEXT.cadastreHelp);
   const count = (): number | undefined => {
     const text = howMany.value.trim();
     if (text === '') return 0;
@@ -234,14 +248,12 @@ function cadastreFields(
   };
   const readCount = (): number | null => {
     const n = count();
-    return countField.say(n === undefined ? `Scrivi un numero da 0 a ${String(MOST_UNITS)}.` : '')
-      ? (n ?? 0)
-      : null;
+    return countField.say(n === undefined ? TEXT.numberUpTo(0, MOST_UNITS) : '') ? (n ?? 0) : null;
   };
   const howMany = textInput(values.length > 1 ? String(values.length - 1) : '', readCount);
   howMany.inputMode = 'numeric';
-  const countField = fieldOf(`${prefix}-pertinenze`, 'Pertinenze', howMany, {
-    help: 'Mansarda, cantina, box: ognuna con i suoi dati catastali.',
+  const countField = fieldOf(`${prefix}-pertinenze`, TEXT.units, howMany, {
+    help: TEXT.unitsHelp,
   });
   const box = el('div', 'new-units');
   // Every pertinenza drawn so far: a lower number keeps what was typed in the others.
@@ -251,7 +263,7 @@ function cadastreFields(
     while (drawn.length < n) {
       const at = drawn.length + 1;
       const unit = unitFields(`${prefix}-pertinenza-${String(at)}`, values[at]);
-      drawn.push({ box: section(`Pertinenza ${String(at)}`, ...unit.wraps), unit });
+      drawn.push({ box: section(TEXT.unit(at), ...unit.wraps), unit });
     }
     box.replaceChildren(...drawn.slice(0, n).map((d) => d.box));
   };
@@ -265,7 +277,7 @@ function cadastreFields(
       const others = drawn.slice(0, n ?? 0).map((d) => d.unit.read(true));
       if (first === null || n === null || !good(others)) return null;
       if (first === undefined && n > 0) {
-        sayUnder(own.wraps[0] ?? box, 'Scrivi prima i dati catastali dell’appartamento.');
+        sayUnder(own.wraps[0] ?? box, TEXT.cadastreFirst);
         return null;
       }
       return first === undefined ? undefined : [first, ...(others as CadastralUnit[])];
@@ -288,34 +300,26 @@ function cardFields(
   card: TenantCardFields = {},
 ): { box: HTMLElement; read: () => TenantCardFields | null } {
   const doc = card.idDocument;
-  const taxCode = lineField(id('codice-fiscale'), 'Codice fiscale', {
+  const taxCode = lineField(id('codice-fiscale'), TEXT.taxCode, {
     ...(card.taxCode === undefined ? {} : { value: card.taxCode }),
   });
-  const birthPlace = lineField(id('luogo-nascita'), 'Luogo di nascita', {
+  const birthPlace = lineField(id('luogo-nascita'), TEXT.birthPlace, {
     ...(card.birthPlace === undefined ? {} : { value: card.birthPlace }),
   });
-  const birthDate = dayField(id('data-nascita'), 'Data di nascita', card.birthDate as ISODate);
-  const residence = lineField(id('residenza'), 'Residenza', {
+  const birthDate = dayField(id('data-nascita'), TEXT.birthDate, card.birthDate as ISODate);
+  const residence = lineField(id('residenza'), TEXT.residence, {
     ...(card.residence === undefined ? {} : { value: card.residence }),
   });
-  const docNumber = lineField(id('documento'), 'Numero del documento', {
+  const docNumber = lineField(id('documento'), TEXT.docNumber, {
     ...(doc === undefined ? {} : { value: doc.number }),
   });
-  const docIssuer = lineField(id('documento-ente'), 'Rilasciato da', {
+  const docIssuer = lineField(id('documento-ente'), TEXT.docIssuer, {
     ...(doc?.issuer === undefined ? {} : { value: doc.issuer }),
   });
-  const docIssued = dayField(
-    id('documento-rilascio'),
-    'Data di rilascio',
-    doc?.issuedOn as ISODate,
-  );
-  const docExpires = dayField(
-    id('documento-scadenza'),
-    'Data di scadenza',
-    doc?.expiresOn as ISODate,
-  );
+  const docIssued = dayField(id('documento-rilascio'), TEXT.docIssued, doc?.issuedOn as ISODate);
+  const docExpires = dayField(id('documento-scadenza'), TEXT.docExpires, doc?.expiresOn as ISODate);
   const box = section(
-    'Dati personali',
+    TEXT.personal,
     taxCode.wrap,
     birthPlace.wrap,
     birthDate.wrap,
@@ -325,7 +329,7 @@ function cardFields(
     docIssued.wrap,
     docExpires.wrap,
   );
-  box.append(el('p', 'list-detail', 'Robin li usa per compilare i moduli. Restano riservati.'));
+  box.append(el('p', 'list-detail', TEXT.personalHelp));
   return {
     box,
     read: () => {
@@ -341,7 +345,7 @@ function cardFields(
       };
       if (Object.values(r).some((v) => v === null)) return null;
       if (r.docNumber === undefined && [r.docIssuer, r.docIssued, r.docExpires].some(Boolean)) {
-        sayUnder(docNumber.wrap, 'Scrivi il numero del documento, o svuota gli altri suoi campi.');
+        sayUnder(docNumber.wrap, TEXT.docNumberFirst);
         return null;
       }
       return {
@@ -376,33 +380,33 @@ function tenantFields(
 ): TenantFields {
   const who = selectField(
     id('chi'),
-    'Inquilino',
+    TEXT.tenant,
     [
-      ['', required ? 'Scegli' : 'Nessuno'],
-      [NEW, 'Una persona nuova…'],
+      ['', required ? TEXT.choose : TEXT.nobody],
+      [NEW, TEXT.newPerson],
       ...people.map((p) => [p.id, p.name] as const),
     ],
     '',
     { required },
   );
-  const fresh = lineField(id('persona'), 'Nome dell’inquilino', {
-    error: 'Scrivi il nome dell’inquilino.',
+  const fresh = lineField(id('persona'), TEXT.tenantName, {
+    error: TEXT.writeTenantName,
   });
-  const from = monthField(id('da'), 'Primo mese');
-  const to = monthField(id('a'), 'Ultimo mese', undefined, {
-    help: 'Vuoto: resta fino alla fine del contratto.',
+  const from = monthField(id('da'), TEXT.firstMonth);
+  const to = monthField(id('a'), TEXT.lastMonth, undefined, {
+    help: TEXT.lastMonthHelp,
   });
   const rent = amountField(id('affitto'), true, undefined, {
-    label: 'Affitto al mese',
+    label: TEXT.rent,
     zero: true,
   });
   const forfait = amountField(id('forfait'), true, undefined, {
-    label: 'Forfait spese al mese',
-    help: 'In euro. Anche 0,00.',
+    label: TEXT.forfait,
+    help: TEXT.forfaitHelp,
     zero: true,
   });
   const deposit = amountField(id('caparra'), false, undefined, {
-    label: 'Caparra attesa',
+    label: TEXT.deposit,
   });
   const personal = card ? cardFields(id) : undefined;
   const more = el('div', 'new-room-tenant');
@@ -420,7 +424,7 @@ function tenantFields(
     more,
     read: () => {
       if (who.node.value === '')
-        return who.say(required ? 'Scegli l’inquilino.' : '') ? undefined : null;
+        return who.say(required ? TEXT.chooseTenant : '') ? undefined : null;
       who.say('');
       const isNew = who.node.value === NEW;
       const newName = isNew ? fresh.read() : undefined;
@@ -461,8 +465,9 @@ interface RoomFields {
 
 function roomFields(at: number, people: NewApartmentChoices['people']): RoomFields {
   const id = (what: string): string => `camera-${String(at)}-${what}`;
-  const name = lineField(id('nome'), `Nome della camera ${String(at)}`, {
-    error: 'Scrivi il nome della camera.',
+  const name = lineField(id('nome'), TEXT.roomName(at), {
+    error: TEXT.writeRoomName,
+    // Saved as the room's name: Italian in every language (plan 106).
     value: `camera ${String(at)}`,
   });
   const tenant = tenantFields(id, people, false, true);
@@ -471,7 +476,7 @@ function roomFields(at: number, people: NewApartmentChoices['people']): RoomFiel
   const edit = el('div', 'new-room-edit');
   const done = el('div', 'new-room-done');
   const said = el('span', 'new-room-said');
-  const reopen = button('Modifica', () => {
+  const reopen = button(TEXT.edit, () => {
     open();
     tenantBox.querySelector<HTMLElement>(`#${id('chi')}`)?.focus();
   });
@@ -481,15 +486,15 @@ function roomFields(at: number, people: NewApartmentChoices['people']): RoomFiel
   reopen.prepend(pencil);
   done.append(said, reopen);
   done.hidden = true;
-  const close = button('Fatto', () => {
+  const close = button(TEXT.done, () => {
     const stay = tenant.read();
     if (stay == null) return;
     const { who } = stay;
     const person = 'name' in who ? who.name : people.find((p) => p.id === who.tenantId)?.name;
     said.textContent = [
       person ?? '',
-      `da ${monthName(stay.from)}${stay.to === undefined ? '' : ` a ${monthName(stay.to)}`}`,
-      `affitto ${formatEuro(stay.rent)}, forfait ${formatEuro(stay.forfait)}`,
+      TEXT.stayMonths(monthName(stay.from), stay.to === undefined ? undefined : monthName(stay.to)),
+      TEXT.stayAmounts(formatEuro(stay.rent), formatEuro(stay.forfait)),
     ].join(' · ');
     edit.hidden = true;
     done.hidden = false;
@@ -498,7 +503,7 @@ function roomFields(at: number, people: NewApartmentChoices['people']): RoomFiel
   close.className = 'btn btn-outline btn-small new-room-close';
   tenant.more.append(close);
   edit.append(tenant.who, tenant.more);
-  const tenantBox = section(`Camera ${String(at)}`, done, edit);
+  const tenantBox = section(TEXT.room(at), done, edit);
   let proposed = '';
   const open = (): void => {
     edit.hidden = false;
@@ -509,10 +514,10 @@ function roomFields(at: number, people: NewApartmentChoices['people']): RoomFiel
     tenant,
     tenantBox,
     enter: (start) => {
-      const title = name.wrap.querySelector('input')?.value.trim() || `Camera ${String(at)}`;
+      const title = name.wrap.querySelector('input')?.value.trim() || TEXT.room(at);
       const legend = tenantBox.querySelector('legend');
       if (legend !== null) legend.textContent = title;
-      reopen.setAttribute('aria-label', `Modifica ${title}`);
+      reopen.setAttribute('aria-label', TEXT.editNamed(title));
       const from = tenantBox.querySelector<HTMLInputElement>(`#${id('da')}`);
       // Over an empty field or the last proposal only: a month typed stays.
       if (start != null && from !== null && [proposed, ''].includes(from.value.trim())) {
@@ -546,41 +551,33 @@ export function apartmentPanel(
   onClose: () => void,
 ): HTMLElement {
   // 1 · Appartamento
-  const name = lineField('nuovo-nome', 'Nome', {
-    error: 'Scrivi il nome dell’appartamento.',
-    help: 'Come lo chiamate. Dà il nome alla sua cartella.',
+  const name = lineField('nuovo-nome', TEXT.name, {
+    error: TEXT.writeApartmentName,
+    help: TEXT.nameHelp,
   });
-  const address = lineField('nuovo-indirizzo', 'Indirizzo', {
-    help: 'Come è scritto sugli avvisi.',
+  const address = lineField('nuovo-indirizzo', TEXT.address, {
+    help: TEXT.addressHelp,
   });
   const cadastre = cadastreFields('nuovo');
   const settlement = choiceField<Contract['settlement']>(
     'nuovo-conguaglio',
-    'Periodo di conguaglio',
-    [
-      ['annuale', 'Ogni anno'],
-      ['semestrale', 'Ogni 6 mesi'],
-      ['trimestrale', 'Ogni 3 mesi'],
-      ['intero-contratto', 'Tutto il contratto'],
-    ],
-    { error: 'Scegli il periodo di conguaglio.' },
+    TEXT.settlementPeriod,
+    SETTLEMENTS,
+    { error: TEXT.chooseSettlement },
   );
-  const startMonth = choiceField('nuovo-annualita', 'L’annualità comincia a', MONTHS, {
-    error: 'Scegli il mese.',
+  const startMonth = choiceField('nuovo-annualita', TEXT.leaseYearStarts, MONTHS, {
+    error: TEXT.chooseMonth,
   });
-  const condo = choiceField('nuovo-esercizio', 'L’esercizio del condominio comincia a', MONTHS, {
-    none: 'Nessun condominio, o non so',
+  const condo = choiceField('nuovo-esercizio', TEXT.condoStarts, MONTHS, {
+    none: TEXT.noCondo,
   });
   const difference = choiceField<NewApartment['condoDifferenceTo']>(
     'nuovo-differenza',
-    'Differenza del condominio a carico di',
-    [
-      ['tenants', 'Inquilini'],
-      ['owner', 'Proprietà'],
-    ],
+    TEXT.difference,
+    DIFFERENCE_TO,
     {
-      error: 'Scegli a carico di chi.',
-      help: 'La differenza tra consuntivo e preventivo, quando arriva su una rata.',
+      error: TEXT.chooseWho,
+      help: TEXT.differenceHelp,
     },
   );
   let rooms: RoomFields[] = [];
@@ -590,17 +587,13 @@ export function apartmentPanel(
   const people = el('div', 'new-rooms');
   const readBeds = (): number | null => {
     const n = /^\d{1,2}$/.test(beds.value.trim()) ? Number(beds.value) : 0;
-    return bedsField.say(
-      n >= 1 && n <= MOST_BEDS ? '' : `Scrivi un numero da 1 a ${String(MOST_BEDS)}.`,
-    )
-      ? n
-      : null;
+    return bedsField.say(n >= 1 && n <= MOST_BEDS ? '' : TEXT.numberUpTo(1, MOST_BEDS)) ? n : null;
   };
   const beds = textInput('', readBeds);
   beds.inputMode = 'numeric';
-  const bedsField = fieldOf('nuovo-posti', 'Posti letto', beds, {
+  const bedsField = fieldOf('nuovo-posti', TEXT.beds, beds, {
     required: true,
-    help: 'Una camera per posto letto.',
+    help: TEXT.bedsHelp,
   });
   beds.addEventListener('input', () => {
     const n = /^\d{1,2}$/.test(beds.value.trim()) ? Number(beds.value) : 0;
@@ -612,45 +605,37 @@ export function apartmentPanel(
   });
 
   // 2 · Conto
-  const locatore = lineField('nuovo-locatore', 'Locatore', { error: 'Scrivi il locatore.' });
+  const locatore = lineField('nuovo-locatore', TEXT.landlord, { error: TEXT.writeLandlord });
   const bank = choiceField(
     'nuovo-banca',
-    'Banca del conto',
+    TEXT.bank,
     choices.banks.map((b) => [b.id, b.name] as const),
     {
-      none: 'Nessun conto per ora',
-      help: 'Il conto di cui Robin legge gli estratti.',
+      none: TEXT.noAccount,
+      help: TEXT.bankHelp,
     },
   );
   const iban = lineField('nuovo-iban', 'IBAN', {
-    help: 'Del conto della banca scelta.',
+    help: TEXT.ibanHelp,
     check: (text) =>
       normaliseIban(text) === undefined
-        ? 'L’IBAN non è valido: controllalo.'
+        ? TEXT.badIban
         : bank.read() === undefined
-          ? 'Per salvare l’IBAN scegli la banca del conto.'
+          ? TEXT.ibanNeedsBank
           : '',
   });
 
   // 3 · Contratto
-  const type = choiceField<Contract['type']>(
-    'nuovo-contratto',
-    'Tipo di contratto',
-    [
-      ['1+1', '1+1'],
-      ['3+2', '3+2'],
-      ['4+4', '4+4'],
-      ['altro', 'Altro'],
-    ],
-    { error: 'Scegli il tipo di contratto.' },
-  );
-  const start = monthField('nuovo-inizio', 'Primo mese del contratto');
-  const end = monthField('nuovo-fine', 'Ultimo mese del contratto');
+  const type = choiceField<Contract['type']>('nuovo-contratto', TEXT.contractType, CONTRACT_TYPES, {
+    error: TEXT.chooseType,
+  });
+  const start = monthField('nuovo-inizio', TEXT.contractStart);
+  const end = monthField('nuovo-fine', TEXT.contractEnd);
   const contractGood = (): boolean => {
     const [kind, first, last] = [type.read(), start.read(), end.read()];
     if (kind == null || first === null || last === null) return false;
     if (last < first) {
-      sayUnder(end.wrap, 'L’ultimo mese viene prima del primo.');
+      sayUnder(end.wrap, TEXT.lastBeforeFirst);
       return false;
     }
     return true;
@@ -683,20 +668,20 @@ export function apartmentPanel(
         ok = false;
       };
       if (first != null && last != null && (stay.from < first || stay.from > last)) {
-        say('da', 'Il primo mese è fuori dai mesi del contratto.');
+        say('da', TEXT.firstOutside);
       }
       if (stay.to !== undefined && stay.to < stay.from) {
-        say('a', 'L’ultimo mese viene prima del primo.');
+        say('a', TEXT.lastBeforeFirst);
       } else if (stay.to !== undefined && last != null && stay.to > last) {
-        say('a', 'L’ultimo mese è dopo la fine del contratto.');
+        say('a', TEXT.lastAfterEnd);
       }
       const { who } = stay;
       const fresh = 'name' in who ? who.name : undefined;
       const same = 'name' in who ? `nome:${nameKey(who.name)}` : `id:${who.tenantId}`;
       if (fresh !== undefined && known.has(nameKey(fresh))) {
-        say('persona', `C’è già una persona che si chiama ${fresh}: sceglila dall’elenco.`);
+        say('persona', TEXT.nameTaken(fresh));
       } else if (seen.has(same)) {
-        say(fresh === undefined ? 'chi' : 'persona', 'Questa persona è già in un’altra camera.');
+        say(fresh === undefined ? 'chi' : 'persona', TEXT.inOtherRoom);
       }
       seen.add(same);
     });
@@ -753,35 +738,34 @@ export function apartmentPanel(
     const beds = input.rooms.length;
     const { contract } = input;
     summary.replaceChildren(
+      ...line(TEXT.apartment, TEXT.summaryApartment(input.name, beds)),
       ...line(
-        'Appartamento',
-        `${input.name}, ${String(beds)} ${beds === 1 ? 'posto letto' : 'posti letto'}`,
+        TEXT.account,
+        input.account === undefined ? TEXT.noAccount : chosen(panel.querySelector('#nuovo-banca')),
       ),
       ...line(
-        'Conto',
-        input.account === undefined
-          ? 'Nessun conto per ora'
-          : chosen(panel.querySelector('#nuovo-banca')),
+        TEXT.contract,
+        TEXT.summaryContract(
+          contract.type,
+          monthName(contract.start),
+          monthName(contract.end),
+          contract.settlement,
+        ),
       ),
-      ...line(
-        'Contratto',
-        `${contract.type}, da ${monthName(contract.start)} a ${monthName(contract.end)}, conguaglio ${chosen(panel.querySelector('#nuovo-conguaglio')).toLocaleLowerCase('it')}`,
-      ),
-      ...line(
-        'Inquilini',
-        stays === 0 ? 'Nessuno per ora' : `${String(stays)} su ${String(beds)} camere`,
-      ),
+      ...line(TEXT.tenants, TEXT.summaryTenants(stays, beds)),
       // Made at «Salva» when missing; Robin never removes a folder.
-      ...line('Cartelle', `${folder()}: Bollette, Contratti e Da_smistare`),
+      ...line(TEXT.folders, `${folder()}: ${list(APARTMENT_FOLDERS)}`),
     );
   };
 
+  // The fourth step, «Inquilini»: by its place, never by its title (plan 106).
+  const TENANTS_STEP = 3;
   const steps: Step[] = [
     {
-      title: 'Appartamento',
-      hint: 'Nome, camere e regole del conguaglio.',
+      title: TEXT.apartment,
+      hint: TEXT.apartmentHint,
       box: section(
-        'Appartamento',
+        TEXT.apartment,
         name.wrap,
         address.wrap,
         ...cadastre.wraps,
@@ -806,46 +790,38 @@ export function apartmentPanel(
         ]),
     },
     {
-      title: 'Conto',
-      hint: 'Il locatore e il conto di cui Robin legge gli estratti.',
+      title: TEXT.account,
+      hint: TEXT.accountHint,
       // No bank yet: the account is made by the first statement, which also brings its IBAN.
       box:
         choices.banks.length === 0
-          ? section(
-              'Conto',
-              locatore.wrap,
-              el(
-                'p',
-                'field-help new-no-bank',
-                'Il conto si collega dopo, quando importi il primo estratto conto: Da rivedere · Movimenti, «Importa estratto conto».',
-              ),
-            )
-          : section('Conto', locatore.wrap, bank.wrap, iban.wrap),
+          ? section(TEXT.account, locatore.wrap, el('p', 'field-help new-no-bank', TEXT.noBank))
+          : section(TEXT.account, locatore.wrap, bank.wrap, iban.wrap),
       ok: () => good([locatore.read(), bank.read(), iban.read()]),
     },
     {
-      title: 'Contratto',
-      hint: 'Il tipo e i mesi del contratto.',
-      box: section('Contratto', type.wrap, start.wrap, end.wrap),
+      title: TEXT.contract,
+      hint: TEXT.contractHint,
+      box: section(TEXT.contract, type.wrap, start.wrap, end.wrap),
       ok: contractGood,
     },
     {
-      title: 'Inquilini',
-      hint: 'Chi c’è in ogni camera e da quale mese. Anche nessuno.',
-      box: section('Inquilini', people),
+      title: TEXT.tenants,
+      hint: TEXT.tenantsHint,
+      box: section(TEXT.tenants, people),
       ok: tenantsGood,
     },
     {
-      title: 'Riepilogo',
-      hint: 'Controlla e salva: tutto insieme, con un solo «Annulla».',
-      box: section('Riepilogo', summary),
+      title: TEXT.summary,
+      hint: TEXT.summaryHint,
+      box: section(TEXT.summary, summary),
       ok: () => true,
     },
   ];
 
   const bar = el('ol', 'steps new-steps');
-  bar.setAttribute('aria-label', 'Passi');
-  const done = steps.map(() => el('span', 'visually-hidden', ' (fatto)'));
+  bar.setAttribute('aria-label', TEXT.steps);
+  const done = steps.map(() => el('span', 'visually-hidden', TEXT.stepDone));
   const marks = steps.map((step, i) => {
     const mark = el('li', 'step');
     mark.title = step.hint;
@@ -864,12 +840,11 @@ export function apartmentPanel(
   let at = 0;
   let moved = false;
   const panel = formPanel({
-    title: 'Aggiungi appartamento',
+    title: TEXT.addApartment,
     // That it is all saved at the end stays in sight (R542).
-    intro:
-      'L’appartamento, il suo conto, il contratto e chi c’è in ogni camera: Robin salva tutto insieme alla fine e crea le cartelle dell’appartamento.',
+    intro: TEXT.addIntro,
     fields: [bar, ...steps.map((s) => s.box)],
-    submit: 'Salva',
+    submit: TEXT.save,
     run: () => {
       if (at === steps.length - 1) {
         const input = collect();
@@ -879,12 +854,14 @@ export function apartmentPanel(
           (outcome) => {
             back.disabled = outcome.ok;
             // A refusal of a room (the beds, a person gone): back to its step, under its field.
+            // shortcut: matches the room name at the start of the text; a room named like another
+            // refusal's opening would match. Move to a code when ActionOutcome gets a reason field.
             const room = outcome.ok
               ? -1
               : input.rooms.findIndex((r) => outcome.text.startsWith(`${r.name}:`));
             const box = rooms[room]?.tenantBox;
             if (box !== undefined) {
-              go(3);
+              go(TENANTS_STEP);
               sayAt(box, `camera-${String(room + 1)}-chi`, outcome.text);
               box.querySelector<HTMLElement>(`#camera-${String(room + 1)}-chi`)?.focus();
             }
@@ -908,13 +885,18 @@ export function apartmentPanel(
   });
   const next = panel.querySelector<HTMLButtonElement>('button[type="submit"]');
   const cancel = panel.querySelector<HTMLButtonElement>('.review-actions .btn-secondary');
-  const required = [...panel.querySelectorAll('.review-form > .field-help')].find(
-    (p) => p.textContent === '* Campo obbligatorio',
-  ) as HTMLElement | undefined;
+  // The line about «*» of `formPanel`, right before its buttons: found by its place, not its words.
+  const beforeButtons = panel.querySelector(
+    '.review-form > .review-actions',
+  )?.previousElementSibling;
+  const required =
+    beforeButtons instanceof HTMLElement && beforeButtons.matches('.field-help')
+      ? beforeButtons
+      : undefined;
   const back = el('button', 'btn btn-outline btn-step', '‹');
   back.type = 'button';
-  back.setAttribute('aria-label', 'Passo precedente');
-  back.title = 'Passo precedente';
+  back.setAttribute('aria-label', TEXT.previous);
+  back.title = TEXT.previous;
   next?.before(back);
   const go = (to: number): void => {
     at = to;
@@ -934,19 +916,19 @@ export function apartmentPanel(
     });
     const last = at === steps.length - 1;
     if (last) fill();
-    if (steps[at]?.title === 'Inquilini') {
+    if (at === TENANTS_STEP) {
       const first = start.read();
       for (const r of rooms) r.enter(first);
     }
     if (next !== null) {
-      next.textContent = last ? 'Salva' : '›';
+      next.textContent = last ? TEXT.save : '›';
       next.classList.toggle('btn-step', !last);
       if (last) {
         next.removeAttribute('aria-label');
         next.removeAttribute('title');
       } else {
-        next.setAttribute('aria-label', 'Passo successivo');
-        next.title = 'Passo successivo';
+        next.setAttribute('aria-label', TEXT.next);
+        next.title = TEXT.next;
       }
     }
     back.hidden = at === 0;
@@ -990,60 +972,47 @@ export function apartmentEditPanel(
 ): HTMLElement {
   const a = choices.apartment;
   const c = choices.contract;
-  const address = lineField('modifica-indirizzo', 'Indirizzo', {
-    help: 'Come è scritto sugli avvisi.',
+  const address = lineField('modifica-indirizzo', TEXT.address, {
+    help: TEXT.addressHelp,
     ...(a.address === undefined ? {} : { value: a.address }),
   });
   const cadastre = cadastreFields('modifica', a.cadastre);
-  const locatore = lineField('modifica-locatore', 'Locatore', {
-    error: 'Scrivi il locatore.',
+  const locatore = lineField('modifica-locatore', TEXT.landlord, {
+    error: TEXT.writeLandlord,
     value: a.locatore,
   });
   const type = choiceField<Contract['type']>(
     'modifica-contratto',
-    'Tipo di contratto',
-    [
-      ['1+1', '1+1'],
-      ['3+2', '3+2'],
-      ['4+4', '4+4'],
-      ['altro', 'Altro'],
-    ],
-    { error: 'Scegli il tipo di contratto.', ...(c === undefined ? {} : { value: c.type }) },
+    TEXT.contractType,
+    CONTRACT_TYPES,
+    { error: TEXT.chooseType, ...(c === undefined ? {} : { value: c.type }) },
   );
-  const start = monthField('modifica-inizio', 'Primo mese del contratto', c?.start);
-  const end = monthField('modifica-fine', 'Ultimo mese del contratto', c?.end);
+  const start = monthField('modifica-inizio', TEXT.contractStart, c?.start);
+  const end = monthField('modifica-fine', TEXT.contractEnd, c?.end);
   const settlement = choiceField<Contract['settlement']>(
     'modifica-conguaglio',
-    'Periodo di conguaglio',
-    [
-      ['annuale', 'Ogni anno'],
-      ['semestrale', 'Ogni 6 mesi'],
-      ['trimestrale', 'Ogni 3 mesi'],
-      ['intero-contratto', 'Tutto il contratto'],
-    ],
+    TEXT.settlementPeriod,
+    SETTLEMENTS,
     {
-      error: 'Scegli il periodo di conguaglio.',
+      error: TEXT.chooseSettlement,
       ...(c === undefined ? {} : { value: c.settlement }),
     },
   );
-  const startMonth = choiceField('modifica-annualita', 'L’annualità comincia a', MONTHS, {
-    error: 'Scegli il mese.',
+  const startMonth = choiceField('modifica-annualita', TEXT.leaseYearStarts, MONTHS, {
+    error: TEXT.chooseMonth,
     value: String(a.startMonth),
   });
-  const condo = choiceField('modifica-esercizio', 'L’esercizio del condominio comincia a', MONTHS, {
-    none: 'Nessun condominio, o non so',
+  const condo = choiceField('modifica-esercizio', TEXT.condoStarts, MONTHS, {
+    none: TEXT.noCondo,
     ...(a.condoStartMonth === undefined ? {} : { value: String(a.condoStartMonth) }),
   });
   const difference = choiceField<ApartmentEdit['condoDifferenceTo']>(
     'modifica-differenza',
-    'Differenza del condominio a carico di',
-    [
-      ['tenants', 'Inquilini'],
-      ['owner', 'Proprietà'],
-    ],
+    TEXT.difference,
+    DIFFERENCE_TO,
     {
-      error: 'Scegli a carico di chi.',
-      help: 'La differenza tra consuntivo e preventivo, quando arriva su una rata.',
+      error: TEXT.chooseWho,
+      help: TEXT.differenceHelp,
       value: a.condoDifferenceTo,
     },
   );
@@ -1051,23 +1020,18 @@ export function apartmentEditPanel(
   confirm.type = 'checkbox';
   confirm.id = 'modifica-conferma';
   const confirmLabel = el('label', 'field-check');
-  confirmLabel.append(
-    confirm,
-    el('span', '', 'Confermo: posti letto e inizio dell’annualità cambiano ogni conguaglio'),
-  );
+  confirmLabel.append(confirm, el('span', '', TEXT.confirmBeds));
   const confirmBox = el('div', 'field');
   const confirmError = el('p', 'field-error');
   confirmError.id = 'modifica-conferma-errore';
   confirmError.setAttribute('role', 'alert');
   confirm.setAttribute('aria-describedby', confirmError.id);
-  confirmBox.append(confirmLabel, el('p', 'field-help', 'Serve solo se li cambi.'), confirmError);
+  confirmBox.append(confirmLabel, el('p', 'field-help', TEXT.confirmHelp), confirmError);
   // Asked here, next to the box, before Robin tries to save (the core would refuse anyway).
   const confirmed = (beds: number, startMonth: number): boolean => {
     const needed = beds !== a.rooms.length || startMonth !== a.startMonth;
     const good = !needed || confirm.checked;
-    confirmError.textContent = good
-      ? ''
-      : 'Posti letto e inizio dell’annualità cambiano ogni conguaglio: spunta per confermare.';
+    confirmError.textContent = good ? '' : TEXT.confirmNeeded;
     if (good) confirm.removeAttribute('aria-invalid');
     else confirm.setAttribute('aria-invalid', 'true');
     return good;
@@ -1080,13 +1044,14 @@ export function apartmentEditPanel(
 
   // The rooms: one name per bed; one with a tenant keeps its name, said once over the rooms.
   const busy = new Set(choices.busyRooms);
-  const note = el('p', 'field-help', 'Le camere con un inquilino non si rinominano.');
+  const note = el('p', 'field-help', TEXT.busyRooms);
   note.id = 'modifica-camere-nota';
   const drawn: Field<string | undefined>[] = [];
   const roomName = (at: number): Field<string | undefined> => {
     const saved = a.rooms[at - 1];
-    const field = lineField(`modifica-camera-${String(at)}`, `Camera ${String(at)}`, {
-      error: 'Scrivi il nome della camera.',
+    const field = lineField(`modifica-camera-${String(at)}`, TEXT.room(at), {
+      error: TEXT.writeRoomName,
+      // Saved as the room's name: Italian in every language (plan 106).
       value: saved ?? `camera ${String(at)}`,
     });
     const input = field.wrap.querySelector('input');
@@ -1106,15 +1071,11 @@ export function apartmentEditPanel(
   };
   const readBeds = (): number | null => {
     const n = /^\d{1,2}$/.test(beds.value.trim()) ? Number(beds.value) : 0;
-    return bedsField.say(
-      n >= 1 && n <= MOST_BEDS ? '' : `Scrivi un numero da 1 a ${String(MOST_BEDS)}.`,
-    )
-      ? n
-      : null;
+    return bedsField.say(n >= 1 && n <= MOST_BEDS ? '' : TEXT.numberUpTo(1, MOST_BEDS)) ? n : null;
   };
   const beds = textInput(String(a.rooms.length), readBeds);
   beds.inputMode = 'numeric';
-  const bedsField = fieldOf('modifica-posti', 'Posti letto', beds, { required: true });
+  const bedsField = fieldOf('modifica-posti', TEXT.beds, beds, { required: true });
   beds.addEventListener('input', () => {
     const n = /^\d{1,2}$/.test(beds.value.trim()) ? Number(beds.value) : 0;
     if (n >= 1 && n <= MOST_BEDS) draw(n);
@@ -1125,19 +1086,13 @@ export function apartmentEditPanel(
   const saved = a.supplyCodes ?? [];
   let kept = [...saved];
   const codes = el('ul', 'new-codes');
-  codes.setAttribute('aria-label', 'Codici delle utenze');
-  const codesHelp = el(
-    'p',
-    'field-help',
-    saved.length === 0
-      ? 'Nessun codice: Robin impara il POD o il PDR quando confermi una bolletta in «Da rivedere».'
-      : 'Robin li ha imparati dalle bollette confermate. Un codice tolto va via con «Salva le modifiche».',
-  );
+  codes.setAttribute('aria-label', TEXT.codes);
+  const codesHelp = el('p', 'field-help', saved.length === 0 ? TEXT.noCodes : TEXT.codesHelp);
   const drawCodes = (): void =>
     codes.replaceChildren(
       ...kept.map((code) => {
         const row = el('li', '', code);
-        const off = button('Togli', () => {
+        const off = button(TEXT.remove, () => {
           const at = kept.indexOf(code);
           kept = kept.filter((c) => c !== code);
           drawCodes();
@@ -1147,7 +1102,7 @@ export function apartmentEditPanel(
           else codesHelp.focus();
         });
         off.className = 'btn btn-secondary btn-small';
-        off.setAttribute('aria-label', `Togli il codice ${code}`);
+        off.setAttribute('aria-label', TEXT.removeCode(code));
         row.append(off);
         return row;
       }),
@@ -1160,23 +1115,29 @@ export function apartmentEditPanel(
     yesId: 'modifica-periodi-conferma',
     check: actions.check,
     save: actions.save,
-    blocked:
-      'Una chiusura tiene il suo periodo: con questi periodi la modifica non si può salvare.',
+    blocked: TEXT.blocked,
   });
   const panel = formPanel({
-    title: 'Modifica appartamento',
+    title: TEXT.editApartment,
     // That the name cannot change is said where it is edited (R542).
-    intro: 'Il nome resta: dà il nome alla cartella.',
-    about: [`I dati di ${a.name}, come sono salvati. Gli inquilini si aggiungono da «Inquilini».`],
+    intro: TEXT.editIntro,
+    about: [TEXT.editAbout(a.name)],
     fields: [
-      section('Appartamento', address.wrap, ...cadastre.wraps, bedsField.wrap),
-      section('Locatore', locatore.wrap),
-      section('Contratto', type.wrap, start.wrap, end.wrap),
-      section('Regole', settlement.wrap, startMonth.wrap, condo.wrap, difference.wrap, confirmBox),
-      section('Camere', list),
-      section('Codici delle utenze', codesHelp, codes),
+      section(TEXT.apartment, address.wrap, ...cadastre.wraps, bedsField.wrap),
+      section(TEXT.landlord, locatore.wrap),
+      section(TEXT.contract, type.wrap, start.wrap, end.wrap),
+      section(
+        TEXT.rules,
+        settlement.wrap,
+        startMonth.wrap,
+        condo.wrap,
+        difference.wrap,
+        confirmBox,
+      ),
+      section(TEXT.rooms, list),
+      section(TEXT.codes, codesHelp, codes),
     ],
-    submit: 'Salva le modifiche',
+    submit: TEXT.saveChanges,
     run: () => {
       const v = {
         address: address.read(),
@@ -1219,7 +1180,7 @@ export function apartmentEditPanel(
         })
         .then((out) => {
           // A code a linked utility uses stays: the list shows it again (the message names it).
-          if (!out.ok && out.text.includes(CODES_IN_USE)) {
+          if (whyRefused(out) === 'codes-in-use') {
             kept = [...saved];
             drawCodes();
           }
@@ -1255,23 +1216,15 @@ export function contractNewPanel(
   onClose: () => void,
 ): HTMLElement {
   const latest = choices.contract;
-  const type = choiceField<Contract['type']>(
-    'altro-contratto',
-    'Tipo di contratto',
-    [
-      ['1+1', '1+1'],
-      ['3+2', '3+2'],
-      ['4+4', '4+4'],
-      ['altro', 'Altro'],
-    ],
-    { error: 'Scegli il tipo di contratto.' },
-  );
+  const type = choiceField<Contract['type']>('altro-contratto', TEXT.contractType, CONTRACT_TYPES, {
+    error: TEXT.chooseType,
+  });
   const start = monthField(
     'altro-contratto-inizio',
-    'Primo mese del contratto',
+    TEXT.contractStart,
     latest === undefined ? undefined : addMonths(latest.end, 1),
   );
-  const end = monthField('altro-contratto-fine', 'Ultimo mese del contratto');
+  const end = monthField('altro-contratto-fine', TEXT.contractEnd);
   const stays = choices.staying.map((stay) => {
     const box = el('input');
     box.type = 'checkbox';
@@ -1282,7 +1235,7 @@ export function contractNewPanel(
     const out =
       stay.lastMonth === undefined
         ? []
-        : [`esce ${stay.lastMonth.slice(5, 7)}/${stay.lastMonth.slice(0, 4)}`];
+        : [TEXT.leaves(`${stay.lastMonth.slice(5, 7)}/${stay.lastMonth.slice(0, 4)}`)];
     label.append(
       box,
       el(
@@ -1300,23 +1253,23 @@ export function contractNewPanel(
     blocked: PERIOD_OF_STAYS,
   });
   const panel = formPanel({
-    title: `Nuovo contratto · ${choices.apartment.name}`,
+    title: TEXT.newContract(choices.apartment.name),
     about: [
       latest === undefined
-        ? 'Un contratto nuovo dell’appartamento.'
-        : `Il contratto da ${monthName(latest.start)} a ${monthName(latest.end)} resta com’è. Il conguaglio segue la regola dell’appartamento.`,
+        ? TEXT.newContractAbout
+        : TEXT.latestStays(monthName(latest.start), monthName(latest.end)),
     ],
     fields: [
-      section('Contratto', type.wrap, start.wrap, end.wrap),
-      ...(stays.length === 0 ? [] : [section('Chi resta', ...stays.map((s) => s.label))]),
+      section(TEXT.contract, type.wrap, start.wrap, end.wrap),
+      ...(stays.length === 0 ? [] : [section(TEXT.whoStays, ...stays.map((s) => s.label))]),
       guard.box,
     ],
-    submit: 'Aggiungi contratto',
+    submit: TEXT.addContract,
     run: () => {
       const [kind, first, last] = [type.read(), start.read(), end.read()];
       if (kind == null || first === null || last === null) return;
       if (last < first) {
-        sayUnder(end.wrap, 'L’ultimo mese viene prima del primo.');
+        sayUnder(end.wrap, TEXT.lastBeforeFirst);
         return;
       }
       const continuing = stays.filter((s) => s.box.checked).map((s) => s.box.value);
@@ -1345,12 +1298,11 @@ export function tenantAddPanel(
 ): HTMLElement {
   const room = choiceField(
     'nuovo-inquilino-camera',
-    'Camera',
+    TEXT.roomLabel,
     choices.rooms.map(
-      (r) =>
-        [r, choices.busyRooms?.includes(r) === true ? `${r} · ha già un inquilino` : r] as const,
+      (r) => [r, choices.busyRooms?.includes(r) === true ? TEXT.roomBusy(r) : r] as const,
     ),
-    { error: 'Scegli la camera.', ...(choices.room === undefined ? {} : { value: choices.room }) },
+    { error: TEXT.chooseRoom, ...(choices.room === undefined ? {} : { value: choices.room }) },
   );
   const tenant = tenantFields((what) => `nuovo-inquilino-${what}`, choices.people, true);
   const guard = periodChangeGuard({
@@ -1360,10 +1312,10 @@ export function tenantAddPanel(
     blocked: PERIOD_OF_STAYS,
   });
   return formPanel({
-    title: 'Aggiungi inquilino',
-    about: ['Chi entra, in quale camera e da quale mese: il mese deve stare dentro un contratto.'],
+    title: TEXT.addTenant,
+    about: [TEXT.addTenantAbout],
     fields: [room.wrap, tenant.who, tenant.more, guard.box],
-    submit: 'Aggiungi inquilino',
+    submit: TEXT.addTenant,
     run: () => {
       const where = room.read();
       const who = tenant.read();
@@ -1394,40 +1346,36 @@ export function tenantEditPanel(
 ): HTMLElement {
   const id = (what: string): string => `modifica-inquilino-${what}`;
   const { value } = choices;
-  const name = lineField(id('nome'), 'Nome', {
-    error: 'Scrivi il nome dell’inquilino.',
+  const name = lineField(id('nome'), TEXT.name, {
+    error: TEXT.writeTenantName,
     value: value.name,
   });
   const room = choiceField(
     id('camera'),
-    'Camera',
-    choices.rooms.map(
-      (r) => [r, choices.busyRooms.includes(r) ? `${r} · ha già un inquilino` : r] as const,
-    ),
+    TEXT.roomLabel,
+    choices.rooms.map((r) => [r, choices.busyRooms.includes(r) ? TEXT.roomBusy(r) : r] as const),
     {
-      error: 'Scegli la camera.',
+      error: TEXT.chooseRoom,
       ...(value.room === undefined ? {} : { value: value.room }),
-      ...(choices.takeover
-        ? { help: 'In un subentro camera, primo e ultimo mese restano quelli del subentro.' }
-        : {}),
+      ...(choices.takeover ? { help: TEXT.takeoverHelp } : {}),
     },
   );
-  const from = monthField(id('da'), 'Primo mese', value.from);
-  const to = monthField(id('a'), 'Ultimo mese', value.to, {
-    help: 'Vuoto: resta fino alla fine del contratto.',
+  const from = monthField(id('da'), TEXT.firstMonth, value.from);
+  const to = monthField(id('a'), TEXT.lastMonth, value.to, {
+    help: TEXT.lastMonthHelp,
   });
   const rent = amountField(id('affitto'), true, value.rent, {
-    label: 'Affitto al mese',
-    help: 'In euro. Vale per tutta la presenza, anche per i mesi passati.',
+    label: TEXT.rent,
+    help: TEXT.rentHelp,
     zero: true,
   });
   const forfait = amountField(id('forfait'), true, value.forfait, {
-    label: 'Forfait spese al mese',
-    help: 'In euro. Anche 0,00. Vale per tutta la presenza.',
+    label: TEXT.forfait,
+    help: TEXT.forfaitStayHelp,
     zero: true,
   });
   const deposit = amountField(id('caparra'), false, value.deposit, {
-    label: 'Caparra attesa',
+    label: TEXT.deposit,
   });
   const personal = cardFields(id, value.card);
   const guard = periodChangeGuard({
@@ -1437,15 +1385,15 @@ export function tenantEditPanel(
     blocked: PERIOD_OF_STAYS,
   });
   return formPanel({
-    title: `Modifica ${value.name}`,
-    intro: `La presenza da ${monthName(value.from)}: quello che cambi vale per tutta la presenza.`,
+    title: TEXT.editNamed(value.name),
+    intro: TEXT.stayIntro(monthName(value.from)),
     fields: [
-      section('Inquilino', name.wrap, room.wrap, from.wrap, to.wrap),
-      section('Affitto', rent.wrap, forfait.wrap, deposit.wrap),
+      section(TEXT.tenant, name.wrap, room.wrap, from.wrap, to.wrap),
+      section(TEXT.rentSection, rent.wrap, forfait.wrap, deposit.wrap),
       personal.box,
       guard.box,
     ],
-    submit: 'Salva le modifiche',
+    submit: TEXT.saveChanges,
     run: () => {
       const r = {
         name: name.read(),

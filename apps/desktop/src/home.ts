@@ -11,7 +11,9 @@ import type { AvatarOf } from './avatar';
 import type { HomeCard, HomeModel, Level } from './home-model';
 import type { SignKind } from './signs';
 import { routeHash } from './shell';
+import { TEXT } from './home.text';
 import { button, el } from './view-util';
+import { TEXT as FORMAT } from './view-util.text';
 
 export type HomeState =
   | { kind: 'loading' }
@@ -53,12 +55,9 @@ export interface FirstBills {
 /** «Cose da fare» shows at most this many rows (README of the screens); the cards count the rest. */
 export const MAX_ROWS = 4;
 
-const COUNT_WORDS = ['Una', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', 'Otto', 'Nove'];
-const countWord = (n: number): string => COUNT_WORDS[n - 1] ?? String(n);
-
-/** «Martedì 24 novembre 2026», the same in every time zone. */
+/** «Martedì 24 novembre 2026», «Tuesday, 24 November 2026»: the same in every time zone. */
 export function longDate(today: string): string {
-  const text = new Intl.DateTimeFormat('it-IT', {
+  const text = new Intl.DateTimeFormat(FORMAT.dateLocale, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -68,26 +67,10 @@ export function longDate(today: string): string {
   return text.charAt(0).toLocaleUpperCase('it') + text.slice(1);
 }
 
-function greeting(hour: number, userName: string): string {
-  const hello = hour < 13 ? 'Buongiorno' : hour < 18 ? 'Buon pomeriggio' : 'Buonasera';
-  return userName === '' ? `${hello}.` : `${hello}, ${userName}.`;
-}
+const summary = (model: HomeModel): string =>
+  TEXT.summary(model.rows.length, model.rows.filter((row) => row.level === 'late').length);
 
-function summary(model: HomeModel): string {
-  const total = model.rows.length;
-  if (total === 0) return 'Niente da fare: è tutto a posto.';
-  const late = model.rows.filter((row) => row.level === 'late').length;
-  const things = `${countWord(total)} ${total === 1 ? 'cosa' : 'cose'} da fare.`;
-  if (late === 0) return things;
-  if (total === 1) return `${things} È in ritardo.`;
-  return `${things} ${late === 1 ? 'Una è' : `${countWord(late)} sono`} in ritardo.`;
-}
-
-export const LEVEL_WORDS: Record<Level, string> = {
-  ok: 'in regola',
-  todo: 'da fare',
-  late: 'in ritardo',
-};
+export const LEVEL_WORDS: Record<Level, string> = TEXT.levels;
 
 /** A status sign of `kind` (`sign-<kind>` in the style), named `word` for screen readers. */
 export function mark(kind: Exclude<SignKind, 'dash'>, word: string): HTMLElement {
@@ -115,7 +98,7 @@ export function placeholder(className: string): HTMLElement {
 }
 
 function loading(): HTMLElement[] {
-  const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+  const status = el('p', 'visually-hidden', TEXT.loading);
   status.setAttribute('role', 'status');
   const rows = el('div', 'list');
   for (let i = 0; i < MAX_ROWS; i += 1) rows.append(placeholder('placeholder-row'));
@@ -124,33 +107,12 @@ function loading(): HTMLElement[] {
   return [status, placeholder('placeholder-title'), rows, cards];
 }
 
-const ERRORS = {
-  unreachable: [
-    'Non trovo la cartella di Robin',
-    'Robin adesso non raggiunge la cartella del gruppo. Controlla che Dropbox sia acceso e che ' +
-      'la cartella sia sincronizzata su questo computer.',
-  ],
-  inconsistent: [
-    'La cartella va riparata',
-    "Nella cartella c'è un'operazione rimasta a metà: finché non è riparata Robin non mostra i dati.",
-  ],
-  unreadable: [
-    'Alcuni dati non si leggono',
-    'Aspetta che Dropbox finisca di sincronizzare, poi riprova. Se i dati vengono da una versione ' +
-      'più nuova di Robin, aggiorna Robin.',
-  ],
-  failed: [
-    'Qualcosa non ha funzionato',
-    'Robin non è riuscito a preparare la pagina. Riprova; se succede ancora, aggiorna Robin.',
-  ],
-} as const;
-
 export function failure(state: Extract<HomeState, { kind: 'error' }>): HTMLElement {
   const box = el('section', 'page-error');
   const robin = el('span', 'robin-problem');
   robin.setAttribute('aria-hidden', 'true');
-  const [title, text] = ERRORS[state.reason];
-  const retry = el('button', 'btn btn-primary', 'Riprova');
+  const [title, text] = TEXT.errors[state.reason];
+  const retry = el('button', 'btn btn-primary', TEXT.retry);
   retry.type = 'button';
   retry.addEventListener('click', state.onRetry);
   // Announced when it appears; the button stays out of the announcement.
@@ -158,24 +120,18 @@ export function failure(state: Extract<HomeState, { kind: 'error' }>): HTMLEleme
   message.setAttribute('role', 'alert');
   message.append(el('h2', '', title), el('p', '', text));
   if (state.lastLoaded !== undefined) {
-    message.append(
-      el(
-        'p',
-        'muted page-error-last',
-        `Ultimo aggiornamento riuscito: ${localTime(state.lastLoaded)}.`,
-      ),
-    );
+    message.append(el('p', 'muted page-error-last', TEXT.lastLoaded(localTime(state.lastLoaded))));
   }
   box.append(robin, message);
   const { onOtherFolder, onMovedFolder } = state;
   if (onMovedFolder !== undefined && state.reason === 'unreachable') {
-    const moved = el('button', 'btn btn-secondary', 'Cerca la cartella spostata');
+    const moved = el('button', 'btn btn-secondary', TEXT.movedFolder);
     moved.type = 'button';
     moved.addEventListener('click', onMovedFolder);
     box.append(moved);
   }
   if (onOtherFolder !== undefined) {
-    const other = el('button', 'btn btn-secondary', "Scegli un'altra cartella");
+    const other = el('button', 'btn btn-secondary', TEXT.otherFolder);
     other.type = 'button';
     other.addEventListener('click', onOtherFolder);
     box.append(other);
@@ -188,9 +144,9 @@ function ready(model: HomeModel, avatarOf?: AvatarOf): HTMLElement[] {
   // R567: «Da rivedere» is the button at the top only, not a row too.
   const rows = model.rows.filter((row) => row.icon !== 'review');
   const todo = el('section', 'home-todo');
-  todo.append(el('h2', '', 'Cose da fare'));
+  todo.append(el('h2', '', TEXT.todoTitle));
   if (rows.length === 0) {
-    todo.append(el('p', 'muted', 'Niente da fare per ora.'));
+    todo.append(el('p', 'muted', TEXT.nothingToDo));
   } else {
     const list = el('ul', 'list');
     for (const row of rows.slice(0, MAX_ROWS)) {
@@ -214,33 +170,24 @@ function ready(model: HomeModel, avatarOf?: AvatarOf): HTMLElement[] {
     const more = rows.length - MAX_ROWS;
     if (more > 0) {
       // The rows left out are in the cards of their apartments, or in «Da rivedere».
-      todo.append(
-        el(
-          'p',
-          'muted',
-          (more === 1
-            ? "C'è un'altra cosa da fare"
-            : `Ci sono altre ${String(more)} cose da fare`) +
-            ': le trovi in «Da rivedere», in «Scadenze e pagamenti» e nelle schede degli appartamenti.',
-        ),
-      );
+      todo.append(el('p', 'muted', TEXT.more(more)));
     }
   }
 
   const apartments = el('section', 'home-apartments');
-  apartments.append(el('h2', 'visually-hidden', 'Appartamenti'));
+  apartments.append(el('h2', 'visually-hidden', TEXT.apartments));
   if (model.rents !== undefined) {
     // R518: the count of «Affitti» (every month up to today paid in full), as a link.
     const rents = el('p', 'home-rents');
     const link = el('a', '', model.rents.text);
     link.href = model.rents.href;
-    link.title = 'Ogni mese fino a oggi pagato per intero.';
+    link.title = TEXT.rentsHint;
     rents.append(link);
     apartments.append(rents);
   }
   if (model.cards.length === 0) {
-    const empty = el('p', 'muted', 'Non ci sono ancora appartamenti. ');
-    const add = el('a', '', 'Vai agli appartamenti');
+    const empty = el('p', 'muted', TEXT.noApartments);
+    const add = el('a', '', TEXT.goToApartments);
     add.href = routeHash({ page: 'appartamenti' });
     empty.append(add);
     apartments.append(empty);
@@ -268,7 +215,7 @@ function ready(model: HomeModel, avatarOf?: AvatarOf): HTMLElement[] {
       mark.setAttribute('aria-hidden', 'true');
       label.append(mark, card.label);
       todoHint(label, card);
-      const cash = el('span', 'card-cash', 'Saldo di cassa ');
+      const cash = el('span', 'card-cash', TEXT.cash);
       cash.title = CASH_HINT;
       cash.append(cashAmount(card.cash));
       a.append(head, label, cash);
@@ -280,7 +227,7 @@ function ready(model: HomeModel, avatarOf?: AvatarOf): HTMLElement[] {
   return rows.length === 0 && model.reviewCount > 0 ? [apartments] : [todo, apartments];
 }
 
-export const CASH_HINT = 'Entrate meno uscite riconciliate del conto, da sempre';
+export const CASH_HINT = TEXT.cashHint;
 
 /**
  * R570: what there is to do on hover over the label of a card, one line each; for screen
@@ -310,7 +257,7 @@ export function renderHome(outlet: HTMLElement, input: HomeInput): void {
   const text = el('div', 'page-head-text');
   text.append(
     el('p', 'overline', longDate(input.today)),
-    el('h1', '', greeting(input.hour, input.userName?.trim() ?? '')),
+    el('h1', '', TEXT.greeting(input.hour, input.userName?.trim() ?? '')),
   );
   head.append(text);
   if (state.kind === 'ready') {
@@ -319,7 +266,7 @@ export function renderHome(outlet: HTMLElement, input: HomeInput): void {
       const review = el('a', 'btn btn-primary btn-with-icon');
       const glyph = el('span', 'icon icon-review');
       glyph.setAttribute('aria-hidden', 'true');
-      review.append(glyph, `Rivedi (${String(state.model.reviewCount)})`);
+      review.append(glyph, TEXT.review(state.model.reviewCount));
       review.href = routeHash({ page: 'da-rivedere' });
       head.append(review);
     }
@@ -346,26 +293,18 @@ export function renderHome(outlet: HTMLElement, input: HomeInput): void {
  */
 function firstBillsBlock(apartments: readonly FirstBills[]): HTMLElement {
   const box = el('section', 'card home-first-bills');
-  const title = el('h2', '', 'Le bollette dell’anno in corso');
+  const title = el('h2', '', TEXT.firstBills);
   title.id = 'prime-bollette';
   box.setAttribute('aria-labelledby', title.id);
   const row = el('div', 'bills-actions');
   for (const a of apartments) {
     const go = button(
-      apartments.length === 1 ? 'Importa da un’altra cartella' : `Importa per ${a.name}`,
+      apartments.length === 1 ? TEXT.importOther : TEXT.importFor(a.name),
       a.import,
     );
     go.className = 'btn btn-secondary';
     row.append(go);
   }
-  box.append(
-    title,
-    el(
-      'p',
-      'muted',
-      'Se le bollette dell’anno in corso sono in un’altra cartella, scegli i PDF: Robin ne mette una copia nella cartella Da_smistare dell’appartamento e le legge. I file scelti restano dove sono e Robin non ricorda la cartella.',
-    ),
-    row,
-  );
+  box.append(title, el('p', 'muted', TEXT.firstBillsText), row);
   return box;
 }
