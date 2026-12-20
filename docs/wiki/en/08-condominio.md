@@ -92,7 +92,7 @@ Today this operation has no screen of its own in the «Building fees» tab: ask 
 At the bottom of the «Building fees» tab, the «Suppliers» part gathers whoever serves the apartment, in two groups.
 
 - «Utilities (from the bills)»: it fills itself. There is one row for each supplier and bill type of the apartment, for example «Gasnova · Gas», with the date of the last bill below and the supplier's status: «trusted» if Robin already has one of its bills confirmed just as it had read it, «to confirm once» if not yet. If the apartment has no bills, the group says «No bills for this apartment yet.».
-- «Maintenance and other contacts»: the contacts you write yourself, such as your trusted plumber or electrician, with phone, email and the other apartments they serve («also …»). Each one has its image, the robin in a colour or a photo: press it in the row, or in «Edit», to change it (see «Changing the image» in [Home, Search, Past periods and Settings](15-home-ricerca-storico.md)). The trade stays written in the row.
+- «Maintenance and other contacts»: the contacts you write yourself, such as your trusted plumber or electrician, with phone, email and the other apartments they serve («also …»). Each one has its image, the robin in a colour or a photo: press it in the row, or in «Edit», to change it (see «Change the image» in [Home, Search, Past periods and Settings](15-home-ricerca-storico.md)). The trade stays written in the row.
 
 ### Add a supplier
 
