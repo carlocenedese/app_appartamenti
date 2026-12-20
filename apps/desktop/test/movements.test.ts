@@ -825,12 +825,17 @@ describe('an outgoing to classify (plan 48)', () => {
   it('asks what it is and whose, says what that does to the balance, and sends the choice', async () => {
     open();
     expect(effect().querySelector('h2')?.textContent).toBe('Classifica il movimento');
-    expect(effect().textContent).toContain(
-      'Movimento del 13/11/2026 di - € 120,00 sul conto di Appartamento Uno.',
-    );
-    expect(effect().textContent).toContain(
+    expect(effect().textContent).toContain('13/11/2026 · - € 120,00 · conto di Appartamento Uno');
+    // The explanations are behind an «i» (R588, user1): data first.
+    expect(
+      effect()
+        .querySelector('[aria-label="Informazioni su Classifica il movimento"]')
+        ?.getAttribute('aria-describedby'),
+    ).toBe('spesa-info');
+    expect(effect().querySelector('#spesa-info')?.textContent).toContain(
       'Non crea costi nel conguaglio e non registra pagamenti agli inquilini. Se è l’addebito di una bolletta o di una rata che Robin non ha ancora, puoi aspettare il documento',
     );
+    expect(effect().querySelector('p.list-detail')).toBeNull();
     expect([...effect().querySelectorAll('label')].map((l) => l.textContent?.slice(0, 22))).toEqual(
       ['È un F24', 'Tipo *', 'Appartamento *', 'Ricorda questa controp'],
     );
@@ -840,7 +845,8 @@ describe('an outgoing to classify (plan 48)', () => {
       field('spesa-appartamento').value,
       button('Classifica il movimento').disabled,
     ]).toEqual(['', 'a1', true]);
-    expect(does()).toBe('Non tocca il saldo tra conti.');
+    // Nothing to warn about with the apartment of the account.
+    expect(does()).toBe('');
     choose('spesa-appartamento', 'a2');
     expect(does()).toBe(
       'Entra in «Saldo tra conti»: Appartamento Due deve questo importo a Appartamento Uno.',
@@ -848,7 +854,11 @@ describe('an outgoing to classify (plan 48)', () => {
     choose('spesa-tipo', 'altro');
     expect((field('spesa-ricorda') as HTMLInputElement).checked).toBe(true);
     expect(effect().querySelector('label[for=spesa-ricorda]')?.textContent).toBe(
-      'Ricorda questa controparte: le altre uscite uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Annullando da Cronologia questa classificazione, tornano da classificare anche quelle.',
+      'Ricorda questa controparte',
+    );
+    expect(field('spesa-ricorda').getAttribute('aria-describedby')).toBe('spesa-ricorda-aiuto');
+    expect(effect().querySelector('#spesa-ricorda-aiuto')?.textContent).toBe(
+      'Le altre uscite uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Annullando da Cronologia questa classificazione, tornano da classificare anche quelle.',
     );
     button('Classifica il movimento').click();
     await flush();
@@ -967,8 +977,8 @@ describe('an outgoing to classify (plan 48)', () => {
     expect(does()).toBe(
       'Entra in «Saldo tra conti»: Appartamento Uno deve questo importo a Appartamento Due.',
     );
-    expect(effect().querySelector('label[for=spesa-ricorda]')?.textContent).toContain(
-      'le altre entrate uguali',
+    expect(effect().querySelector('#spesa-ricorda-aiuto')?.textContent).toContain(
+      'Le altre entrate uguali',
     );
     button('Classifica il movimento').click();
     await flush();
@@ -984,19 +994,19 @@ describe('an outgoing to classify (plan 48)', () => {
     // A rule is already there (several in conflict, or one cancelled): the new one closes it.
     for (const reason of ['rule-conflict', 'undone']) {
       open(expenseWith({ reason }));
-      expect(effect().querySelector('label[for=spesa-ricorda]')?.textContent).toContain(
+      expect(effect().querySelector('#spesa-ricorda-aiuto')?.textContent).toContain(
         'Se prima era ricordata una regola diversa, finisce il giorno prima di questo movimento e la nuova vale da lì in poi.',
       );
     }
     open();
-    expect(effect().querySelector('label[for=spesa-ricorda]')?.textContent).not.toContain(
+    expect(effect().querySelector('#spesa-ricorda-aiuto')?.textContent).not.toContain(
       'regola diversa',
     );
   });
 
   it('when the apartment of the account left the group, the person says whose it is', () => {
     open({ ...expense, apartmentId: 'a9', apartmentName: '' });
-    expect(effect().textContent).toContain('sul conto di un appartamento non più nel gruppo.');
+    expect(effect().textContent).toContain('conto di un appartamento non più nel gruppo');
     expect([
       field('spesa-appartamento').value,
       field('spesa-appartamento').querySelector('option')?.textContent,

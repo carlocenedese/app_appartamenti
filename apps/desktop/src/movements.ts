@@ -33,7 +33,7 @@ import type { ExcludedMovement } from './movements-data';
 import type { SignKind } from './signs';
 import { told } from './toast';
 import type { Toast } from './toast';
-import { infoTip } from './info-tip';
+import { infoTip, withInfo } from './info-tip';
 import { day, el, monthName, robinBox } from './view-util';
 
 export interface MovementsInput {
@@ -704,17 +704,16 @@ function openExpense(
     tr,
     opener,
     'Classifica il movimento',
-    `Movimento del ${day(row.date)} di ${formatEuro(row.amount)} sul conto di ${row.apartmentName || 'un appartamento non più nel gruppo'}.`,
+    `${day(row.date)} · ${formatEuro(row.amount)} · conto di ${row.apartmentName || 'un appartamento non più nel gruppo'}`,
   );
   // A refund coming in (R-G19): no F24, and the balance the other way round.
   const incoming = row.amount > 0;
-  const intro = el(
-    'p',
-    'list-detail',
+  // Explanations behind an «i», data first (R588, user1).
+  const heading = withInfo(title, 'spesa-info', [
     incoming
       ? 'Dice di che cosa è l’entrata e di quale appartamento, per esempio un rimborso di un fornitore. Non crea costi nel conguaglio e non registra pagamenti degli inquilini: se è un affitto, usa «Scegli i mesi».'
       : 'Dice di che cosa è la spesa e di quale appartamento. Non crea costi nel conguaglio e non registra pagamenti agli inquilini. Se è l’addebito di una bolletta o di una rata che Robin non ha ancora, puoi aspettare il documento: classificato qui, quando il documento arriva Robin propone di abbinarlo al posto della classificazione.',
-  );
+  ]);
   // No kind is Robin's to choose: the one the core suggests only comes first.
   const kinds = (Object.keys(OUTGOING_KINDS) as OutgoingKind[]).sort(
     (a, b) => Number(b === p.suggested) - Number(a === p.suggested),
@@ -728,15 +727,14 @@ function openExpense(
   // Said by the bank profile, or by hand where the profile has no words for it. It comes
   // first: it takes the kind away, and the reason is said under it.
   const f24 = checkRow('spesa-f24', 'È un F24', p.f24);
-  const why = el(
-    'p',
-    'field-help',
-    'Un F24 è sempre «Tasse» e si conferma ogni volta: non si ricorda. Se paga l’IMU, confermalo per l’appartamento del conto: poi, se l’IMU dell’anno è inserita, lo assegni alla sua rata in «Scadenze e pagamenti».',
+  f24.row.append(
+    infoTip('Informazioni su È un F24', 'spesa-f24-aiuto', [
+      'Un F24 è sempre «Tasse» e si conferma ogni volta: non si ricorda. Se paga l’IMU, confermalo per l’appartamento del conto: poi, se l’IMU dell’anno è inserita, lo assegni alla sua rata in «Scadenze e pagamenti».',
+    ]),
   );
-  why.id = 'spesa-f24-aiuto';
-  f24.node.setAttribute('aria-describedby', why.id);
+  f24.node.setAttribute('aria-describedby', 'spesa-f24-aiuto');
   const taxBox = el('div', 'field');
-  taxBox.append(f24.row, why);
+  taxBox.append(f24.row);
   // The one of the account, when it is still in the group; else the person says which.
   const inGroup = p.apartments.some((a) => a.id === row.apartmentId);
   const flat = select(
@@ -756,23 +754,28 @@ function openExpense(
   const remember = p.canRemember
     ? checkRow(
         'spesa-ricorda',
-        `Ricorda questa controparte: le altre ${incoming ? 'entrate' : 'uscite'} uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Annullando da Cronologia questa classificazione, tornano da classificare anche quelle.${
-          // A rule may already be there (one cancelled, or several in conflict): a different one
-          // is closed by the new one, which then starts on this movement.
-          p.reason === 'rule-conflict' || p.reason === 'undone'
-            ? ' Se prima era ricordata una regola diversa, finisce il giorno prima di questo movimento e la nuova vale da lì in poi.'
-            : ''
-        }`,
+        'Ricorda questa controparte',
         // On for money coming in too (R517, user1: answer 14), and it can be unticked.
         true,
       )
     : undefined;
+  remember?.row.append(
+    infoTip('Informazioni su Ricorda questa controparte', 'spesa-ricorda-aiuto', [
+      `Le altre ${incoming ? 'entrate' : 'uscite'} uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Annullando da Cronologia questa classificazione, tornano da classificare anche quelle.${
+        // A rule may already be there (one cancelled, or several in conflict): a different one
+        // is closed by the new one, which then starts on this movement.
+        p.reason === 'rule-conflict' || p.reason === 'undone'
+          ? ' Se prima era ricordata una regola diversa, finisce il giorno prima di questo movimento e la nuova vale da lì in poi.'
+          : ''
+      }`,
+    ]),
+  );
+  remember?.node.setAttribute('aria-describedby', 'spesa-ricorda-aiuto');
   const confirm = el('button', 'btn btn-primary', 'Classifica il movimento');
   confirm.type = 'button';
   const parts: HTMLElement[] = [
-    title,
+    heading,
     about,
-    intro,
     ...(incoming ? [] : [taxBox]),
     kind.wrap,
     flat.wrap,
@@ -783,7 +786,7 @@ function openExpense(
   if (p.tenants.length > 0) {
     const way = el('div');
     way.append(toTenant);
-    parts.splice(3, 0, way);
+    parts.splice(2, 0, way);
   }
   if (p.toTenant) {
     // Only part of these are told (a payer known by its IBAN): the intro says it for the rest.
@@ -834,7 +837,7 @@ function openExpense(
             ? 'Resta sul conto che l’ha pagato, tra le voci ancora da chiarire di «Saldo tra conti». Se paga l’IMU di più appartamenti andrà diviso tra loro dalla rata dell’IMU: Robin non lo fa ancora.'
             : `Conta per intero in «Saldo tra conti»${owed}. Poi non si potrà più assegnare a una rata dell’IMU.`
           : own
-            ? 'Non tocca il saldo tra conti.'
+            ? ''
             : `Entra in «Saldo tra conti»${owed}.`;
     confirm.disabled = busy || kind.node.value === '' || flat.node.value === '';
   };
