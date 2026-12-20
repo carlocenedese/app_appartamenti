@@ -1269,17 +1269,13 @@ export async function showShellDemo(
     renderAppearanceCard(appearance, {
       settings: tauriSettingsBackend,
       theme,
-      // «Lingua» (plan 106): development builds only, until every screen is translated.
-      ...(dev
-        ? {
-            onLanguage: (next: Language) =>
-              changeLanguage(next, {
-                tauri: isTauri(),
-                save: (chosen) => updateMachineSettings(tauriSettingsBackend, { language: chosen }),
-                location,
-              }),
-          }
-        : {}),
+      // «Lingua» (plan 106, R595): every screen is translated.
+      onLanguage: (next: Language) =>
+        changeLanguage(next, {
+          tauri: isTauri(),
+          save: (chosen) => updateMachineSettings(tauriSettingsBackend, { language: chosen }),
+          location,
+        }),
     });
     const extras: ExtraCard[] = [{ id: 'aspetto', card: appearance }];
     // «Aggiorna» of the banners leads here: the updates panel, inside the app only.

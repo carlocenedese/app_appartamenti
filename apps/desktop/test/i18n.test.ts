@@ -80,14 +80,8 @@ describe('the language in the address (development browser)', () => {
 describe('startLanguage', () => {
   const saved = (value: 'it' | 'en' | undefined) => () => Promise.resolve(value);
 
-  it('the installed app is Italian whatever was saved or is in the address', async () => {
-    const input = { dev: false, search: '?lingua=en', saved: saved('en') };
-    expect(await startLanguage({ ...input, tauri: true })).toBe('it');
-    expect(await startLanguage({ ...input, tauri: false })).toBe('it');
-  });
-
-  it('a development build inside the app takes the saved choice, Italian when there is none', async () => {
-    const input = { dev: true, tauri: true, search: '' };
+  it('inside the app takes the saved choice, Italian when there is none (R595, answer 8)', async () => {
+    const input = { tauri: true, search: '' };
     expect(await startLanguage({ ...input, saved: saved('en') })).toBe('en');
     expect(await startLanguage({ ...input, saved: saved(undefined) })).toBe('it');
     // The settings file wins inside the app: the address is of the browser only.
@@ -96,11 +90,11 @@ describe('startLanguage', () => {
 
   it('settings that do not read mean Italian', async () => {
     const failing = () => Promise.reject(new Error('no access'));
-    expect(await startLanguage({ dev: true, tauri: true, search: '', saved: failing })).toBe('it');
+    expect(await startLanguage({ tauri: true, search: '', saved: failing })).toBe('it');
   });
 
-  it('a development build in the browser takes the address', async () => {
-    const input = { dev: true, tauri: false, saved: saved('it') };
+  it('the browser takes the address', async () => {
+    const input = { tauri: false, saved: saved('it') };
     expect(await startLanguage({ ...input, search: '?prova&lingua=en' })).toBe('en');
     expect(await startLanguage({ ...input, search: '?prova' })).toBe('it');
   });

@@ -40,18 +40,15 @@ export function searchWithLanguage(search: string, next: Language): string {
 }
 
 /**
- * The language this window starts in. The installed app is Italian whatever was saved, until
- * every screen is translated (user1, 20 December 2026: a development build shares its settings
- * file with the installed app). Development builds: the saved choice inside the app, the address
- * in the browser. Settings that do not read mean Italian.
+ * The language this window starts in: the saved choice inside the app, Italian until one is made
+ * (answer 8 of user1); the address in the browser. Settings that do not read mean Italian. Every
+ * screen is translated (R595, answer 6): the installed app has the choice too.
  */
 export async function startLanguage(input: {
-  dev: boolean;
   tauri: boolean;
   search: string;
   saved: () => Promise<Language | undefined>;
 }): Promise<Language> {
-  if (!input.dev) return 'it';
   if (!input.tauri) return languageOfSearch(input.search);
   try {
     return (await input.saved()) ?? 'it';

@@ -114,7 +114,6 @@ function mount(view: BootView): void {
 // their texts as they are loaded, so none is imported before it is known.
 if (typeof document !== 'undefined') {
   void startLanguage({
-    dev: import.meta.env.DEV,
     tauri: isTauri(),
     search: location.search,
     saved: async () => {

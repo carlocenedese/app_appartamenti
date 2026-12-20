@@ -63,8 +63,7 @@ const LANGUAGES = (['it', 'en'] as const).map((v) => [v, TEXT.languages[v]] as c
 
 /**
  * The «Aspetto» card of the settings (screen 18): a change is immediate, then saved. «Lingua»
- * is there only with `onLanguage` (plan 106: development builds, until every screen is
- * translated), which saves the choice and loads the window again.
+ * is there with `onLanguage` (plan 106), which saves the choice and loads the window again.
  */
 export function renderAppearanceCard(
   card: HTMLElement,
