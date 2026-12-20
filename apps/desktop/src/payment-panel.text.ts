@@ -70,7 +70,8 @@ export const TEXT = texts<{
     closedMonth: 'In un mese di un conguaglio chiuso conta nel supplementare.',
     confirm: 'Conferma il pagamento',
     date: 'Data',
-    notRecorded: (name, month, why) => `${name}, ${month ?? ''}: ${why}`,
+    notRecorded: (name, month, why) =>
+      month === undefined ? `${name}: ${why}` : `${name}, ${month}: ${why}`,
     othersNotSaved: 'Gli altri non sono stati salvati: riprova tra poco.',
     recorded: (n) => (n === 1 ? '1 pagamento registrato.' : `${String(n)} pagamenti registrati.`),
     undoable: 'Si annulla da Cronologia.',

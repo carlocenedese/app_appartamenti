@@ -7,6 +7,7 @@ import { recentOperations, undoAutomatic, undoWrote } from '../src/notifications
 import { correctRent, detachRent, loadPayments, registerPayment } from '../src/payment-data';
 import { correctionPanel, newPaymentPanel } from '../src/payment-panel';
 import type { PaymentsInput } from '../src/payment-panel';
+import { TEXT as PANEL } from '../src/payment-panel.text';
 import { renderRent } from '../src/rent';
 import { loadRentData } from '../src/rent-data';
 import { renderTenant } from '../src/tenant';
@@ -665,5 +666,14 @@ describe('review I3: a payment a closing counted is read only (answer 7 of user1
       (b) => b.textContent === 'Registra un pagamento',
     );
     expect(register?.getAttribute('aria-disabled')).toBeNull();
+  });
+});
+
+describe('a row of several not recorded (R595)', () => {
+  it('names the month when there is one, and no empty one for a deposit', () => {
+    expect(PANEL.notRecorded('Anna V.', 'ottobre 2026', 'Motivo.')).toBe(
+      'Anna V., ottobre 2026: Motivo.',
+    );
+    expect(PANEL.notRecorded('Anna V.', undefined, 'Motivo.')).toBe('Anna V.: Motivo.');
   });
 });
