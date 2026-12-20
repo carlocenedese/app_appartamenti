@@ -414,6 +414,31 @@ describe('the panels (plan 66)', () => {
       expect(reload).not.toHaveBeenCalled();
     });
 
+    it('R596: with more rows, the total beside the button, of the amounts written right', () => {
+      document.body.append(newPaymentPanel(input, '', vi.fn()));
+      const total = () => document.querySelector<HTMLElement>('.payment-total');
+      set('pagamento-chi', 't2');
+      set('pagamento-mese', '2026-10');
+      expect(total()?.hidden).toBe(true);
+      addButton()?.click();
+      expect(total()?.hidden).toBe(false);
+      expect(total()?.textContent).toBe('€ 920,00 in tutto');
+      const typed = (value: string) => {
+        q<HTMLInputElement>('pagamento-importo-2').value = value;
+        q('pagamento-importo-2').dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      typed('100,00');
+      expect(total()?.textContent).toBe('€ 560,00 in tutto');
+      // An amount not written right: no total, rather than a wrong one.
+      typed('10.0');
+      expect(total()?.hidden).toBe(true);
+      typed('40,00');
+      document
+        .querySelector<HTMLButtonElement>('button[aria-label="Togli il pagamento 2"]')
+        ?.click();
+      expect(total()?.hidden).toBe(true);
+    });
+
     it('on the page of a tenant the tenant is fixed, in every row', () => {
       document.body.append(newPaymentPanel(input, 't1', vi.fn()));
       addButton()?.click();

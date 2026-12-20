@@ -759,8 +759,10 @@ describe('quick confirmation of a month not paid (R556)', () => {
     tileOf('ott')?.click();
     expect(outlet.querySelector('#pagamento-motivo')).not.toBeNull();
     for (const name of ['ago', 'dic', 'gen']) expect(tileOf(name)?.tagName).toBe('DIV');
-    expect(texts('.tenant-months > .field-help')).toEqual([
+    // R596 (user1, 20 Dec 2026): the hint is first in the «i» of the months, not in sight.
+    expect(texts('.tenant-months > .field-help')).toEqual([]);
+    expect(infoText(outlet, 'Legenda dei mesi')).toBe(
       'Clicca un mese per registrarne o correggerne il pagamento.',
-    ]);
+    );
   });
 });
