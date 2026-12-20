@@ -81,7 +81,7 @@ describe('the writes of an apartment in English', () => {
     });
     expect(await saveApartmentEdit(io(t), id, edit({ address: 'Elsewhere' }))).toEqual({
       ok: true,
-      text: 'Nothing to save: the data are already these.',
+      text: 'Nothing to save: nothing has changed.',
     });
     expect(
       (

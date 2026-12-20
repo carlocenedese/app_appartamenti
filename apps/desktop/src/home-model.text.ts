@@ -25,14 +25,43 @@ type FamilyTexts = {
   action: string;
 };
 
+/** The codes, or merged prefixes, a family row tells in words. */
+type PhraseKey =
+  | 'scadenza-controllo'
+  | 'conguaglio:da-inviare'
+  | 'conguaglio:da-saldare'
+  | 'conguaglio:differenza-da-saldare'
+  | 'conguaglio:supplementare'
+  | 'conguaglio:dati-cambiati'
+  | 'conguaglio:non-calcolabile'
+  | 'conguaglio:forfait-da-verificare'
+  | 'conguaglio:canone-non-incassato'
+  | 'contratto'
+  | 'caparra:mancante'
+  | 'caparra:diversa'
+  | 'caparra:non-impostata'
+  | 'modulo:firmato-mancante'
+  | 'modulo:file-da-sistemare'
+  | 'presenza:oltre-il-contratto'
+  | 'condominio:recupero-oltre-spesa'
+  | 'condominio:senza-addebito'
+  | 'condominio:importo-diverso'
+  | 'condominio:duplicato'
+  | 'tasse:discrepanza'
+  | 'tasse:stima-mancante'
+  | 'consumi:giallo'
+  | 'consumi:rosso';
+
+type StateKey = 'in-ritardo' | 'in-scadenza' | 'da-verificare';
+
 /**
  * The texts of home-model.ts. `phrases`: what a count means in words, by code or by the prefix
  * of the codes told as one; `states`, for the states shared by deadlines, condominium and taxes.
  * `period` is empty or « 2025-26», with its space.
  */
 export const TEXT = texts<{
-  phrases: Record<string, (n: number) => string>;
-  states: Record<string, (n: number) => string>;
+  phrases: Record<PhraseKey, (n: number) => string>;
+  states: Record<StateKey, (n: number) => string>;
   toCheck: (n: number) => string;
   families: Record<FamilyKey, FamilyTexts>;
   todo: (n: number) => string;

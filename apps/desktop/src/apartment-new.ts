@@ -27,7 +27,7 @@ import { parseDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
 import { periodChangeGuard } from './period-change-box';
 import type { Toast } from './toast';
-import { button, day, el, list, monthName, monthOnly } from './view-util';
+import { button, day, el, italian, list, monthName, monthOnly } from './view-util';
 
 export interface ApartmentNewActions {
   choices: () => Promise<NewApartmentChoices>;
@@ -205,6 +205,11 @@ function unitFields(
     ...(value === undefined ? {} : { value: value.sub }),
   });
   const fields = [sheet, parcel, sub];
+  // The land registry words stay Italian in every language (glossary): marked for screen readers.
+  for (const f of fields) {
+    const label = f.wrap.querySelector<HTMLElement>('.field-label');
+    if (label !== null) italian(label);
+  }
   return {
     wraps: fields.map((f) => f.wrap),
     read: (required) => {
@@ -849,7 +854,8 @@ export function apartmentPanel(
           (outcome) => {
             back.disabled = outcome.ok;
             // A refusal of a room (the beds, a person gone): back to its step, under its field.
-            // It starts with the room's name, in every language: data, not words to translate.
+            // shortcut: matches the room name at the start of the text; a room named like another
+            // refusal's opening would match. Move to a code when ActionOutcome gets a reason field.
             const room = outcome.ok
               ? -1
               : input.rooms.findIndex((r) => outcome.text.startsWith(`${r.name}:`));

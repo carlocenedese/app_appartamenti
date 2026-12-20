@@ -104,7 +104,7 @@ describe('the Home in English', () => {
     expect(outlet.querySelector('.page-head .btn')?.textContent).toBe('Review (2)');
     expect(outlet.querySelector('.home-todo h2')?.textContent).toBe('To do');
     expect(outlet.querySelector('.home-todo > p.muted')?.textContent).toBe(
-      'There is one more thing to do: you will find it in «To review», in «Due dates and payments» and in the cards of the apartments.',
+      'There is one more thing to do: you will find it in «To review», in «Due dates and payments» and on the apartment cards.',
     );
     expect(outlet.querySelector('.card-cash')?.textContent).toBe('Cash balance —');
     expect(ready(1, 1).querySelector('.page-head .muted')?.textContent).toBe(
@@ -146,7 +146,7 @@ describe('the Home in English', () => {
         ],
       },
     );
-    expect(first.querySelector('.home-first-bills h2')?.textContent).toBe("This year's bills");
+    expect(first.querySelector('.home-first-bills h2')?.textContent).toBe('This year’s bills');
     expect(
       [...first.querySelectorAll('.home-first-bills button')].map((b) => b.textContent),
     ).toEqual(['Import for Flat One', 'Import for Flat Two']);

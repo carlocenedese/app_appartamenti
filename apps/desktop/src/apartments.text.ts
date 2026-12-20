@@ -61,7 +61,7 @@ export const TEXT = texts<{
     subtitle: (beds, contracts, types) => {
       const posti = `${String(beds)} ${beds === 1 ? 'bed' : 'beds'}`;
       if (types.length === 0) return posti;
-      const words = types.map((type) => (type === 'altro' ? 'of another type' : type));
+      const words = types.map((type) => (type === 'altro' ? 'other' : type));
       return `${posti} · ${contracts === 1 ? 'contract' : 'contracts'} ${list(words)}`;
     },
     noPeriod: 'No current period',

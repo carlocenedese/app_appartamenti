@@ -30,7 +30,7 @@ export const TEXT = texts({
       imuRule: 'Rule removed. It can be undone from History.',
       consumptionSettings:
         'Custom thresholds removed: the apartment uses the common ones. It can be undone from History.',
-      legalRate: 'Rate removed. It can be undone from History.',
+      legalRate: 'Statutory interest rate removed. It can be undone from History.',
     },
     check: 'The folder needs checking: nothing can be written for now.',
     gone: 'It is no longer there: reload the page.',

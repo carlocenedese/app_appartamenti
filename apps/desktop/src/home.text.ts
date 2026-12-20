@@ -131,8 +131,8 @@ export const TEXT = texts<{
     nothingToDo: 'Nothing to do for now.',
     more: (n) =>
       n === 1
-        ? 'There is one more thing to do: you will find it in «To review», in «Due dates and payments» and in the cards of the apartments.'
-        : `There are ${String(n)} more things to do: you will find them in «To review», in «Due dates and payments» and in the cards of the apartments.`,
+        ? 'There is one more thing to do: you will find it in «To review», in «Due dates and payments» and on the apartment cards.'
+        : `There are ${String(n)} more things to do: you will find them in «To review», in «Due dates and payments» and on the apartment cards.`,
     apartments: 'Apartments',
     rentsHint: 'Every month up to today paid in full.',
     noApartments: 'There are no apartments yet. ',
@@ -140,7 +140,7 @@ export const TEXT = texts<{
     cash: 'Cash balance ',
     cashHint: 'Income minus reconciled outgoings of the account, since the start',
     review: (n) => `Review (${String(n)})`,
-    firstBills: "This year's bills",
+    firstBills: 'This year’s bills',
     importOther: 'Import from another folder',
     importFor: (name) => `Import for ${name}`,
     firstBillsText:

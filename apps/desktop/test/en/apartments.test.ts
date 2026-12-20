@@ -50,7 +50,7 @@ describe('«Appartamenti» in English', () => {
     expect(subtitle(facts())).toBe('5 beds · contracts 1+1');
     expect(subtitle(facts({ posti: 1, contractTypes: ['3+2'] }))).toBe('1 bed · contract 3+2');
     expect(subtitle(facts({ contractTypes: ['1+1', '4+4', 'altro'] }))).toBe(
-      '5 beds · contracts 1+1, 4+4 and of another type',
+      '5 beds · contracts 1+1, 4+4 and other',
     );
     expect(periodText([])).toBe('No current period');
     expect(periodText(facts().periods)).toBe('2026-27 · October – September');

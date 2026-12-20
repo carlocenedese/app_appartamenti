@@ -24,7 +24,7 @@ const from = (word: string, month?: string): string =>
 export const TEXT = texts<{
   check: string;
   periodOfStays: string;
-  moveTexts: Partial<Record<string, string>>;
+  moveTexts: Record<'unknown-period' | 'unknown-recovery' | 'recovery-tenant-absent', string>;
   periodInUse: (
     recoveries: number,
     closings: number,
@@ -202,11 +202,12 @@ export const TEXT = texts<{
   },
   en: {
     check: 'The folder needs checking: nothing can be written for now.',
-    periodOfStays:
-      'With these months a closed period, or one with a recovery, would change: see the Guide, «Settlement and Excel».',
+    periodOfStays: 'With these months a closed period, or one with a recovery, would change.',
     moveTexts: {
-      'unknown-period': 'The periods changed meanwhile: open the panel again and choose again.',
-      'unknown-recovery': 'The periods changed meanwhile: open the panel again and choose again.',
+      'unknown-period':
+        'The periods have changed in the meantime: reopen the panel and choose again.',
+      'unknown-recovery':
+        'The periods have changed in the meantime: reopen the panel and choose again.',
       'recovery-tenant-absent':
         'A recovery goes into a period when its tenant is not there: choose another period.',
     },
@@ -236,12 +237,12 @@ export const TEXT = texts<{
     lastAfterContractIn: (room) =>
       `${room ?? 'The room'}: the last month is after the end of the contract.`,
     sameRooms: 'Two rooms have the same name: change one.',
-    partLeft: (text) => `${text} A part was left written: undo it from History.`,
+    partLeft: (text) => `${text} Part of it was saved anyway: undo it from History.`,
     stopped:
       'The write stopped halfway: reload the page and, before trying again, undo from History what was left, newest first.',
     interrupted:
       'The write stopped halfway: reload the page and, before trying again, complete what Robin asks to fix.',
-    stale: 'Meanwhile someone changed these data: reload the page and try again.',
+    stale: 'Someone changed this data in the meantime: reload the page and try again.',
     nothingWritten: 'Nothing was written: try again in a moment.',
     stayOutsideContract: (room) =>
       `${room}: the tenant moves in outside the months of the contract.`,
@@ -250,7 +251,7 @@ export const TEXT = texts<{
     personGone: (room) => `${room}: this person is no longer there, reload the page.`,
     checkCard: (room) =>
       `${room}: check the personal data, the document needs at least its number.`,
-    checkTenant: (room) => `${room}: check the tenant, Robin cannot save it.`,
+    checkTenant: (room) => `${room}: check the tenant: Robin cannot save this stay.`,
     apartmentNameTaken:
       'There is already an apartment with this name, or with one that gives the same folder.',
     contractMonths: 'The contract ends before it starts: check the months.',
@@ -275,7 +276,7 @@ export const TEXT = texts<{
       'Beds and the start of the lease year change every settlement: tick the confirmation and save again.',
     rentOutside:
       'There are rents written outside the new months of the contract: correct them first.',
-    periodsChanged: 'The periods changed meanwhile: open the change again and choose again.',
+    periodsChanged: 'The periods have changed in the meantime: reopen the change and choose again.',
     recoveryTenantAbsent:
       'A recovery goes into a period when its tenant is not there: choose another period.',
     roomsInUse: (rooms) =>
@@ -286,7 +287,7 @@ export const TEXT = texts<{
     condoStartInUse:
       'The financial year of the building fees cannot be changed or removed: the building fee instalments use it.',
     saved: 'Changes saved. They can be undone from History.',
-    nothing: 'Nothing to save: the data are already these.',
+    nothing: 'Nothing to save: nothing has changed.',
     codesInUse: (codes) =>
       codes.length === 0
         ? 'A code belongs to a utility linked to the apartment: it stays while the utility uses it.'
@@ -295,7 +296,7 @@ export const TEXT = texts<{
           : `The codes ${codes.join(', ')} belong to a utility linked to the apartment: they stay while the utility uses them.`,
     lastBeforeFirst: 'The last month comes before the first.',
     noContractYet: 'This apartment has no contract yet: add it from «Edit».',
-    stayingChanged: 'Who stays changed meanwhile: open «New contract» again.',
+    stayingChanged: 'The tenants staying have changed in the meantime: reopen «New contract».',
     bedsForStaying: (month) => `The beds${from('from', month)} are not enough for those who stay.`,
     contractAdded: (n) =>
       n === 0

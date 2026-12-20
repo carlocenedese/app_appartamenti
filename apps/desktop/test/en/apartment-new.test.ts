@@ -54,6 +54,9 @@ describe('«Aggiungi appartamento» in English', () => {
     expect(button('›').getAttribute('aria-label')).toBe('Next step');
     expect(label('nuovo-differenza')).toContain('Building fees difference charged to');
     expect(label('nuovo-pertinenze')).toContain('Related units');
+    // Foglio, particella and subalterno stay Italian, marked for screen readers.
+    expect(outlet.querySelector('label[for="nuovo-foglio"]')?.getAttribute('lang')).toBe('it');
+    expect(outlet.querySelector('label[for="nuovo-nome"]')?.hasAttribute('lang')).toBe(false);
     type('nuovo-foglio', '00');
     button('›').click();
     expect(error('nuovo-nome')).toBe('Write the name of the apartment.');
@@ -76,7 +79,7 @@ describe('«Aggiungi appartamento» in English', () => {
     type('nuovo-inizio', '13/2026');
     type('nuovo-fine', '9/2029');
     button('›').click();
-    expect(error('nuovo-inizio')).toBe('Write a month like 10/2026.');
+    expect(error('nuovo-inizio')).toBe('Write a month, such as 10/2026.');
     expect(outlet.querySelector<HTMLInputElement>('#nuovo-inizio')?.placeholder).toBe('mm/yyyy');
     type('nuovo-inizio', '10/2026');
     button('›').click();

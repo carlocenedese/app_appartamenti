@@ -146,7 +146,10 @@ function familyRow(
   const phrases = [...sums]
     .sort(([, a], [, b]) => Number(b.late) - Number(a.late))
     .map(([key, { n }]) => {
-      const phrase = TEXT.phrases[key] ?? TEXT.states[key.slice(key.indexOf(':') + 1)];
+      // The code comes from data: any string, so the typed tables are read as partial ones.
+      const phrases: Partial<Record<string, (n: number) => string>> = TEXT.phrases;
+      const states: Partial<Record<string, (n: number) => string>> = TEXT.states;
+      const phrase = phrases[key] ?? states[key.slice(key.indexOf(':') + 1)];
       return phrase === undefined ? TEXT.toCheck(n) : phrase(n);
     });
   const { target } = family;
