@@ -23,8 +23,6 @@ const PENDING: readonly string[] = [
   'registration-data.ts',
   'settlement-data.ts',
   'settlement.ts',
-  'statement-import-data.ts',
-  'statement-import.ts',
   'taxes-data.ts',
   'taxes.ts',
   'view-util.ts',
