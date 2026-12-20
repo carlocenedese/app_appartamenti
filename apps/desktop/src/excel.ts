@@ -9,6 +9,7 @@ import type { ActionOutcome } from './settlement-data';
 import { signOf } from './signs';
 import { infoTip, tabInfo } from './info-tip';
 import { el } from './view-util';
+import { TEXT } from './excel.text';
 
 export interface ExcelActions {
   write: (owners: boolean) => Promise<ActionOutcome>;
@@ -25,30 +26,19 @@ export type ExcelState =
   | { kind: 'missing' | 'no-period' | 'not-computable' }
   | { kind: 'ready'; view: ExcelView; actions: ExcelActions; focusPeriod?: boolean };
 
-const NOTHING = {
-  missing: 'Questo appartamento non è nel gruppo.',
-  'no-period': 'Non c’è ancora un periodo: serve un contratto di questo appartamento.',
-  'not-computable': 'I periodi non si possono leggere: controlla i contratti e gli inquilini.',
-} as const;
-const AGAIN = 'Non è stato possibile creare l’Excel. Riprova.';
-
 function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => void): HTMLElement {
   const { owners } = file;
   const box = el('section', 'card excel-card');
-  const title = el('h3', '', owners ? 'File riservato ai proprietari' : 'Excel per gli inquilini');
+  const title = el('h3', '', TEXT.title(owners));
   title.id = owners ? 'excel-proprietari' : 'excel-inquilini';
   box.setAttribute('aria-labelledby', title.id);
   const state = el('p', 'excel-state');
-  const word = file.exists ? 'Creato' : 'Non ancora creato';
+  const word = TEXT.state(file.exists);
   const said = el('span', '', word);
   // The sign says it already.
   said.setAttribute('aria-hidden', 'true');
   state.append(signOf([file.exists ? 'ok' : 'dash', word]), said);
-  const create = el(
-    'button',
-    'btn btn-secondary excel-create',
-    file.exists ? 'Crea di nuovo' : 'Crea',
-  );
+  const create = el('button', 'btn btn-secondary excel-create', TEXT.create(file.exists));
   create.type = 'button';
   create.setAttribute('aria-describedby', title.id);
   create.addEventListener('click', () => {
@@ -60,7 +50,7 @@ function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => voi
         actions.reload();
       },
       () => {
-        actions.toast(AGAIN);
+        actions.toast(TEXT.again);
         busy(false);
       },
     );
@@ -70,33 +60,25 @@ function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => voi
   const name = file.path.slice(cut + 1);
   const where = el('p', 'list-detail excel-path', name);
   if (cut > 0) {
-    where.append(infoTip(`Cartella di ${name}`, `${title.id}-cartella`, [file.path.slice(0, cut)]));
+    where.append(infoTip(TEXT.folderOf(name), `${title.id}-cartella`, [file.path.slice(0, cut)]));
   }
   box.append(
     title,
     where,
-    el(
-      'p',
-      'list-detail',
-      owners
-        ? 'In Riservato_proprietari: mai agli inquilini.'
-        : `Fogli: ${EXCEL_SHEETS.join(', ')}.`,
-    ),
+    el('p', 'list-detail', owners ? TEXT.ownersOnly : TEXT.sheets(EXCEL_SHEETS)),
     state,
     create,
   );
   const { open } = actions;
   if (file.exists && open !== undefined) {
-    const apri = el('button', 'btn btn-secondary', 'Apri');
+    const apri = el('button', 'btn btn-secondary', TEXT.open);
     apri.type = 'button';
     apri.setAttribute('aria-describedby', title.id);
     apri.addEventListener('click', () => open(file.path));
     box.append(apri);
   }
   if (file.exists) {
-    box.append(
-      el('p', 'list-detail', 'Rifacendolo, Robin tiene quello di prima in _app/excel_versioni.'),
-    );
+    box.append(el('p', 'list-detail', TEXT.kept));
   }
   return box;
 }
@@ -106,7 +88,7 @@ export function renderExcel(outlet: HTMLElement, state: ExcelState): void {
   outlet.classList.add('excel');
   if (state.kind === 'loading') {
     outlet.setAttribute('aria-busy', 'true');
-    const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+    const status = el('p', 'visually-hidden', TEXT.loading);
     status.setAttribute('role', 'status');
     outlet.replaceChildren(status, placeholder('placeholder-card'));
     return;
@@ -117,26 +99,20 @@ export function renderExcel(outlet: HTMLElement, state: ExcelState): void {
     return;
   }
   if (state.kind !== 'ready') {
-    outlet.replaceChildren(el('p', 'muted', NOTHING[state.kind]));
+    outlet.replaceChildren(el('p', 'muted', TEXT.nothing[state.kind]));
     return;
   }
   const { view, actions } = state;
   const bar = el('div', 'condo-bar');
   const pill = select(
-    'Periodo',
+    TEXT.period,
     view.periods.map((p): [string, string] => [p.label, periodName(p)]),
     actions.period,
   );
   const node = pill.querySelector('select');
   if (node !== null) node.value = view.label;
   // The «i» of the tab before the period (R542).
-  bar.append(
-    tabInfo('Excel', 'excel-info', [
-      'Due file per periodo: uno per gli inquilini, uno riservato ai proprietari.',
-      'Le correzioni si fanno in Robin: quello che si cambia a mano nell’Excel Robin non lo legge.',
-    ]),
-    pill,
-  );
+  bar.append(tabInfo(TEXT.tab, 'excel-info', TEXT.info), pill);
   const cards = el('div', 'condo-cards');
   // One file at a time.
   const busy = (on: boolean): void => {
