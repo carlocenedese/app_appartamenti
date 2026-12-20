@@ -5,7 +5,8 @@ import {
   type ApartmentSuggestion,
   type SupplyDraft,
 } from '@bollette/core';
-import { button, el, formatPercent, parsePercent, saveErrorMessage } from './view-util';
+import { TEXT } from './supply-link-view.text';
+import { button, el, formatPercent, italian, parsePercent, saveErrorMessage } from './view-util';
 
 export interface SupplyLinkInput {
   label: string;
@@ -42,14 +43,16 @@ export function renderSupplyLink(root: HTMLElement, input: SupplyLinkInput): voi
 
   const rowsBox = el('div', 'rows');
   const total = el('p', 'total');
-  const problem = el('p', 'problem');
+  // The problems of the core are Italian sentences without a code yet.
+  const problem = italian(el('p', 'problem'));
   problem.setAttribute('role', 'status');
-  const error = el('p', 'error');
+  // The words of a failed save are not translated yet (view-util.ts).
+  const error = italian(el('p', 'error'));
   error.setAttribute('role', 'alert');
-  const confirm = button('Collega e continua', () => void submit(), true);
+  const confirm = button(TEXT.confirm, () => void submit(), true);
 
   function refresh(): void {
-    total.textContent = `Totale: ${formatPercent(draftTotal(draft))}`;
+    total.textContent = TEXT.total(formatPercent(draftTotal(draft)));
     const p = draftProblem(draft);
     problem.textContent = p ?? '';
     confirm.disabled = done || p !== undefined;
@@ -72,8 +75,8 @@ export function renderSupplyLink(root: HTMLElement, input: SupplyLinkInput): voi
     draft.rows.forEach((row, index) => {
       const line = el('div', 'row');
       const select = el('select');
-      select.setAttribute('aria-label', `Appartamento ${index + 1}`);
-      select.append(option('Scegli…', ''));
+      select.setAttribute('aria-label', TEXT.apartment(index + 1));
+      select.append(option(TEXT.choose, ''));
       for (const a of input.apartments) select.append(option(a.name, a.id));
       select.value = row.apartmentId;
       select.addEventListener('change', () => {
@@ -83,12 +86,12 @@ export function renderSupplyLink(root: HTMLElement, input: SupplyLinkInput): voi
       });
       line.append(select);
       const origin = originOf(row.apartmentId);
-      if (origin !== undefined) line.append(el('span', 'chip', `da ${origin}`));
+      if (origin !== undefined) line.append(el('span', 'chip', TEXT.origin[origin]));
       if (askPercent()) {
         const field = el('input', 'percent');
         field.type = 'text';
         field.inputMode = 'decimal';
-        field.setAttribute('aria-label', `Percentuale ${index + 1}`);
+        field.setAttribute('aria-label', TEXT.percent(index + 1));
         field.value = row.basisPoints === 0 ? '' : formatPercent(row.basisPoints).slice(0, -1);
         field.addEventListener('input', () => {
           const parsed = parsePercent(field.value);
@@ -100,7 +103,7 @@ export function renderSupplyLink(root: HTMLElement, input: SupplyLinkInput): voi
       }
       if (draft.rows.length > 1) {
         line.append(
-          button('Rimuovi riga', () => {
+          button(TEXT.removeRow, () => {
             draft.rows.splice(index, 1);
             fillLone();
             renderRows();
@@ -112,7 +115,7 @@ export function renderSupplyLink(root: HTMLElement, input: SupplyLinkInput): voi
     refresh();
   }
 
-  const add = button('+ Aggiungi appartamento', () => {
+  const add = button(TEXT.addApartment, () => {
     draft.rows.push({ apartmentId: '', basisPoints: 0 });
     renderRows();
   });
@@ -123,14 +126,10 @@ export function renderSupplyLink(root: HTMLElement, input: SupplyLinkInput): voi
   noteField.addEventListener('input', () => {
     draft.note = noteField.value;
   });
-  noteLabel.append(
-    el('span', '', 'Nota (facoltativa)'),
-    noteField,
-    el('small', '', "Resta visibile accanto all'utenza."),
-  );
+  noteLabel.append(el('span', '', TEXT.note), noteField, el('small', '', TEXT.noteHelp));
 
   root.replaceChildren(
-    el('h2', '', "A chi appartiene l'utenza?"),
+    el('h2', '', TEXT.title),
     el('p', 'label', draft.label),
     rowsBox,
     add,

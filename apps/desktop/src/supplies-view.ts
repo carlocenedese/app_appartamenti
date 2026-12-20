@@ -1,5 +1,6 @@
 import type { Note, Supply } from '@bollette/core';
-import { button, el, formatPercent, saveErrorMessage } from './view-util';
+import { TEXT } from './supplies-view.text';
+import { button, el, formatPercent, italian, saveErrorMessage } from './view-util';
 
 export interface SuppliesInput {
   supplies: Supply[];
@@ -13,9 +14,9 @@ export interface SuppliesInput {
 /** The «Utenze» tab: each supply with its apartments, its notes and the three actions. */
 export function renderSupplies(root: HTMLElement, input: SuppliesInput): void {
   const nameOf = (id: string) => input.apartments.find((a) => a.id === id)?.name ?? id;
-  root.replaceChildren(el('h2', '', 'Utenze'));
+  root.replaceChildren(el('h2', '', TEXT.title));
   if (input.supplies.length === 0) {
-    root.append(el('p', '', 'Nessuna utenza collegata. Si collegano dalla bolletta da rivedere.'));
+    root.append(el('p', '', TEXT.none));
     return;
   }
   for (const supply of input.supplies) {
@@ -28,7 +29,8 @@ export function renderSupplies(root: HTMLElement, input: SuppliesInput): void {
       try {
         await action();
       } catch (e) {
-        error.textContent = saveErrorMessage(e);
+        // The words of a failed save are not translated yet (view-util.ts).
+        italian(error).textContent = saveErrorMessage(e);
       }
     };
 
@@ -44,15 +46,16 @@ export function renderSupplies(root: HTMLElement, input: SuppliesInput): void {
     for (const n of mine) notes.append(el('li', '', n.text));
 
     const noteBox = el('div', 'note-box');
-    const addNote = button('Aggiungi nota', () => {
+    const addNote = button(TEXT.addNote, () => {
       const field = el('textarea');
-      field.setAttribute('aria-label', 'Nota');
+      field.setAttribute('aria-label', TEXT.note);
       field.maxLength = 2000;
       field.setAttribute('aria-describedby', error.id);
       const save = (): void => {
         const text = field.value.trim();
         if (text === '') {
-          error.textContent = 'Scrivi la nota prima di salvarla.';
+          error.removeAttribute('lang');
+          error.textContent = TEXT.writeNote;
           field.setAttribute('aria-invalid', 'true');
           field.focus();
           return;
@@ -60,7 +63,7 @@ export function renderSupplies(root: HTMLElement, input: SuppliesInput): void {
         field.removeAttribute('aria-invalid');
         void run(() => input.onAddNote(supply, text));
       };
-      noteBox.replaceChildren(field, button('Salva nota', save, true));
+      noteBox.replaceChildren(field, button(TEXT.saveNote, save, true));
       field.focus();
     });
 
@@ -75,13 +78,13 @@ export function renderSupplies(root: HTMLElement, input: SuppliesInput): void {
     confirmBox.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') cancel();
     });
-    const remove = button('Rimuovi', () => {
-      const question = el('p', '', `Rimuovere l'utenza ${supply.label}?`);
+    const remove = button(TEXT.remove, () => {
+      const question = el('p', '', TEXT.removeQuestion(supply.label));
       question.id = `utenza-${supply.id}-domanda`;
-      const no = button('Annulla', cancel);
+      const no = button(TEXT.cancel, cancel);
       // One removal at a time: a second click while it runs would write twice.
       const yes = button(
-        'Sì, rimuovi',
+        TEXT.yesRemove,
         () => {
           yes.disabled = no.disabled = true;
           void run(() => input.onRemove(supply)).finally(() => {
@@ -96,7 +99,7 @@ export function renderSupplies(root: HTMLElement, input: SuppliesInput): void {
 
     const actions = el('div', 'actions');
     actions.append(
-      button('Modifica', () => void run(() => input.onUpdate(supply))),
+      button(TEXT.edit, () => void run(() => input.onUpdate(supply))),
       remove,
       addNote,
     );

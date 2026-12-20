@@ -55,6 +55,7 @@ import type {
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { excelPlace } from './bills-folder-data';
 import { routeHash } from './shell';
+import { APARTMENT_FOLDERS, SUMMARY, TEXT } from './apartment-new-data.text';
 import { closedPeriodText, day, monthName } from './view-util';
 
 export interface NewRoom {
@@ -101,7 +102,7 @@ export interface NewApartmentChoices {
 }
 
 /** The folders Robin makes in the folder of a new apartment, when missing (plan 93). */
-export const APARTMENT_FOLDERS = ['Bollette', 'Contratti', 'Da_smistare'] as const;
+export { APARTMENT_FOLDERS };
 
 /** The banks whose statements Robin reads and the people it knows. */
 export async function newApartmentChoices(
@@ -119,25 +120,40 @@ export async function newApartmentChoices(
   };
 }
 
-/** A refusal with its words for the person. */
-class Refusal extends Error {}
+/** A refusal with its words for the person, and what it is about for the panel (plan 106). */
+class Refusal extends Error {
+  constructor(
+    text: string,
+    readonly why?: Why,
+  ) {
+    super(text);
+  }
+}
 
-export const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
+/**
+ * What a refusal is about, for the panel that shows it (plan 106: never read from its words): R571,
+ * the codes of a utility that stay. Kept beside the outcome, not in it, whose shape the callers
+ * compare.
+ */
+export type Why = 'codes-in-use';
+const WHY = new WeakMap<ActionOutcome, Why>();
+export const whyRefused = (outcome: ActionOutcome): Why | undefined => WHY.get(outcome);
+const refusal = (text: string, why?: Why): ActionOutcome => {
+  const outcome: ActionOutcome = { ok: false, text };
+  if (why !== undefined) WHY.set(outcome, why);
+  return outcome;
+};
+
+export const CHECK = TEXT.check;
 
 /**
  * R550: a stay that would split, merge or change a closed period, or one with a recovery. Short
  * («meno testo»): it is a toast, which has no «i»; the why is in the guide (Conguaglio ed Excel).
  */
-export const PERIOD_OF_STAYS =
-  'Con questi mesi cambierebbe un periodo chiuso o con un recupero: vedi la Guida, «Conguaglio ed Excel».';
+export const PERIOD_OF_STAYS = TEXT.periodOfStays;
 
 /** R554: a recovery moved with a change of the stays that the core refuses. */
-export const MOVE_TEXTS: Partial<Record<string, string>> = {
-  'unknown-period': 'I periodi sono cambiati intanto: riapri il pannello e scegli di nuovo.',
-  'unknown-recovery': 'I periodi sono cambiati intanto: riapri il pannello e scegli di nuovo.',
-  'recovery-tenant-absent':
-    'Un recupero va in un periodo in cui il suo inquilino non c’è: scegli un altro periodo.',
-};
+export const MOVE_TEXTS: Partial<Record<string, string>> = TEXT.moveTexts;
 
 // Never the id of a record: a stay, a person or a contract not written yet, in a check.
 const UNWRITTEN = 'non-ancora-scritto';
@@ -151,42 +167,25 @@ type Moves = { moves?: { recoveryId: string; periodLabel: string }[] };
  */
 export function periodInUseText(labels: string[], recordIds: string[]): string {
   const count = (kind: string) => recordIds.filter((id) => id.startsWith(`${kind}/`)).length;
-  const [recoveries, closings] = [count('tenantRecovery'), count('periodClose')];
-  const what = [
-    ...(recoveries === 0
-      ? []
-      : [recoveries === 1 ? 'un recupero' : `${String(recoveries)} recuperi`]),
-    ...(closings === 0 ? [] : [closings === 1 ? 'una chiusura' : `${String(closings)} chiusure`]),
-  ].join(' e ');
-  const named = labels.map((l) => `«${l}»`).join(', ');
-  const gone =
-    labels.length === 1
-      ? 'quel periodo cambia o non esiste'
-      : 'quei periodi cambiano o non esistono';
-  const tied = recordIds.length === 1 ? 'è legato' : 'sono legati';
-  const advice = [
-    ...(recoveries === 0 ? [] : ['Scegli per i recuperi uno dei periodi nuovi.']),
-    ...(closings === 0
-      ? []
-      : [
-          'Una chiusura tiene il periodo con cui è stata fatta: finché c’è, i periodi di conguaglio restano questi.',
-        ]),
-  ].join(' ');
-  return `${what.charAt(0).toUpperCase()}${what.slice(1)} ${tied} a ${named}: con questa modifica ${gone} più. ${advice}`;
+  return TEXT.periodInUse(count('tenantRecovery'), count('periodClose'), labels, recordIds.length);
 }
 const key = (text: string): string => text.trim().toLocaleLowerCase('it');
-export const no = (text: string): never => {
-  throw new Refusal(text);
+export const no = (text: string, why?: Why): never => {
+  throw new Refusal(text, why);
 };
 // The last month of a stay: not before the first, not after the contract.
-const lastMonth = (room: string, from: YearMonth, to: YearMonth, end: YearMonth): void => {
-  if (to < from) no(`${room}: l’ultimo mese viene prima del primo.`);
-  if (to > end) no(`${room}: l’ultimo mese è dopo la fine del contratto.`);
+const lastMonth = (
+  room: string | undefined,
+  from: YearMonth,
+  to: YearMonth,
+  end: YearMonth,
+): void => {
+  if (to < from) no(TEXT.lastBeforeFirstIn(room));
+  if (to > end) no(TEXT.lastAfterContractIn(room));
 };
 // Two rooms with one name would make a tenant's room ambiguous.
 const sameRooms = (names: string[]): void => {
-  if (new Set(names.map(key)).size !== names.length)
-    no('Due camere hanno lo stesso nome: cambiane uno.');
+  if (new Set(names.map(key)).size !== names.length) no(TEXT.sameRooms);
 };
 
 /**
@@ -205,7 +204,7 @@ export async function undoable(
       for (const id of written.reverse()) await undoOperation(store, id, profileId, clock, newId);
       return { ok: false, text };
     } catch {
-      return { ok: false, text: `${text} Una parte è rimasta scritta: annullala da Cronologia.` };
+      return { ok: false, text: TEXT.partLeft(text) };
     }
   };
   try {
@@ -236,10 +235,7 @@ export async function undoable(
     }
     if (!writing) throw error;
     // A write stopped halfway: what it left is for the person to look at.
-    return {
-      ok: false,
-      text: 'La scrittura si è interrotta: ricarica la pagina e, prima di riprovare, annulla da Cronologia quello che è rimasto, dal più recente.',
-    };
+    return { ok: false, text: TEXT.stopped };
   }
 }
 
@@ -263,14 +259,13 @@ export async function oneOperation(
     const operation = await commitDraft(store, draft, { profileId, ...meta }, clock, newId);
     return operation === undefined ? { ok: true, text } : { ok: true, text, undo: [operation.id] };
   } catch (error) {
-    if (error instanceof Refusal) return { ok: false, text: error.message };
+    if (error instanceof Refusal) return refusal(error.message, error.why);
     return { ok: false, text: await failureText(store, error, writing) };
   }
 }
 
 /** A write that stopped halfway: the journal is ahead of the records, the app offers the repair. */
-const INTERRUPTED =
-  'La scrittura si è interrotta: ricarica la pagina e, prima di riprovare, completa quello che Robin chiede di sistemare.';
+const INTERRUPTED = TEXT.interrupted;
 
 /**
  * The words for an error of a write of the core: a write that stopped halfway when the folder says
@@ -296,13 +291,16 @@ async function failureText(store: Store, error: unknown, writing: boolean): Prom
   const ahead = await writesBlocked(store).catch(() => true);
   if (ahead) return INTERRUPTED;
   if (error instanceof StaleWriteError) {
-    return 'Intanto qualcuno ha cambiato questi dati: ricarica la pagina e riprova.';
+    return TEXT.stale;
   }
-  if (writing) return 'Non è stato scritto niente: riprova tra poco.';
+  if (writing) return TEXT.nothingWritten;
   throw error;
 }
 
-/** The words of a refusal of `createApartment` of the core. */
+/**
+ * The words of a refusal of `createApartment` of the core. One of a room starts with its name, in
+ * every language: the panel puts it under the room's field (review I5).
+ */
 function createRefusal(
   input: NewApartment,
   refused: Extract<CreateApartmentResult, { status: 'refused' }>,
@@ -312,45 +310,38 @@ function createRefusal(
     const fresh = input.rooms.find((r) => r.name === room)?.tenant?.who;
     switch (refused.reason) {
       case 'stay-outside-contract':
-        return `${room}: l’inquilino entra fuori dai mesi del contratto.`;
+        return TEXT.stayOutsideContract(room);
       case 'end-before-start':
-        return `${room}: l’ultimo mese viene prima del primo.`;
+        return TEXT.lastBeforeFirstIn(room);
       case 'end-after-contract':
-        return `${room}: l’ultimo mese è dopo la fine del contratto.`;
+        return TEXT.lastAfterContractIn(room);
       case 'person-name-taken':
-        return `C’è già una persona che si chiama ${fresh !== undefined && 'name' in fresh ? fresh.name : ''}: sceglila dall’elenco.`;
+        return TEXT.nameTaken(fresh !== undefined && 'name' in fresh ? fresh.name : '');
       case 'beds-conflict':
-        return `${room}: i posti${refused.month === undefined ? '' : ` da ${monthName(refused.month)}`} non bastano.`;
+        return TEXT.bedsShort(
+          room,
+          refused.month === undefined ? undefined : monthName(refused.month),
+        );
       case 'unknown-tenant':
-        return `${room}: questa persona non c’è più, ricarica la pagina.`;
+        return TEXT.personGone(room);
       case 'invalid-card':
-        return `${room}: controlla i dati personali, il documento vuole almeno il numero.`;
+        return TEXT.checkCard(room);
       case 'invalid-tenancy':
-        return `${room}: controlla l’inquilino, Robin non può salvarlo.`;
+        return TEXT.checkTenant(room);
     }
   }
-  switch (refused.reason) {
-    case 'inconsistent-store':
-      return CHECK;
-    case 'name-taken':
-      return 'C’è già un appartamento con questo nome, o con uno che dà la stessa cartella.';
-    case 'contract-months':
-      return 'Il contratto finisce prima di cominciare: controlla i mesi.';
-    case 'same-rooms':
-      return 'Due camere hanno lo stesso nome: cambiane uno.';
-    case 'same-person':
-      return 'La stessa persona è in due camere.';
-    case 'bad-iban':
-      return 'L’IBAN non è valido: controllalo.';
-    case 'iban-in-use':
-      return 'Questo IBAN è già di un altro conto.';
-    case 'unknown-bank-profile':
-      return 'Questa banca non c’è più: ricarica la pagina.';
-    case 'invalid-contract':
-      return 'Controlla i mesi del contratto: Robin non può salvarlo.';
-    case 'invalid-apartment':
-      return 'Controlla i dati dell’appartamento: Robin non può salvarli.';
-  }
+  return {
+    'inconsistent-store': CHECK,
+    'name-taken': TEXT.apartmentNameTaken,
+    'contract-months': TEXT.contractMonths,
+    'same-rooms': TEXT.sameRooms,
+    'same-person': TEXT.samePerson,
+    'bad-iban': TEXT.badIban,
+    'iban-in-use': TEXT.ibanInUse,
+    'unknown-bank-profile': TEXT.bankGone,
+    'invalid-contract': TEXT.checkContract,
+    'invalid-apartment': TEXT.checkApartment,
+  }[refused.reason];
 }
 
 /**
@@ -413,11 +404,10 @@ export async function createApartment(
     const made = await store.makeFolder(`${folder}/${name}`).catch(() => 'failed' as const);
     if (made !== 'made' && made !== 'exists') missing.push(name);
   }
-  const done = `${input.name} è nel gruppo.`;
-  const said =
-    missing.length === 0
-      ? done
-      : `${done} ${missing.length === 1 ? 'La cartella' : 'Le cartelle'} ${missing.map((m) => `${folder}/${m}`).join(', ')} ${missing.length === 1 ? 'non è stata creata: creala tu.' : 'non sono state create: creale tu.'}`;
+  const said = TEXT.created(
+    input.name,
+    missing.map((m) => `${folder}/${m}`),
+  );
   // The message has its own «Annulla» (answer 26).
   return { ok: true, text: said, undo: [result.operationId] };
 }
@@ -436,12 +426,9 @@ function overlap(
 ): void {
   const over = others.filter((c) => c.start <= contract.end && contract.start <= c.end).at(-1);
   if (over === undefined) return;
-  const said = `Il contratto si sovrappone a quello dal ${typed(over.start)} al ${typed(over.end)}`;
-  if (over.start <= contract.start) {
-    no(`${said}: il primo mese deve essere dopo ${typed(over.end)}.`);
-  }
+  if (over.start <= contract.start) no(TEXT.overlapAfter(typed(over.start), typed(over.end)));
   const to = over.end < contract.end ? over.end : contract.end;
-  no(`${said} nei mesi dal ${typed(over.start)} al ${typed(to)}.`);
+  no(TEXT.overlapMonths(typed(over.start), typed(over.end), typed(over.start), typed(to)));
 }
 
 /** What «Modifica» may change (plan 69): the name stays, it names the folder. */
@@ -507,7 +494,7 @@ export async function editChoices(
     .sort((x, y) => rooms.indexOf(x.room ?? '') - rooms.indexOf(y.room ?? ''))
     .map((t) => ({
       tenancyId: t.id,
-      name: people.find((p) => p.id === t.tenantId)?.name ?? 'Inquilino senza scheda',
+      name: people.find((p) => p.id === t.tenantId)?.name ?? TEXT.noCard,
       ...(t.room === undefined ? {} : { room: t.room }),
       // R552 review: a last month written on the stay is shown («esce»).
       ...(t.to === undefined ? {} : { lastMonth: t.to }),
@@ -555,14 +542,14 @@ export async function saveApartmentEdit(
 ): Promise<ActionOutcome> {
   const { profileId, clock, newId } = io;
   const who = [profileId, clock, newId] as const;
-  const meta = { kind: 'apartment.edit', summary: 'Appartamento modificato.', apartmentId };
+  const meta = { kind: 'apartment.edit', summary: SUMMARY.apartmentEdit, apartmentId };
   const out = await oneOperation(io, meta, async (store) => {
     const annualitaStart = { month: input.startMonth, day: 1 };
     try {
       settlementPeriods(input.contract, annualitaStart);
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
-      no('Il contratto finisce prima di cominciare: controlla i mesi.');
+      no(TEXT.contractMonths);
     }
     sameRooms(input.rooms);
     const contracts = await liveContracts(store, apartmentId);
@@ -599,16 +586,16 @@ export async function saveApartmentEdit(
         periods.reason === 'period-in-use'
           ? periodInUseText(periods.periodLabels, periods.recordIds)
           : periods.reason === 'needs-confirmation'
-            ? 'Posti letto e inizio dell’annualità cambiano ogni conguaglio: spunta la conferma e salva di nuovo.'
+            ? TEXT.needsConfirmation
             : periods.reason === 'inconsistent-store'
               ? CHECK
               : periods.reason === 'rent-outside-contract'
-                ? 'Ci sono canoni scritti fuori dai nuovi mesi del contratto: correggili prima.'
+                ? TEXT.rentOutside
                 : periods.reason === 'unknown-period' || periods.reason === 'unknown-recovery'
-                  ? 'I periodi sono cambiati intanto: riapri la modifica e scegli di nuovo.'
+                  ? TEXT.periodsChanged
                   : periods.reason === 'recovery-tenant-absent'
-                    ? 'Un recupero va in un periodo in cui il suo inquilino non c’è: scegli un altro periodo.'
-                    : 'Controlla i mesi del contratto: Robin non può salvarlo.',
+                    ? TEXT.recoveryTenantAbsent
+                    : TEXT.checkContract,
       );
     }
     const cadastre = input.cadastre ?? [];
@@ -639,22 +626,23 @@ export async function saveApartmentEdit(
       { confirmed: input.confirmed },
     );
     if (flat.status === 'refused') {
+      if (flat.reason === 'codes-in-use') {
+        return no(await codesInUseText(store, flat.supplyIds, removed), 'codes-in-use');
+      }
       return no(
         flat.reason === 'needs-confirmation'
-          ? 'Posti letto e inizio dell’annualità cambiano ogni conguaglio: spunta la conferma e salva di nuovo.'
+          ? TEXT.needsConfirmation
           : flat.reason === 'rooms-in-use'
-            ? `${flat.rooms.join(', ')} ha un inquilino: non si toglie e non cambia nome.`
+            ? TEXT.roomsInUse(flat.rooms)
             : flat.reason === 'beds-conflict'
-              ? `I posti${flat.month === undefined ? '' : ` da ${monthName(flat.month)}`} non bastano per gli inquilini.`
+              ? TEXT.bedsForTenants(flat.month === undefined ? undefined : monthName(flat.month))
               : flat.reason === 'inconsistent-store'
                 ? CHECK
                 : flat.reason === 'condo-start-in-use'
-                  ? 'L’esercizio del condominio non si cambia e non si toglie: le rate del condominio lo usano.'
+                  ? TEXT.condoStartInUse
                   : flat.reason === 'period-in-use'
                     ? periodInUseText(flat.periodLabels, flat.recordIds)
-                    : flat.reason === 'codes-in-use'
-                      ? await codesInUseText(store, flat.supplyIds, removed)
-                      : 'Controlla i dati dell’appartamento: Robin non può salvarli.',
+                    : TEXT.checkApartment,
       );
     }
     // The fields the form does not show stay; the rent history and the takeovers have their own writes.
@@ -673,21 +661,19 @@ export async function saveApartmentEdit(
         contract.reason === 'inconsistent-store'
           ? CHECK
           : contract.reason === 'rent-outside-contract'
-            ? 'Ci sono canoni scritti fuori dai nuovi mesi del contratto: correggili prima.'
+            ? TEXT.rentOutside
             : contract.reason === 'period-in-use'
               ? periodInUseText(contract.periodLabels, contract.recordIds)
-              : 'Controlla i mesi del contratto: Robin non può salvarlo.',
+              : TEXT.checkContract,
       );
     }
-    return 'Modifiche salvate. Si annullano da Cronologia.';
+    return TEXT.saved;
   });
   return out.ok && out.undo === undefined ? { ok: true, text: NOTHING } : out;
 }
 
-const NOTHING = 'Niente da salvare: i dati sono già questi.';
+const NOTHING = TEXT.nothing;
 
-/** R571: what the refusal of a code «Togli» could not take away says, whatever the codes. */
-export const CODES_IN_USE = 'di un’utenza collegata all’appartamento';
 /** The refusal, with the codes a linked utility uses named. */
 async function codesInUseText(
   store: Store,
@@ -698,10 +684,7 @@ async function codesInUseText(
     .filter((s) => supplyIds.includes(s.id))
     .flatMap((s) => s.supplyCodes ?? []);
   const named = removed.filter((r) => used.some((u) => sameCode(u, r)));
-  if (named.length === 0) return `Un codice è ${CODES_IN_USE}: resta finché l’utenza lo usa.`;
-  return named.length === 1
-    ? `Il codice ${named[0] ?? ''} è ${CODES_IN_USE}: resta finché l’utenza lo usa.`
-    : `I codici ${named.join(', ')} sono ${CODES_IN_USE}: restano finché l’utenza li usa.`;
+  return TEXT.codesInUse(named);
 }
 
 /**
@@ -766,11 +749,11 @@ export async function addContract(
   let saved: RenewContractResult;
   try {
     if (await writesBlocked(store)) return { ok: false, text: CHECK };
-    if (input.end < input.start) no('L’ultimo mese viene prima del primo.');
+    if (input.end < input.start) no(TEXT.lastBeforeFirst);
     const contracts = await liveContracts(store, apartmentId);
     const latest = contracts.at(-1);
     if (latest === undefined) {
-      return no('Questo appartamento non ha ancora un contratto: aggiungilo da «Modifica».');
+      return no(TEXT.noContractYet);
     }
     overlap(contracts, input);
     const renewal = await renewalInput(store, apartmentId, input);
@@ -787,26 +770,21 @@ export async function addContract(
         saved.reason === 'inconsistent-store'
           ? CHECK
           : saved.reason === 'not-staying'
-            ? 'Chi resta è cambiato intanto: riapri «Nuovo contratto».'
+            ? TEXT.stayingChanged
             : saved.reason === 'period-in-use'
               ? 'periodLabels' in saved
                 ? periodInUseText(saved.periodLabels, saved.recordIds)
                 : PERIOD_OF_STAYS
               : saved.reason === 'beds-conflict'
-                ? `I posti${saved.month === undefined ? '' : ` da ${monthName(saved.month)}`} non bastano per chi resta.`
-                : 'Controlla i mesi del contratto: Robin non può salvarlo.',
+                ? TEXT.bedsForStaying(
+                    saved.month === undefined ? undefined : monthName(saved.month),
+                  )
+                : TEXT.checkContract,
     };
   }
-  const n = saved.tenancyIds.length;
-  const staying =
-    n === 0
-      ? ''
-      : n === 1
-        ? ', con 1 inquilino che resta'
-        : `, con ${String(n)} inquilini che restano`;
   return {
     ok: true,
-    text: `Contratto aggiunto${staying}. Si annulla da Cronologia.`,
+    text: TEXT.contractAdded(saved.tenancyIds.length),
     undo: [saved.operationId],
   };
 }
@@ -859,21 +837,21 @@ export async function addTenant(
 ): Promise<ActionOutcome> {
   const { profileId, clock, newId } = io;
   const who = [profileId, clock, newId] as const;
-  const meta = { kind: 'tenancy.save', summary: 'Presenza salvata.', apartmentId };
+  const meta = { kind: 'tenancy.save', summary: SUMMARY.stay, apartmentId };
   return oneOperation(io, meta, async (store) => {
     const contract = await contractFor(store, apartmentId, stay.from);
-    if (contract === undefined) return no('Il primo mese è fuori dai contratti dell’appartamento.');
+    if (contract === undefined) return no(TEXT.outsideContracts);
     if (stay.to !== undefined) lastMonth(stay.room, stay.from, stay.to, contract.end);
     const people = (await loadAll(store, 'tenant', TenantSchema)).records;
     const fresh = 'name' in stay.who ? stay.who.name : undefined;
     if (fresh !== undefined && people.some((p) => key(p.name) === key(fresh))) {
-      no(`C’è già una persona che si chiama ${fresh}: sceglila dall’elenco.`);
+      no(TEXT.nameTaken(fresh));
     }
     let tenantId: string;
-    let name: string;
+    let name: string | undefined;
     if ('tenantId' in stay.who) {
       tenantId = stay.who.tenantId;
-      name = people.find((p) => p.id === tenantId)?.name ?? 'L’inquilino';
+      name = people.find((p) => p.id === tenantId)?.name;
     } else {
       tenantId = newId();
       name = stay.who.name;
@@ -892,17 +870,20 @@ export async function addTenant(
       return no(
         MOVE_TEXTS[saved.reason] ??
           (saved.reason === 'beds-conflict'
-            ? `${stay.room}: i posti${saved.month === undefined ? '' : ` da ${monthName(saved.month)}`} non bastano.`
+            ? TEXT.bedsShort(
+                stay.room,
+                saved.month === undefined ? undefined : monthName(saved.month),
+              )
             : saved.reason === 'unknown-tenant'
-              ? `${stay.room}: questa persona non c’è più, ricarica la pagina.`
+              ? TEXT.personGone(stay.room)
               : saved.reason === 'period-in-use'
                 ? PERIOD_OF_STAYS
                 : saved.reason === 'inconsistent-store'
                   ? CHECK
-                  : `${stay.room}: controlla l’inquilino, Robin non può salvarlo.`),
+                  : TEXT.checkTenant(stay.room)),
       );
     }
-    return `${name} è in ${stay.room}. Si annulla da Cronologia.`;
+    return TEXT.stayAdded(name, stay.room);
   });
 }
 
@@ -1043,13 +1024,11 @@ export async function saveTenantEdit(
 ): Promise<ActionOutcome> {
   const { profileId, clock, newId } = io;
   const who = [profileId, clock, newId] as const;
-  const meta = { kind: 'tenant.edit', summary: 'Inquilino modificato.', apartmentId };
+  const meta = { kind: 'tenant.edit', summary: SUMMARY.tenantEdit, apartmentId };
   const out = await oneOperation(io, meta, async (store) => {
     const choices = await tenantEditChoices(store, apartmentId, tenantId);
     if (choices === undefined) {
-      return no(
-        'Questo inquilino non ha più una presenza in questo appartamento: ricarica la pagina.',
-      );
+      return no(TEXT.noStayHere);
     }
     const before = choices.value;
     const stay = (await loadAll(store, 'tenancy', TenancySchema)).records.find(
@@ -1062,32 +1041,29 @@ export async function saveTenantEdit(
     const name = input.name.trim();
     const people = (await loadAll(store, 'tenant', TenantSchema)).records;
     if (people.some((p) => p.id !== tenantId && key(p.name) === key(name))) {
-      no(`C’è già una persona che si chiama ${name}: scegli un altro nome.`);
+      no(TEXT.nameTakenOther(name));
     }
     const moved =
       input.from !== before.from || input.to !== before.to || input.room !== before.room;
     if (choices.takeover && moved) {
-      no(
-        'Questa presenza è in un subentro: camera, primo e ultimo mese restano quelli del subentro.',
-      );
+      no(TEXT.takeoverStay);
     }
     const contract = (await liveContracts(store, apartmentId)).find((c) =>
       (c.tenancyIds ?? []).includes(stay.id),
     );
     if (contract !== undefined && moved) {
       if (input.from < contract.start || input.from > contract.end) {
-        no('Il primo mese è fuori dal contratto di questa presenza.');
+        no(TEXT.outsideThisContract);
       }
-      if (input.to !== undefined)
-        lastMonth(input.room ?? 'La camera', input.from, input.to, contract.end);
+      if (input.to !== undefined) lastMonth(input.room, input.from, input.to, contract.end);
     }
     if (input.to !== undefined && input.to < input.from) {
-      no('L’ultimo mese viene prima del primo.');
+      no(TEXT.lastBeforeFirst);
     }
     const emptied = Object.values(input.card).every((v) => v === undefined);
     const hadCard = Object.values(before.card).some((v) => v !== undefined);
     if (emptied && hadCard) {
-      no('I dati personali non si possono togliere tutti: lascia almeno un campo.');
+      no(TEXT.cardEmptied);
     }
     if (name !== person.name) {
       await saveTenant(
@@ -1112,27 +1088,23 @@ export async function saveTenantEdit(
       return no(
         MOVE_TEXTS[saved.reason] ??
           (saved.reason === 'beds-conflict'
-            ? `I posti${saved.month === undefined ? '' : ` di ${monthName(saved.month)}`} non bastano per questa camera.`
+            ? TEXT.bedsForRoom(saved.month === undefined ? undefined : monthName(saved.month))
             : saved.reason === 'has-recoveries'
-              ? 'Con questi mesi un recupero di spese resterebbe senza questo inquilino: cambia prima il recupero.'
+              ? TEXT.recoveryWithout
               : saved.reason === 'period-in-use'
                 ? PERIOD_OF_STAYS
                 : saved.reason === 'inconsistent-store'
                   ? CHECK
-                  : 'Robin non può salvare questa presenza: controlla i campi.'),
+                  : TEXT.cannotSaveStay),
       );
     }
     if (!emptied && !sameCard(input.card, before.card)) {
       const card = await saveTenantCard(store, { tenantId, card: input.card }, ...who);
       if (card.status === 'refused') {
-        return no(
-          card.reason === 'invalid-card'
-            ? 'Controlla i dati personali: il documento vuole almeno il numero.'
-            : CHECK,
-        );
+        return no(card.reason === 'invalid-card' ? TEXT.cardNeedsNumber : CHECK);
       }
     }
-    return `${name}: modifiche salvate. Si annullano da Cronologia.`;
+    return TEXT.tenantSaved(name);
   });
   return out.ok && out.undo === undefined ? { ok: true, text: NOTHING } : out;
 }
@@ -1227,13 +1199,17 @@ async function describeImpact(
   const records = (await loadAll(store, 'tenantRecovery', TenantRecoverySchema)).records;
   const recoveries = impact.recoveries.map((r) => {
     const record = records.find((x) => x.id === r.id);
-    const when = record?.date === undefined ? '' : ` del ${day(record.date)}`;
+
     const now = impact.periods.find((p) => p.label === r.periodLabel);
     const follows = r.lost ? impact.relabels.find((x) => x.from === r.periodLabel)?.to : undefined;
     return {
       ...r,
-      text: `Recupero di ${formatEuro(record?.amount ?? (0 as Cents))}${when}, nel periodo «${r.periodLabel}»`,
-      ...(now === undefined ? {} : { months: `da ${monthName(now.from)} a ${monthName(now.to)}` }),
+      text: TEXT.recovery(
+        formatEuro(record?.amount ?? (0 as Cents)),
+        record?.date === undefined ? undefined : day(record.date),
+        r.periodLabel,
+      ),
+      ...(now === undefined ? {} : { months: TEXT.months(monthName(now.from), monthName(now.to)) }),
       choices: impact.periods.map((p) => p.label).filter((label) => label !== r.periodLabel),
       ...(follows === undefined ? {} : { follows }),
     };
