@@ -38,12 +38,11 @@ import {
 } from './folder-files-data';
 import type { FormLine } from './folder-files-data';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
+import { CONTRACT_FOLDER, TEXT } from './tenant-folder-data.text';
 
-const NO_NAME =
-  'Il nome dell’inquilino non ha lettere né cifre: Robin non sa come chiamare la cartella.';
-const BLOCKED = 'Al posto della cartella c’è un file: spostalo, poi riprova.';
-const OUT_OF_REACH =
-  'Robin non può scrivere nella cartella: controlla che Dropbox sia raggiungibile.';
+const NO_NAME = TEXT.noName;
+const BLOCKED = TEXT.blocked;
+const OUT_OF_REACH = TEXT.outOfReach;
 
 /** `path` is a folder on the disk; a reading that fails counts as not there. */
 export const folderThere = (
@@ -80,7 +79,7 @@ export async function ensureTenantFolder(
   const stay = tenancies.get(tenancyId);
   const apartment = stay && (await apartmentsById(store)).get(stay.apartmentId);
   if (stay === undefined || apartment === undefined) {
-    return { ok: false, text: 'Questa presenza non c’è più: ricarica la pagina.' };
+    return { ok: false, text: TEXT.gone };
   }
   const folders = (await loadAll(store, 'tenantFolder', TenantFolderSchema)).records;
   let path = folders.find((f) => f.id === tenancyId)?.path;
@@ -89,7 +88,7 @@ export async function ensureTenantFolder(
       (t) => t.id === stay.tenantId,
     );
     if (tenant === undefined) {
-      return { ok: false, text: 'Questa presenza non c’è più: ricarica la pagina.' };
+      return { ok: false, text: TEXT.gone };
     }
     const base = tenantFolderPath(apartment, stay, tenant);
     if (base === undefined) return { ok: false, text: NO_NAME };
@@ -116,9 +115,9 @@ export async function ensureTenantFolder(
   const folderPath = path;
   const saved = await saveFolder(io, tenancyId, () => ({ path: folderPath }));
   if (saved.status === 'refused') {
-    return { ok: false, text: 'La cartella va controllata: per ora non si può scrivere.' };
+    return { ok: false, text: TEXT.check };
   }
-  return { ok: true, text: `Cartella pronta: ${path}.`, path };
+  return { ok: true, text: TEXT.ready(path), path };
 }
 
 /** A stay in course or to come on `month`: the ones that get a folder after a write. */
@@ -148,11 +147,9 @@ export async function ensureNewFolders(
     );
     let failed = 0;
     for (const stay of stays) if (!(await ensureTenantFolder(io, stay.id)).ok) failed += 1;
-    return failed === 0
-      ? undefined
-      : `${String(failed)} ${failed === 1 ? 'cartella non è stata creata' : 'cartelle non sono state create'}: creale dalla scheda dell’inquilino.`;
+    return failed === 0 ? undefined : TEXT.notMade(failed);
   } catch {
-    return 'Le cartelle degli inquilini non sono state create: creale dalla scheda dell’inquilino.';
+    return TEXT.noneMade;
   }
 }
 
@@ -273,11 +270,11 @@ export async function markSigned(
     ...(on === null && DEPOSIT_KINDS.includes(kind) ? { signedOn: null } : {}),
   }));
   if (saved.status === 'refused') {
-    return { ok: false, text: 'La cartella va controllata: per ora non si può scrivere.' };
+    return { ok: false, text: TEXT.check };
   }
   return {
     ok: true,
-    text: on === null ? 'Tolto: modulo firmato ricevuto.' : 'Segnato: modulo firmato ricevuto.',
+    text: on === null ? TEXT.unmarked : TEXT.marked,
   };
 }
 
@@ -313,7 +310,7 @@ export async function stayDocuments(
   const contractIn = (dir: string): Promise<boolean | undefined> => {
     const found =
       years.get(dir) ??
-      store.list(`${dir}/Contratto`).then(
+      store.list(`${dir}/${CONTRACT_FOLDER}`).then(
         // A folder not there lists empty: no contract yet.
         (names) => names.some((n) => !isArchived(n) && moduleFileOf(n)?.kind === 'contratto'),
         () => undefined,

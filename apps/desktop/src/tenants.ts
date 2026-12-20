@@ -19,6 +19,7 @@ import { pageToDo } from './tenants-data';
 import type { DepositLine, DocumentGap, Situation, TenantLine, TenantsView } from './tenants-data';
 import { tabInfo } from './info-tip';
 import { button, day, el, monthOnly } from './view-util';
+import { TEXT } from './tenants.text';
 
 export type TenantsState =
   | { kind: 'loading' }
@@ -51,41 +52,33 @@ export interface RegistrationBox {
 
 /** The sign and the word of each situation, in the order of the legend. */
 const SITUATIONS: Record<Situation, Signed> = {
-  normale: ['ok', 'Normale'],
+  normale: ['ok', TEXT.situations.normale],
   // In order, with something of its own (signs.ts): not the ring of what is awaited.
-  cessionario: ['ok-soft', 'Cessionario'],
-  arrivo: ['soon', 'In arrivo'],
-  uscita: ['soon', 'In uscita'],
-  uscito: ['dash', 'Uscito'],
+  cessionario: ['ok-soft', TEXT.situations.cessionario],
+  arrivo: ['soon', TEXT.situations.arrivo],
+  uscita: ['soon', TEXT.situations.uscita],
+  uscito: ['dash', TEXT.situations.uscito],
 };
 
 const nbsp = (text: string): string => text.replace(/ /g, '\u00a0');
 /** «ott 2025» for `2025-10`. */
 const short = (m: YearMonth): string => `${monthOnly(m).slice(0, 3)} ${m.slice(0, 4)}`;
 /** «31 dicembre», «1° gennaio». */
-const dayName = (iso: string): string => {
-  const n = Number(iso.slice(8, 10));
-  return `${n === 1 ? '1°' : String(n)} ${monthOnly(iso.slice(0, 7))}`;
-};
+const dayName = (iso: string): string =>
+  TEXT.dayName(Number(iso.slice(8, 10)), monthOnly(iso.slice(0, 7)));
 
-const GAPS: Record<DocumentGap, string> = {
-  modulo: 'il modulo caparra',
-  firmato: 'il modulo caparra firmato',
-  contratto: 'il contratto',
-  registrazione: 'la registrazione',
-  restituzione: 'la restituzione firmata',
-};
+const GAPS: Record<DocumentGap, string> = TEXT.gaps;
 const DOCUMENT_SIGNS = {
-  ok: ['ok', 'Documenti a posto'],
-  unsigned: ['todo', 'Firma mancante'],
-  partial: ['partial', 'Documenti incompleti'],
-  none: ['dash', 'Cartella non creata o non leggibile'],
+  ok: ['ok', TEXT.documents.ok],
+  unsigned: ['todo', TEXT.documents.unsigned],
+  partial: ['partial', TEXT.documents.partial],
+  none: ['dash', TEXT.documents.none],
 } as const satisfies Record<string, Signed>;
 
 const PAID = DEPOSIT_SIGNS.versata;
 
 /** R518 (answer 17): beside the name, the page of the tenant has things to do. */
-export const PAGE_TODO: Signed = ['todo', 'Pagina da completare'];
+export const PAGE_TODO: Signed = ['todo', TEXT.pageToDo];
 
 function documentsSign(line: TenantLine): Signed {
   // A form without its signed copy is «Firma mancante» for any stay, not only one in course.
@@ -94,27 +87,18 @@ function documentsSign(line: TenantLine): Signed {
     .filter((g) => !(unsigned && g === 'firmato'))
     .map((g) =>
       g === 'modulo' && (line.situation === 'cessionario' || line.situation === 'arrivo')
-        ? 'il modulo di subentro'
+        ? TEXT.takeoverForm
         : GAPS[g],
     );
-  const missing = gaps.length === 0 ? '' : `manca ${gaps.join(', ')}`;
-  if (unsigned) {
-    return ['todo', `${DOCUMENT_SIGNS.unsigned[1]}${missing === '' ? '' : ` · ${missing}`}`];
-  }
+  if (unsigned) return ['todo', TEXT.unsignedMissing(gaps)];
   if (line.documents === undefined) return DOCUMENT_SIGNS.none;
-  return gaps.length === 0
-    ? DOCUMENT_SIGNS.ok
-    : ['partial', `${DOCUMENT_SIGNS.partial[1]}: ${missing}`];
+  return gaps.length === 0 ? DOCUMENT_SIGNS.ok : ['partial', TEXT.partialMissing(gaps)];
 }
 
 const DEPOSIT_DETAIL: Record<
   Exclude<DepositLine['state'], 'non-impostata' | 'trattenuta' | 'versata' | 'diversa'>,
   string
-> = {
-  restituita: 'restituita',
-  'da-restituire': 'da restituire',
-  mancante: 'attesa, non versata',
-};
+> = TEXT.depositDetail;
 
 function row(line: TenantLine, apartmentId: string): HTMLElement {
   const tr = el('tr');
@@ -152,7 +136,7 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
     'td',
     'date',
     line.stay.to === undefined
-      ? `da ${short(line.stay.from)}`
+      ? TEXT.since(short(line.stay.from))
       : `${short(line.stay.from)} – ${short(line.stay.to)}`,
   );
   const rent = el(
@@ -165,14 +149,14 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
   // To set: up to the person, as the Home counts it (R415).
   if (d.state === 'non-impostata') {
     // With its word beside it, the sign is not read twice.
-    const todo = signOf(['todo', 'Caparra non impostata']);
+    const todo = signOf(['todo', TEXT.depositNotSet]);
     todo.setAttribute('aria-hidden', 'true');
-    deposit.append(todo, el('span', 'list-detail', 'non impostata'));
+    deposit.append(todo, el('span', 'list-detail', TEXT.notSet));
   } else if (d.state === 'trattenuta') {
     // Nothing given back (#31, E6): «—» where the amount would be, not «da restituire».
-    const dash = signOf(['dash', 'Caparra trattenuta']);
+    const dash = signOf(['dash', TEXT.depositWithheld]);
     dash.setAttribute('aria-hidden', 'true');
-    deposit.append(dash, el('span', 'list-detail', 'trattenuta'));
+    deposit.append(dash, el('span', 'list-detail', TEXT.withheld));
   } else {
     const amount = el('span', 'list-title-plain', nbsp(formatEuro(d.amount)));
     // R548: a deposit paid has its sign before the amount, full with its documents in order (as
@@ -184,9 +168,9 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
         'span',
         'list-detail',
         d.state === 'versata'
-          ? `versata ${day(d.on)}`
+          ? TEXT.paidOn(day(d.on))
           : d.state === 'diversa'
-            ? `attesa ${nbsp(formatEuro(d.expected))}`
+            ? TEXT.expected(nbsp(formatEuro(d.expected)))
             : DEPOSIT_DETAIL[d.state],
       ),
     );
@@ -197,8 +181,8 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
   documents.append(signOf(documentsSign(line)));
   // A short count goes in the middle (REGOLE §4).
   const notes = el('td', 'state');
-  if (line.notes === 0) notes.append(signOf(['dash', 'Nessuna nota']));
-  else notes.textContent = `${String(line.notes)} ${line.notes === 1 ? 'nota' : 'note'}`;
+  if (line.notes === 0) notes.append(signOf(['dash', TEXT.noNotes]));
+  else notes.textContent = TEXT.notes(line.notes);
   // A row that opens has its arrow at the end (REGOLE, tables).
   const go = el('td', 'action');
   const arrow = el('span', 'icon icon-chevron-right');
@@ -211,7 +195,7 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
 /** «Registrazione del contratto»: one row per contract of the period (plan 77). */
 function registrationCard(box: RegistrationBox): HTMLElement {
   const card = el('section', 'card tenants-registration');
-  const title = el('h2', '', 'Registrazione del contratto');
+  const title = el('h2', '', TEXT.registration);
   title.id = 'registrazione-contratto';
   card.setAttribute('aria-labelledby', title.id);
   const list = el('ul', 'registration-list');
@@ -220,17 +204,11 @@ function registrationCard(box: RegistrationBox): HTMLElement {
     item.append(el('span', 'list-title-plain', line.months));
     const { registered, found } = line;
     if (registered?.code !== undefined) {
-      const on = registered.date === undefined ? '' : ` il ${day(registered.date)}`;
-      item.append(el('span', 'list-detail', `Registrato${on} · codice ${registered.code}`));
+      const on = registered.date === undefined ? undefined : day(registered.date);
+      item.append(el('span', 'list-detail', TEXT.registered(on, registered.code)));
     } else if (found !== undefined) {
-      item.append(
-        el(
-          'span',
-          'list-detail',
-          `Trovata la ricevuta ${found.file}: codice ${found.code}, registrato il ${day(found.date)}.`,
-        ),
-      );
-      const keep = button('Salva nel contratto', () => {
+      item.append(el('span', 'list-detail', TEXT.found(found.file, found.code, day(found.date))));
+      const keep = button(TEXT.saveInContract, () => {
         keep.disabled = true;
         const failed = (text: string): void => {
           box.toast(text);
@@ -242,19 +220,13 @@ function registrationCard(box: RegistrationBox): HTMLElement {
             box.toast(out.text);
             box.reload();
           },
-          () => failed('Non è stato possibile salvare. Riprova tra poco.'),
+          () => failed(TEXT.notSaved),
         );
       });
       keep.className = 'btn btn-secondary btn-small';
       item.append(keep);
     } else {
-      item.append(
-        el(
-          'span',
-          'list-detail',
-          "Registrazione: non ancora trovata. Metti la ricevuta dell'Agenzia delle Entrate nella cartella dell'anno, in Contratti.",
-        ),
-      );
+      item.append(el('span', 'list-detail', TEXT.notFound));
     }
     list.append(item);
   }
@@ -271,30 +243,30 @@ function table(view: TenantsView, period: string, apartmentId: string): HTMLElem
   const head = el('tr');
   const open = el('th');
   open.scope = 'col';
-  open.append(el('span', 'visually-hidden', 'Apri'));
+  open.append(el('span', 'visually-hidden', TEXT.open));
   // Review M12: the mark beside the name is explained on its own column.
-  const nameHead = legendHeader('Inquilino', 'tenants-name-legend', legendOf([PAGE_TODO]));
+  const nameHead = legendHeader(TEXT.tenant, 'tenants-name-legend', legendOf([PAGE_TODO]));
   nameHead.classList.remove('state');
   // Left-aligned as its cells, which hold the amount (review R548).
   const depositHead = legendHeader(
-    'Caparra',
+    TEXT.deposit,
     'tenants-deposit-legend',
     legendOf([DEPOSIT_PAPERS, PAID]),
   );
   depositHead.classList.remove('state');
   head.append(
     nameHead,
-    legendHeader('Situazione', 'tenants-legend', legendOf(Object.values(SITUATIONS))),
-    th('Presenza'),
-    th('Affitto + forfait', 'num'),
+    legendHeader(TEXT.situation, 'tenants-legend', legendOf(Object.values(SITUATIONS))),
+    th(TEXT.stay),
+    th(TEXT.rentAndForfait, 'num'),
     depositHead,
-    legendHeader('Documenti', 'tenants-documents-legend', [
+    legendHeader(TEXT.documentsTitle, 'tenants-documents-legend', [
       ...legendOf(Object.values(DOCUMENT_SIGNS)),
       // Not a sign: what changes for these two (spec §31).
-      { sign: el('span'), word: 'Cessionario: il modulo è quello del subentro' },
-      { sign: el('span'), word: 'Chi esce: anche la restituzione firmata' },
+      { sign: el('span'), word: TEXT.successorForm },
+      { sign: el('span'), word: TEXT.leavingForm },
     ]),
-    th('Note', 'state'),
+    th(TEXT.notesTitle, 'state'),
     open,
   );
   const thead = el('thead');
@@ -307,7 +279,7 @@ function table(view: TenantsView, period: string, apartmentId: string): HTMLElem
   const wrap = el('div', 'table-wrap');
   wrap.tabIndex = 0;
   wrap.setAttribute('role', 'region');
-  wrap.setAttribute('aria-label', `Inquilini, ${period}`);
+  wrap.setAttribute('aria-label', TEXT.tableOf(period));
   wrap.append(node);
   return wrap;
 }
@@ -329,7 +301,7 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
   outlet.classList.add('tenants');
   if (state.kind === 'loading') {
     outlet.setAttribute('aria-busy', 'true');
-    const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+    const status = el('p', 'visually-hidden', TEXT.loading);
     status.setAttribute('role', 'status');
     outlet.replaceChildren(status, placeholder('placeholder-table'));
     return;
@@ -341,19 +313,13 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
   }
   if (state.kind !== 'ready') {
     outlet.replaceChildren(
-      el(
-        'p',
-        'muted',
-        state.kind === 'missing'
-          ? 'Questo appartamento non è nel gruppo.'
-          : 'Questo appartamento non ha ancora un periodo: serve un contratto.',
-      ),
+      el('p', 'muted', state.kind === 'missing' ? TEXT.notInGroup : TEXT.noPeriod),
     );
     return;
   }
   const { view, periods, onPeriod } = state;
   const choice = select(
-    'Periodo',
+    TEXT.period,
     periods.map((p): [string, string] => [p.label, periodName(p)]),
     onPeriod,
   );
@@ -361,14 +327,9 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
   if (chosen !== null) chosen.value = view.label;
   const bar = el('div', 'settlement-bar');
   // The «i» of the tab before the period (R542).
-  bar.append(
-    tabInfo('Inquilini', 'tenants-info', [
-      'Dati personali (documento, codice fiscale, residenza) restano nella parte riservata ai proprietari: non finiscono negli Excel né nei messaggi.',
-    ]),
-    choice,
-  );
+  bar.append(tabInfo(TEXT.tenants, 'tenants-info', [TEXT.about]), choice);
   if (state.onAdd !== undefined) {
-    const add = button('Aggiungi inquilino', state.onAdd);
+    const add = button(TEXT.add, state.onAdd);
     add.className = 'btn btn-secondary btn-small';
     bar.append(add);
   }
@@ -384,7 +345,7 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
       el(
         'p',
         'banner-title',
-        `${h.out} esce il ${dayName(h.lastDay)}: ${h.in} subentra dal ${dayName(`${h.month}-01`)}.`,
+        TEXT.handover(h.out, dayName(h.lastDay), h.in, dayName(`${h.month}-01`)),
       ),
     );
     box.append(robin, text);
@@ -395,7 +356,7 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
   }
   parts.push(
     view.rows.length === 0
-      ? el('p', 'muted', `Nessun inquilino nel periodo ${period}.`)
+      ? el('p', 'muted', TEXT.none(period))
       : table(view, period, state.apartmentId),
   );
   outlet.replaceChildren(...parts);

@@ -572,6 +572,18 @@ describe('runOutgoing and confirmOutgoing (plan 3c, task 6, question 1)', () => 
     ]);
     expect((await run(store)).missingDocument).toEqual(['x']);
   });
+
+  it('a mortgage instalment needs no document and its rule classifies the next one (R590)', async () => {
+    const store = await storeWith(tx('x', '2027-02-10', -60000, supplier));
+    await confirm(store, 'p-uscita-x', 'mutuo');
+    expect((await run(store)).missingDocument).toEqual([]);
+    await put(store, 'transaction', [tx('y', '2027-03-10', -60000, supplier)]);
+    expect(await run(store)).toMatchObject({ written: 1, missingDocument: [] });
+    expect((await classes(store)).map((c) => [c.id, c.kind, c.ruleId])).toEqual([
+      ['mc-x', 'mutuo', undefined],
+      ['mc-y', 'mutuo', 'rule-x'],
+    ]);
+  });
 });
 
 describe('cancelAutomaticClass and the undo chain (plan 3c, task 6, review focus 5)', () => {

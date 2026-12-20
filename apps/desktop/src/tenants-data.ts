@@ -34,6 +34,7 @@ import type { PeriodChoice } from './settlement-data';
 import { depositLine } from './folder-files-data';
 import { depositPapers, stayDocuments, stayFilesToFix, unsignedStays } from './tenant-folder-data';
 import type { StayDocuments } from './tenant-folder-data';
+import { TEXT } from './tenants-data.text';
 
 /**
  * `uscita`: the stay ends in the period, `uscito` once that month is over (choice of user1, R429);
@@ -175,8 +176,7 @@ export function tenantsView(input: {
     takeovers.filter((t) => t.month > input.month).map((t) => t.inTenancyId),
   );
   const nameOf = (tenantId: string): string =>
-    input.tenants.find((t) => t.id === tenantId && t.deleted !== true)?.name ??
-    'Inquilino senza scheda';
+    input.tenants.find((t) => t.id === tenantId && t.deleted !== true)?.name ?? TEXT.noRecord;
   const deposits = depositChecks({ tenancies: live, payments: input.payments });
 
   const rows: TenantLine[] = [];

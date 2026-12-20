@@ -185,6 +185,7 @@ const KIND_WORDS: Record<OutgoingKind, string> = {
   utenze: 'Utenze',
   tasse: 'Tasse',
   condominio: 'Condominio',
+  mutuo: 'Mutuo',
   altro: 'Altro',
 };
 

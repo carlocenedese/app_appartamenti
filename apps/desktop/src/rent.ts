@@ -20,6 +20,7 @@ import { shownLabel } from './period-title';
 import { select } from './bills';
 import type { PaymentsInput } from './payment-panel';
 import { el, monthName, monthOnly } from './view-util';
+import { TEXT } from './rent.text';
 
 export type RentState =
   | { kind: 'loading' }
@@ -40,22 +41,22 @@ export type RentState =
 
 /** The sign and the word of each state; `not-due` is a dash, `absent` nothing. */
 export const MONTH_SIGNS: Partial<Record<MonthState, Signed>> = {
-  paid: ['ok', 'Incassato'],
-  partial: ['partial', 'Parziale'],
-  unpaid: ['late', 'Non incassato'],
-  unchecked: ['todo', 'Da verificare'],
+  paid: ['ok', TEXT.months.paid],
+  partial: ['partial', TEXT.months.partial],
+  unpaid: ['late', TEXT.months.unpaid],
+  unchecked: ['todo', TEXT.months.unchecked],
 };
-export const NOT_DUE = 'Non ancora dovuto';
+export const NOT_DUE = TEXT.notDue;
 
 /** R548: paid, and the deposit form and its signed copy there (`depositPapers`). */
-export const DEPOSIT_PAPERS: Signed = ['ok', 'Caparra versata, documenti a posto'];
+export const DEPOSIT_PAPERS: Signed = ['ok', TEXT.depositPapers];
 
 export const DEPOSIT_SIGNS: Record<DepositStatus, Signed> = {
-  versata: ['ok-soft', 'Caparra versata'],
-  diversa: ['partial', 'Caparra diversa da quella attesa'],
-  mancante: ['late', 'Caparra non versata'],
+  versata: ['ok-soft', TEXT.deposits.versata],
+  diversa: ['partial', TEXT.deposits.diversa],
+  mancante: ['late', TEXT.deposits.mancante],
   // To set: up to the person, as the Home counts it (R415).
-  'non-impostata': ['todo', 'Caparra non impostata'],
+  'non-impostata': ['todo', TEXT.deposits['non-impostata']],
 };
 
 function figure(label: string, value: string, late = false): HTMLElement {
@@ -71,13 +72,16 @@ function box(grid: RentGrid): HTMLElement {
   const last = grid.months.at(-1) ?? grid.current;
   const upTo = grid.current < last ? grid.current : last;
   const section = el('section', 'rent-box');
-  section.setAttribute('aria-label', 'Riepilogo');
+  section.setAttribute('aria-label', TEXT.summary);
   section.append(
-    figure(`Incassato da ${monthOnly(grid.months[0] ?? grid.current)}`, formatEuro(grid.collected)),
+    figure(
+      TEXT.receivedSince(monthOnly(grid.months[0] ?? grid.current)),
+      formatEuro(grid.collected),
+    ),
     // A past year is expected whole, to its last month (R549).
-    figure(`Atteso fino a ${monthOnly(upTo)}`, formatEuro(grid.expected)),
-    figure('Da ricevere', formatEuro(grid.toReceive), grid.toReceive > 0),
-    figure('Caparre', `${String(grid.deposits.versate)}/${String(grid.deposits.of)}`),
+    figure(TEXT.expectedUpTo(monthOnly(upTo)), formatEuro(grid.expected)),
+    figure(TEXT.toReceive, formatEuro(grid.toReceive), grid.toReceive > 0),
+    figure(TEXT.depositsCount, `${String(grid.deposits.versate)}/${String(grid.deposits.of)}`),
   );
   return section;
 }
@@ -111,10 +115,10 @@ function table(grid: RentGrid): { node: HTMLElement; monthsLegend: HTMLElement }
   // R548 (user1, 16 Dec 2026): the legends on the titles, not in view under the table. The «i»
   // of the months goes beside the title of the table: in a month header of 34 px it does not fit,
   // and twelve would crowd the row; the hover of any month title opens it.
-  const deposits = th('Caparra');
+  const deposits = th(TEXT.deposit);
   deposits.append(
     legendTip(
-      'Legenda della caparra',
+      TEXT.depositLegend,
       'rent-deposit-legend',
       [DEPOSIT_PAPERS, ...Object.values(DEPOSIT_SIGNS)],
       'left',
@@ -123,13 +127,13 @@ function table(grid: RentGrid): { node: HTMLElement; monthsLegend: HTMLElement }
   );
   const monthHeads = grid.months.map(monthHead);
   const monthsLegend = legendTip(
-    'Legenda dei mesi',
+    TEXT.monthsLegend,
     'rent-months-legend',
     [...Object.values(MONTH_SIGNS), ['dash', NOT_DUE]],
     'below',
     monthHeads,
   );
-  head.append(th('Inquilino'), deposits, ...monthHeads, th('Incassato', 'num'));
+  head.append(th(TEXT.tenant), deposits, ...monthHeads, th(TEXT.received, 'num'));
   const infoOf = (node: HTMLElement) =>
     node.querySelector<HTMLElement>('.info-button') ?? undefined;
   const depositInfo = infoOf(deposits);
@@ -140,7 +144,7 @@ function table(grid: RentGrid): { node: HTMLElement; monthsLegend: HTMLElement }
     const tr = el('tr');
     const who = el('th');
     who.scope = 'row';
-    const detail = `${formatEuro(row.monthly)} al mese`;
+    const detail = TEXT.perMonth(formatEuro(row.monthly));
     who.append(
       el('span', 'list-title-plain', row.name),
       el('span', 'list-detail', row.room === undefined ? detail : `${row.room} · ${detail}`),
@@ -155,7 +159,7 @@ function table(grid: RentGrid): { node: HTMLElement; monthsLegend: HTMLElement }
     // With its word beside it, the sign is not read twice.
     if (row.deposit.status === 'non-impostata') {
       sign.setAttribute('aria-hidden', 'true');
-      deposit.append(el('span', 'list-detail', 'Non impostata'));
+      deposit.append(el('span', 'list-detail', TEXT.notSet));
     }
     if (row.deposit.amount !== undefined) {
       deposit.append(el('span', 'list-detail', formatEuro(row.deposit.amount)));
@@ -184,14 +188,14 @@ function table(grid: RentGrid): { node: HTMLElement; monthsLegend: HTMLElement }
   });
 
   const total = el('tr', 'total');
-  const name = el('th', '', 'Totale');
+  const name = el('th', '', TEXT.total);
   name.scope = 'row';
   total.append(name, el('td', 'strong', formatEuro(grid.deposits.paid)));
   for (const count of grid.monthCounts) {
     const td = el('td', 'month strong');
     if (count !== null) {
       td.textContent = `${String(count.paid)}/${String(count.present)}`;
-      td.setAttribute('aria-label', `${String(count.paid)} su ${String(count.present)} incassati`);
+      td.setAttribute('aria-label', TEXT.receivedOf(count.paid, count.present));
     }
     total.append(td);
   }
@@ -208,7 +212,7 @@ function table(grid: RentGrid): { node: HTMLElement; monthsLegend: HTMLElement }
   // make a scrolling box focusable by itself (WebKit).
   wrap.tabIndex = 0;
   wrap.setAttribute('role', 'region');
-  wrap.setAttribute('aria-label', 'Mesi degli affitti');
+  wrap.setAttribute('aria-label', TEXT.rentMonths);
   wrap.append(t);
   return { node: wrap, monthsLegend };
 }
@@ -220,7 +224,7 @@ export function renderRent(outlet: HTMLElement, state: RentState): void {
   else outlet.removeAttribute('aria-busy');
 
   if (state.kind === 'loading') {
-    const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+    const status = el('p', 'visually-hidden', TEXT.loading);
     status.setAttribute('role', 'status');
     outlet.replaceChildren(
       status,
@@ -234,34 +238,30 @@ export function renderRent(outlet: HTMLElement, state: RentState): void {
     return;
   }
   if (state.kind === 'missing') {
-    outlet.replaceChildren(el('p', 'muted', 'Questo appartamento non è nel gruppo.'));
+    outlet.replaceChildren(el('p', 'muted', TEXT.notInGroup));
     return;
   }
   const { grid } = state;
   const label = shownLabel(grid.label, grid.months[0] ?? '', grid.months.at(-1) ?? '');
   const { years = [], onYear } = state;
-  let period: HTMLElement = el('p', 'period-chip', `Annualità ${label}`);
+  let period: HTMLElement = el('p', 'period-chip', TEXT.leaseYearOf(label));
   if (years.length > 1 && onYear !== undefined) {
     // Each year shown as the chip would show it, from the first month of the lease year.
     const month = (grid.months[0] ?? grid.current).slice(4);
     period = select(
-      'Annualità',
+      TEXT.leaseYear,
       years.map((y): [string, string] => {
         const from = `${y.slice(0, 4)}${month}` as YearMonth;
-        return [y, `Annualità ${shownLabel(y, from, addMonths(from, 11))}`];
+        return [y, TEXT.leaseYearOf(shownLabel(y, from, addMonths(from, 11)))];
       }),
       onYear,
     );
     const chosen = period.querySelector('select');
     if (chosen !== null) chosen.value = grid.label;
   }
-  const title = el('h2', '', 'Gli inquilini sono in regola?');
+  const title = el('h2', '', TEXT.upToDate);
   if (grid.rows.length === 0) {
-    outlet.replaceChildren(
-      period,
-      title,
-      el('p', 'muted', `Nessun inquilino nell'annualità ${label}.`),
-    );
+    outlet.replaceChildren(period, title, el('p', 'muted', TEXT.noTenants(label)));
     return;
   }
   const way = state.payments === undefined ? undefined : registerButton(state.payments);
@@ -276,13 +276,7 @@ export function renderRent(outlet: HTMLElement, state: RentState): void {
     heading,
     ...(grid.regular.of === 0
       ? []
-      : [
-          el(
-            'p',
-            'muted',
-            `${String(grid.regular.n)} su ${String(grid.regular.of)} in regola: ogni mese fino a oggi pagato per intero.`,
-          ),
-        ]),
+      : [el('p', 'muted', TEXT.regular(grid.regular.n, grid.regular.of))]),
     node,
     ...(way === undefined ? [] : [actions, way.slot]),
   );

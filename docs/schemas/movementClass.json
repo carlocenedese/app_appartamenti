@@ -29,6 +29,7 @@
         "utenze",
         "tasse",
         "condominio",
+        "mutuo",
         "altro"
       ]
     },
