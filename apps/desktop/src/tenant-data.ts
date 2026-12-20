@@ -52,6 +52,7 @@ import { stayDocuments, unsignedStays } from './tenant-folder-data';
 import type { StayDocuments } from './tenant-folder-data';
 import { filesToFixOf, pageToDo, tenantsView } from './tenants-data';
 import type { Situation, TenantLine } from './tenants-data';
+import { REMINDER } from './tenant-data.text';
 
 /** A month of a tenant: `after` is a month after they left. */
 export interface MonthTile {
@@ -115,15 +116,7 @@ export function reminderText(name: string, months: TenantReminder['months']): st
       `${MONTH_NAMES[Number(m.month.slice(5, 7)) - 1] ?? m.month} ${m.month.slice(0, 4)} (${formatEuro(m.amount)})`,
   );
   const total = months.reduce((sum, m) => sum + m.amount, 0) as Cents;
-  const one = months.length === 1;
-  return [
-    `Ciao ${firstName(name)},`,
-    one
-      ? `non mi risulta ancora arrivato l’affitto di ${each.join('')}.`
-      : `non mi risultano ancora arrivati gli affitti di ${each.slice(0, -1).join(', ')} e ${each.at(-1) ?? ''}, in tutto ${formatEuro(total)}.`,
-    `Puoi controllare? Se ${one ? 'l’hai già pagato' : 'li hai già pagati'}, mandami la ricevuta del bonifico.`,
-    'Grazie!',
-  ].join('\n');
+  return REMINDER.text(firstName(name), each, formatEuro(total));
 }
 
 export type TenantPageData =
