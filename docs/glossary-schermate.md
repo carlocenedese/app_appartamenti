@@ -443,3 +443,48 @@ secondo il «Tono».
 | colori del pettirosso               | Indigo, Robin red, Sage, Sky, Plum, Mustard, Cherry, Slate, Lagoon | Indaco, Pettirosso, Salvia, Cielo, Prugna, Senape, Ciliegia, Ardesia, Laguna.                          |
 | Leggi i nomi                        | Read the names                                                     | Movimenti importati senza controparte.                                                                 |
 | cartella di prova, dati fissi       | trial folder, fixed data                                           | Solo nelle build di sviluppo.                                                                          |
+
+## Fase 2 (R581), da approvare da user1
+
+Parole della Home, di «Appartamenti» e dei pannelli di un appartamento che il glossario non aveva,
+scelte secondo il «Tono».
+
+| Italiano                                                | English                                                    | Nota                                                    |
+| ------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------- |
+| Buongiorno, Buon pomeriggio, Buonasera                  | Good morning, Good afternoon, Good evening                 | Il saluto della Home.                                   |
+| cosa da fare, cose da fare                              | thing to do, things to do                                  | «Five things to do. Two are late.»                      |
+| Rivedi                                                  | Review                                                     | Il pulsante della Home verso «To review».               |
+| voce da rivedere                                        | item to review                                             | «3 items to review: 2 documents and 1 transaction».     |
+| Caricamento dei dati…                                   | Loading the data…                                          | Solo per i lettori di schermo.                          |
+| Ultimo aggiornamento riuscito                           | Last successful update                                     |                                                         |
+| La cartella va riparata                                 | The folder needs repairing                                 |                                                         |
+| Entrate meno uscite riconciliate                        | Income minus reconciled outgoings                          | L'aiuto di «Cash balance».                              |
+| inquilino da saldare                                    | tenant not paid in full                                    | Come «Saldato» → «Paid in full»; mai «settle».          |
+| canone non incassato                                    | rent not received                                          |                                                         |
+| consumo sopra la media                                  | consumption figure above average                           | «well above average» per «molto sopra».                 |
+| recupero (di spese)                                     | recovery                                                   | Una spesa recuperata da un inquilino in un periodo.     |
+| chiusura (di un periodo)                                | closing                                                    | «The closing of «2023-24» becomes …».                   |
+| Resta in, Sposta in                                     | Stay in, Move to                                           | La scelta del periodo di un recupero.                   |
+| Periodo in corso                                        | Current period                                             |                                                         |
+| posto letto, Posti letto                                | bed, Beds                                                  |                                                         |
+| Legenda degli stati                                     | Status legend                                              |                                                         |
+| Card, Tabella                                           | Cards, Table                                               | La scelta della vista di «Apartments».                  |
+| Ogni anno, Ogni 6 mesi, Ogni 3 mesi, Tutto il contratto | Every year, Every 6 months, Every 3 months, Whole contract | Il periodo di conguaglio.                               |
+| L’annualità comincia a                                  | The lease year starts in                                   |                                                         |
+| L’esercizio del condominio comincia a                   | The financial year of the building fees starts in          |                                                         |
+| Nessun condominio, o non so                             | No building fees, or I do not know                         |                                                         |
+| Proprietà (a carico di)                                 | Owner                                                      | La differenza del condominio.                           |
+| Banca del conto                                         | Bank of the account                                        |                                                         |
+| Tipo di contratto                                       | Contract type                                              |                                                         |
+| Pertinenze, Pertinenza                                  | Related units, Related unit                                | Mansarda, cantina, box: «Attic, cellar, garage».        |
+| Codice fiscale                                          | Tax code                                                   |                                                         |
+| Dati personali                                          | Personal data                                              |                                                         |
+| Rilasciato da, Data di rilascio, Data di scadenza       | Issued by, Issue date, Expiry date                         | Del documento d'identità.                               |
+| Una persona nuova…                                      | A new person…                                              |                                                         |
+| Passo precedente, Passo successivo                      | Previous step, Next step                                   | Le frecce di «Add apartment».                           |
+| Fatto                                                   | Done                                                       | Chiude la riga di una camera.                           |
+| Regole, Camere, Cartelle                                | Rules, Rooms, Folders                                      | Sezioni e riepilogo.                                    |
+| Chi resta, esce                                         | Who stays, leaves                                          | «Nuovo contratto»: «user2 · camera 1 · leaves 05/2027». |
+| Aggiungi nota, Salva nota                               | Add note, Save note                                        | Scheda «Utenze».                                        |
+| Collega e continua                                      | Link and continue                                          |                                                         |
+| da catasto, da indirizzo                                | from land registry data, from the address                  | Da dove viene l'appartamento proposto per un'utenza.    |
