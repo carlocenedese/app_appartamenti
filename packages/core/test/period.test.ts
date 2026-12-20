@@ -7,6 +7,7 @@ import {
   esercizioRange,
   daysBetween,
   isoDate,
+  italianDate,
   monthsInPeriod,
   rateCoverage,
   settlementPeriods,
@@ -50,6 +51,38 @@ describe('isoDate', () => {
   it('is a branded type that a plain string does not satisfy', () => {
     // @ts-expect-error a plain string is not an ISODate: it must go through isoDate()
     expect(addDays('2026-02-28', 1)).toBe('2026-03-01');
+  });
+});
+
+describe('italianDate', () => {
+  it('reads a day, an Italian month name and a year (R582)', () => {
+    for (const text of [
+      '01 Mag 2025',
+      '1 mag. 2025',
+      '01 MAG 2025',
+      '1 maggio 2025',
+      '1° maggio 2025',
+      ' 1 Maggio 2025 ',
+    ]) {
+      expect(italianDate(text)).toBe('2025-05-01');
+    }
+    expect(italianDate('01 Mar 2025')).toBe('2025-03-01');
+    expect(italianDate('15 Set 2025')).toBe('2025-09-15');
+    expect(italianDate('31 dicembre 2026')).toBe('2026-12-31');
+  });
+  it('refuses days the month lacks, other words and short years', () => {
+    for (const text of [
+      '31 Apr 2025',
+      '29 Feb 2025',
+      '01 Mai 2025',
+      '01 Ma 2025',
+      '01 Mag 25',
+      '01/05/2025',
+      '01 Magg 2025',
+      '',
+    ]) {
+      expect(italianDate(text)).toBeUndefined();
+    }
   });
 });
 

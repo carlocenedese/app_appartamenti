@@ -132,6 +132,13 @@ class ParseDateTest(unittest.TestCase):
                 with self.subTest(name=name):
                     self.assertEqual(parse_date(f"1 {name} 2025"), expected)
 
+    def test_two_digit_day_and_short_month(self):
+        """R582: «01 Mag 2025»; «Mar» is March; a day the month lacks is refused."""
+        self.assertEqual(parse_date("01 Mag 2025"), "2025-05-01")
+        self.assertEqual(parse_date("01 MAR 2025"), "2025-03-01")
+        with self.assertRaises(ValueError):
+            parse_date("31 Apr 2025")
+
     def test_accents_are_irrelevant(self):
         self.assertEqual(parse_date("1 Giugno 2025"), "2025-06-01")
         self.assertEqual(parse_date("1 sèt 2025"), "2025-09-01")

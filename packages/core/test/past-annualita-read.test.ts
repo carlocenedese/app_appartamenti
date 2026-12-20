@@ -27,6 +27,22 @@ const HEADER_2021 = [
 ];
 
 describe('readPastWorkbook: the register of the bills', () => {
+  it('reads a text date with an Italian month name (R582)', () => {
+    const row = (due: string) => [
+      s('FINTO-002'),
+      s('Elettricità'),
+      n('10'),
+      n('1.0'),
+      n('10'),
+      s(due),
+      s('20/02/2021'),
+      s('Febbraio 2021'),
+    ];
+    const name = 'RegistroBollette2020-2021';
+    const read = readPastWorkbook(table({ name, rows: [HEADER_2021, row('17 Mar 2021')] }));
+    expect(read.bills[0]).toMatchObject({ dueDate: '2021-03-17', issueDate: '2021-02-20' });
+  });
+
   it('reads a row by the names of the columns, header on the first row', () => {
     const read = readPastWorkbook(
       table({

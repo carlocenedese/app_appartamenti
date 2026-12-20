@@ -4,7 +4,7 @@
  * core (plan 30, R418). Amounts in integer cents, dates `YYYY-MM-DD`; the screen writes
  * `€ 46,20` and `gg/mm/aaaa`, and reads them back here, never computing anything else.
  */
-import { BillCorrectionsSchema, formatEuro } from '@bollette/core';
+import { BillCorrectionsSchema, formatEuro, italianDate } from '@bollette/core';
 import type { BillCorrections, ExtractionResult } from '@bollette/core';
 import { list } from './view-util';
 
@@ -161,7 +161,7 @@ export function parseAmount(text: string): number | undefined {
 /** `20/12/2026` (or `20/12/26` is refused) → `2026-12-20`; `undefined` when not a real day. */
 export function parseDate(text: string): string | undefined {
   const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim());
-  if (match === null) return undefined;
+  if (match === null) return italianDate(text); // `01 Mag 2025` (R582)
   const [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
   const date = new Date(Date.UTC(year, month - 1, day));
   if (

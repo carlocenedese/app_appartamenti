@@ -31,6 +31,12 @@ _EURO_COMMA = rf"(?:{_MINUS}\s?)?(?:\d{{1,3}}(?:\.\d{{3}})+|\d+),\d{{2}}"
 _EURO_POINT = rf"(?:{_MINUS}\s?)?\d+\.\d{{2}}"
 _NUMERIC_DATE = r"\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}"
 _TEXT_DATE = r"\d{1,2}[°º]?\s+[A-Za-z]+\.?\s+\d{2,4}"
+_ANY_DATE = rf"(?:{_NUMERIC_DATE}|{_TEXT_DATE})"
+# The date shapes a saved profile may hold: the two above and the one of the first seed profiles.
+_SEED_DATE = r"\d{1,2}[/.]\d{1,2}[/.]\d{4}"
+_DATE_SHAPES = re.compile(
+    "|".join(re.escape(shape) for shape in (_ANY_DATE, _NUMERIC_DATE, _TEXT_DATE, _SEED_DATE))
+)
 _QUANTITY = r"\d[\d.]*(?:,\d+)?\s*[A-Za-zµ]+[²³]?"
 _WHOLE_TEXT = r"\S+(?: \S+)*"
 _RANGE_START = r"(?:[Dd][Aa][Ll]\s+)?"
@@ -81,6 +87,14 @@ def selected_value(text: str, value_type: str) -> Any:
         return _read(text, value_type)
     except (ValueError, TypeError):
         raise ValueError(UNREADABLE) from None
+
+
+def any_date_shape(pattern: str) -> str:
+    """`pattern` with each date shape it holds widened to both `15/03/2026` and `01 Mag 2025`.
+
+    A bill may write the same date either way (R582); saved profiles keep their pattern.
+    """
+    return _DATE_SHAPES.sub(lambda _: _ANY_DATE, pattern)
 
 
 def _date_shape(text: str) -> str:
