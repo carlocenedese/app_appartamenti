@@ -589,6 +589,7 @@ class ShapePatternTest(unittest.TestCase):
             ("10/11/2026", "date-range"),
             ("123", "quantity"),
             ("", "text"),
+            ("fino", "text"),  # a bill number has a digit (R586)
             ("10/11/2026", "colour"),
         ):
             with self.subTest(text=text, value_type=value_type):
