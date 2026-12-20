@@ -583,12 +583,16 @@ class ShapePatternTest(unittest.TestCase):
         self.assertReads(two, "AB 0107 Pagina 1 di 2", "AB 0107")
 
     def test_bill_number_is_no_percentage_or_year(self) -> None:
-        refused = ("50 %", "+5%", "-3,5%", "50%.", "1900", "2026", "2026.", "2099")
-        accepted = ("1899", "2100", "FX-2026", "2026/0042", "106914348247", "A1")
+        refused = ("50 %", "+5%", "-3,5%", "50%.", "50%)", "«50%»", "1900", "2026", "2026.",
+                   "2026!", "(2026)", "2026 .", "2099")
+        accepted = ("1899", "2100", "FX-2026", "2026/0042", "2026.1", "2026,5", "50,5",
+                    "106914348247", "A1")
         for text in refused:
             self.assertIsNone(bill_number(text), text)
         for text in accepted:
             self.assertEqual(bill_number(text), text, text)
+        with self.assertRaises(ValueError):
+            selected_value("(2026)", "text")  # the same rule in «Crea profilo»
 
     def test_unreadable_text_raises_without_quoting_it(self) -> None:
         for text, value_type in (
