@@ -5,7 +5,15 @@
 import { CATEGORY_ORDER, formatEuro, pastCostCategory } from '@bollette/core';
 import type { Cents, CostCategory } from '@bollette/core';
 import { legendHeader } from './apartments';
-import { CATEGORIES, billTitle, categoryIcon, crossingText, debitText, select } from './bills';
+import {
+  CATEGORIES,
+  billTitle,
+  categoryIcon,
+  crossingText,
+  debitText,
+  select,
+  voci,
+} from './bills';
 import type { BillRow, BillsData, OutOfPeriodBill } from './bills-data';
 import type { PastRow } from './past-import-data';
 import type { FiledDocument } from './open-file';
@@ -569,7 +577,7 @@ function kindCell(side: Side, category: CostCategory): HTMLElement {
   const c = past.byCategory.find((x) => x.category === category);
   if (c === undefined) return cellOf('—');
   const cell = cellOf(c.amount === undefined ? '—' : money(c.amount));
-  if (c.count > 0) cell.append(detailOf(TEXT.items(c.count)));
+  if (c.count > 0) cell.append(detailOf(voci(c.count)));
   if (c.lacking > 0) cell.append(detailOf(TEXT.withoutAmount(c.lacking)));
   return cell;
 }

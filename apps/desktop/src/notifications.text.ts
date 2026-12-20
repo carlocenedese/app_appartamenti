@@ -334,7 +334,7 @@ export const TEXT = texts<{
       'refused-tenant-payment':
         'It cannot be undone: it was undone already, other data depend on this payment, it is in a closed period (first reopen it), or the folder needs checking.',
       'refused-deposit-marked':
-        'The deposit already recorded the settlement at the closing: first undo in History the closing and what came after it, then the return.',
+        'The deposit already marked the settlement at the closing: in History, first undo the closing and what came after it, then the return.',
       'undone-period-close': 'Undone: the settlement is provisional again.',
       'undone-period-close-mark':
         'Undone: the settlement is provisional again; the balance recorded with the deposit is removed.',

@@ -69,7 +69,6 @@ export const TEXT = texts<{
   byTypeFile: string;
   provisional: string;
   counted: (n: number) => string;
-  items: (n: number) => string;
   withoutAmount: (n: number) => string;
   byType: string;
   byRobin: string;
@@ -151,7 +150,6 @@ export const TEXT = texts<{
     byTypeFile: 'Per tipologia: Importo (dal file)',
     provisional: 'calcolo provvisorio',
     counted: (n) => `${String(n)} ${n === 1 ? 'voce' : 'voci'} contate`,
-    items: (n) => `${String(n)} ${n === 1 ? 'voce' : 'voci'}`,
     withoutAmount: (n) => `${String(n)} senza Importo`,
     byType: 'Per tipologia',
     byRobin: 'Calcolati da Robin',
@@ -238,7 +236,6 @@ export const TEXT = texts<{
     byTypeFile: 'By type: Amount (from the file)',
     provisional: 'provisional calculation',
     counted: (n) => `${String(n)} ${n === 1 ? 'item' : 'items'} counted`,
-    items: (n) => `${String(n)} ${n === 1 ? 'item' : 'items'}`,
     withoutAmount: (n) => `${String(n)} without an amount`,
     byType: 'By type',
     byRobin: 'Calculated by Robin',
