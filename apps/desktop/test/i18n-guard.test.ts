@@ -28,7 +28,6 @@ const PENDING: readonly string[] = [
   'statement-import.ts',
   'taxes-data.ts',
   'taxes.ts',
-  'view-util.ts',
 ];
 
 /** Never converted, and why. */
