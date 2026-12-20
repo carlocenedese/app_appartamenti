@@ -16,7 +16,14 @@ import {
   pendingDocuments,
   undoneIndex,
 } from '@bollette/core';
-import type { BillCorrections, ExtractionResult, ProposalCheck } from '@bollette/core';
+import type {
+  BillCorrections,
+  ConsumptionAlarm,
+  ExtractionResult,
+  ProposalCheck,
+  RegistrationReason,
+  RejectionCode,
+} from '@bollette/core';
 import { samePeriodOf } from './bill-add-data';
 import { inboxFolder } from './bills-folder-data';
 import type { InboxStore } from './inbox';
@@ -33,9 +40,11 @@ export interface ReviewDoc {
   fileName?: string;
   bytes?: Uint8Array;
   reading?: ExtractionResult;
-  /** Why it waits for a person, in Italian, from the core. */
-  reasons: string[];
+  /** Why it waits for a person, from the core: each with its Italian sentence and as data. */
+  reasons: RegistrationReason[];
   checks: ProposalCheck[];
+  /** The comparison of the consumption, whose levels the alarm among `checks` says (plan 106). */
+  consumption?: ConsumptionAlarm;
   /** `not-found`: no PDF of it in Da_smistare; `unreadable`: the reader could not read it. */
   problem?: 'not-found' | 'unreadable';
   /**
@@ -158,9 +167,12 @@ export async function loadReviewDocs(io: ReviewIo, onlyRead = false): Promise<Re
       // says only that, and is not repeated (R420).
       reasons:
         why.status === 'da-rivedere'
-          ? why.reasons.filter((r) => !r.startsWith('Una registrazione di questo file'))
+          ? why.details.filter((r) => r.kind !== 'undone-registration')
           : [],
       checks: 'checks' in why ? why.checks : [],
+      ...('consumption' in why && why.consumption !== undefined
+        ? { consumption: why.consumption }
+        : {}),
       // R568: the hold is the only reason, so the core would register it by itself.
       ...(why.status === 'da-rivedere' &&
       why.codes.every((c) => c === 'undone-registration') &&
@@ -182,8 +194,12 @@ export type ConfirmResult =
       /** R518: the registration, for «Annulla» in its message. */
       undo?: readonly string[];
     }
-  /** The core's Italian reason (no path, no command line). */
-  | { status: 'rejected'; reason: string }
+  /**
+   * The core's Italian reason (no path, no command line), its code and, for a proposal with
+   * nothing to register, the checks that say why. Without `code` (the browser demo), `reason` is
+   * said as it is.
+   */
+  | { status: 'rejected'; reason: string; code?: RejectionCode; checks?: ProposalCheck[] }
   | { status: 'duplicate' | 'possible-duplicate' }
   | { status: 'refused' };
 
@@ -219,7 +235,9 @@ export async function confirmDoc(
     io.newId,
   );
   if (result.status === 'refused') return { status: 'refused' };
-  if (result.status === 'rejected') return { status: 'rejected', reason: result.reason };
+  if (result.status === 'rejected') {
+    return { status: 'rejected', reason: result.reason, code: result.code, checks: result.checks };
+  }
   if (!('ids' in result)) {
     return { status: result.status === 'possible-duplicate' ? 'possible-duplicate' : 'duplicate' };
   }

@@ -623,15 +623,8 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     };
     showPdf(fields.find((f) => f.confidence !== 'high') ?? fields[0]);
 
-    // Why it waits: the reasons of the core, at most two lines, then the checks that warn. A
-    // reason of a document with nothing to register already holds its failed checks.
-    const warnings = [
-      ...doc.reasons,
-      ...doc.checks
-        .filter((c) => c.severity !== 'ok' && !doc.reasons.some((r) => r.includes(c.message)))
-        .map((c) => c.message),
-    ];
-    const { shown: said, more: unsaid } = bannerLines([...new Set(warnings)]);
+    // Why it waits: the reasons of the core, then the checks that warn.
+    const { shown: said, more: unsaid } = bannerLines(doc.reasons, doc.checks);
     if (said.length > 0) {
       // R569: a compact line in the tone of a warning, no title and no bird.
       const box = el('section', 'banner banner-attention review-warning');

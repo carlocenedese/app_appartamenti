@@ -4,8 +4,13 @@
  * core (plan 30, R418). Amounts in integer cents, dates `YYYY-MM-DD`; the screen writes
  * `€ 46,20` and `gg/mm/aaaa`, and reads them back here, never computing anything else.
  */
-import { BillCorrectionsSchema, formatEuro, italianDate } from '@bollette/core';
-import type { BillCorrections, ExtractionResult } from '@bollette/core';
+import { BillCorrectionsSchema, FIELD_LABELS, formatEuro, italianDate } from '@bollette/core';
+import type {
+  BillCorrections,
+  ExtractionResult,
+  ProposalCheck,
+  RegistrationReason,
+} from '@bollette/core';
 import { list } from './view-util';
 
 export type FieldName =
@@ -117,32 +122,45 @@ export function reviewFields(result: ExtractionResult): ReviewField[] {
   });
 }
 
-const UNREAD = /^Il campo «(.+)» non è stato letto\.$/;
-
 /**
- * The lines of «Da controllare prima di confermare» (R543), from the sentences of the core: the
- * status by its name goes when «Lettura da confermare…» says it in words; the fields not read are
- * one line, where the first was. Past three lines only that line (or the first) is `shown`, the
- * others are `more`.
+ * The lines of «Da controllare prima di confermare» (R543), from the reasons of the core and the
+ * checks no reason says already: the status by its name goes when «Lettura da confermare…» says it
+ * in words; the fields not read are one line, where the first was. Past three lines only that
+ * line (or the first) is `shown`, the others are `more`.
  */
-export function bannerLines(lines: readonly string[]): { shown: string[]; more: string[] } {
-  const worded = lines.some((l) => l.startsWith('Lettura da confermare:'));
-  const kept = lines.filter(
-    (l) => !(worded && /^La lettura è «.+», non «riconosciuta»\.$/.test(l)),
+export function bannerLines(
+  reasons: readonly RegistrationReason[],
+  checks: readonly ProposalCheck[] = [],
+): { shown: string[]; more: string[] } {
+  // A reason of a document with nothing to register already holds its failed checks.
+  const said = new Set(
+    reasons.flatMap((r) => (r.kind === 'check' ? [r.check] : r.kind === 'nothing' ? r.failed : [])),
   );
-  const unread = kept.flatMap((l) => UNREAD.exec(l)?.[1] ?? []);
+  const all: RegistrationReason[] = [
+    ...reasons,
+    ...checks
+      .filter((c) => c.severity !== 'ok' && !said.has(c))
+      .map((check): RegistrationReason => ({ kind: 'check', check, message: check.message })),
+  ];
+  const worded = all.some((r) => r.kind === 'check' && r.check.about?.what === 'to-confirm');
+  const kept = all.filter((r) => !(worded && r.kind === 'reading-status'));
+  const notRead = (r: RegistrationReason) => r.kind === 'field' && r.state === 'not-read';
+  const unread = kept.flatMap((r) =>
+    r.kind === 'field' && notRead(r) ? [FIELD_LABELS[r.field]] : [],
+  );
   const fields =
     unread.length === 0
       ? ''
       : unread.length === 1
         ? `1 campo non letto: ${list(unread)}`
         : `${String(unread.length)} campi non letti: ${list(unread)}`;
-  const joined = kept.flatMap((l, i) =>
-    !UNREAD.test(l) ? [l] : kept.findIndex((k) => UNREAD.test(k)) === i ? [fields] : [],
-  );
+  const first = kept.findIndex(notRead);
+  const joined = [
+    ...new Set(kept.flatMap((r, i) => (!notRead(r) ? [r.message] : i === first ? [fields] : []))),
+  ];
   if (joined.length <= 3) return { shown: joined, more: [] };
-  const first = unread.length > 0 ? fields : (joined[0] ?? '');
-  return { shown: [first], more: joined.filter((l) => l !== first) };
+  const top = unread.length > 0 ? fields : (joined[0] ?? '');
+  return { shown: [top], more: joined.filter((l) => l !== top) };
 }
 
 /** `€ 1.234,56`, `1234,56`, `-63` → cents; `undefined` when it is not an amount. */
