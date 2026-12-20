@@ -81,7 +81,8 @@ def _parse(value_type: str, text: str) -> Any:
             # Ruling R53: a quantity without a unit is no value.
             return {"quantity": quantity, "unit": unit} if unit else None
         if value_type == "text":
-            return text.strip() or None
+            # the only text field is the bill number: one with no digit is prose (an ad page, R586)
+            return text.strip() if re.search(r"\d", text) else None
     except ValueError:
         return None
     return None

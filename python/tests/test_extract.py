@@ -911,12 +911,12 @@ class SameLineWholeTest(ExtractTestCase):
 
     def test_value_followed_by_more_digits_is_not_high(self) -> None:
         profile = light_profile()
-        profile["fields"]["number"]["rules"] = [rule("Fattura n.", "([A-Z]+)", "text")]
-        for text in ("Fattura n. FX2025", "Fattura n. FX.2025", "Fattura n. FX,7"):
+        profile["fields"]["number"]["rules"] = [rule("Fattura n.", "([A-Z]+[0-9])", "text")]
+        for text in ("Fattura n. FX12025", "Fattura n. FX1.2025", "Fattura n. FX1,7"):
             doc = self.doc([(72, 80, "Luce Inventata"), (72, 100, text), (72, 400, FILLER)])
             number = extract(doc, [profile], AT)["fields"]["number"]
-            self.assertEqual((number["value"], number["confidence"]), ("FX", "medium"), text)
-        doc = self.doc([(72, 80, "Luce Inventata"), (72, 100, "Fattura n. FX-2025"),
+            self.assertEqual((number["value"], number["confidence"]), ("FX1", "medium"), text)
+        doc = self.doc([(72, 80, "Luce Inventata"), (72, 100, "Fattura n. FX1-2025"),
                         (72, 400, FILLER)])
         self.assertEqual(extract(doc, [profile], AT)["fields"]["number"]["confidence"], "high")
 
