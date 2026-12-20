@@ -8,6 +8,7 @@ import { amountField, dateField, fieldOf, formPanel, selectField, textInput } fr
 import type { NewPayment, Payer, PaymentCorrection, RentPayment } from './payment-data';
 import type { ActionOutcome } from './settlement-data';
 import { button, day, el, monthName } from './view-util';
+import { TEXT } from './payment-panel.text';
 
 export interface PaymentActions {
   register: (payment: NewPayment) => Promise<ActionOutcome>;
@@ -53,15 +54,15 @@ function whoAndMonth(
 ) {
   const who = selectField(
     'pagamento-chi',
-    'Inquilino',
+    TEXT.tenant,
     [
-      ...(tenantId === '' ? [['', 'Scegli l’inquilino'] as const] : []),
+      ...(tenantId === '' ? [['', TEXT.chooseTenantOption] as const] : []),
       ...payers.map((p) => [p.id, p.name] as const),
     ],
     tenantId,
     { required: true },
   );
-  const which = selectField('pagamento-mese', 'Mese', [], '', { required: true });
+  const which = selectField('pagamento-mese', TEXT.month, [], '', { required: true });
   const fill = (chosen: string): void => {
     const months: string[] = payers.find((p) => p.id === who.node.value)?.months.slice() ?? [];
     // The month the payment has now can be outside the stays of its tenant: it stays choosable.
@@ -70,7 +71,7 @@ function whoAndMonth(
       months.sort().reverse();
     }
     onMonths(months);
-    fillMonths(which.node, 'Scegli il mese', months, chosen);
+    fillMonths(which.node, TEXT.chooseMonthOption, months, chosen);
   };
   fill(month);
   who.node.addEventListener('change', () => fill(which.node.value));
@@ -78,8 +79,8 @@ function whoAndMonth(
     wraps: [who.wrap, which.wrap],
     /** Without `withMonth` (a deposit, R548) the month is not asked. */
     read: (withMonth = true): { tenantId: string; month: YearMonth } | null => {
-      const goodWho = who.say(who.node.value === '' ? 'Scegli l’inquilino.' : '');
-      const goodMonth = which.say(withMonth && which.node.value === '' ? 'Scegli il mese.' : '');
+      const goodWho = who.say(who.node.value === '' ? TEXT.chooseTenant : '');
+      const goodMonth = which.say(withMonth && which.node.value === '' ? TEXT.chooseMonth : '');
       return goodWho && goodMonth
         ? { tenantId: who.node.value, month: which.node.value as YearMonth }
         : null;
@@ -90,12 +91,12 @@ function whoAndMonth(
 function reasonField(): { wrap: HTMLElement; read: () => string | null } {
   const read = (): string | null => {
     const text = input.value.trim();
-    return say(text === '' ? 'Scrivi il motivo.' : '') ? text : null;
+    return say(text === '' ? TEXT.writeReason : '') ? text : null;
   };
   const input = textInput('', read);
-  const { wrap, say } = fieldOf('pagamento-motivo', 'Motivo', input, {
+  const { wrap, say } = fieldOf('pagamento-motivo', TEXT.reason, input, {
     required: true,
-    help: 'Resta nel registro, accanto alla correzione.',
+    help: TEXT.reasonHelp,
   });
   return { wrap, read };
 }
@@ -119,18 +120,17 @@ export function monthPaymentPanel(
 ): HTMLElement {
   const date = dateField(
     'pagamento-data',
-    'Data del pagamento',
+    TEXT.date,
     day(fifthOf(month, input.today)),
     input.today,
   );
   const sum = amountField('pagamento-importo', true, amount);
   return formPanel({
-    title: `Pagamento di ${monthName(month)}`,
-    intro:
-      'Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte.',
-    about: ['In un mese di un conguaglio chiuso conta nel supplementare.'],
+    title: TEXT.paymentOf(monthName(month)),
+    intro: TEXT.twiceWarning,
+    about: [TEXT.closedSettlement],
     fields: [date.wrap, sum.wrap],
-    submit: 'Conferma il pagamento',
+    submit: TEXT.confirm,
     run: () => {
       const d = date.read();
       const a = sum.read();
@@ -150,20 +150,20 @@ export function newPaymentPanel(
   // R548 (user1, 16 Dec 2026): the deposit too, of no month.
   const what = selectField(
     'pagamento-cosa',
-    'Cosa',
+    TEXT.what,
     [
-      ['canone', 'Affitto'],
-      ['caparra', 'Caparra'],
+      ['canone', TEXT.rent],
+      ['caparra', TEXT.deposit],
     ],
     'canone',
   );
   const deposit = (): boolean => what.node.value === 'caparra';
   const who = whoAndMonth(input.payers, tenantId);
   const [, monthWrap] = who.wraps;
-  const date = dateField('pagamento-data', 'Data del pagamento', '', input.today);
+  const date = dateField('pagamento-data', TEXT.date, '', input.today);
   const amount = amountField('pagamento-importo', true);
   const note = textInput('', () => undefined);
-  const noteField = fieldOf('pagamento-nota', 'Nota', note);
+  const noteField = fieldOf('pagamento-nota', TEXT.note, note);
   // The 5th of the month and its rent plus forfait are proposed, over a field left empty or
   // still holding the last proposal: never over what was typed (user1, 16 Dec 2026). A deposit:
   // today and the deposit expected (R548).
@@ -194,15 +194,12 @@ export function newPaymentPanel(
   for (const wrap of who.wraps) wrap.querySelector('select')?.addEventListener('change', propose);
   what.node.addEventListener('change', propose);
   const panel = formPanel({
-    title: 'Registra un pagamento',
+    title: TEXT.record,
     // Only the warning against counting it twice stays in sight (R542).
-    intro:
-      'Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte.',
-    about: [
-      'Un affitto o una caparra che gli estratti conto non mostrano. In un mese di un conguaglio chiuso conta nel supplementare.',
-    ],
+    intro: TEXT.twiceWarning,
+    about: [TEXT.about],
     fields: [what.wrap, ...who.wraps, date.wrap, amount.wrap, noteField.wrap],
-    submit: 'Registra il pagamento',
+    submit: TEXT.submit,
     run: () => {
       const w = who.read(!deposit());
       const d = date.read();
@@ -230,17 +227,17 @@ export function correctionPanel(
   onClose: () => void,
 ): HTMLElement {
   // shortcut: two months for a payment, more when somebody needs them (the core takes any number).
-  const second = selectField('pagamento-secondo', 'Secondo mese', [], '', {
-    help: 'Solo se il pagamento copre due mesi.',
+  const second = selectField('pagamento-secondo', TEXT.secondMonth, [], '', {
+    help: TEXT.secondMonthHelp,
   });
   const who = whoAndMonth(input.payers, payment.tenantId, payment.month, (months) => {
-    fillMonths(second.node, 'Nessuno', months, second.node.value);
+    fillMonths(second.node, TEXT.none, months, second.node.value);
     second.node.dispatchEvent(new Event('change'));
   });
   const part = amountField('pagamento-parte', true, undefined, {
-    label: 'Importo del secondo mese',
+    label: TEXT.secondAmount,
     below: payment.amount,
-    help: `In euro. Il resto di ${formatEuro(payment.amount)} va al primo mese.`,
+    help: TEXT.secondAmountHelp(formatEuro(payment.amount)),
   });
   const show = (): void => {
     part.wrap.hidden = second.node.value === '';
@@ -249,18 +246,16 @@ export function correctionPanel(
   show();
   const reason = reasonField();
   const panel = formPanel({
-    title: 'Correggi un pagamento',
-    intro: `${formatEuro(payment.amount)} del ${day(payment.date)}. L’importo non cambia.${payment.onMovement ? ' Chi paga, se Robin l’ha imparato da questo bonifico, resta lo stesso: controlla il prossimo.' : ''}`,
+    title: TEXT.correct,
+    intro: TEXT.correctIntro(formatEuro(payment.amount), day(payment.date), payment.onMovement),
     fields: [...who.wraps, second.wrap, part.wrap, reason.wrap],
-    submit: 'Salva la correzione',
+    submit: TEXT.saveCorrection,
     run: () => {
       const w = who.read();
       const why = reason.read();
       const two = second.node.value as YearMonth | '';
       const a = two === '' ? (0 as Cents) : part.read();
-      const same = second.say(
-        w !== null && two === w.month ? 'Scegli un mese diverso dal primo.' : '',
-      );
+      const same = second.say(w !== null && two === w.month ? TEXT.otherMonth : '');
       if (w === null || why === null || a === null || a === undefined || !same) {
         return undefined;
       }
@@ -276,7 +271,7 @@ export function correctionPanel(
       });
     },
     remove: {
-      label: payment.onMovement ? 'Stacca dal movimento' : 'Togli il pagamento',
+      label: payment.onMovement ? TEXT.detach : TEXT.remove,
       run: () => {
         const why = reason.read();
         return why === null ? undefined : input.actions.detach(payment, why);
@@ -286,13 +281,7 @@ export function correctionPanel(
     onClose,
   });
   if (payment.onMovement) {
-    reason.wrap.after(
-      el(
-        'p',
-        'field-help',
-        '«Stacca dal movimento» toglie tutti i pagamenti dello stesso bonifico, anche di altri mesi o inquilini: il bonifico torna in Da rivedere. Non si può se paga anche una caparra o altro.',
-      ),
-    );
+    reason.wrap.after(el('p', 'field-help', TEXT.detachHelp));
   }
   return panel;
 }
@@ -318,7 +307,7 @@ export function registerButton(
   tenantId = '',
 ): { open: HTMLElement; slot: HTMLElement } {
   const slot = el('div', 'payables-slot');
-  const open = button('Registra un pagamento', () =>
+  const open = button(TEXT.record, () =>
     openIn(slot, open, (close) => newPaymentPanel(input, tenantId, close)),
   );
   open.className = 'btn btn-outline';
