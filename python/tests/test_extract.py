@@ -823,6 +823,56 @@ class GenericIdentifiersTest(ExtractTestCase):
         )
 
 
+class GenericCustomerCodeTest(ExtractTestCase):
+    """R582: the customer code read on every bill, after its label or under a bare label."""
+
+    identifiers = GenericIdentifiersTest.identifiers
+
+    def customer(self, *lines, profile=None):
+        found = self.identifiers(*lines, profile=profile)
+        return [i["value"] for i in found if i["kind"] == "customer"]
+
+    def test_after_the_label(self) -> None:
+        for line in ("Codice cliente: 12345678", "Codice Cliente 12345678", "Cod. cliente 12345678",
+                     "N. cliente 12345678", "Numero cliente: 12345678",
+                     "Codice cliente n. 12345678", "CODICE CLIENTE: 12345678 Pagina 1"):
+            self.assertEqual(self.customer(line), ["12345678"], line)
+        self.assertEqual(self.customer("Codice cliente AB1234CD"), ["AB1234CD"])
+
+    def test_under_a_bare_label(self) -> None:
+        self.assertEqual(self.customer("Codice Cliente", "12345678", "Codice Fiscale"),
+                         ["12345678"])
+        self.assertEqual(self.customer("Codice cliente:", "12345678"), ["12345678"])
+        # Not under a label that is not bare, nor two lines below, nor a label for a value.
+        self.assertEqual(self.customer("Codice cliente e contratto", "12345678"), [])
+        self.assertEqual(self.customer("Codice Cliente", "Codice Fiscale", "12345678"), [])
+        self.assertEqual(self.customer("Codice Cliente", "Numero di Telefono"), [])
+
+    def test_never_a_tax_code_or_other_numbers(self) -> None:
+        self.assertEqual(self.customer(
+            "Codice cliente RSSMRA80A01H501U",
+            "Codice cliente ABCDEFGH",
+            "Codice cliente 123",
+            "Codice cliente 123456789012345678901",
+            "Servizio clienti 800000000",
+            "Area clienti 12345678",
+            "Numero di Telefono 0400000000",
+            "Codice di Migrazione AB12CD34",
+        ), [])
+
+    def test_a_profile_customer_code_wins(self) -> None:
+        profile = light_profile(identifiers=[
+            {"kind": "customer", "pattern": "Contratto (C[0-9]{6})"},
+        ])
+        self.assertEqual(self.customer("Contratto C000001", "Codice cliente 12345678",
+                                       profile=profile), ["C000001"])
+
+    def test_with_a_pod_both_are_read(self) -> None:
+        self.assertEqual(self.identifiers("POD IT001E00000000", "Codice cliente 12345678"),
+                         [{"kind": "pod", "value": "IT001E00000000"},
+                          {"kind": "customer", "value": "12345678"}])
+
+
 class SameLineWholeTest(ExtractTestCase):
     """Ruling R73 item 1: `same-line` is high only when the value starts its cell."""
 
@@ -875,12 +925,13 @@ class DateShapeTest(ExtractTestCase):
         r"\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})(?![\d.,])"
     )
 
-    def read(self, field, pattern, value_type, text):
+    def read(self, field, pattern, value_type, text, position="same-line"):
         profile = light_profile()
         anchor = profile["fields"][field]["rules"][0]["anchor"]
-        profile["fields"][field]["rules"] = [rule(anchor, pattern, value_type)]
-        doc = self.doc([(72, 80, "Luce Inventata"), (72, 140, f"{anchor} {text}"),
-                        (72, 400, FILLER)])
+        profile["fields"][field]["rules"] = [rule(anchor, pattern, value_type, position)]
+        lines = ([(72, 140, anchor), (72, 160, text)] if position == "below"
+                 else [(72, 140, f"{anchor} {text}")])
+        doc = self.doc([(72, 80, "Luce Inventata"), *lines, (72, 400, FILLER)])
         fields = extract(doc, [profile], AT)["fields"]
         if field == "period":
             return [fields["periodStart"]["value"], fields["periodEnd"]["value"]]
@@ -902,6 +953,16 @@ class DateShapeTest(ExtractTestCase):
 
     def test_a_day_the_month_lacks_is_no_value(self) -> None:
         self.assertIsNone(self.read("dueDate", self.NUMERIC, "date", "31 Apr 2025"))
+
+    def test_dates_under_a_bare_label(self) -> None:
+        below = r"^[\s:€]*(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})(?![\d.,])"
+        self.assertEqual(self.read("dueDate", below, "date", "31 Gen 2026", "below"),
+                         "2026-01-31")
+        self.assertEqual(
+            self.read("period", self.RANGE, "date-range", "dal 01 Gen 2026 al 31 Gen 2026",
+                      "below"),
+            ["2026-01-01", "2026-01-31"],
+        )
 
     def test_widening_is_stable_and_keeps_the_groups(self) -> None:
         pattern = r"(Scad)\D*(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})"

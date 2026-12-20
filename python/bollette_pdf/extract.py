@@ -257,6 +257,12 @@ def _identity(profile: dict[str, Any]) -> tuple[Any, ...]:
 # may touch another digit: a number after a space («3 kW», «1.234 Smc») is another column.
 # shortcut: only the 14-character Italian POD is read; widen if a supplier prints another form.
 _PDR_VALUE = r"(?<![0-9])([0-9]{14}|(?:[0-9]{4} ){3}[0-9]{2})(?![0-9])"
+# «Codice cliente», «Cod. cliente», «N. cliente», «Numero cliente» (never «clienti»).
+_CUSTOMER_LABEL = r"(?<![A-Za-z])(?:codice|cod\.|numero|nr?\.)[ \t]*cliente\b"
+_CUSTOMER_VALUE = (
+    r"(?![A-Z]{6}[0-9]{2}[A-Z][0-9]{2}[A-Z][0-9]{3}[A-Z](?![A-Z0-9]))"  # never a tax code
+    r"(?=[A-Z]*[0-9])([A-Z0-9]{4,20})(?![A-Z0-9])"  # one token with a digit
+)
 _GENERIC_IDENTIFIERS = (
     (
         "pod",
@@ -273,11 +279,21 @@ _GENERIC_IDENTIFIERS = (
             re.IGNORECASE | re.MULTILINE,
         ),
     ),
+    (
+        "customer",
+        re.compile(
+            rf"(?:{_CUSTOMER_LABEL}(?:[ \t]*n[°.][ \t]*|[ \t]*:[ \t]*|[ \t]+)"
+            # The line under the label only when the label stands alone on its line.
+            rf"|^[ \t]*{_CUSTOMER_LABEL}[ \t:]*\n[ \t]*)" + _CUSTOMER_VALUE,
+            re.IGNORECASE | re.MULTILINE,
+        ),
+    ),
 )
 
 
 def _generic_identifiers(pages: list[str], given: set[str]) -> list[dict[str, str]]:
-    """POD and PDR of `_GENERIC_IDENTIFIERS`, compacted, for the kinds not in `given`."""
+    """POD, PDR and customer code of `_GENERIC_IDENTIFIERS`, compacted, for the kinds not in
+    `given`."""
     found: list[dict[str, str]] = []
     for kind, compiled in _GENERIC_IDENTIFIERS:
         if kind in given:
