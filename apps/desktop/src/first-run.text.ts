@@ -136,7 +136,7 @@ export const TEXT = texts({
         'The folder was written by a newer version of the app: update the app to change it.',
       'older-format':
         'The data of the folder are from an older version: for now it is open read-only. ' +
-        'Refresh them with «Refresh the folder data»; afterwards, older versions of the app ' +
+        'Upgrade them with «Upgrade the folder data»; afterwards, older versions of the app ' +
         'will open it read-only.',
       'conflict-copies':
         'Dropbox (or iCloud) has created conflicted copies: two people saved the same ' +
@@ -222,7 +222,7 @@ export const TEXT = texts({
     tooBroadTitle: 'Folder too broad',
     invalidTitle: 'Folder not valid',
     invalid: 'This folder does not hold a valid group.',
-    raise: 'Refresh the folder data',
+    raise: 'Upgrade the folder data',
     notRaised: 'The folder data could not be refreshed.',
     repair: 'Repair',
     notRepaired:

@@ -378,68 +378,68 @@ Ogni stato ha una parola sola. Le quattro parole vicine («rivedere», «conferm
 
 ## Impostazioni, cartella e aggiornamenti
 
-| Italiano                       | English                 | Nota                                                                                     |
-| ------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------- |
-| Aspetto                        | Appearance              |                                                                                          |
-| Tema                           | Theme                   | Fase 0 (R578), approvata da user1 il 20 dicembre 2026. «Chiaro» Light, «Scuro» Dark.     |
-| Come il computer               | Same as the computer    | Fase 0 (R578), approvata da user1 il 20 dicembre 2026.                                   |
-| Dimensione del testo           | Text size               | Fase 0 (R578), approvata da user1 il 20 dicembre 2026. Small, Normal, Large, Very large. |
-| Lingua                         | Language                | Fase 0 (R578), approvata da user1 il 20 dicembre 2026. Le scelte: «Italiano», «English». |
-| Gruppo                         | Group                   | Le persone che condividono una cartella di Robin.                                        |
-| Persone del gruppo             | People in the group     |                                                                                          |
-| Cartelle dei gruppi            | Group folders           |                                                                                          |
-| cartella del gruppo            | group folder            |                                                                                          |
-| cartella di prova              | trial folder            | Dati inventati per provare. Non «test folder», che fa pensare a un errore.               |
-| Apri una cartella di Robin     | Open a Robin folder     |                                                                                          |
-| Cerca la cartella spostata     | Find the moved folder   | Qui «Cerca» è «Find», non «Search»: si sceglie una cartella.                             |
-| Aggiorna i dati della cartella | Refresh the folder data | «Aggiorna», senso 1: rilegge i dati.                                                     |
-| Ripara                         | Repair                  |                                                                                          |
-| Cartella e moduli              | Folder and forms        |                                                                                          |
-| Regole e controlli             | Rules and checks        |                                                                                          |
-| Aggiornamenti                  | Updates                 |                                                                                          |
-| Aggiorna                       | Update                  | «Aggiorna», senso 2: installa una versione nuova.                                        |
-| Controlla ora                  | Check now               |                                                                                          |
-| Installa e riavvia             | Install and restart     |                                                                                          |
-| Come si fa                     | How to                  | Nella Guida.                                                                             |
-| Voci correlate                 | Related pages           | Nella Guida.                                                                             |
+| Italiano                       | English                 | Nota                                                                                            |
+| ------------------------------ | ----------------------- | ----------------------------------------------------------------------------------------------- |
+| Aspetto                        | Appearance              |                                                                                                 |
+| Tema                           | Theme                   | Fase 0 (R578), approvata da user1 il 20 dicembre 2026. «Chiaro» Light, «Scuro» Dark.            |
+| Come il computer               | Same as the computer    | Fase 0 (R578), approvata da user1 il 20 dicembre 2026.                                          |
+| Dimensione del testo           | Text size               | Fase 0 (R578), approvata da user1 il 20 dicembre 2026. Small, Normal, Large, Very large.        |
+| Lingua                         | Language                | Fase 0 (R578), approvata da user1 il 20 dicembre 2026. Le scelte: «Italiano», «English».        |
+| Gruppo                         | Group                   | Le persone che condividono una cartella di Robin.                                               |
+| Persone del gruppo             | People in the group     |                                                                                                 |
+| Cartelle dei gruppi            | Group folders           |                                                                                                 |
+| cartella del gruppo            | group folder            |                                                                                                 |
+| cartella di prova              | trial folder            | Dati inventati per provare. Non «test folder», che fa pensare a un errore.                      |
+| Apri una cartella di Robin     | Open a Robin folder     |                                                                                                 |
+| Cerca la cartella spostata     | Find the moved folder   | Qui «Cerca» è «Find», non «Search»: si sceglie una cartella.                                    |
+| Aggiorna i dati della cartella | Upgrade the folder data | Porta la cartella al formato nuovo; non si torna indietro. Scelta di user1 il 20 dicembre 2026. |
+| Ripara                         | Repair                  |                                                                                                 |
+| Cartella e moduli              | Folder and forms        |                                                                                                 |
+| Regole e controlli             | Rules and checks        |                                                                                                 |
+| Aggiornamenti                  | Updates                 |                                                                                                 |
+| Aggiorna                       | Update                  | «Aggiorna», senso 2: installa una versione nuova.                                               |
+| Controlla ora                  | Check now               |                                                                                                 |
+| Installa e riavvia             | Install and restart     |                                                                                                 |
+| Come si fa                     | How to                  | Nella Guida.                                                                                    |
+| Voci correlate                 | Related pages           | Nella Guida.                                                                                    |
 
-## Fase 1 (R579), da confermare
+## Fase 1 (R579), approvate da user1 il 20 dicembre 2026
 
 Parole della cornice, del primo avvio e delle Impostazioni che il glossario non aveva, scelte
 secondo il «Tono».
 
-| Italiano                            | English                                                            | Nota                                                                          |
-| ----------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| Informazioni su …                   | About …                                                            | Il nome della «i» (`infoTip`).                                                |
-| Azioni                              | Actions                                                            | Il «⋯» di una riga.                                                           |
-| Percorso                            | Breadcrumb                                                         | Solo per i lettori di schermo.                                                |
-| Navigazione principale              | Main navigation                                                    | Solo per i lettori di schermo.                                                |
-| Nascondi la barra / Mostra la barra | Hide the bar / Show the bar                                        | La barra laterale.                                                            |
-| Nuovo contratto                     | New contract                                                       |                                                                               |
-| Inizia da zero                      | Start from scratch                                                 | Primo avvio.                                                                  |
-| Salta, Avanti, Indietro             | Skip, Next, Back                                                   | Primo avvio.                                                                  |
-| Robin è pronto                      | Robin is ready                                                     |                                                                               |
-| Primi passi                         | First steps                                                        | La striscia dei passi 2–5.                                                    |
-| Lo faccio dopo                      | I will do it later                                                 |                                                                               |
-| Vedi il riepilogo                   | See the summary                                                    |                                                                               |
-| Chi sei?                            | Who are you?                                                       |                                                                               |
-| Sono un'altra persona               | I am someone else                                                  |                                                                               |
-| Sei tu                              | This is you                                                        | In «Persone del gruppo».                                                      |
-| Cambia posizione                    | Change location                                                    | Di una cartella del gruppo.                                                   |
-| Togli dall'elenco                   | Remove from the list                                               |                                                                               |
-| Aggiungi cartella                   | Add folder                                                         |                                                                               |
-| Cartella non raggiungibile          | Folder cannot be reached                                           |                                                                               |
-| registro (delle modifiche)          | change log                                                         | Il registro delle operazioni; «History» resta la pagina.                      |
-| copie in conflitto                  | conflicted copies                                                  | Come le chiama Dropbox.                                                       |
-| Tieni questa                        | Keep this one                                                      | La scelta di una versione.                                                    |
-| Aggiorna i dati                     | Refresh the data                                                   | Come «Refresh the folder data».                                               |
-| Controlla all'avvio                 | Check at start                                                     | Aggiornamenti.                                                                |
-| Soglie proprie                      | Own thresholds                                                     |                                                                               |
-| Come tutti                          | Same as all                                                        | Un appartamento con le soglie comuni.                                         |
-| Tolleranza                          | Tolerance                                                          |                                                                               |
-| In pari                             | Nothing owed                                                       | «Saldo tra conti» in «Cerca».                                                 |
-| in attesa di contabilizzazione      | awaiting booking                                                   | Un movimento non ancora contabilizzato.                                       |
-| Togli la foto, Usa questa foto      | Remove the photo, Use this photo                                   |                                                                               |
-| colori del pettirosso               | Indigo, Robin red, Sage, Sky, Plum, Mustard, Cherry, Slate, Lagoon | Indaco, Pettirosso, Salvia, Cielo, Prugna, Senape, Ciliegia, Ardesia, Laguna. |
-| Leggi i nomi                        | Read the names                                                     | Movimenti importati senza controparte.                                        |
-| cartella di prova, dati fissi       | trial folder, fixed data                                           | Solo nelle build di sviluppo.                                                 |
+| Italiano                            | English                                                            | Nota                                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Informazioni su …                   | About …                                                            | Il nome della «i» (`infoTip`).                                                           |
+| Azioni                              | Actions                                                            | Il «⋯» di una riga.                                                                      |
+| Percorso                            | Breadcrumb                                                         | Solo per i lettori di schermo.                                                           |
+| Navigazione principale              | Main navigation                                                    | Solo per i lettori di schermo.                                                           |
+| Nascondi la barra / Mostra la barra | Hide the bar / Show the bar                                        | La barra laterale.                                                                       |
+| Nuovo contratto                     | New contract                                                       |                                                                                          |
+| Inizia da zero                      | Start from scratch                                                 | Primo avvio.                                                                             |
+| Salta, Avanti, Indietro             | Skip, Next, Back                                                   | Primo avvio.                                                                             |
+| Robin è pronto                      | Robin is ready                                                     |                                                                                          |
+| Primi passi                         | First steps                                                        | La striscia dei passi 2–5.                                                               |
+| Lo faccio dopo                      | I'll do it later                                                   |                                                                                          |
+| Vedi il riepilogo                   | See the summary                                                    |                                                                                          |
+| Chi sei?                            | Who are you?                                                       |                                                                                          |
+| Sono un'altra persona               | I am someone else                                                  |                                                                                          |
+| Sei tu                              | This is you                                                        | In «Persone del gruppo».                                                                 |
+| Cambia posizione                    | Change location                                                    | Di una cartella del gruppo.                                                              |
+| Togli dall'elenco                   | Remove from the list                                               |                                                                                          |
+| Aggiungi cartella                   | Add folder                                                         |                                                                                          |
+| Cartella non raggiungibile          | Folder cannot be reached                                           |                                                                                          |
+| registro (delle modifiche)          | change log                                                         | Il registro delle operazioni; «History» resta la pagina.                                 |
+| copie in conflitto                  | conflicted copies                                                  | Come le chiama Dropbox.                                                                  |
+| Tieni questa                        | Keep this one                                                      | La scelta di una versione.                                                               |
+| Aggiorna i dati                     | Upgrade the data                                                   | Come «Upgrade the folder data».                                                          |
+| Controlla all'avvio                 | Check at start                                                     | Aggiornamenti.                                                                           |
+| Soglie proprie                      | Custom thresholds                                                  |                                                                                          |
+| Come tutti                          | Same as the others                                                 | Un appartamento con le soglie comuni.                                                    |
+| Tolleranza                          | Tolerance                                                          |                                                                                          |
+| In pari                             | Nothing owed                                                       | «Saldo tra conti» in «Cerca». Non «Settled» (riga «Saldato»); da riconfermare con user1. |
+| in attesa di contabilizzazione      | pending                                                            | Un movimento non ancora contabilizzato.                                                  |
+| Togli la foto, Usa questa foto      | Remove the photo, Use this photo                                   |                                                                                          |
+| colori del pettirosso               | Indigo, Robin red, Sage, Sky, Plum, Mustard, Cherry, Slate, Lagoon | Indaco, Pettirosso, Salvia, Cielo, Prugna, Senape, Ciliegia, Ardesia, Laguna.            |
+| Leggi i nomi                        | Read the names                                                     | Movimenti importati senza controparte.                                                   |
+| cartella di prova, dati fissi       | trial folder, fixed data                                           | Solo nelle build di sviluppo.                                                            |

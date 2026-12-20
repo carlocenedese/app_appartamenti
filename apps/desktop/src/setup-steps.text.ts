@@ -39,7 +39,7 @@ export const TEXT = texts({
     doneTitle: 'FIRST STEPS DONE',
     doneText: 'Robin is ready: the summary says what it found in the folder.',
     strip: 'First steps',
-    later: 'I will do it later',
+    later: "I'll do it later",
     summary: 'See the summary',
     close: 'Close',
   },

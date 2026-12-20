@@ -79,7 +79,7 @@ export const TEXT = texts({
     period: (from: string, to: string) => `from ${from} to ${to}`,
     opensSettlement: (label: string) => `opens the ${label} settlement`,
     outsidePeriods: 'outside the settlement periods',
-    notBooked: 'awaiting booking',
+    notBooked: 'pending',
     excluded: (reason: string) => `excluded: ${reason}`,
     systemApp: 'opens with the system app',
     rents: 'Rents and payments',
