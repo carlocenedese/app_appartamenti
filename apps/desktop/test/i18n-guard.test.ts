@@ -7,9 +7,6 @@ import { humanTexts } from './helpers/human-texts';
  * here; every phase takes its files off the list.
  */
 const PENDING: readonly string[] = [
-  'apartment-new-data.ts',
-  'apartment-new.ts',
-  'apartments.ts',
   'balances-data.ts',
   'balances.ts',
   'bill-add-data.ts',
