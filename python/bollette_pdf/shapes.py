@@ -72,7 +72,7 @@ def _read(text: str, value_type: str) -> Any:
             raise ValueError
         return {"quantity": quantity, "unit": unit}
     if value_type == "text":
-        if not text.strip():
+        if not re.search(r"\d", text):  # a bill number has a digit, as `extract` reads it (R586)
             raise ValueError
         return text.strip()
     raise ValueError
