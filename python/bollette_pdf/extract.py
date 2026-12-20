@@ -40,7 +40,7 @@ from .locate import Layout, Text, box_of
 from .parse import parse_date, parse_date_range, parse_euro, parse_quantity
 from .profiles import matching_profiles
 from .reader import Document
-from .shapes import any_date_shape
+from .shapes import any_date_shape, bill_number
 
 WARNING_REPEATED_PART = "Avviso TARI: parte ripetuta su più pagine, contata una volta."
 WARNING_UNREADABLE_PART = "Avviso TARI: parte non leggibile, esclusa."
@@ -81,8 +81,7 @@ def _parse(value_type: str, text: str) -> Any:
             # Ruling R53: a quantity without a unit is no value.
             return {"quantity": quantity, "unit": unit} if unit else None
         if value_type == "text":
-            # the only text field is the bill number: one with no digit is prose (an ad page, R586)
-            return text.strip() if re.search(r"\d", text) else None
+            return bill_number(text)
     except ValueError:
         return None
     return None
@@ -106,6 +105,8 @@ def _whole_cell(candidate: Text, start: int, end: int) -> bool:
     rest = candidate.text[:start] + " " + candidate.text[end:]
     return _CELL_NOISE.sub("", rest) == ""
 
+
+_PERCENT_AFTER = re.compile(r"\s*%")
 
 # A match cut out of a longer number: a digit, or `.`/`,` and a digit, right after it.
 _NUMBER_GOES_ON = re.compile(r"[0-9]|[.,][0-9]")
@@ -146,6 +147,8 @@ def _read_at(
     words = candidate.words_in(start, end)
     if value is None or not words:
         return None
+    if rule.get("valueType") == "text" and _PERCENT_AFTER.match(candidate.text, end):
+        return None  # «50,5 %» read as «50,5»: a percentage, no bill number (R588)
     # OCR words only: a text-layer word has no confidence and is never filtered (ruling R87).
     if _too_uncertain([w for _, _, w in candidate.spans]):
         return None
