@@ -105,6 +105,8 @@ describe('«Registra un pagamento» in English', () => {
       set(`pagamento-data-${n}`, '05/11/2026');
       set(`pagamento-importo-${n}`, '460,00');
     }
+    q('pagamento-importo-3').dispatchEvent(new Event('input', { bubbles: true }));
+    expect(document.querySelector('.payment-total')?.textContent).toBe('€ 1.380,00 in total');
     submit();
     await settle();
     await settle();

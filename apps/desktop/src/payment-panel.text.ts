@@ -29,6 +29,8 @@ export const TEXT = texts<{
   deposit: string;
   note: string;
   addPayment: string;
+  /** What the rows add up to, `amount` already in euro. */
+  total: (amount: string) => string;
   /** The `n`th row, and its «×». */
   row: (n: number) => string;
   removeRow: (n: number) => string;
@@ -77,6 +79,7 @@ export const TEXT = texts<{
     deposit: 'Caparra',
     note: 'Nota',
     addPayment: '+ Aggiungi un pagamento',
+    total: (amount) => `${amount} in tutto`,
     row: (n) => `Pagamento ${String(n)}`,
     removeRow: (n) => `Togli il pagamento ${String(n)}`,
     record: (n) => (n === 1 ? 'Registra il pagamento' : `Registra i ${String(n)} pagamenti`),
@@ -125,6 +128,7 @@ export const TEXT = texts<{
     deposit: 'Deposit',
     note: 'Note',
     addPayment: '+ Add a payment',
+    total: (amount) => `${amount} in total`,
     row: (n) => `Payment ${String(n)}`,
     removeRow: (n) => `Remove payment ${String(n)}`,
     record: (n) => (n === 1 ? 'Record the payment' : `Record the ${String(n)} payments`),

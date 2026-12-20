@@ -4,6 +4,7 @@
  */
 import { addMonths, formatEuro } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
+import { parseAmount } from './review-model';
 import { amountField, dateField, fieldOf, formPanel, selectField, textInput } from './payables';
 import type { NewPayment, Payer, PaymentCorrection, RentPayment } from './payment-data';
 import type { ActionOutcome } from './settlement-data';
@@ -155,6 +156,7 @@ export function monthPaymentPanel(
 interface PaymentRow {
   node: HTMLElement;
   take: HTMLElement;
+  amount: HTMLInputElement;
   who: HTMLSelectElement;
   which: HTMLSelectElement;
   propose: () => void;
@@ -216,6 +218,7 @@ function paymentRow(
   return {
     node,
     take,
+    amount: amount.wrap.querySelector('input') ?? el('input'),
     who: who.who,
     which: who.which,
     propose,
@@ -303,10 +306,23 @@ export function newPaymentPanel(
     rows.at(-1)?.which.focus();
   });
   add.className = 'btn btn-link';
+  // R596: what the rows add up to, beside the button, with more rows and every amount right.
+  const total = el('span', 'payment-total');
+  const sum = (): void => {
+    const cents = rows.map((r) => parseAmount(r.amount.value));
+    const ok = cents.every((c) => c !== undefined && c > 0);
+    total.hidden = single() || !ok;
+    total.textContent = ok
+      ? TEXT.total(formatEuro(cents.reduce<number>((a, c) => a + (c ?? 0), 0) as Cents))
+      : '';
+  };
+  list.addEventListener('input', sum);
+  list.addEventListener('change', sum);
   const shape = (): void => {
     what.wrap.hidden = !single();
     noteField.wrap.hidden = !single();
     add.hidden = deposit();
+    sum();
     rows.forEach((r, i) => {
       r.node.setAttribute('aria-label', TEXT.row(i + 1));
       r.take.setAttribute('aria-label', TEXT.removeRow(i + 1));
@@ -364,6 +380,7 @@ export function newPaymentPanel(
     onClose,
   });
   panel.classList.add('payment-panel');
+  panel.querySelector('.review-actions')?.append(total);
   shape();
   return panel;
 }
