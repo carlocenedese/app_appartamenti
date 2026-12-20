@@ -444,7 +444,7 @@ secondo il «Tono».
 | Leggi i nomi                        | Read the names                                                     | Movimenti importati senza controparte.                                                                 |
 | cartella di prova, dati fissi       | trial folder, fixed data                                           | Solo nelle build di sviluppo.                                                                          |
 
-## Fase 2 (R581), da approvare da user1
+## Fase 2 (R581), approvate da user1 il 20 dicembre 2026
 
 Parole della Home, di «Appartamenti» e dei pannelli di un appartamento che il glossario non aveva,
 scelte secondo il «Tono».
