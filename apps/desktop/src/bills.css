@@ -51,6 +51,13 @@
   width: 18px;
   height: 18px;
 }
+.bill-icon-button .bill-euro {
+  width: 20px;
+  height: 20px;
+}
+.shell .bills-table .is-locked:hover {
+  background: transparent;
+}
 .icon-file-pdf {
   --icon: url('./assets/file-pdf.svg');
 }
@@ -238,7 +245,8 @@
   gap: var(--spazio-12);
   margin-top: var(--spazio-16);
 }
-.bills-list > :empty {
+.bills-list > :empty,
+.bills-list > [hidden] {
   display: none;
 }
 

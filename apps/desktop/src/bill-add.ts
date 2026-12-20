@@ -251,6 +251,7 @@ function paidBar(
 ): { bar: HTMLElement; changed: () => void } {
   const bar = el('div', 'selection-bar bills-selection');
   const count = el('span', 'selection-count');
+  count.setAttribute('aria-live', 'polite');
   const when = el('select', 'field-input select-small');
   when.setAttribute('aria-label', 'Data del pagamento');
   for (const [value, label] of WHEN) {
@@ -259,7 +260,8 @@ function paidBar(
     when.append(option);
   }
   // «altra data…»: one day for all, never after today (read when the bar is drawn).
-  const other = dateField('bollette-pagate-data', 'Data del pagamento', '', today());
+  // Its «not after today» is checked on the click: a page left open past midnight moves on.
+  const other = dateField('bollette-pagate-data', 'Data del pagamento', '');
   other.wrap.classList.add('bills-other-date');
   other.wrap.hidden = true;
   // In the bar the menu says what the day is: the label is for screen readers.
@@ -292,7 +294,12 @@ function paidBar(
   run.addEventListener('click', () => {
     const rows = chosen();
     const day = today();
-    const fixed = when.value === 'other' ? other.read() : when.value === 'today' ? day : undefined;
+    let fixed = when.value === 'other' ? other.read() : when.value === 'today' ? day : undefined;
+    if (fixed !== null && fixed !== undefined && fixed > day) {
+      other.say('La data non può essere dopo oggi.');
+      fixed = null;
+    }
+    if (fixed === null) other.wrap.querySelector('input')?.focus();
     if (rows.length === 0 || fixed === null) return;
     running = true;
     changed();

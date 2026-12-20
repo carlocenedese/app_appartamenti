@@ -315,6 +315,12 @@ describe('«Segna pagata» on a bill (R547)', () => {
       mark?.title,
       mark?.querySelector('.bill-euro')?.getAttribute('aria-label'),
     ]).toEqual(['state', '', 'Da verificare · Segna pagata', 'Da verificare']);
+    // A credit note still open: grey, with its own state in the word.
+    expect(
+      [...outlet.querySelectorAll('tbody .bill-euro-none')].map((e) =>
+        e.getAttribute('aria-label'),
+      ),
+    ).toContain('Nota di credito · In attesa di pagamento');
     // No word «Segna pagata» under the title any more.
     expect(outlet.querySelectorAll('.bill-text button')).toHaveLength(0);
   });
@@ -493,6 +499,14 @@ describe('«Segna pagate» on several bills (R585)', () => {
       'Nessuna bolletta selezionata',
     );
     expect(run()?.disabled).toBe(true);
+    // Nothing left to mark: no bar.
+    const state = outlet.querySelector<HTMLSelectElement>('select[aria-label="Stato"]');
+    if (state === null) throw new Error('Stato');
+    type.value = '';
+    type.dispatchEvent(new Event('change'));
+    state.value = 'paid';
+    state.dispatchEvent(new Event('change'));
+    expect(bar()?.hidden).toBe(true);
   });
 
   it('says what was not marked; with nothing marked, an error in the bar and no reload', async () => {

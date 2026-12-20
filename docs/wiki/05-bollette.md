@@ -112,11 +112,11 @@ Cosa succede dopo: il messaggio è «Bolletta segnata pagata a mano. Si annulla 
 
 ### Più bollette insieme
 
-1. Nella scheda «Bollette» spunta la casella delle bollette pagate: c'è solo sulle righe con la «€» gialla che si può premere. Sopra l'elenco compare quante ne hai scelte.
+1. Nella scheda «Bollette» spunta la casella delle bollette pagate: c'è solo sulle righe con la «€» gialla che si può premere. La barra sopra l'elenco dice quante ne hai scelte.
 2. Scegli la data nel menu: «alla scadenza» (ogni bolletta la sua scadenza, o oggi se scade più avanti), «oggi», oppure «altra data…» e scrivi un giorno uguale per tutte, non dopo oggi.
 3. Premi «Segna pagate le 2» (il numero è quello delle bollette scelte).
 
-Cosa succede dopo: un solo messaggio, per esempio «2 bollette segnate pagate a mano. Si annulla da Cronologia.», con «Annulla» per tutte; in [Cronologia](13-annullare-e-riparare.md) c'è una riga per ogni bolletta. Se una non si è potuta segnare, il messaggio dice quale e perché. Cambiare un filtro toglie la scelta, così non si segnano bollette che non vedi. La nota si scrive solo premendo la «€» della singola bolletta.
+Cosa succede dopo: un solo messaggio, per esempio «2 bollette segnate pagate a mano. Si annulla da Cronologia.», con «Annulla» per tutte; in [Cronologia](13-annullare-e-riparare.md) c'è una riga per ogni bolletta. Se una non si è potuta segnare, il messaggio dice quale e perché; se non se ne segna nessuna, l'errore resta nella barra e la scelta pure. Cambiare un filtro toglie la scelta, così non si segnano bollette che non vedi. La nota si scrive solo premendo la «€» della singola bolletta.
 
 ## Aprire il PDF di una bolletta
 

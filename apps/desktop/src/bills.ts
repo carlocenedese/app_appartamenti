@@ -78,7 +78,7 @@ function euroMark(tone: Tone, word: string): HTMLElement {
 /** A credit note still to settle is money back: grey, as nothing to pay. */
 const stateOf = (row: BillRow): readonly [Tone, string] =>
   row.amount < 0 && row.state !== 'paid' && row.state !== 'excluded'
-    ? ['none', CREDIT_NOTE]
+    ? ['none', `${CREDIT_NOTE} · ${STATES[row.state][1]}`]
     : STATES[row.state];
 
 /** A button of one icon, named by `label` and on hover by `hint`. */
@@ -336,6 +336,8 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
     );
     chosen.clear();
     many?.changed();
+    // No bill left to mark under these filters: no bar either.
+    if (many !== undefined) many.bar.hidden = !rows.some(markable);
     body.replaceChildren(...rows.map((r) => rowOf(r, openDocument, add, open, tick)));
     shown.textContent = count(rows.length);
     wrap.hidden = rows.length === 0;
