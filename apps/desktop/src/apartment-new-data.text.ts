@@ -251,7 +251,7 @@ export const TEXT = texts<{
     personGone: (room) => `${room}: this person is no longer there, reload the page.`,
     checkCard: (room) =>
       `${room}: check the personal data, the document needs at least its number.`,
-    checkTenant: (room) => `${room}: check the tenant: Robin cannot save this stay.`,
+    checkTenant: (room) => `${room}: check the tenant. Robin cannot save this stay.`,
     apartmentNameTaken:
       'There is already an apartment with this name, or with one that gives the same folder.',
     contractMonths: 'The contract ends before it starts: check the months.',
