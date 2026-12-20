@@ -9,12 +9,13 @@
  */
 import {
   confirmProfile,
-  decideRegistration,
   fileDocumentOf,
   findProposalDuplicate,
   readSupplierProfile,
   registerProposal,
+  registrationDecision,
 } from './confirmation';
+import type { RegistrationReason, RejectionCode } from './confirmation';
 import { compareConsumption, worstLevel } from './consumption';
 import { withContractEnds } from './contract';
 import type { ConsumptionComparison, ConsumptionMetric } from './consumption';
@@ -74,11 +75,13 @@ export type ImportBillResult =
       /** Sorted codes of what sends it to a person; `reasons` are the Italian messages. */
       codes: string[];
       reasons: string[];
+      /** `reasons` as data, in their order (plan 106). */
+      details: RegistrationReason[];
       checks: ProposalCheck[];
       consumption?: ConsumptionAlarm;
     }
   | { status: 'duplicate' | 'possible-duplicate'; existingId: string }
-  | { status: 'rejected'; reason: string; checks: ProposalCheck[] }
+  | { status: 'rejected'; reason: string; code: RejectionCode; checks: ProposalCheck[] }
   | { status: 'refused'; reason: 'inconsistent-store' | 'unknown-apartment' };
 
 /**
@@ -213,8 +216,8 @@ const METRIC_LABELS: Record<ConsumptionMetric, string> = {
   unitPrice: 'prezzo unitario',
 };
 
-/** Basis points as an Italian percentage with sign, `+40,00 %`. */
-function percentText(bp: number): string {
+/** Basis points as an Italian percentage with sign, `+40,00 %` (the screens in English too). */
+export function percentText(bp: number): string {
   const abs = Math.abs(bp);
   const fraction = String(abs % 100).padStart(2, '0');
   return `${bp < 0 ? '-' : '+'}${String(Math.trunc(abs / 100))},${fraction} %`;
@@ -316,6 +319,7 @@ export async function importBill(
     return {
       status: 'rejected',
       reason: 'Per un documento non riconosciuto serve anche il tipo di bolletta.',
+      code: 'needs-kind',
       checks: [],
     };
   }
@@ -328,6 +332,7 @@ export async function importBill(
     return {
       status: 'rejected',
       reason: 'Il file non è quello letto: va letto di nuovo.',
+      code: 'file-changed',
       checks: [],
     };
   }
@@ -480,7 +485,7 @@ export async function importBill(
   }
 
   const profile = await readSupplierProfile(store, result);
-  const decision = decideRegistration({ proposal, result, profile });
+  const decision = registrationDecision({ proposal, result, profile });
   const noCodes = knownCodes.length === 0;
   if (decision.action === 'auto-register' && !noCodes && input.holdForReview !== true) {
     return register('auto');
@@ -494,11 +499,26 @@ export async function importBill(
     ...(noCodes ? ['apartment-codes-unknown'] : []),
     ...(held ? ['undone-registration'] : []),
   ].sort();
-  const reasons = [
-    ...decision.reasons,
-    ...(noCodes ? ["Nessun codice dell'appartamento noto: la lettura va controllata."] : []),
-    ...(held ? ['Una registrazione di questo file è stata annullata: decide una persona.'] : []),
+  const details: RegistrationReason[] = [
+    ...decision.details,
+    ...(noCodes
+      ? [
+          {
+            kind: 'apartment-codes-unknown' as const,
+            message: "Nessun codice dell'appartamento noto: la lettura va controllata.",
+          },
+        ]
+      : []),
+    ...(held
+      ? [
+          {
+            kind: 'undone-registration' as const,
+            message: 'Una registrazione di questo file è stata annullata: decide una persona.',
+          },
+        ]
+      : []),
   ];
+  const reasons = details.map((d) => d.message);
   const pages = fileDocumentOf(result)?.pages;
   const waiting = (await loadAll(store, 'pendingDocument', PendingDocumentSchema)).records.find(
     (d) =>
@@ -507,7 +527,15 @@ export async function importBill(
       pagesCompare(d.pages, pages) === 'same',
   );
   if (waiting !== undefined) {
-    return { status: 'da-rivedere', pendingId: waiting.id, codes, reasons, checks, ...withAlarm };
+    return {
+      status: 'da-rivedere',
+      pendingId: waiting.id,
+      codes,
+      reasons,
+      details,
+      checks,
+      ...withAlarm,
+    };
   }
   const record = parseOrThrow(
     PendingDocumentSchema,
@@ -542,6 +570,7 @@ export async function importBill(
     operationId: operation.id,
     codes,
     reasons,
+    details,
     checks,
     ...withAlarm,
   };

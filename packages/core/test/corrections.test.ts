@@ -441,6 +441,7 @@ describe('corrections and the checks of the proposal', () => {
     ).toEqual({
       status: 'rejected',
       reason: 'Per un documento non riconosciuto serve anche il tipo di bolletta.',
+      code: 'needs-kind',
       checks: [],
     });
   });

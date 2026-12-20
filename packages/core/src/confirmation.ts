@@ -22,7 +22,7 @@ import { BillSchema, InstalmentSchema, SupplierProfileSchema } from './model';
 import type { FileDocument, Instalment, SupplierProfile } from './model';
 import { parseOrThrow } from './parse';
 import { FIELD_LABELS } from './proposal';
-import type { Proposal } from './proposal';
+import type { Proposal, ProposalCheck, ReadFieldName } from './proposal';
 import { loadAll } from './store/load';
 import { compactTimestamp } from './time';
 import { recordPath } from './store/records';
@@ -51,13 +51,40 @@ export type RegistrationDecision = {
   codes: string[];
 };
 
-type Reason = { code: string; message: string };
+/**
+ * One reason why a reading waits for a person, as data (plan 106): its kind and the values of its
+ * sentence, for a screen in another language; `message` is the Italian sentence of `reasons`.
+ */
+export type RegistrationReason = { message: string } & (
+  | {
+      kind: 'profile';
+      why: 'no-profile' | 'first-bill' | 'always-confirm' | 'other-profile' | 'profile-changed';
+    }
+  | { kind: 'ocr' }
+  | { kind: 'reading-status'; status: ExtractionResult['status'] }
+  | { kind: 'field'; field: ReadFieldName; state: 'not-read' | 'doubtful' }
+  /** A check of the proposal that warns or fails (the same object as in `proposal.checks`). */
+  | { kind: 'check'; check: ProposalCheck }
+  /** Nothing to register: the checks that failed say why. */
+  | { kind: 'nothing'; failed: ProposalCheck[] }
+  | { kind: 'apartment-codes-unknown' }
+  | { kind: 'undone-registration' }
+);
+
+/** A reason with its code; the reasons of a proposal `none` add codes with no sentence. */
+type Reason = { code: string; detail?: RegistrationReason };
 
 /** The messages of the checks that failed, for a proposal that has nothing to register. */
 function noneReason(proposal: Proposal): string {
   const failed = proposal.checks.filter((c) => c.severity === 'fail').map((c) => c.message);
   return ['Nessun documento da registrare.', ...failed].join(' ');
 }
+
+const nothing = (proposal: Proposal): RegistrationReason => ({
+  kind: 'nothing',
+  failed: proposal.checks.filter((c) => c.severity === 'fail'),
+  message: noneReason(proposal),
+});
 
 /**
  * What in the reading and the proposal stops an automatic registration: a reading that is not
@@ -68,23 +95,27 @@ function noneReason(proposal: Proposal): string {
 function proposalReasons(proposal: Proposal, result: ExtractionResult): Reason[] {
   if (proposal.kind === 'none') {
     const failed = proposal.checks.filter((c) => c.severity === 'fail').map((c) => c.code);
-    return [
-      { code: 'none', message: noneReason(proposal) },
-      ...failed.map((code) => ({ code, message: '' })),
-    ];
+    return [{ code: 'none', detail: nothing(proposal) }, ...failed.map((code) => ({ code }))];
   }
   const reasons: Reason[] = [];
   // A text PDF with a scanned page is decided by the fields read from that page, not by the page.
   if (result.textSource === 'ocr' || (result.textSource === 'mixed' && hasOcrReading(result))) {
     reasons.push({
       code: 'ocr',
-      message: 'Il testo è stato letto con la scansione (OCR): va controllato a mano.',
+      detail: {
+        kind: 'ocr',
+        message: 'Il testo è stato letto con la scansione (OCR): va controllato a mano.',
+      },
     });
   }
   if (result.status !== 'riconosciuta') {
     reasons.push({
       code: 'reading-status',
-      message: `La lettura è «${result.status}», non «riconosciuta».`,
+      detail: {
+        kind: 'reading-status',
+        status: result.status,
+        message: `La lettura è «${result.status}», non «riconosciuta».`,
+      },
     });
   }
   for (const [name, field] of Object.entries(result.fields) as [
@@ -93,14 +124,23 @@ function proposalReasons(proposal: Proposal, result: ExtractionResult): Reason[]
   ][]) {
     if (field === undefined) continue;
     const label = FIELD_LABELS[name];
-    if (field.confidence === 'missing' || field.value === null) {
-      reasons.push({ code: `field:${name}`, message: `Il campo «${label}» non è stato letto.` });
-    } else if (field.confidence !== 'high') {
-      reasons.push({ code: `field:${name}`, message: `Il campo «${label}» è dubbio.` });
-    }
+    const state =
+      field.confidence === 'missing' || field.value === null
+        ? 'not-read'
+        : field.confidence !== 'high'
+          ? 'doubtful'
+          : undefined;
+    if (state === undefined) continue;
+    const message =
+      state === 'not-read'
+        ? `Il campo «${label}» non è stato letto.`
+        : `Il campo «${label}» è dubbio.`;
+    reasons.push({ code: `field:${name}`, detail: { kind: 'field', field: name, state, message } });
   }
   for (const check of proposal.checks) {
-    if (check.severity !== 'ok') reasons.push({ code: check.code, message: check.message });
+    if (check.severity !== 'ok') {
+      reasons.push({ code: check.code, detail: { kind: 'check', check, message: check.message } });
+    }
   }
   return reasons;
 }
@@ -117,27 +157,49 @@ export function decideRegistration(input: {
   result: ExtractionResult;
   profile: SupplierProfile | undefined;
 }): RegistrationDecision {
+  const { action, reasons, codes } = registrationDecision(input);
+  return { action, reasons, codes };
+}
+
+/** `decideRegistration` with each reason as data too (`details`, in the order of `reasons`). */
+export function registrationDecision(input: {
+  proposal: Proposal;
+  result: ExtractionResult;
+  profile: SupplierProfile | undefined;
+}): RegistrationDecision & { details: RegistrationReason[] } {
   const { proposal, result, profile } = input;
   const reasons: Reason[] = [];
-  const add = (message: string) => reasons.push({ code: 'profile', message });
+  const add = (
+    why: Extract<RegistrationReason, { kind: 'profile' }>['why'],
+    message: string,
+  ): void => {
+    reasons.push({ code: 'profile', detail: { kind: 'profile', why, message } });
+  };
   if (profile === undefined) {
-    add('Nessun profilo di fornitore confermato: la prima lettura va confermata a mano.');
+    add(
+      'no-profile',
+      'Nessun profilo di fornitore confermato: la prima lettura va confermata a mano.',
+    );
   } else {
     if (profile.status !== 'confermato') {
-      add('Prima bolletta di questo fornitore: va confermata a mano.');
+      add('first-bill', 'Prima bolletta di questo fornitore: va confermata a mano.');
     }
-    if (!profile.autoRegister) add('Per questo fornitore è impostato «conferma sempre».');
+    if (!profile.autoRegister) {
+      add('always-confirm', 'Per questo fornitore è impostato «conferma sempre».');
+    }
     if (result.profileId !== profile.id) {
-      add('La lettura non è stata fatta con il profilo di questo fornitore.');
+      add('other-profile', 'La lettura non è stata fatta con il profilo di questo fornitore.');
     } else if (result.profileRev !== profile.rev) {
-      add('Il profilo del fornitore è cambiato dopo la lettura.');
+      add('profile-changed', 'Il profilo del fornitore è cambiato dopo la lettura.');
     }
   }
   reasons.push(...proposalReasons(proposal, result));
+  const details = reasons.flatMap((r) => (r.detail === undefined ? [] : [r.detail]));
   return {
     action: reasons.length === 0 ? 'auto-register' : 'review',
-    reasons: reasons.map((r) => r.message).filter((m) => m !== ''),
+    reasons: details.map((d) => d.message),
     codes: [...new Set(reasons.map((r) => r.code))].sort(),
+    details,
   };
 }
 
@@ -148,7 +210,16 @@ export type RegisterProposalResult =
   /** Another file says the same as the record `existingId`. Nothing was written. */
   | { status: 'possible-duplicate'; existingId: string }
   /** Nothing to register, or not something to register without a person. Nothing was written. */
-  | { status: 'rejected'; reason: string };
+  | { status: 'rejected'; reason: string; code: RejectionCode };
+
+/**
+ * Why a proposal was not registered (plan 106; `reason` is the Italian sentence): `needs-kind`, a
+ * document read as nothing corrected without its type (`importBill`); `file-changed`, other
+ * bytes than the file read; `nothing`, a proposal `none` (its failed checks say why);
+ * `no-instalments`, a TARI notice without instalments; `not-auto`, with `mode: 'auto'`, what
+ * `decideRegistration` sends to a person.
+ */
+export type RejectionCode = 'needs-kind' | 'file-changed' | 'nothing' | 'no-instalments' | 'not-auto';
 
 /**
  * The registered TARI instalment (not deleted) that one of `records` repeats: one with the same
@@ -320,10 +391,16 @@ export async function registerProposal(
   clock: () => string,
 ): Promise<RegisterProposalResult> {
   const { proposal, result, bytes, profileId, mode } = input;
-  if (proposal.kind === 'none') return { status: 'rejected', reason: noneReason(proposal) };
+  if (proposal.kind === 'none') {
+    return { status: 'rejected', reason: noneReason(proposal), code: 'nothing' };
+  }
   const fileHash = await hashBytes(bytes);
   if (fileHash !== result.fileHash) {
-    return { status: 'rejected', reason: 'Il file non è quello letto: va letto di nuovo.' };
+    return {
+      status: 'rejected',
+      reason: 'Il file non è quello letto: va letto di nuovo.',
+      code: 'file-changed',
+    };
   }
   const fileDocument = fileDocumentOf(result);
   const suffix = mode === 'auto' ? '-auto' : '';
@@ -342,10 +419,14 @@ export async function registerProposal(
       ),
     );
     const [first, ...rest] = records;
-    if (first === undefined) return { status: 'rejected', reason: 'Nessuna rata da registrare.' };
+    if (first === undefined) {
+      return { status: 'rejected', reason: 'Nessuna rata da registrare.', code: 'no-instalments' };
+    }
     const known = await findInstalmentDuplicate(store, records);
     if (known !== undefined) return known;
-    if (autoReasons.length > 0) return { status: 'rejected', reason: autoReasons.join(' ') };
+    if (autoReasons.length > 0) {
+      return { status: 'rejected', reason: autoReasons.join(' '), code: 'not-auto' };
+    }
     return writeInstalments(
       store,
       [first, ...rest],
@@ -359,7 +440,9 @@ export async function registerProposal(
   const record = parseOrThrow(BillSchema, { ...bill, v: 1, rev: 1, fileHash }, 'bill');
   const known = await findBillDuplicate(store, record);
   if (known !== undefined) return known;
-  if (autoReasons.length > 0) return { status: 'rejected', reason: autoReasons.join(' ') };
+  if (autoReasons.length > 0) {
+    return { status: 'rejected', reason: autoReasons.join(' '), code: 'not-auto' };
+  }
   const at = clock();
   const registered = await registerBill(
     store,

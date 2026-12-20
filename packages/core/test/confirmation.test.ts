@@ -583,6 +583,7 @@ describe('registerProposal: bills', () => {
     expect(outcome).toEqual({
       status: 'rejected',
       reason: 'Il file non è quello letto: va letto di nuovo.',
+      code: 'file-changed',
     });
     expect(await store.list('_app/journal')).toEqual([]);
   });
