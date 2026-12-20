@@ -45,7 +45,7 @@ import type {
 import { writeTaxExcel } from './documents';
 import { undoOf } from './settlement-data';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
-import { list } from './view-util';
+import { JOURNAL, TEXT } from './taxes-data.text';
 
 export interface TaxLine {
   voce: TaxVoice;
@@ -231,8 +231,8 @@ export async function loadTaxes(
 
 // --- The writes (plan 50) ------------------------------------------------------------------------
 
-const BLOCKED = 'La cartella va controllata: per ora non si può scrivere.';
-const GONE = 'Un appartamento non c’è più: ricarica la pagina.';
+const BLOCKED = TEXT.blocked;
+const GONE = TEXT.gone;
 
 /** One apartment of a write, with the name the answer says. */
 export interface EstimateChange {
@@ -251,7 +251,7 @@ export async function saveEstimates(
   io: SettlementIo,
   input: { year: string; voce: TaxVoice; changes: readonly EstimateChange[] },
 ): Promise<ActionOutcome> {
-  const none: ActionOutcome = { ok: false, text: 'Nessuna stima cambiata.' };
+  const none: ActionOutcome = { ok: false, text: TEXT.noEstimate };
   if (input.changes.length === 0) return none;
   const result = await setTaxEstimates(
     io.store,
@@ -276,7 +276,7 @@ export async function saveEstimates(
           ? BLOCKED
           : result.reason === 'unknown-apartment'
             ? GONE
-            : 'Non è stato possibile salvare.',
+            : TEXT.notSaved,
     };
   }
   const changed = input.changes.filter((c) =>
@@ -284,10 +284,10 @@ export async function saveEstimates(
   );
   return {
     ok: true,
-    text:
-      changed.length === 1
-        ? `Stima ${changed.every((c) => c.amount === undefined) ? 'tolta' : 'salvata'}. Si annulla da Cronologia.`
-        : `Stime cambiate: ${String(changed.length)}. Si annullano insieme da Cronologia.`,
+    text: TEXT.estimates(
+      changed.length,
+      changed.every((c) => c.amount === undefined),
+    ),
     ...undoOf(result),
   };
 }
@@ -310,7 +310,7 @@ export async function copyEstimates(
   },
 ): Promise<CopyOutcome> {
   const before = String(Number(input.year) - 1);
-  const nothing: ActionOutcome = { ok: false, text: `Nel ${before} non ci sono stime da copiare.` };
+  const nothing: ActionOutcome = { ok: false, text: TEXT.noCopy(before) };
   const [first] = input.apartments;
   if (first === undefined) return nothing;
   const result = await copyPreviousTaxYear(
@@ -325,7 +325,7 @@ export async function copyEstimates(
     io.newId,
   );
   if (result.status === 'unchanged') {
-    return { ok: true, text: `Le stime del ${before} erano già copiate: la pagina è aggiornata.` };
+    return { ok: true, text: TEXT.copiedAlready(before) };
   }
   const nameOf = async () =>
     new Map(
@@ -337,10 +337,10 @@ export async function copyEstimates(
         return nothing;
       case 'year-not-empty': {
         const names = await nameOf();
-        const replaces = result.apartmentIds.map((id) => names.get(id) ?? 'un appartamento');
+        const replaces = result.apartmentIds.map((id) => names.get(id) ?? TEXT.anApartment);
         return {
           ok: false,
-          text: `${list(replaces)} ${replaces.length === 1 ? 'ha' : 'hanno'} già delle stime nel ${input.year}: non è stato copiato nulla.`,
+          text: TEXT.haveEstimates(replaces, input.year),
           replaces,
         };
       }
@@ -362,13 +362,11 @@ export async function copyEstimates(
     ),
   ];
   const names = await nameOf();
-  const copied = written.map((id) => names.get(id) ?? 'un appartamento');
+  const copied = written.map((id) => names.get(id) ?? TEXT.anApartment);
   const missing = input.apartments.filter((a) => !written.includes(a.id)).map((a) => a.name);
   return {
     ok: true,
-    text: `Copiate le stime del ${before} per ${list(copied)}: controllale. Si annullano da Cronologia.${
-      missing.length === 0 ? '' : ` Nel ${before} non c’erano stime per ${list(missing)}.`
-    }`,
+    text: TEXT.copied(before, copied, missing),
     ...undoOf(result),
   };
 }
@@ -394,18 +392,18 @@ export async function confirmDifference(
     if (change !== true)
       return {
         ok: true,
-        text: 'Differenza confermata. Si annulla da Cronologia.',
+        text: TEXT.confirmed,
         ...undoOf(result),
       };
     return result.status === 'unchanged'
-      ? { ok: true, text: 'La nota è già questa.' }
-      : { ok: true, text: 'Nota cambiata. Si annulla da Cronologia.', ...undoOf(result) };
+      ? { ok: true, text: TEXT.sameNote }
+      : { ok: true, text: TEXT.noteChanged, ...undoOf(result) };
   }
   if (result.reason === 'not-confirmed') {
-    return { ok: true, text: 'Questa differenza è cambiata: la pagina è aggiornata.' };
+    return { ok: true, text: TEXT.differenceChanged };
   }
   if (result.reason === 'no-discrepancy') {
-    return { ok: true, text: 'Questa voce non è più una discrepanza: la pagina è aggiornata.' };
+    return { ok: true, text: TEXT.noDiscrepancy };
   }
   return {
     ok: false,
@@ -413,8 +411,8 @@ export async function confirmDifference(
       result.reason === 'inconsistent-store'
         ? BLOCKED
         : result.reason === 'bad-note'
-          ? 'Scrivi una nota.'
-          : 'Non è stato possibile confermare la differenza.',
+          ? TEXT.writeNote
+          : TEXT.notConfirmed,
   };
 }
 
@@ -446,77 +444,55 @@ export async function assignTaxParts(
     io.newId,
   );
   if (result.status === 'assigned') {
-    return { ok: true, text: 'Uscita assegnata. Si annulla da Cronologia.', ...undoOf(result) };
+    return { ok: true, text: TEXT.assigned, ...undoOf(result) };
   }
   if (result.status === 'unchanged') {
-    return { ok: true, text: 'Questa uscita è già assegnata così.' };
+    return { ok: true, text: TEXT.assignedAlready };
   }
   switch (result.reason) {
     case 'inconsistent-store':
       return { ok: false, text: BLOCKED };
     case 'bad-parts':
-      return {
-        ok: false,
-        text: 'Le parti non vanno: ogni voce e anno una volta sola, con un importo maggiore di zero.',
-      };
+      return { ok: false, text: TEXT.badParts };
     case 'bad-apartment-shares':
-      return {
-        ok: false,
-        text: 'Gli importi per appartamento devono fare insieme le parti, per appartamenti di questo contribuente.',
-      };
+      return { ok: false, text: TEXT.badShares };
     case 'sum-mismatch':
       return {
         ok: false,
-        text: input.imu
-          ? `Le parti devono fare meno di ${formatEuro(input.amount)}: il resto dell’F24 paga la rata dell’IMU.`
-          : `Le parti devono fare insieme ${formatEuro(input.amount)}, l’importo dell’uscita.`,
+        text: TEXT.sum(formatEuro(input.amount), input.imu),
       };
     case 'unknown-transaction':
     case 'not-tax-debit':
       // The page showed what is no longer true: it is read again.
-      return {
-        ok: true,
-        text: 'Questa uscita non è più un’uscita «Tasse» da assegnare: la pagina è aggiornata.',
-      };
+      return { ok: true, text: TEXT.notTax };
   }
 }
 
-const REASSIGN_REFUSALS: Record<F24Refusal, string> = {
-  'inconsistent-store': BLOCKED,
-  'unknown-f24': 'Questa uscita non è più un F24 confermato: la pagina è aggiornata.',
-  'unknown-apartment': 'Questo appartamento non c’è più: la pagina è aggiornata.',
-  'imu-assigned': 'Questo F24 è su una rata dell’IMU: toglilo prima dalla rata (Cronologia).',
-  'tax-assigned': 'Questo F24 è assegnato a una tassa: togli prima l’assegnazione in «Tasse».',
-  'payable-linked': 'Questo F24 paga una voce di «Scadenze e pagamenti»: toglilo prima da lì.',
-  'recovery-linked': 'Questo F24 è nel recupero dagli inquilini: annulla prima il recupero.',
-};
+const REASSIGN_REFUSALS: Record<F24Refusal, string> = TEXT.reassign;
 
 export type Names = ReadonlyMap<string, string>;
 const nameOf = (names: Names, id: string): string => names.get(id) ?? id;
-const to = (name: string): string => (/^[aeiou]/i.test(name) ? `ad ${name}` : `a ${name}`);
 
 /** Who owes whom for a pair, as the balance says it (`second` owes `first` when positive). */
 export function owing(names: Names, first: string, second: string, signed: Cents): string {
   const [a, b] = [nameOf(names, first), nameOf(names, second)];
   return signed === 0
-    ? `${a} e ${b} sono pari`
+    ? TEXT.even(a, b)
     : signed > 0
-      ? `${b} deve ${formatEuro(signed)} ${to(a)}`
-      : `${a} deve ${formatEuro(-signed as Cents)} ${to(b)}`;
+      ? TEXT.owes(b, formatEuro(signed), a)
+      : TEXT.owes(a, formatEuro(-signed as Cents), b);
 }
 
 /** What `reassignF24` changes, in the words of the panel: one line for each thing. */
 const changeLines = (changes: F24Reassign, names: Names): string[] => [
-  ...changes.balance.map(
-    (c) =>
-      `Saldo tra conti: ${owing(names, c.first, c.second, c.after)} (prima ${
-        c.before === 0 ? formatEuro(c.before) : owing(names, c.first, c.second, c.before)
-      }).`,
+  ...changes.balance.map((c) =>
+    TEXT.balance(
+      owing(names, c.first, c.second, c.after),
+      c.before === 0 ? formatEuro(c.before) : owing(names, c.first, c.second, c.before),
+    ),
   ),
-  `L’F24 passa nelle tasse di ${nameOf(names, changes.to)}.`,
-  ...(changes.imuAssignable
-    ? ['Potrà essere assegnato a una rata dell’IMU in «Scadenze e pagamenti».']
-    : []),
+  TEXT.moves(nameOf(names, changes.to)),
+  ...(changes.imuAssignable ? [TEXT.imuAssignable] : []),
 ];
 
 /** «Che cosa cambia» of the panel «Cambia appartamento», read from the core; nothing written. */
@@ -546,10 +522,10 @@ export async function reassignF24Debit(
   );
   const name = nameOf(input.names, input.apartmentId);
   if (result.status === 'refused') return { ok: false, text: REASSIGN_REFUSALS[result.reason] };
-  if (result.status === 'unchanged') return { ok: true, text: `Questo F24 è già di ${name}.` };
+  if (result.status === 'unchanged') return { ok: true, text: TEXT.alreadyOf(name) };
   return {
     ok: true,
-    text: `F24 passato ${to(name)}. Si annulla da Cronologia.`,
+    text: TEXT.moved(name),
     ...undoOf(result),
   };
 }
@@ -561,7 +537,7 @@ export async function exportTaxes(
 ): Promise<ActionOutcome> {
   const result = await writeTaxExcel(io.store, input);
   if (result.status === 'written') {
-    const text = `File per il commercialista salvato in ${result.path}.`;
+    const text = TEXT.exported(result.path);
     try {
       // §34: the export stays in the journal; it changes no record.
       await commitChange(
@@ -569,32 +545,21 @@ export async function exportTaxes(
         {
           profileId: io.profileId,
           kind: 'tax.export',
-          summary: `Esportato il file per il commercialista del ${input.year}.`,
+          summary: JOURNAL.exported(input.year),
           changes: [],
         },
         io.clock,
         io.newId,
       );
     } catch {
-      return { ok: true, text: `${text} Non è stato possibile scriverlo nel registro.` };
+      return { ok: true, text: TEXT.noJournal(text) };
     }
     return { ok: true, text };
   }
   const reason = result.status === 'failed' ? undefined : result.reason;
   return {
     ok: false,
-    text:
-      reason === 'file-exists'
-        ? `Il file del ${input.year} c’è già: spostalo o rinominalo per farne uno nuovo.`
-        : reason === 'newer-data'
-          ? 'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.'
-          : reason === 'inconsistent-store'
-            ? BLOCKED
-            : reason === 'bad-default-folder'
-              ? 'La cartella del file non si può usare: controlla che non ci sia un file con lo stesso nome.'
-              : reason === 'write-interrupted'
-                ? 'La scrittura si è interrotta: cancella il file a metà e riprova.'
-                : 'Non è stato possibile creare il file.',
+    text: TEXT.exportRefused(reason, input.year),
   };
 }
 

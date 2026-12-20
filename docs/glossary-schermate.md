@@ -609,3 +609,31 @@ Movimenti» che il glossario non aveva, scelte secondo il «Tono».
 | Conferma il giroconto                                         | Confirm the internal transfer                                                              | Titolo e pulsante.                                         |
 | Carico i mesi…                                                | Loading the months…                                                                        |                                                            |
 | da solo (Robin ha abbinato… da solo)                          | by itself                                                                                  | Nelle frasi; l’interruttore resta «Record automatically».  |
+
+## Fase 6 (R594), da approvare da user1
+
+Parole di «Condominio», «Fornitori», «Tasse e stime», «Conguaglio» ed «Excel» che il glossario
+non aveva, scelte secondo il «Tono».
+
+| Italiano                                        | English                                                   | Note                                                                                                        |
+| ----------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| In programma                                    | Scheduled                                                 | Stato di una rata del condominio non ancora scaduta.                                                        |
+| Addebito atteso                                 | Expected debit                                            | Colonna delle rate del condominio.                                                                          |
+| di cui proprietà                                | of which owner                                            | Colonna delle rate del condominio.                                                                          |
+| Genere: Ordinaria                               | Kind: Ordinary                                            | «Straordinaria» è già «extraordinary»: «Extraordinary, all paid by the owner».                              |
+| 1ª rata, Quale rata, Rate nell’anno             | 1st instalment, Which instalment, Instalments in the year | Numeri ordinali inglesi: 1st, 2nd, 3rd, 4th.                                                                |
+| Mestiere                                        | Trade                                                     | Di un fornitore.                                                                                            |
+| Idraulico, Elettricista, Fabbro, Pulizie, Altro | Plumber, Electrician, Locksmith, Cleaning, Other          | Sullo schermo; il registro delle modifiche resta italiano.                                                  |
+| Dettagli voce per voce                          | Details item by item                                      | Le righe del documento del condominio.                                                                      |
+| Differenza confermata                           | Difference confirmed                                      | Stato in «Tasse e stime».                                                                                   |
+| Va bene così                                    | Looks right                                               | Pulsante di una discrepanza.                                                                                |
+| Assegnata a                                     | Assigned to                                               | Colonna delle uscite «Tasse».                                                                               |
+| sono pari                                       | nothing owed between … and …                              | Come «In pari → Nothing owed»: «nothing owed between Anna and Bruno»; «deve a» resta «owes … to».           |
+| Si restituisce con la caparra                   | To refund with the deposit                                | Stato di un inquilino nel conguaglio: i soldi non sono ancora restituiti, come «Da restituire → To refund». |
+| Esporta Excel                                   | Export Excel                                              | Il file e i fogli restano italiani.                                                                         |
+| Stato del conguaglio                            | Status of the settlement                                  | I tre passi: chiuso, inviato, saldato.                                                                      |
+| Dividi (un F24)                                 | Split                                                     | «Split the F24»; «Assegna» e «Cambia» sono già nel glossario.                                               |
+| Da ricevere                                     | To receive                                                | Cifra del riepilogo del conguaglio, come «Da incassare».                                                    |
+| da inserire                                     | to enter                                                  | Una stima che manca.                                                                                        |
+| Quota costi                                     | Share of costs                                            | Il dettaglio di un inquilino nel conguaglio.                                                                |
+| Copia e sostituisci                             | Copy and replace                                          | Le stime dell’anno prima.                                                                                   |

@@ -47,6 +47,7 @@ import type {
 } from '@bollette/core';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { undoOf } from './settlement-data';
+import { TEXT } from './condo-data.text';
 
 export interface CondoRate {
   index: number;
@@ -292,11 +293,9 @@ export async function loadCondoPage(
   }
 }
 
-const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
-const GONE = 'Questo appartamento non è più nel gruppo: ricarica la pagina.';
-const FORM =
-  'Scrivi l’esercizio nello stesso modo degli altri di questo appartamento, come 2026-27 o 2026.';
-const DONE = 'Si annulla da Cronologia.';
+const CHECK = TEXT.check;
+const GONE = TEXT.gone;
+const FORM = TEXT.form;
 
 const orNewer = async (write: () => Promise<ActionOutcome>): Promise<ActionOutcome> => {
   try {
@@ -323,16 +322,13 @@ export const addCondoDocument = (
   orNewer(async () => {
     const { apartmentId, esercizio, kind, total, tenants } = input;
     if (tenants !== undefined && tenants > total) {
-      return { ok: false, text: 'La quota conduttore non può superare il totale.' };
+      return { ok: false, text: TEXT.tenantsAbove };
     }
     const there = (await loadAll(io.store, 'condoDocument', CondoDocumentSchema)).records.some(
       (d) => d.apartmentId === apartmentId && d.esercizio === esercizio && d.kind === kind,
     );
     if (there) {
-      return {
-        ok: false,
-        text: `Il ${kind} ${esercizio} c’è già. Da qui non si riscrive; se è tra le ultime operazioni, in Cronologia si può annullare.`,
-      };
+      return { ok: false, text: TEXT.docThere(kind, esercizio) };
     }
     const result = await saveCondoDocument(
       io.store,
@@ -347,7 +343,7 @@ export const addCondoDocument = (
       io.clock,
       io.newId,
     );
-    if (result.status !== 'refused') return { ok: true, text: `Documento aggiunto. ${DONE}` };
+    if (result.status !== 'refused') return { ok: true, text: TEXT.docAdded };
     const { reason } = result;
     return {
       ok: false,
@@ -358,7 +354,7 @@ export const addCondoDocument = (
             ? GONE
             : reason === 'esercizio-format'
               ? FORM
-              : 'Controlla i valori: Robin non può salvarli.',
+              : TEXT.values,
     };
   });
 
@@ -380,10 +376,7 @@ export const addCondoRate = (io: SettlementIo, input: NewCondoRate): Promise<Act
     const { extraordinary, ...rest } = input;
     // No statement ever has a debit of nothing.
     if (input.rata + input.conguaglioPrec === 0) {
-      return {
-        ok: false,
-        text: 'Importo rata e conguaglio insieme fanno zero: non c’è un addebito.',
-      };
+      return { ok: false, text: TEXT.zero };
     }
     // The settlement keeps such an instalment out, even once paid.
     if (
@@ -391,10 +384,7 @@ export const addCondoRate = (io: SettlementIo, input: NewCondoRate): Promise<Act
       input.rateIndex <= input.rateCount &&
       instalmentOwnerShare({ ...rest, kind: 'condominio' } as Instalment) > input.rata
     ) {
-      return {
-        ok: false,
-        text: 'La parte della proprietà di questa rata supera l’importo: controlla la quota dell’anno.',
-      };
+      return { ok: false, text: TEXT.ownerAbove };
     }
     const there = (await loadAll(io.store, 'instalment', InstalmentSchema)).records.some(
       (i) =>
@@ -407,10 +397,7 @@ export const addCondoRate = (io: SettlementIo, input: NewCondoRate): Promise<Act
         i.rata !== 0,
     );
     if (there && !extraordinary && input.rata !== 0) {
-      return {
-        ok: false,
-        text: `La rata ${String(input.rateIndex)} dell’esercizio ${input.esercizio} c’è già.`,
-      };
+      return { ok: false, text: TEXT.rateThere(input.rateIndex, input.esercizio) };
     }
     const result = await saveCondoInstalment(
       io.store,
@@ -421,12 +408,7 @@ export const addCondoRate = (io: SettlementIo, input: NewCondoRate): Promise<Act
     );
     if (result.status !== 'refused') {
       const differs = result.status === 'saved' && result.warnings !== undefined;
-      return {
-        ok: true,
-        text: differs
-          ? `Rata aggiunta, ma quota della proprietà o numero di rate non sono uguali alle altre dell’esercizio: il conguaglio non si calcola finché non lo sono. ${DONE}`
-          : `Rata aggiunta. ${DONE}`,
-      };
+      return { ok: true, text: TEXT.rateAdded(differs) };
     }
     const { reason } = result;
     return {
@@ -439,8 +421,8 @@ export const addCondoRate = (io: SettlementIo, input: NewCondoRate): Promise<Act
             : reason === 'esercizio-format'
               ? FORM
               : reason === 'missing-condominio-start'
-                ? 'Manca il mese in cui comincia l’esercizio del condominio di questo appartamento.'
-                : 'Controlla i valori: Robin non può salvarli.',
+                ? TEXT.noStart
+                : TEXT.values,
     };
   });
 
@@ -456,10 +438,8 @@ export const setAutoRegister = (
     const profile = (
       await loadAll(io.store, 'supplierProfile', SupplierProfileSchema)
     ).records.find((p) => p.id === profileId);
-    if (profile === undefined) return { ok: false, text: GONE_SUPPLIER };
-    const text = on
-      ? `Le bollette di ${profile.supplier} si registrano da sole.`
-      : `Per ${profile.supplier} Robin chiede sempre conferma.`;
+    if (profile === undefined) return { ok: false, text: GONE_SUPPLIER, gone: true };
+    const text = TEXT.auto(on, profile.supplier);
     if (profile.autoRegister === on) return { ok: true, text };
     try {
       const set = await setProfileAutoRegister(io.store, profile, on, io.profileId, io.clock);
@@ -470,9 +450,9 @@ export const setAutoRegister = (
     }
   });
 
-/** R565: the view reads the tab again on this one (`refresh`), so it asks nothing more. */
-export const GONE_SUPPLIER = 'Questo fornitore non c’è più.';
-const CHANGED = 'Nel frattempo è cambiato: ricarica la pagina e riprova.';
+/** R565: the view reads the tab again on this one (`gone`, `refresh`), so it asks nothing more. */
+export const GONE_SUPPLIER = TEXT.goneSupplier;
+const CHANGED = TEXT.changed;
 
 export interface SupplierInput {
   /** Absent: a new one. */
@@ -494,7 +474,8 @@ export const saveSupplier = (io: SettlementIo, input: SupplierInput): Promise<Ac
         : (await loadAll(io.store, 'contact', ContactSchema)).records.find(
             (c) => c.id === input.id,
           );
-    if (input.id !== undefined && before === undefined) return { ok: false, text: GONE_SUPPLIER };
+    if (input.id !== undefined && before === undefined)
+      return { ok: false, text: GONE_SUPPLIER, gone: true };
     const { id, ...fields } = input;
     const result = await saveContact(
       io.store,
@@ -509,11 +490,11 @@ export const saveSupplier = (io: SettlementIo, input: SupplierInput): Promise<Ac
       io.clock,
       io.newId,
     );
-    if (result.status === 'unchanged') return { ok: true, text: 'Nessuna modifica da salvare.' };
+    if (result.status === 'unchanged') return { ok: true, text: TEXT.unchanged };
     if (result.status === 'saved') {
       return {
         ok: true,
-        text: before === undefined ? 'Fornitore aggiunto.' : 'Fornitore salvato.',
+        text: TEXT.supplierSaved(before === undefined),
         ...undoOf(result),
       };
     }
@@ -524,8 +505,8 @@ export const saveSupplier = (io: SettlementIo, input: SupplierInput): Promise<Ac
         reason === 'inconsistent-store'
           ? CHECK
           : reason === 'unknown-apartment'
-            ? 'Uno degli appartamenti non è più nel gruppo: ricarica la pagina.'
-            : 'Controlla i valori: Robin non può salvarli.',
+            ? TEXT.apartmentGone
+            : TEXT.values,
     };
   });
 
@@ -534,6 +515,8 @@ export const removeSupplier = (io: SettlementIo, id: string): Promise<ActionOutc
   orNewer(async () => {
     const result = await removeContact(io.store, id, io.profileId, io.clock, io.newId);
     if (result.status === 'removed')
-      return { ok: true, text: 'Fornitore tolto.', ...undoOf(result) };
-    return { ok: false, text: result.reason === 'inconsistent-store' ? CHECK : GONE_SUPPLIER };
+      return { ok: true, text: TEXT.supplierRemoved, ...undoOf(result) };
+    return result.reason === 'inconsistent-store'
+      ? { ok: false, text: CHECK }
+      : { ok: false, text: GONE_SUPPLIER, gone: true };
   });
