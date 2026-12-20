@@ -32,7 +32,7 @@ describe('what depends on the periods, in English', () => {
     const yes = document.createElement('input');
     box.append(...periodChangeBox(change, new Map(), yes));
     expect(box.querySelector('.field-help')?.textContent).toBe(
-      'With the new periods this changes: settle it here, it is saved with the change.',
+      'With the new periods this changes: fix it here, it is saved with the change.',
     );
     const lines = [...box.querySelectorAll('li')].map((li) => li.textContent);
     expect(lines).toEqual([

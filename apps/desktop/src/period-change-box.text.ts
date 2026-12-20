@@ -40,7 +40,7 @@ export const TEXT = texts({
     openSettlement: (label: string) => `Open the settlement ${label}`,
     relabel: (from: string, to: string) => `The closing of «${from}» becomes «${to}»: same months.`,
     files: (files: string) => `They stay where they are, they are not moved: ${files}.`,
-    intro: 'With the new periods this changes: settle it here, it is saved with the change.',
+    intro: 'With the new periods this changes: fix it here, it is saved with the change.',
     yes: 'I confirm: what stays is fine as it is',
     look: 'Look at what depends on the previous periods, then save again.',
     chooseMissing: 'Choose the new period of the recoveries whose period will no longer exist.',

@@ -412,7 +412,7 @@ export const TEXT = texts<{
     inOtherRoom: 'This person is already in another room.',
     summaryApartment: (name, beds) => `${name}, ${String(beds)} ${beds === 1 ? 'bed' : 'beds'}`,
     summaryContract: (type, from, to, settlement) =>
-      `${type}, from ${from} to ${to}, settlement ${SETTLEMENT_WORDS_EN[settlement]}`,
+      `${type === 'altro' ? 'other type' : type}, from ${from} to ${to}, settlement ${SETTLEMENT_WORDS_EN[settlement]}`,
     summaryTenants: (stays, beds) =>
       stays === 0
         ? 'Nobody for now'
