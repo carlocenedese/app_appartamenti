@@ -722,7 +722,7 @@ export const TEXT = texts<{
     requiredField: '* Required field',
     tenantTitle: 'Payment to a tenant',
     tenantInfo:
-      'It records the whole transaction as a payment to a tenant of this apartment. It is not remembered: it is confirmed every time. It goes into the record of changes: it can be undone from History.',
+      'It records the whole transaction as a payment to a tenant of this apartment. It is not remembered: it is confirmed every time. It goes into the change log: it can be undone from History.',
     isExpense: 'It is an expense',
     tenant: 'Tenant',
     chooseTenant: 'Choose the tenant',

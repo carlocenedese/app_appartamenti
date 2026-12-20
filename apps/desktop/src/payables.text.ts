@@ -340,7 +340,7 @@ export const TEXT = texts<{
     assignOf: (title) => `Assign F24 · ${title}`,
     assignIntro: (where) =>
       `${where === undefined ? '' : `${where}. `}If the amount matches the expected one, the instalment is paid; otherwise it stays to pay and the row says why.`,
-    journalUndo: 'It goes into the record of changes: it can be undone from History.',
+    journalUndo: 'It goes into the change log: it can be undone from History.',
     assign: 'Assign',
     pickF24: 'Choose an F24.',
     year: 'Year',
@@ -365,7 +365,7 @@ export const TEXT = texts<{
       'Robin does not split it between the instalments: it compares it with the sum of the F24s only if no instalment has an amount (with a shared F24: of no apartment, and each one has its own total).',
     imuOfYear: 'IMU of the year',
     imuIntro:
-      'The instalments appear among the due dates; if that year is already there, you change it here. It goes into the record of changes: it can be undone from History.',
+      'The instalments appear among the due dates; if that year is already there, you change it here. It goes into the change log: it can be undone from History.',
     imuAbout: [
       'The IMU amounts of an apartment for one year, as you read them on the F24 or get them from the accountant: Robin does not calculate them.',
       'Once an F24 is assigned to the instalments, a change of the number of instalments, or of what they are paid together with, cannot be undone, unless it joins a group whose instalment was already paid before.',

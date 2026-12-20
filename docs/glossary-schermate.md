@@ -565,3 +565,38 @@ lettura di Da_smistare e delle importazioni che il glossario non aveva, scelte s
 | Forfait versato, Conguaglio versato, Emessa il | Flat-rate contribution paid, Settlement paid, Issued on | Le colonne di un’annualità importata.                                                  |
 | È la ricevuta di registrazione; (da firmare)   | It is the registration receipt; (to sign)               | I nomi proposti per un file della cartella dell’inquilino.                             |
 | Ordinate dalla più recente                     | Newest first                                            |                                                                                        |
+
+## Fase 5 (R593), da approvare da user1
+
+Parole di «Scadenze e pagamenti», dei suoi pannelli, di «Importa estratto conto» e di «Da rivedere ·
+Movimenti» che il glossario non aveva, scelte secondo il «Tono».
+
+| Italiano                                        | English                            | Note                                                       |
+| ----------------------------------------------- | ---------------------------------- | ---------------------------------------------------------- |
+| Programmata                                     | Scheduled                          | Stato di una scadenza non ancora vicina.                   |
+| Importo da inserire                             | Amount to enter                    | Stato; il pulsante è «Inserisci importo» → «Enter amount». |
+| Da riconciliare                                 | To reconcile                       | Stato di una scadenza pagata senza movimento.              |
+| Imposta di bollo                                | Stamp duty                         | Tipo di una voce.                                          |
+| Altra voce                                      | Other item                         | Tipo di una voce.                                          |
+| Voce nella tabella delle tasse                  | Item in the tax table              |                                                            |
+| Si ripete ogni anno                             | Repeats every year                 |                                                            |
+| Totale dell’anno                                | Total for the year                 | IMU.                                                       |
+| Senza scadenza, Senza importo, Nessun pagamento | No due date, No amount, No payment |                                                            |
+| * Campo obbligatorio                            | * Required field                   | In tutti i pannelli.                                       |
+| Importa estratto conto                          | Import bank statement              |                                                            |
+| Proposta di Robin                               | Robin’s proposal                   | Colonna di «Movimenti».                                    |
+| Documento mancante                              | Missing document                   |                                                            |
+| Commissioni di periodi chiusi                   | Bank fees of closed periods        |                                                            |
+| Da escludere                                    | To exclude                         | Stato.                                                     |
+| Non contabilizzato, Non reale                   | Not booked, Not real               | Motivi di esclusione, con «Duplicate» e «Private».         |
+| pagante                                         | payer                              | Chi fa il bonifico per un inquilino.                       |
+| Effetto della conferma                          | Effect of the confirmation         |                                                            |
+| Ricorda questa controparte                      | Remember this counterparty         |                                                            |
+| Ricorda questi due conti                        | Remember these two accounts        |                                                            |
+| Ricorda questo pagante                          | Remember this payer                |                                                            |
+| Pagamento a un inquilino                        | Payment to a tenant                |                                                            |
+| Caparra e conguaglio insieme                    | Deposit and settlement together    |                                                            |
+| Rimborso di affitto pagato in più               | Refund of rent overpaid            |                                                            |
+| È un F24                                        | It is an F24                       |                                                            |
+| Conto «appartamento»                            | «apartment» account                | «Flat One account»: il nome prima di «account».            |
+| da solo (Robin ha abbinato… da solo)            | by itself                          | Nelle frasi; l’interruttore resta «Record automatically».  |
