@@ -686,6 +686,48 @@ function checkRow(
   return { row, node };
 }
 
+/** The day, amount and account of a movement, in one short line (R590, R592). */
+const movementLine = (row: MovementRow): string =>
+  `${day(row.date)} · ${formatEuro(row.amount)} · conto di ${row.apartmentName || 'un appartamento non più nel gruppo'}`;
+
+/** Adds `id` to what describes `node`, after what is already there. */
+function describedBy(node: HTMLElement, id: string): void {
+  const before = node.getAttribute('aria-describedby');
+  node.setAttribute('aria-describedby', before === null ? id : `${before} ${id}`);
+}
+
+/** The «i» of a field beside its label (R543, R592): what it means, out of sight. */
+function fieldInfo(
+  field: { wrap: HTMLElement; node: HTMLElement },
+  name: string,
+  id: string,
+  paragraphs: readonly string[],
+): void {
+  const label = field.wrap.querySelector('label');
+  if (label === null) return;
+  const head = el('div', 'title-info');
+  label.replaceWith(head);
+  head.append(label, infoTip(`Informazioni su ${name}`, id, paragraphs));
+  describedBy(field.node, id);
+}
+
+/** The «i» of a box to tick, after its short words (R590, R592). */
+function boxInfo(
+  box: { row: HTMLElement; node: HTMLElement },
+  name: string,
+  id: string,
+  paragraphs: readonly string[],
+): void {
+  box.row.append(infoTip(`Informazioni su ${name}`, id, paragraphs));
+  describedBy(box.node, id);
+}
+
+/** Each choice with what it does, for an «i»: «Label»: what it does. */
+const meanings = (choices: readonly (readonly [label: string, effect: string])[]): string[] =>
+  choices.map(
+    ([label, effect]) => `«${label}»: ${effect.charAt(0).toLowerCase()}${effect.slice(1)}`,
+  );
+
 /**
  * An outgoing classified (plan 48): what it is, of which apartment, whether it is an F24, the
  * counterparty remembered. It only says what the expense is: no cost in the settlement, no payment.
@@ -704,7 +746,7 @@ function openExpense(
     tr,
     opener,
     'Classifica il movimento',
-    `${day(row.date)} · ${formatEuro(row.amount)} · conto di ${row.apartmentName || 'un appartamento non più nel gruppo'}`,
+    movementLine(row),
   );
   // A refund coming in (R-G19): no F24, and the balance the other way round.
   const incoming = row.amount > 0;
@@ -727,12 +769,9 @@ function openExpense(
   // Said by the bank profile, or by hand where the profile has no words for it. It comes
   // first: it takes the kind away, and the reason is said under it.
   const f24 = checkRow('spesa-f24', 'È un F24', p.f24);
-  f24.row.append(
-    infoTip('Informazioni su È un F24', 'spesa-f24-aiuto', [
-      'Un F24 è sempre «Tasse» e si conferma ogni volta: non si ricorda. Se paga l’IMU, confermalo per l’appartamento del conto: poi, se l’IMU dell’anno è inserita, lo assegni alla sua rata in «Scadenze e pagamenti».',
-    ]),
-  );
-  f24.node.setAttribute('aria-describedby', 'spesa-f24-aiuto');
+  boxInfo(f24, 'È un F24', 'spesa-f24-aiuto', [
+    'Un F24 è sempre «Tasse» e si conferma ogni volta: non si ricorda. Se paga l’IMU, confermalo per l’appartamento del conto: poi, se l’IMU dell’anno è inserita, lo assegni alla sua rata in «Scadenze e pagamenti».',
+  ]);
   const taxBox = el('div', 'field');
   taxBox.append(f24.row);
   // The one of the account, when it is still in the group; else the person says which.
@@ -909,13 +948,12 @@ function openTenantPayment(
     tr,
     opener,
     'Pagamento a un inquilino',
-    `Movimento del ${day(row.date)} di ${formatEuro(row.amount)} sul conto di ${row.apartmentName || 'un appartamento non più nel gruppo'}.`,
+    movementLine(row),
   );
-  const intro = el(
-    'p',
-    'list-detail',
+  // Data in sight, explanations behind an «i» (R592, user1).
+  const heading = withInfo(title, 'pagamento-info', [
     'Registra tutto il movimento come pagamento a un inquilino di questo appartamento. Non si ricorda: si conferma ogni volta. Va nel registro delle modifiche: si annulla da Cronologia.',
-  );
+  ]);
   const back = el('button', 'btn btn-small btn-secondary', 'È una spesa');
   back.type = 'button';
   back.addEventListener('click', () => openExpense(row, effect, input, tr, opener));
@@ -929,11 +967,7 @@ function openTenantPayment(
     '',
   );
   const kind = select('pagamento-tipo', 'Che cosa', [], '');
-  const does = el('p', 'field-help');
-  does.id = 'pagamento-effetto';
-  does.setAttribute('aria-live', 'polite');
-  kind.node.setAttribute('aria-describedby', does.id);
-  kind.wrap.append(does);
+  fieldInfo(kind, 'Che cosa', 'pagamento-tipo-info', meanings(Object.values(TENANT_KINDS)));
   const month = select('pagamento-mese', 'Mese', [], '');
   const confirm = el('button', 'btn btn-primary', 'Registra il pagamento');
   confirm.type = 'button';
@@ -1007,7 +1041,6 @@ function openTenantPayment(
         : '';
     warning.hidden = !over;
     note.wrap.hidden = !over;
-    does.textContent = now === '' ? '' : TENANT_KINDS[now][1];
     for (const node of [who.node, kind.node, month.node, back, why]) node.disabled = busy;
     for (const f of [deposit, settlement]) {
       const field = f.wrap.querySelector('input');
@@ -1079,9 +1112,8 @@ function openTenantPayment(
   const buttons = el('div', 'review-actions');
   buttons.append(cancel, confirm);
   effect.replaceChildren(
-    title,
+    heading,
     about,
-    intro,
     way,
     who.wrap,
     kind.wrap,
@@ -1113,7 +1145,7 @@ function openTransfer(
     tr,
     opener,
     'Conferma il giroconto',
-    `Movimento del ${day(row.date)} di ${formatEuro(row.amount)}: da ${p.from} a ${p.to}.`,
+    `${day(row.date)} · ${formatEuro(row.amount)} · da ${p.from} a ${p.to}`,
   );
   // The purpose is the person's to say: only the one the pair already has is there.
   const purpose = select(
@@ -1130,6 +1162,15 @@ function openTransfer(
   does.setAttribute('aria-live', 'polite');
   purpose.node.setAttribute('aria-describedby', does.id);
   purpose.wrap.append(does);
+  // Only what touches the balance is said in sight; what each purpose does, behind the «i» (R592).
+  fieldInfo(
+    purpose,
+    'Scopo',
+    'giro-scopo-info',
+    p.sameFlat
+      ? ['Non tocca il saldo tra conti: i due conti sono dello stesso appartamento.']
+      : meanings(Object.values(PURPOSES)),
+  );
 
   const parts: HTMLElement[] = [title, about, purpose.wrap];
   // Several movements may be its other side: the person says which. No «none of these»: one that
@@ -1161,27 +1202,28 @@ function openTransfer(
           '',
         );
   if (late !== undefined) {
-    late.wrap.append(
-      el(
-        'p',
-        'field-help',
-        'Tra questi due conti c’è un giroconto dello stesso importo a cui manca l’altro movimento. Se è quello, lo stesso denaro si conta una volta sola, con lo scopo scelto qui.',
-      ),
-    );
+    fieldInfo(late, 'Questo movimento', 'giro-tardivo-aiuto', [
+      'Tra questi due conti c’è un giroconto dello stesso importo a cui manca l’altro movimento. Se è quello, lo stesso denaro si conta una volta sola, con lo scopo scelto qui.',
+    ]);
     parts.push(late.wrap);
   }
   const [only] = p.legs;
   if (leg !== undefined) {
     // The way out when none is the one: a movement used elsewhere is no longer proposed here.
-    const help = el(
-      'p',
-      'field-help',
+    fieldInfo(leg, 'Movimento sull’altro conto', 'giro-gamba-aiuto', [
       'Se nessuno è l’altro movimento, sistema prima quei movimenti nelle loro righe: poi qui non saranno più proposti.',
-    );
-    help.id = 'giro-gamba-aiuto';
-    leg.node.setAttribute('aria-describedby', help.id);
-    leg.wrap.append(help);
+    ]);
     parts.push(leg.wrap);
+  } else if (late === undefined && p.completes === undefined && only === undefined) {
+    // Only what is known: none was found; when the core ties one by itself is behind the «i».
+    const missing = el('p', 'title-info');
+    missing.append(
+      el('span', 'list-detail', 'Robin non trova l’altro movimento negli estratti.'),
+      infoTip('Informazioni sull’altro movimento', 'giro-altro-info', [
+        `Se l’altro estratto lo riporta come giroconto da questo conto, con lo stesso importo e una data entro ${String(TRANSFER_LEG_DAYS)} giorni da questo movimento, si collega da solo.`,
+      ]),
+    );
+    parts.push(missing);
   } else if (late === undefined) {
     parts.push(
       el(
@@ -1189,10 +1231,7 @@ function openTransfer(
         'list-detail',
         p.completes !== undefined
           ? 'Completa un giroconto già registrato con l’altro movimento: il suo scopo diventa quello scelto qui.'
-          : only === undefined
-            ? // Only what is known: none was found, and when the core ties one by itself.
-              `Robin non trova l’altro movimento negli estratti. Se l’altro estratto lo riporta come giroconto da questo conto, con lo stesso importo e una data entro ${String(TRANSFER_LEG_DAYS)} giorni da questo movimento, si collega da solo.`
-            : `Va insieme al movimento del ${day(only.date)} sull’altro conto.`,
+          : `Va insieme al movimento del ${day(only?.date ?? '')} sull’altro conto.`,
       ),
     );
   }
@@ -1216,29 +1255,17 @@ function openTransfer(
     confirm.setAttribute('aria-describedby', warning.id);
     parts.push(warning);
   }
-  const remember = el('input');
-  remember.type = 'checkbox';
-  remember.id = 'giro-ricorda';
-  remember.checked = true;
-  const rememberLabel = el(
-    'label',
-    '',
-    'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello; se poi cambi lo scopo di uno di loro da Cronologia, i prossimi prendono quello nuovo.',
-  );
-  rememberLabel.htmlFor = remember.id;
-  const rememberRow = el('div', 'check-row');
-  rememberRow.append(remember, rememberLabel);
+  const pair = checkRow('giro-ricorda', 'Ricorda questi due conti', true);
+  boxInfo(pair, 'Ricorda questi due conti', 'giro-ricorda-aiuto', [
+    'Finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello; se poi cambi lo scopo di uno di loro da Cronologia, i prossimi prendono quello nuovo.',
+  ]);
+  const { row: rememberRow, node: remember } = pair;
 
   // A confirmation on its way is not sent again, whatever is changed meanwhile.
   let busy = false;
   const update = (): void => {
     const chosen = purpose.node.value as TransferPurpose | '';
-    does.textContent =
-      chosen === ''
-        ? ''
-        : p.sameFlat
-          ? 'Non tocca il saldo tra conti: i due conti sono dello stesso appartamento.'
-          : PURPOSES[chosen][1];
+    does.textContent = chosen === 'saldo' && !p.sameFlat ? PURPOSES.saldo[1] : '';
     confirm.disabled = busy || chosen === '' || leg?.node.value === '' || late?.node.value === '';
     // What is on its way is what the panel shows.
     purpose.node.disabled = busy;
@@ -1340,14 +1367,16 @@ async function openMonths(
       back.addEventListener('click', close);
       const buttons = el('div', 'review-actions');
       buttons.append(back);
-      const why = el(
-        'p',
-        'list-detail',
-        'Robin non sa chi ha pagato: né il nome né l’importo portano a un inquilino. Scegli chi è; se non è nella lista, aggiungilo prima nell’appartamento.',
+      // Short in sight, the reason behind its «i» (R592).
+      const why = el('p', 'title-info');
+      why.append(
+        el('span', 'list-detail', 'Robin non sa chi ha pagato.'),
+        infoTip('Informazioni sul pagante', 'pagante-da-scegliere', [
+          'Né il nome né l’importo portano a un inquilino. Scegli chi è; se non è nella lista, aggiungilo prima nell’appartamento.',
+        ]),
       );
-      why.id = 'pagante-da-scegliere';
       const select = tenantSelect();
-      select.setAttribute('aria-describedby', why.id);
+      select.setAttribute('aria-describedby', 'pagante-da-scegliere');
       effect.replaceChildren(title, about, why, select, buttons);
       title.focus();
       return;
@@ -1370,11 +1399,9 @@ async function openMonths(
     const summary = el('p', 'list-title');
     // Only the effect is announced when the months change, not the whole panel.
     summary.setAttribute('aria-live', 'polite');
-    const note = el(
-      'p',
-      'list-detail',
+    const heading = withInfo(title, 'mesi-info', [
       'Robin propone i mesi scoperti, dal più vecchio. Puoi cambiarli prima di confermare.',
-    );
+    ]);
     const confirm = el('button', 'btn btn-primary', 'Conferma la proposta');
     confirm.type = 'button';
     const update = (): void => {
@@ -1417,23 +1444,20 @@ async function openMonths(
       });
       chips.append(chip);
     }
-    const parts: HTMLElement[] = [title, about];
+    const parts: HTMLElement[] = [heading, about];
     if (proposal.tenants.length > 1 || proposal.noGuess) parts.push(tenantSelect());
-    const remember = el('input');
-    remember.type = 'checkbox';
-    remember.checked = rememberPayer;
+    const payer = checkRow(
+      'ricorda-pagante',
+      `Ricorda questo pagante per ${tenantName}`,
+      rememberPayer,
+    );
+    boxInfo(payer, 'Ricorda questo pagante', 'ricorda-pagante-aiuto', [
+      'I prossimi bonifici uguali si registrano da soli, con Annulla.',
+    ]);
+    const { row: rememberRow, node: remember } = payer;
     remember.addEventListener('change', () => {
       rememberPayer = remember.checked;
     });
-    remember.id = 'ricorda-pagante';
-    const rememberLabel = el(
-      'label',
-      '',
-      `Ricorda questo pagante per ${tenantName}: i prossimi bonifici uguali si registrano da soli, con Annulla.`,
-    );
-    rememberLabel.htmlFor = remember.id;
-    const rememberRow = el('div', 'check-row');
-    rememberRow.append(remember, rememberLabel);
     confirm.addEventListener('click', () => {
       confirm.disabled = true;
       problem.textContent = '';
@@ -1477,7 +1501,7 @@ async function openMonths(
           },
         );
     });
-    parts.push(summary, note, chips);
+    parts.push(summary, chips);
     if (proposal.newPayer) parts.push(rememberRow);
     const cancel = el('button', 'btn btn-secondary', 'Annulla');
     cancel.type = 'button';

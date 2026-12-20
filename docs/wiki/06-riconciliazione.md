@@ -36,11 +36,11 @@ In cima possono comparire due avvisi senza pulsanti. «Documento mancante» elen
 
 Quando serve: arriva un bonifico di un inquilino e Robin non è sicuro di quali mesi paga.
 
-1. Nella riga del bonifico premi «Scegli i mesi». Sotto la riga si apre il pannello «Effetto della conferma».
-2. Se Robin non sa chi ha pagato, il pannello dice «Robin non sa chi ha pagato: né il nome né l’importo portano a un inquilino.» Scegli l'inquilino dalla lista. Se non c'è, aggiungilo prima nell'appartamento (vedi [Inquilini e contratti](03-inquilini-e-contratti.md)).
+1. Nella riga del bonifico premi «Scegli i mesi». Sotto la riga si apre il pannello «Effetto della conferma». La «i» accanto al titolo dice come Robin propone i mesi.
+2. Se Robin non sa chi ha pagato, il pannello dice «Robin non sa chi ha pagato.»; la sua «i» spiega che né il nome né l’importo portano a un inquilino. Scegli l'inquilino dalla lista. Se non c'è, aggiungilo prima nell'appartamento (vedi [Inquilini e contratti](03-inquilini-e-contratti.md)).
 3. Robin propone i mesi scoperti, dal più vecchio, come pulsanti con il nome del mese (per esempio «aprile 2026»). Un mese già pagato è spento («· già pagato»). Premi un mese per toglierlo o aggiungerlo.
 4. Leggi la riga che riassume, per esempio «€ 410,00 = 1 mese di affitto e forfait di Inquilino Uno». Se restano degli euro, dice «restano € 50,00: scegli un altro mese.» Un bonifico che paga due mesi si divide scegliendo due mesi.
-5. Se il pagante è nuovo, c'è la casella «Ricorda questo pagante per Inquilino Uno: i prossimi bonifici uguali si registrano da soli, con Annulla.» È già spuntata se Robin aveva indovinato l'inquilino (toglila se non vuoi che Robin ricordi chi paga); se l'inquilino l'hai scelto tu, non è spuntata: spuntala se vuoi che Robin ricordi chi paga.
+5. Se il pagante è nuovo, c'è la casella «Ricorda questo pagante per Inquilino Uno»: i prossimi bonifici uguali si registrano da soli, con Annulla (lo dice anche la sua «i»). È già spuntata se Robin aveva indovinato l'inquilino (toglila se non vuoi che Robin ricordi chi paga); se l'inquilino l'hai scelto tu, non è spuntata: spuntala se vuoi che Robin ricordi chi paga.
 6. Premi «Conferma la proposta». «Annulla» chiude il pannello senza scrivere.
 
 Cosa succede dopo: il messaggio dice «Bonifico registrato per Inquilino Uno.» con «Annulla». Se un mese risulta già pagato o l'inquilino non era presente, il messaggio aggiunge «Controlla aprile 2026: risulta già pagato.» Il bonifico sparisce dall'elenco. Una conferma può cambiare le altre proposte: l'elenco si rilegge da solo.
