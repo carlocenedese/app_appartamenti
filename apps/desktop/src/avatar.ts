@@ -7,9 +7,10 @@ import { AVATAR_COLORS, AVATAR_PHOTO_MAX, avatarKey, defaultLook } from '@bollet
 import type { AvatarLook, AvatarTarget } from '@bollette/core';
 import bird from './assets/robin-avatar.svg?raw';
 import type { ActionOutcome } from './settlement-data';
+import { TEXT } from './avatar.text';
 import { el } from './view-util';
 
-export const PHOTO_REFUSED = 'Questa immagine non si può usare: prova con un’altra.';
+export const PHOTO_REFUSED = TEXT.photoRefused;
 
 /** The looks read from the folder, by `avatarKey`; a target without one has `defaultLook`. */
 export type Looks = ReadonlyMap<string, AvatarLook>;
@@ -160,17 +161,7 @@ export interface PickerIo {
 }
 
 /** The colours as the panel says them. */
-const COLOR_NAMES: Record<(typeof AVATAR_COLORS)[number], string> = {
-  indaco: 'Indaco',
-  pettirosso: 'Pettirosso',
-  salvia: 'Salvia',
-  cielo: 'Cielo',
-  prugna: 'Prugna',
-  senape: 'Senape',
-  ciliegia: 'Ciliegia',
-  ardesia: 'Ardesia',
-  laguna: 'Laguna',
-};
+const COLOR_NAMES = TEXT.colors;
 
 const same = (a: AvatarLook, b: AvatarLook): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -190,13 +181,13 @@ export function avatarPicker(
   const host = el('span', 'avatar-menu');
   const open = el('button', 'avatar-button');
   open.type = 'button';
-  open.setAttribute('aria-label', `Cambia l’immagine di ${name}`);
+  open.setAttribute('aria-label', TEXT.change(name));
   open.setAttribute('aria-haspopup', 'dialog');
   open.setAttribute('aria-expanded', 'false');
   open.append(avatarNode(target, look, name, className));
   const panel = el('div', 'avatar-panel');
   panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', `Immagine di ${name}`);
+  panel.setAttribute('aria-label', TEXT.imageOf(name));
   panel.tabIndex = -1;
   panel.hidden = true;
 
@@ -231,9 +222,7 @@ export function avatarPicker(
         if (now === null || now === document.body || panel.contains(now)) panel.focus();
       }
     };
-    void run().then(done, () =>
-      done({ ok: false, text: 'Non è stato possibile salvare. Riprova tra poco.' }),
-    );
+    void run().then(done, () => done({ ok: false, text: TEXT.notSaved }));
   };
   const choose = (next: AvatarLook): void => {
     if (same(next, look)) hide(true);
@@ -249,10 +238,10 @@ export function avatarPicker(
   };
 
   const draw = (): void => {
-    const title = el('p', 'avatar-title', `Immagine di ${name}`);
+    const title = el('p', 'avatar-title', TEXT.imageOf(name));
     const grid = el('div', 'avatar-grid');
     grid.setAttribute('role', 'group');
-    grid.setAttribute('aria-label', 'Colore del pettirosso');
+    grid.setAttribute('aria-label', TEXT.robinColour);
     for (const color of AVATAR_COLORS) {
       const next: AvatarLook = { kind: 'robin', color };
       const b = option(
@@ -269,7 +258,7 @@ export function avatarPicker(
       const b = option(
         '',
         look.kind === 'initial',
-        document.createTextNode('Iniziale'),
+        document.createTextNode(TEXT.initial),
         'btn btn-small btn-secondary',
       );
       b.addEventListener('click', () => choose({ kind: 'initial' }));
@@ -279,12 +268,12 @@ export function avatarPicker(
     input.type = 'file';
     input.accept = 'image/png,image/jpeg,image/webp';
     input.hidden = true;
-    const upload = el('button', 'btn btn-small btn-secondary', 'Carica foto');
+    const upload = el('button', 'btn btn-small btn-secondary', TEXT.upload);
     upload.type = 'button';
     upload.addEventListener('click', () => input.click());
     more.append(upload, input);
     if (look.kind === 'photo') {
-      const off = el('button', 'btn btn-small btn-secondary', 'Togli la foto');
+      const off = el('button', 'btn btn-small btn-secondary', TEXT.removePhoto);
       off.type = 'button';
       off.addEventListener('click', () => write(io.remove, defaultLook(target)));
       more.append(off);
@@ -305,10 +294,10 @@ export function avatarPicker(
           return;
         }
         const next: AvatarLook = { kind: 'photo', dataUrl };
-        const use = el('button', 'btn btn-small btn-primary', 'Usa questa foto');
+        const use = el('button', 'btn btn-small btn-primary', TEXT.usePhoto);
         use.type = 'button';
         use.addEventListener('click', () => write(() => io.save(next), next));
-        const cancel = el('button', 'btn btn-small btn-secondary', 'Annulla');
+        const cancel = el('button', 'btn btn-small btn-secondary', TEXT.cancel);
         cancel.type = 'button';
         cancel.addEventListener('click', () => {
           preview.hidden = true;

@@ -4,6 +4,7 @@
  * reader still reaches them and hears the line.
  */
 import { el } from './view-util';
+import { TEXT } from './closed-note.text';
 
 /**
  * The id of the line of the closed period `label`, for `aria-describedby`; `apartmentId` on a
@@ -28,12 +29,7 @@ export function closedNote(
   p.id = lockId(label, of?.id);
   const glyph = el('span', 'icon icon-info');
   glyph.setAttribute('aria-hidden', 'true');
-  const [before, link] = shown
-    ? ['Periodo chiuso: per cambiarlo riaprilo dal ', 'Conguaglio']
-    : [
-        `Il conguaglio ${label}${of === undefined ? '' : ` di ${of.name}`} è chiuso: per cambiare quello che contava riaprilo dal `,
-        `Conguaglio ${label}`,
-      ];
+  const [before, link] = shown ? TEXT.shown : TEXT.closed(label, of?.name);
   p.append(glyph, before);
   if (href === undefined) p.append(`${link}.`);
   else {

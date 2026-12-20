@@ -1,4 +1,5 @@
 import type { PeriodChoice } from './settlement-data';
+import { TEXT } from './period-title.text';
 
 /**
  * The label of a period as shown: `2026` for a lease year `2026-27` whose months all fall in 2026,
@@ -18,5 +19,7 @@ export function shownLabel(label: string, from: string, to: string): string {
  */
 export const periodName = (p: PeriodChoice): string =>
   p.settlement === 'annuale' || p.settlement === 'intero-contratto'
-    ? `${p.settlement === 'annuale' ? 'Annualità' : 'Contratto'} ${shownLabel(p.label, p.from, p.to)}`
+    ? (p.settlement === 'annuale' ? TEXT.leaseYear : TEXT.contract)(
+        shownLabel(p.label, p.from, p.to),
+      )
     : p.label;

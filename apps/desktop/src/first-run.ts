@@ -65,7 +65,8 @@ import { once } from './boot';
 import { setTextSize, watchTheme } from './theme';
 import { noteLaunch, renderUpdatesPanel } from './updates';
 import type { UpdateBackend } from './updates';
-import { count, firstRunHead, readyData, renderReady } from './ready';
+import { firstRunHead, readyData, renderReady } from './ready';
+import { TEXT as READY } from './ready.text';
 import { button, el } from './view-util';
 import { renderWelcome } from './welcome';
 
@@ -836,8 +837,8 @@ export function renderFirstRun<S extends Store>(
         if (person.lastAt !== undefined && person.lastAt > (last?.lastAt ?? '')) last = person;
       }
       const line = [
-        count(counts.apartments, 'appartamento', 'appartamenti'),
-        count(counts.tenants, 'inquilino', 'inquilini'),
+        READY.apartments(counts.apartments),
+        READY.tenants(counts.tenants),
         ...(last?.lastAt === undefined
           ? []
           : [`aggiornato da ${last.name} il ${localTime(last.lastAt)}`]),

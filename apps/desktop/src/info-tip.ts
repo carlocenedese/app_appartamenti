@@ -1,4 +1,5 @@
 import { el } from './view-util';
+import { TEXT } from './info-tip.text';
 
 /**
  * An «i» with its tooltip, shown on hover and on focus (decisions of 27 November 2026 and R542).
@@ -141,13 +142,13 @@ export function withInfo(
   paragraphs: readonly string[],
 ): HTMLElement {
   const row = el('div', 'title-info');
-  row.append(heading, infoTip(`Informazioni su ${heading.textContent ?? ''}`, id, paragraphs));
+  row.append(heading, infoTip(TEXT.about(heading.textContent ?? ''), id, paragraphs));
   return row;
 }
 
 /** The «i» of an apartment tab (R542), first in the tab's top row: how the tab works. */
 export function tabInfo(tab: string, id: string, paragraphs: readonly string[]): HTMLElement {
-  const host = infoTip(`Informazioni su ${tab}`, id, paragraphs);
+  const host = infoTip(TEXT.about(tab), id, paragraphs);
   host.classList.add('tab-info');
   return host;
 }
