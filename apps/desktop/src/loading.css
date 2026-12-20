@@ -1,0 +1,140 @@
+/*
+ * R577: the robin of a page that loads (loading.ts). It has the box of the sleeping robin of an
+ * empty list (review.css), so the page does not jump. It appears only after 0.3s: a quick load
+ * shows nothing.
+ *
+ * While the page reads there is the body of the bird only. An orange ball turns around it, on the
+ * circle that passes through the middle of the beak; a white ball, the eye itself, turns inside
+ * it, on the circle that passes through the place of the eye. At rest (no turn) both are where
+ * the logo has them.
+ */
+.loading-robin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spazio-12);
+  padding: var(--spazio-40);
+  text-align: center;
+  animation: loading-robin-in 0.4s ease-out 0.3s both;
+}
+.loading-robin > svg {
+  width: 64px;
+  height: 64px;
+}
+.loading-robin svg * {
+  transform-box: view-box;
+}
+.loading-robin .ink {
+  fill: var(--simbolo-inchiostro);
+}
+.loading-robin .accent {
+  fill: var(--simbolo-accento);
+}
+.loading-robin .paper {
+  fill: var(--neutri-superficie);
+}
+/* The landing (loading.ts) is a transition from the turn of the moment to no turn. */
+.loading-robin .orbit {
+  transform-origin: 19.2px 16px;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.loading-robin .orbit-accent {
+  animation: loading-robin-orbit 2.6s linear infinite;
+}
+/* The eye wanders: the other way, slower, and not at one speed. */
+.loading-robin .orbit-white {
+  animation: loading-robin-orbit 3.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite reverse;
+}
+/* The rest of the bird is closed on the point it grows from (the branch, on its middle). */
+.loading-robin .tail {
+  transform-origin: 14.72px 16px;
+  transform: scaleX(0);
+}
+.loading-robin .legs {
+  transform-origin: 19.2px 21.57px;
+  transform: scaleY(0);
+}
+.loading-robin .branch {
+  transform-origin: 19.84px 24.96px;
+  transform: scaleX(0);
+}
+.loading-robin .breast {
+  transform-origin: 25.6px 16px;
+  transform: scale(0);
+}
+.loading-robin .belly {
+  transform-origin: 19.2px 16px;
+  transform: scale(0);
+}
+.loading-robin .pupil {
+  transform-origin: 21.952px 13.12px;
+  transform: scale(0);
+}
+.loading-robin .body {
+  transform-origin: 19.2px 16px;
+}
+/*
+ * «Ready»: the ball becomes the beak (the `animate` of the drawing, 0.28s), and the bird comes
+ * out in a chain, each part a little after the one it touches: the orange goes from the beak into
+ * the breast, the white opens next to it; the tail and the pupil pass their size and come back.
+ */
+.loading-robin.ready .pupil {
+  transform: none;
+  transition: transform 0.22s cubic-bezier(0.34, 1.6, 0.64, 1);
+}
+.loading-robin.ready .tail {
+  transform: none;
+  transition: transform 0.34s cubic-bezier(0.34, 1.4, 0.64, 1) 0.05s;
+}
+.loading-robin.ready .breast {
+  transform: none;
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) 0.14s;
+}
+.loading-robin.ready .belly {
+  transform: none;
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) 0.24s;
+}
+.loading-robin.ready .legs {
+  transform: none;
+  transition: transform 0.2s ease-out 0.12s;
+}
+.loading-robin.ready .branch {
+  transform: none;
+  transition: transform 0.24s ease-out 0.26s;
+}
+.loading-robin.ready .body {
+  animation: loading-robin-land 0.3s ease-out;
+}
+@keyframes loading-robin-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes loading-robin-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes loading-robin-land {
+  40% {
+    transform: scale(1.04);
+  }
+}
+/* Reduced motion: the whole bird, still, and the text (loading.ts draws the beak). */
+@media (prefers-reduced-motion: reduce) {
+  .loading-robin .orbit,
+  .loading-robin .body {
+    animation: none;
+  }
+  .loading-robin .tail,
+  .loading-robin .legs,
+  .loading-robin .branch,
+  .loading-robin .breast,
+  .loading-robin .belly,
+  .loading-robin .pupil {
+    transform: none;
+  }
+}

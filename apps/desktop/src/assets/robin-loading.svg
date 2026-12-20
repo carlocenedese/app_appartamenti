@@ -1,0 +1,20 @@
+<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+<rect class="ink branch" x="12.29" y="24.45" width="15.1" height="1.02" rx="0.51"/>
+<g class="legs">
+<rect class="ink" x="17.41" y="21.57" width="1.02" height="3.58" rx="0.51"/>
+<rect class="ink" x="19.97" y="21.57" width="1.02" height="3.58" rx="0.51"/>
+</g>
+<path class="ink tail" d="M14.72 13.76L3.2 17.92L14.72 18.24V13.76Z"/>
+<circle class="ink body" cx="19.2" cy="16" r="6.4"/>
+<path class="accent breast" d="M19.2 16H25.6C25.6 17.6974 24.9257 19.3253 23.7255 20.5255C22.5253 21.7257 20.8974 22.4 19.2 22.4V16Z"/>
+<path class="paper belly" d="M19.2 16V21.44C17.7572 21.44 16.3735 20.8669 15.3533 19.8467C14.3331 18.8265 13.76 17.4428 13.76 16H19.2Z"/>
+<g class="orbit orbit-white">
+<circle class="paper" cx="21.76" cy="13.12" r="1.408"/>
+</g>
+<circle class="ink pupil" cx="21.952" cy="13.12" r="0.672"/>
+<g class="orbit orbit-accent">
+<path class="accent" d="M25.258 13.454C26.368 12.406 28.194 13.193 28.194 14.72C28.194 16.169 26.528 16.984 25.384 16.094C24.542 15.439 24.482 14.187 25.258 13.454Z">
+<animate attributeName="d" begin="indefinite" dur="0.28s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0.3 0 0.2 1" values="M25.258 13.454C26.368 12.406 28.194 13.193 28.194 14.72C28.194 16.169 26.528 16.984 25.384 16.094C24.542 15.439 24.482 14.187 25.258 13.454Z;M24.64 12.8C26.347 13.44 28.053 14.08 29.76 14.72C28.16 15.36 26.56 16 24.96 16.64C24.853 15.36 24.747 14.08 24.64 12.8Z"/>
+</path>
+</g>
+</svg>

@@ -16,6 +16,7 @@ import './taxes.css';
 import './search.css';
 import './settings.css';
 import './guide.css';
+import './loading.css';
 // «Robin è pronto» (01d) after the steps of «Inizia da zero» is drawn from here.
 import './first-run.css';
 import { ExtractionResultSchema, liveUsers, rentParts, setupCounts } from '@bollette/core';
@@ -23,6 +24,7 @@ import type { Cents, ExtractionResult } from '@bollette/core';
 import type { ISODate, ModuleKind, Store, TransferPurpose, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
+import { afterRobin, loadingRobin } from './loading';
 import { assessFolder, folderActions } from './folder-data';
 import { renderFolderStatus } from './folder-status';
 import type { FolderActions } from './folder-status';
@@ -2798,7 +2800,8 @@ export async function showShellDemo(
       });
     }
     outlet.replaceChildren(head, names, slot, excluded, reviewTabs('movimenti'), content);
-    if (!kept) content.append(el('p', 'muted', 'Carico i movimenti…'));
+    const robin = loadingRobin('Carico i movimenti…');
+    if (!kept) content.append(robin);
     // The old list cannot be used while the new one is read: its rows may be confirmed already.
     content.inert = kept;
     const scroller = content.closest('.shell-content');
@@ -2822,7 +2825,10 @@ export async function showShellDemo(
       return;
     }
     void import('./movements-data').then(async (m) => {
-      const page = await m.loadMovementsPage(io).catch((): 'failed' => 'failed');
+      const page = await afterRobin(
+        robin,
+        m.loadMovementsPage(io).catch((): 'failed' => 'failed'),
+      );
       if (mine !== movementsTurn || !content.isConnected) return;
       content.inert = false;
       // Only the last drawing of a reload takes the focus (as `afterAction`).
@@ -2874,8 +2880,9 @@ export async function showShellDemo(
   let reviewTurn = 0;
   const showReview = (outlet: HTMLElement): void => {
     const mine = (reviewTurn += 1);
-    outlet.replaceChildren(el('h1', '', 'Da rivedere'), el('p', 'muted', 'Carico i documenti…'));
-    reviewDocs().then(
+    const robin = loadingRobin('Carico i documenti…');
+    outlet.replaceChildren(el('h1', '', 'Da rivedere'), robin);
+    afterRobin(robin, reviewDocs()).then(
       (docs) => {
         // A newer reading is on its way, or the person left the page meanwhile.
         if (mine !== reviewTurn) return;
@@ -2928,9 +2935,10 @@ export async function showShellDemo(
   let logFilter: LogFilter = NO_FILTER;
   // «Guida» (R528): the pages of docs/wiki, loaded the first time the guide is opened.
   const showGuide = (outlet: HTMLElement, slug: string | undefined): void => {
-    outlet.replaceChildren(el('h1', '', 'Guida'), el('p', 'muted', 'Carico la guida…'));
+    const robin = loadingRobin('Carico la guida…');
+    outlet.replaceChildren(el('h1', '', 'Guida'), robin);
     const hash = location.hash;
-    guidePages().then(
+    afterRobin(robin, guidePages()).then(
       (pages) => {
         // Another page opened meanwhile: this one is not drawn over it.
         if (location.hash === hash) renderGuide(outlet, slug, pages);
@@ -2947,7 +2955,8 @@ export async function showShellDemo(
   };
   // «Cronologia»: the journal, read each time the page is shown.
   const showNotifications = (outlet: HTMLElement): void => {
-    outlet.replaceChildren(el('h1', '', 'Cronologia'), el('p', 'muted', 'Carico il registro…'));
+    const robin = loadingRobin('Carico il registro…');
+    outlet.replaceChildren(el('h1', '', 'Cronologia'), robin);
     const filterControls = (): Element[] => [
       ...outlet.querySelectorAll('.log-filters button, .log-filters select'),
     ];
@@ -2978,7 +2987,10 @@ export async function showShellDemo(
           if (found !== undefined) knownPeople = found;
           const users = knownPeople;
           // One more than shown, to know whether there are others.
-          return operations(logShown + 1, logFilter).then((list) => ({ list, users }));
+          return afterRobin(robin, operations(logShown + 1, logFilter)).then((list) => ({
+            list,
+            users,
+          }));
         })
         .then(
           ({ list, users }) => {
