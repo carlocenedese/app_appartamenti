@@ -34,6 +34,8 @@
   --stato-da-fare-testo: #7a4b00;
   --stato-da-fare-pieno: #c98500;
   --stato-da-fare-fondo: #fbf0d9;
+  /* R585: «Importo diverso» of a bill, between «da fare» and «in ritardo». */
+  --stato-diverso-pieno: #d9480f;
   --stato-in-ritardo-testo: #a3201a;
   --stato-in-ritardo-pieno: #c4271f;
   --stato-in-ritardo-fondo: #fbe7e5;
@@ -196,6 +198,7 @@
   --stato-da-fare-testo: #f2c66d;
   --stato-da-fare-pieno: #e6b24a;
   --stato-da-fare-fondo: #332811;
+  --stato-diverso-pieno: #f08c4a;
   --stato-in-ritardo-testo: #ff8a80;
   --stato-in-ritardo-pieno: #f0635a;
   --stato-in-ritardo-fondo: #3a1917;
