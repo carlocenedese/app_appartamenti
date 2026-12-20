@@ -5,7 +5,9 @@
  */
 import { TEXT, WIKI_RELATED } from './guide.text';
 import { renderMarkdown } from './guide-markdown';
-import { el, italian } from './view-util';
+import { language } from './i18n';
+import type { Language } from './i18n';
+import { el } from './view-util';
 
 export interface GuidePage {
   /** `05-bollette`, the name of its file. */
@@ -15,11 +17,18 @@ export interface GuidePage {
   /** Its group in «Come si fa», from `<!-- ARGOMENTO: … -->`; empty for the questions. */
   topic: string;
   text: string;
+  /** The language of `text`: an Italian page stands in for an English one not written yet (R597). */
+  lang: Language;
+}
+
+/** `lang` on a node whose words are not in the language of the screens. */
+function inLanguage<T extends HTMLElement>(node: T, lang: Language): T {
+  if (lang !== language()) node.lang = lang;
+  return node;
 }
 
 const linkTo = (slug: string): string => `#/guida/${slug}`;
 const QUESTIONS = '00-';
-const RELATED = WIKI_RELATED;
 
 /** The guide's first page, or the page `slug`; a page that is not there shows the first page. */
 export function renderGuide(
@@ -33,16 +42,16 @@ export function renderGuide(
     crumbs.setAttribute('aria-label', TEXT.crumbs);
     const up = el('a', '', TEXT.guide);
     up.href = '#/guida';
-    const here = italian(el('span', '', page.title));
+    const here = inLanguage(el('span', '', page.title), page.lang);
     here.setAttribute('aria-current', 'page');
     // The arrow of the other breadcrumbs (shell.ts), not read aloud.
     const arrow = el('span', 'icon icon-chevron-right');
     arrow.setAttribute('aria-hidden', 'true');
     crumbs.append(up, arrow, here);
-    // The pages are Italian until phase 8 of plan 106.
-    const body = italian(el('article', 'guide'));
+    const body = inLanguage(el('article', 'guide'), page.lang);
     body.append(...renderMarkdown(page.text, linkTo));
     outlet.replaceChildren(crumbs, body);
+    if (page.lang !== language()) body.before(el('p', 'muted', TEXT.untranslated));
     return;
   }
   const nodes: HTMLElement[] = [el('h1', '', TEXT.guide)];
@@ -57,10 +66,10 @@ export function renderGuide(
     if (p.slug.startsWith(QUESTIONS)) continue;
     let list = topics.get(p.topic);
     if (list === undefined) {
-      list = italian(el('ul', 'guide-pages'));
+      list = el('ul', 'guide-pages');
       const group = el('div', 'guide-topic');
       group.append(
-        p.topic === '' ? el('h3', '', TEXT.other) : italian(el('h3', '', p.topic)),
+        p.topic === '' ? el('h3', '', TEXT.other) : inLanguage(el('h3', '', p.topic), p.lang),
         list,
       );
       how.append(group);
@@ -70,7 +79,7 @@ export function renderGuide(
     a.href = linkTo(p.slug);
     const intro = renderMarkdown(p.text, linkTo).find((n) => n.tagName === 'P')?.textContent ?? '';
     a.append(el('span', 'guide-page-title', p.title), el('span', 'guide-page-note', intro));
-    const li = el('li');
+    const li = inLanguage(el('li'), p.lang);
     li.append(a);
     list.append(li);
   }
@@ -80,15 +89,17 @@ export function renderGuide(
     // Its own title is the section's; each topic (`##`) an accordion of its questions (`###`),
     // each question an accordion of its answer. The related pages are their own section, last and
     // in the open (R575).
-    let section = italian(el('section', 'guide'));
+    const lang = questions.lang;
+    const related = WIKI_RELATED[lang];
+    let section = inLanguage(el('section', 'guide'), lang);
     let open: HTMLElement = section;
     nodes.push(section);
     for (const node of renderMarkdown(questions.text, linkTo)) {
       if (node.tagName === 'H1') {
         section.append(el('h2', '', node.textContent ?? ''));
-      } else if (node.tagName === 'H2' && node.textContent === RELATED) {
-        section = italian(el('section', 'guide'));
-        section.append(el('h2', '', RELATED));
+      } else if (node.tagName === 'H2' && node.textContent === related) {
+        section = inLanguage(el('section', 'guide'), lang);
+        section.append(el('h2', '', related));
         open = section;
         nodes.push(section);
       } else if (node.tagName === 'H2') {

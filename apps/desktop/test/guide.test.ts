@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { renderGuide } from '../src/guide';
 import type { GuidePage } from '../src/guide';
@@ -5,20 +9,28 @@ import { guidePages } from '../src/guide-data';
 import { outsideSubset } from '../src/guide-markdown';
 
 const pages: GuidePage[] = [
-  { slug: '01-primo-avvio', title: 'Primo avvio', topic: 'Primi passi', text: '# Primo avvio\n' },
+  {
+    slug: '01-primo-avvio',
+    title: 'Primo avvio',
+    topic: 'Primi passi',
+    text: '# Primo avvio\n',
+    lang: 'it',
+  },
   {
     slug: '00-domande-frequenti',
     title: 'Domande frequenti',
     topic: '',
     text: '# Domande frequenti\n\n## Bollette\n\n### Dove metto una bolletta?\n\nIn [Bollette](05-bollette.md).\n\n## Aggiornamenti\n\n### Come aggiorno?\n\nDa Impostazioni.\n\n## Voci correlate\n\n- [Bollette](05-bollette.md)\n',
+    lang: 'it',
   },
   {
     slug: '05-bollette',
     title: 'Bollette',
     topic: 'Bollette e banca',
     text: '# Bollette\n\nCome si registrano le bollette.\n\n## Aggiungere\n\n1. Premi.\n',
+    lang: 'it',
   },
-  { slug: '04-conti', title: 'Conti', topic: 'Bollette e banca', text: '# Conti\n' },
+  { slug: '04-conti', title: 'Conti', topic: 'Bollette e banca', text: '# Conti\n', lang: 'it' },
 ];
 pages.sort((a, b) => a.slug.localeCompare(b.slug));
 
@@ -125,5 +137,76 @@ describe('the pages of docs/wiki, as the app shows them', () => {
         expect(slugs, `${page.slug} → ${String(target)}`).toContain(target);
       }
     }
+  });
+});
+
+/**
+ * The English guide (plan 106, phase 8): docs/wiki/en/<same name>.md, translated from the Italian
+ * page whose hash is in `<!-- FONTE: … -->`, the first 16 hex digits of the SHA-256 of its bytes.
+ * A change to an Italian page without its English one fails here (answer 7 of user1).
+ */
+describe('the English pages of docs/wiki/en, against their Italian ones (R597)', () => {
+  const wiki = join(fileURLToPath(import.meta.url), '../../../../docs/wiki');
+  const names = (dir: string): string[] =>
+    readdirSync(dir)
+      .filter((n) => /^\d\d-[a-z0-9-]+\.md$/.test(n))
+      .sort();
+  const italian = names(wiki);
+  const english = names(join(wiki, 'en'));
+  const read = (...parts: string[]): string => readFileSync(join(wiki, ...parts), 'utf8');
+  /** The text the guide shows: no comments, no fenced blocks. */
+  const shown = (text: string): string =>
+    text.replace(/<!--[\s\S]*?-->/g, '').replace(/^```[\s\S]*?^```$/gm, '');
+  const headings = (text: string): string[] =>
+    [...shown(text).matchAll(/^(#{1,3}) /gm)].map((m) => m[1] ?? '');
+  const links = (text: string): string[] =>
+    [...text.matchAll(/\]\((\d\d-[a-z0-9-]+)\.md\)/g)].map((m) => m[1] ?? '');
+  const topic = (text: string): string => /<!-- ARGOMENTO: (.+?) -->/.exec(text)?.[1] ?? '';
+
+  it('each has its Italian page (every Italian page its English one at the end of the phase)', () => {
+    expect(english.length).toBeGreaterThan(0);
+    for (const name of english) expect(italian, name).toContain(name);
+  });
+
+  it('say which Italian page they translate, as it is now', () => {
+    for (const name of english) {
+      const hash = createHash('sha256')
+        .update(readFileSync(join(wiki, name)))
+        .digest('hex')
+        .slice(0, 16);
+      // The line after the topic, or the first one of the questions, which have no topic.
+      const top = read('en', name).split('\n').slice(0, 2).join('\n');
+      expect(/^<!-- FONTE: ([0-9a-f]{16}) -->$/m.exec(top)?.[1], name).toBe(hash);
+    }
+  });
+
+  it('have the shape of their Italian page: headings, links, topic, related pages, syntax', () => {
+    const topics = new Map<string, string>();
+    for (const name of english) {
+      const it = read(name);
+      const en = read('en', name);
+      expect(headings(en), name).toEqual(headings(it));
+      expect(links(en), name).toEqual(links(it));
+      expect(outsideSubset(en), name).toEqual([]);
+      expect(en.trimEnd(), name).toMatch(
+        /\n## Related pages\n\n(- \[[^\]]+\]\(\d\d-[a-z0-9-]+\.md\)\n?)+$/,
+      );
+      expect(en, name).not.toContain('Voci correlate');
+      // One English topic for each Italian one: the same split of «How to».
+      expect(topic(en) === '', name).toBe(topic(it) === '');
+      if (topic(it) !== '') {
+        expect(topics.get(topic(it)) ?? topic(en), name).toBe(topic(en));
+        topics.set(topic(it), topic(en));
+      }
+    }
+    expect(new Set(topics.values()).size).toBe(topics.size);
+  });
+
+  it('the questions: the same 7 groups and 33 questions', () => {
+    if (!existsSync(join(wiki, 'en', '00-domande-frequenti.md'))) return;
+    const faq = read('en', '00-domande-frequenti.md');
+    expect([...faq.matchAll(/^## /gm)]).toHaveLength(8);
+    expect([...faq.matchAll(/^### /gm)]).toHaveLength(33);
+    expect(faq).toMatch(/^<!-- FONTE: [0-9a-f]{16} -->\n\n# .+\n\n## /);
   });
 });
