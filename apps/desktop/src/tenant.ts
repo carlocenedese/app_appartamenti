@@ -490,7 +490,7 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
   );
   for (const year of page.years) {
     const row = el('div', 'tenant-year');
-    // R586 (user1, 20 Dec 2026, P3): a month not paid is confirmed in a box under its year.
+    // R589 (user1, 20 Dec 2026, P3): a month not paid is confirmed in a box under its year.
     const pop = el('div', 'payables-slot month-pop-slot');
     const label = el('div', 'tenant-year-label');
     label.append(

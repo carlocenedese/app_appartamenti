@@ -289,7 +289,7 @@ describe('the panels (plan 66)', () => {
     expect(value('pagamento-importo')).toBe('');
   });
 
-  describe('several payments at once (R586)', () => {
+  describe('several payments at once (R589)', () => {
     const due = { '2026-10': 46000, '2026-11': 46000 } as Partial<Record<YearMonth, Cents>>;
     const months = ['2026-11', '2026-10'] as YearMonth[];
     const toast = vi.fn();
@@ -556,7 +556,7 @@ describe('the panels (plan 66)', () => {
       .find((b) => b.textContent === 'Registra un pagamento')
       ?.click();
     expect(outlet.querySelectorAll('.settle-panel')).toHaveLength(1);
-    // R586: the warning against counting twice too is in the «i» (user1, 20 Dec 2026).
+    // R589: the warning against counting twice too is in the «i» (user1, 20 Dec 2026).
     const panel = outlet.querySelector('.settle-panel') ?? outlet;
     expect(panel.querySelector(':scope > .field-help')).toBeNull();
     expect(infoText(panel, 'Informazioni su Registra un pagamento')).toBe(

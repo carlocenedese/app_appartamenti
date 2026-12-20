@@ -718,7 +718,7 @@ describe('quick confirmation of a month not paid (R556)', () => {
       'novembre 2026, Non incassato: conferma il pagamento',
     );
     nov?.click();
-    // R586 (user1, 20 Dec 2026, P3): under the tiles of its year, not at the end of the card.
+    // R589 (user1, 20 Dec 2026, P3): under the tiles of its year, not at the end of the card.
     const panel = outlet.querySelector('.tenant-year + .month-pop-slot .settle-panel');
     expect(panel?.classList.contains('month-pop')).toBe(true);
     expect(panel?.querySelector('h2')?.textContent).toBe('Pagamento di novembre 2026');

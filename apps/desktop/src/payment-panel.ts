@@ -9,7 +9,7 @@ import type { NewPayment, Payer, PaymentCorrection, RentPayment } from './paymen
 import type { ActionOutcome } from './settlement-data';
 import { button, day, el, monthName } from './view-util';
 
-/** Shown under the title until R586; now first in the «i» (user1, 20 Dec 2026). */
+/** Shown under the title until R589; now first in the «i» (user1, 20 Dec 2026). */
 const TWICE =
   'Se il bonifico arriva con un estratto, confermalo in Da rivedere: registrarlo anche qui lo conterebbe due volte.';
 
@@ -54,7 +54,7 @@ function whoAndMonth(
   tenantId: string,
   month = '',
   onMonths: (months: readonly string[]) => void = () => undefined,
-  /** R586: the ids of a row after the first. */
+  /** R589: the ids of a row after the first. */
   suffix = '',
 ) {
   const who = selectField(
@@ -146,12 +146,12 @@ export function monthPaymentPanel(
     actions: input.actions,
     onClose,
   });
-  // R586 (user1, 20 Dec 2026, P3): a small box under the tile, date and amount side by side.
+  // R589 (user1, 20 Dec 2026, P3): a small box under the tile, date and amount side by side.
   panel.classList.add('month-pop');
   return panel;
 }
 
-/** One payment of «Registra un pagamento» (R586): who, month, day and amount, with what is proposed. */
+/** One payment of «Registra un pagamento» (R589): who, month, day and amount, with what is proposed. */
 interface PaymentRow {
   node: HTMLElement;
   take: HTMLElement;
@@ -232,7 +232,7 @@ function paymentRow(
 }
 
 /**
- * R586: the payments of several rows, one `register` after the other (each reads what the one
+ * R589: the payments of several rows, one `register` after the other (each reads what the one
  * before wrote: the same one twice is refused), told in one message with «Annulla» for all.
  */
 async function registerAll(

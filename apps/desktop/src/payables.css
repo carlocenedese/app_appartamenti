@@ -105,7 +105,7 @@
   text-align: right;
 }
 
-/* R586: «Registra un pagamento», a row per payment: inquilino, mese, data, importo side by side. */
+/* R589: «Registra un pagamento», a row per payment: inquilino, mese, data, importo side by side. */
 .settle-panel.payment-panel {
   max-width: 680px;
 }
@@ -152,7 +152,7 @@
   align-self: flex-start;
 }
 
-/* R586 (P3): a month not paid, confirmed in a box under its tile: date and amount side by side. */
+/* R589 (P3): a month not paid, confirmed in a box under its tile: date and amount side by side. */
 .month-pop-slot:not(:empty) {
   margin-left: min(var(--tile-x, 0px), max(0px, 100% - 460px));
   margin-block: var(--spazio-4) var(--spazio-8);
