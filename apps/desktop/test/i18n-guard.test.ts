@@ -46,7 +46,6 @@ const PENDING: readonly string[] = [
   'review-data.ts',
   'review-model.ts',
   'review.ts',
-  'settings.ts',
   'settlement-data.ts',
   'settlement.ts',
   'shell-demo.ts',

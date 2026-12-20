@@ -11,6 +11,7 @@ import type { Field } from './payables';
 import type { AvatarOf } from './avatar';
 import type { ActionOutcome } from './settlement-data';
 import type { MetricLimits, RuleRow, SettingsView, ThresholdRow } from './settings-data';
+import { TEXT } from './settings.text';
 import { signOf } from './signs';
 import { screenDate } from './review-model';
 import { withInfo } from './info-tip';
@@ -78,9 +79,9 @@ export interface ExtraCard {
 }
 
 const METRICS = [
-  ['consumption', 'Consumo'],
-  ['amount', 'Importo'],
-  ['unitPrice', 'Prezzo unitario'],
+  ['consumption', TEXT.metrics.consumption],
+  ['amount', TEXT.metrics.amount],
+  ['unitPrice', TEXT.metrics.unitPrice],
 ] as const;
 
 /** Basis points, or `undefined` for an empty box: an empty threshold is none, never zero. */
@@ -94,20 +95,16 @@ export function percentField(
   const read = (): number | undefined | null => {
     const text = input.value.trim();
     if (text === '') {
-      return say(more.required === true ? 'Scrivi una percentuale, come 2,50.' : '')
-        ? undefined
-        : null;
+      return say(more.required === true ? TEXT.writePercent : '') ? undefined : null;
     }
     const match = /^(\d{1,5})(?:,(\d{1,2}))?%?$/.exec(text);
     const bp =
       match === null ? undefined : Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
     if (bp === undefined) {
-      say('Scrivi una percentuale con la virgola, come 2,50.');
+      say(TEXT.writePercentComma);
       return null;
     }
-    return say(max !== undefined && bp > max ? `Al massimo ${formatPercent(max)}.` : '')
-      ? bp
-      : null;
+    return say(max !== undefined && bp > max ? TEXT.atMost(formatPercent(max)) : '') ? bp : null;
   };
   const input = textInput(value === undefined ? '' : formatPercent(value).slice(0, -1), read);
   input.inputMode = 'decimal';
@@ -124,15 +121,15 @@ function levelText(limits: MetricLimits): string {
     const bp = limits[key];
     return bp === undefined ? [] : [`${label.toLowerCase()} ${formatPercent(bp)}`];
   });
-  return parts.length === 0 ? 'nessuna soglia' : parts.join(' · ');
+  return parts.length === 0 ? TEXT.noThreshold : parts.join(' · ');
 }
 
 const thresholdText = (row: ThresholdRow): string =>
   row.limits === undefined
     ? row.apartmentId === undefined
-      ? 'Non impostate: nessun allarme per gli appartamenti senza soglie proprie.'
-      : 'Come tutti'
-    : `Giallo: ${levelText(row.limits.giallo)}. Rosso: ${levelText(row.limits.rosso)}.`;
+      ? TEXT.notSet
+      : TEXT.asAll
+    : TEXT.levels(levelText(row.limits.giallo), levelText(row.limits.rosso));
 
 function settingRow(name: string, help: string, ...more: HTMLElement[]): HTMLElement {
   const row = el('div', 'setting');
@@ -155,19 +152,15 @@ export function renderSettings(
 
   const head = el('header', 'page-head');
   const headText = el('div', 'page-head-text');
-  const heading = el('h1', '', 'Impostazioni');
+  const heading = el('h1', '', TEXT.title);
   heading.tabIndex = -1;
-  headText.append(
-    withInfo(heading, 'impostazioni-info', [
-      'Valgono per tutto il gruppo, salvo aspetto, aggiornamenti e cartella locale, che sono di questo computer.',
-    ]),
-  );
+  headText.append(withInfo(heading, 'impostazioni-info', [TEXT.titleInfo]));
   head.append(headText);
 
   const sections: { id: string; cards: HTMLElement[] }[] = [];
   const cards = el('div', 'settings-cards');
   if (state.kind === 'loading') {
-    const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+    const status = el('p', 'visually-hidden', TEXT.loading);
     status.setAttribute('role', 'status');
     cards.append(status, placeholder('placeholder-table'));
   } else if (state.kind === 'error') {
@@ -225,7 +218,7 @@ function groupButton(
         if (outcome.ok && !quiet) reload();
       },
       () => {
-        toast('Non è stato possibile: riprova.');
+        toast(TEXT.tryAgain);
         button.disabled = false;
         button.focus();
       },
@@ -242,19 +235,13 @@ function folderCard(state: Ready): HTMLElement {
   const signed = (row: HTMLElement, current: boolean): HTMLElement => {
     const place = el('span', 'settings-sign');
     if (current) {
-      place.append(
-        signOf(
-          state.writable
-            ? ['ok', 'In uso · cartella leggibile e scrivibile']
-            : ['todo', 'In uso · cartella da controllare'],
-        ),
-      );
+      place.append(signOf(state.writable ? ['ok', TEXT.inUseOk] : ['todo', TEXT.inUseCheck]));
     }
     row.prepend(place);
     return row;
   };
   const head = el('div', 'settings-head');
-  head.append(el('h2', '', 'Cartelle dei gruppi'));
+  head.append(el('h2', '', TEXT.groupFolders));
   card.append(head);
   const group = state.actions.groups;
   if (state.groups === undefined || group === undefined) {
@@ -262,16 +249,14 @@ function folderCard(state: Ready): HTMLElement {
       signed(
         settingRow(
           state.view.groupName,
-          state.folder === undefined
-            ? 'Dati inventati: nessuna cartella su questo computer.'
-            : `${state.folder} · percorso di questo computer. Dropbox deve tenere i file «sempre su questo dispositivo».`,
+          state.folder === undefined ? TEXT.inventedData : TEXT.localPath(state.folder),
         ),
         true,
       ),
     );
     return card;
   }
-  const add = el('button', 'btn btn-small btn-outline', 'Aggiungi cartella');
+  const add = el('button', 'btn btn-small btn-outline', TEXT.addFolder);
   add.type = 'button';
   add.addEventListener('click', group.add);
   head.append(add);
@@ -280,23 +265,19 @@ function folderCard(state: Ready): HTMLElement {
   for (const row of rows) {
     const buttons = el('div', 'setting-actions');
     if (!row.current && rows.length > 1) {
-      buttons.append(groupButton(state, 'Apri', row.label, () => group.open(row.folder), true));
+      buttons.append(groupButton(state, TEXT.open, row.label, () => group.open(row.folder), true));
     }
-    buttons.append(
-      groupButton(state, 'Cambia posizione', row.label, () => group.relocate(row.folder)),
-    );
+    buttons.append(groupButton(state, TEXT.relocate, row.label, () => group.relocate(row.folder)));
     if (!row.current && rows.length > 1) {
       buttons.append(
-        opener("Togli dall'elenco", row.label, slot, (close) =>
-          forgetPanel(state, row, group, close),
-        ),
+        opener(TEXT.forget, row.label, slot, (close) => forgetPanel(state, row, group, close)),
       );
     }
     card.append(
       signed(
         settingRow(
           row.label,
-          row.userName === undefined ? row.folder : `${row.folder} · tu sei ${row.userName}`,
+          row.userName === undefined ? row.folder : TEXT.youAre(row.folder, row.userName),
           buttons,
         ),
         row.current,
@@ -317,38 +298,26 @@ function forgetPanel(
   const panel = el('section', 'card settle-panel');
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-labelledby', 'togli-titolo');
-  const title = el('h2', '', `Togli «${row.label}» dall'elenco`);
+  const title = el('h2', '', TEXT.forgetTitle(row.label));
   title.id = 'togli-titolo';
   title.tabIndex = -1;
-  const cancel = el('button', 'btn btn-secondary', 'Annulla');
+  const cancel = el('button', 'btn btn-secondary', TEXT.cancel);
   cancel.type = 'button';
   cancel.addEventListener('click', close);
-  const take = groupButton(state, "Togli dall'elenco", row.label, () => group.forget(row.folder));
+  const take = groupButton(state, TEXT.forget, row.label, () => group.forget(row.folder));
   take.className = 'btn btn-danger';
-  take.textContent = "Togli dall'elenco";
+  take.textContent = TEXT.forget;
   take.removeAttribute('aria-label');
   const buttons = el('div', 'review-actions');
   buttons.append(cancel, take);
-  panel.append(
-    title,
-    el(
-      'p',
-      'setting-help',
-      'Robin dimentica questa cartella su questo computer. I file restano dove sono.',
-    ),
-    buttons,
-  );
+  panel.append(title, el('p', 'setting-help', TEXT.forgetNote), buttons);
   return panel;
 }
 
 function peopleCard(state: Ready): HTMLElement {
   const card = el('section', 'card');
   // How a person is added: in the «i» beside the title (R573).
-  card.append(
-    withInfo(el('h2', '', 'Persone del gruppo'), 'persone-info', [
-      'Per aggiungere una persona, condividi la cartella del gruppo: aprendo Robin sceglierà «Apri una cartella di Robin». Non servono password.',
-    ]),
-  );
+  card.append(withInfo(el('h2', '', TEXT.people), 'persone-info', [TEXT.peopleInfo]));
   for (const person of state.view.people) {
     // R566: a button that changes it where the folder can be written; else beside the name, hidden.
     const avatar =
@@ -356,14 +325,12 @@ function peopleCard(state: Ready): HTMLElement {
       el('span', 'avatar', ([...person.name][0] ?? '').toLocaleUpperCase('it'));
     if (avatar.classList.contains('avatar')) avatar.setAttribute('aria-hidden', 'true');
     const last =
-      person.lastAt === undefined
-        ? 'nessuna modifica'
-        : `ultima modifica ${localTime(person.lastAt)}`;
-    const row = settingRow(person.name, person.you ? `questo computer · ${last}` : last);
+      person.lastAt === undefined ? TEXT.noChanges : TEXT.lastChange(localTime(person.lastAt));
+    const row = settingRow(person.name, person.you ? TEXT.thisComputer(last) : last);
     row.prepend(avatar);
     if (person.you) {
       const you = el('span', 'settings-you');
-      you.append(signOf(['ok', 'Sei tu']), el('span', '', 'Sei tu'));
+      you.append(signOf(['ok', TEXT.you]), el('span', '', TEXT.you));
       row.append(you);
     }
     card.append(row);
@@ -400,7 +367,7 @@ function remover(
         else button.disabled = false;
       },
       () => {
-        toast('Non è stato possibile: riprova.');
+        toast(TEXT.tryAgain);
         button.disabled = false;
       },
     );
@@ -436,22 +403,22 @@ function toleranceCard(state: Ready): HTMLElement {
   const { imuTolerance } = state.view;
   const card = el('section', 'card');
   const slot = el('div', 'payables-slot');
-  const button = opener('Modifica', 'Tolleranza dell’F24 dell’IMU', slot, (close) => {
+  const button = opener(TEXT.edit, TEXT.tolerance, slot, (close) => {
     const field = percentField(
       'impostazione-tolleranza',
-      'Tolleranza',
+      TEXT.toleranceField,
       imuTolerance.isDefault ? undefined : imuTolerance.bp,
       {
         max: 10000,
-        help: 'In percentuale dell’importo atteso, come 1,00. Vuota: il valore di partenza.',
+        help: TEXT.toleranceHelp,
       },
     );
     return formPanel({
-      title: 'Tolleranza dell’F24 dell’IMU',
+      title: TEXT.tolerance,
       // Its reach is said where the change is made (R542).
-      intro: 'Vale per tutto il gruppo, anche per gli F24 già assegnati alle rate.',
+      intro: TEXT.toleranceIntro,
       fields: [field.wrap],
-      submit: 'Salva',
+      submit: TEXT.save,
       allOptional: true,
       run: () => {
         const bp = field.read();
@@ -462,10 +429,10 @@ function toleranceCard(state: Ready): HTMLElement {
     });
   });
   card.append(
-    el('h2', '', 'Regole e controlli'),
+    el('h2', '', TEXT.rules),
     settingRow(
-      'Tolleranza dell’F24 dell’IMU',
-      `${formatPercent(imuTolerance.bp)}${imuTolerance.isDefault ? ' (valore di partenza)' : ''} · quanto un F24 può scostarsi dalla rata attesa (o dal totale dell’anno, se c’è solo quello) e valere lo stesso.`,
+      TEXT.tolerance,
+      TEXT.toleranceText(formatPercent(imuTolerance.bp), imuTolerance.isDefault),
       button,
     ),
     slot,
@@ -475,21 +442,14 @@ function toleranceCard(state: Ready): HTMLElement {
 
 function thresholdsCard(state: Ready): HTMLElement {
   const card = el('section', 'card');
-  card.append(
-    el('h2', '', 'Soglie dei consumi'),
-    el(
-      'p',
-      'setting-help',
-      'Quanto una bolletta può scostarsi dalle precedenti, in più o in meno, prima di diventare gialla o rossa. Una bolletta oltre soglia si conferma a mano. Un appartamento con soglie sue non usa quelle comuni, finché non le togli.',
-    ),
-  );
+  card.append(el('h2', '', TEXT.thresholds), el('p', 'setting-help', TEXT.thresholdsNote));
   const slot = el('div', 'payables-slot');
   for (const row of state.view.thresholds) {
     // An apartment on the common ones gets its own with «Soglie proprie» (16 Dec 2026).
     const own = row.apartmentId === undefined || row.limits !== undefined;
     const button = opener(
-      own ? 'Modifica' : 'Soglie proprie',
-      `soglie di ${row.name}`,
+      own ? TEXT.edit : TEXT.ownThresholds,
+      TEXT.thresholdsOf(row.name),
       slot,
       (close) => {
         const levels = (['giallo', 'rosso'] as const).map((level) => ({
@@ -500,7 +460,7 @@ function thresholdsCard(state: Ready): HTMLElement {
                 key,
                 percentField(
                   `soglia-${level}-${key}`,
-                  `${level === 'giallo' ? 'Giallo' : 'Rosso'} · ${label}`,
+                  TEXT.levelField(level === 'giallo', label),
                   row.limits?.[level][key],
                 ),
               ] as const,
@@ -523,13 +483,10 @@ function thresholdsCard(state: Ready): HTMLElement {
           grid.append(column);
         }
         return formPanel({
-          title: `Soglie dei consumi · ${row.name}`,
-          intro:
-            row.apartmentId === undefined
-              ? 'In percentuale, come 20,00. Vuota: nessuna soglia. Valgono per gli appartamenti senza soglie proprie.'
-              : 'In percentuale, come 20,00. Vuota: nessuna soglia. Salvando, questo appartamento non usa più le soglie comuni, anche se lasci tutto vuoto.',
+          title: TEXT.thresholdsTitle(row.name),
+          intro: row.apartmentId === undefined ? TEXT.thresholdsCommon : TEXT.thresholdsOwn,
           fields: [grid],
-          submit: 'Salva',
+          submit: TEXT.save,
           allOptional: true,
           run: () => {
             const giallo = read(0);
@@ -557,12 +514,8 @@ function thresholdsCard(state: Ready): HTMLElement {
         ...(apartmentId === undefined || row.limits === undefined
           ? []
           : [
-              remover(
-                state,
-                'soglie',
-                'Togli le soglie proprie',
-                `Togli le soglie proprie: ${row.name}`,
-                () => state.actions.removeThresholds(apartmentId),
+              remover(state, 'soglie', TEXT.removeOwn, TEXT.removeOwnOf(row.name), () =>
+                state.actions.removeThresholds(apartmentId),
               ),
             ]),
       ),
@@ -578,22 +531,24 @@ function ratesCard(state: Ready): HTMLElement {
   const panel = (close: () => void, row?: { year: string; bp: number }): HTMLElement => {
     const year =
       row === undefined
-        ? yearField('tasso-anno', undefined, { label: 'Anno', required: true, help: 'Come 2026.' })
+        ? yearField('tasso-anno', undefined, {
+            label: TEXT.year,
+            required: true,
+            help: TEXT.yearHelp,
+          })
         : undefined;
-    const rate = percentField('tasso-valore', 'Tasso', row?.bp, {
+    const rate = percentField('tasso-valore', TEXT.rate, row?.bp, {
       required: true,
       max: 10000,
-      help: 'In percentuale, come 2,50.',
+      help: TEXT.rateHelp,
     });
     return formPanel({
-      title: row === undefined ? 'Aggiungi un tasso legale' : `Tasso legale del ${row.year}`,
+      title: row === undefined ? TEXT.addRateTitle : TEXT.rateOf(row.year),
       // What it overwrites stays in sight (R542).
-      intro: 'Un tasso già scritto per lo stesso anno viene sostituito.',
-      about: [
-        'Serve agli interessi della caparra. Lo scrivi tu: Robin non lo cerca e non lo conosce.',
-      ],
+      intro: TEXT.rateIntro,
+      about: [TEXT.rateAbout],
       fields: [...(year === undefined ? [] : [year.wrap]), rate.wrap],
-      submit: 'Salva',
+      submit: TEXT.save,
       run: () => {
         const chosen = year === undefined ? Number(row?.year) : year.read();
         const bp = rate.read();
@@ -605,29 +560,23 @@ function ratesCard(state: Ready): HTMLElement {
       onClose: close,
     });
   };
-  card.append(el('h2', '', 'Tasso legale'));
+  card.append(el('h2', '', TEXT.rateCard));
   if (state.view.rates.length === 0) {
-    card.append(
-      el(
-        'p',
-        'setting-help',
-        'Nessun tasso scritto: senza, gli interessi della caparra non si calcolano.',
-      ),
-    );
+    card.append(el('p', 'setting-help', TEXT.noRate));
   }
   for (const row of state.view.rates) {
     card.append(
       settingRow(
         row.year,
-        `${formatPercent(row.bp)} · interessi della caparra`,
-        opener('Modifica', `tasso del ${row.year}`, slot, (close) => panel(close, row)),
-        remover(state, 'tassi', 'Togli', `Togli il tasso del ${row.year}`, () =>
+        TEXT.rateUse(formatPercent(row.bp)),
+        opener(TEXT.edit, TEXT.rateName(row.year), slot, (close) => panel(close, row)),
+        remover(state, 'tassi', TEXT.remove, TEXT.removeRate(row.year), () =>
           state.actions.removeRate(row.year),
         ),
       ),
     );
   }
-  const add = opener('Aggiungi un tasso', 'tasso legale', slot, (close) => panel(close));
+  const add = opener(TEXT.addRate, TEXT.rateLower, slot, (close) => panel(close));
   const way = el('div');
   way.append(add);
   card.append(way, slot);
@@ -638,28 +587,19 @@ function ratesCard(state: Ready): HTMLElement {
 function ruleText(rule: RuleRow): string {
   const flats = rule.apartments.join(', ');
   return [
-    rule.as === undefined
-      ? `F24 dell’IMU${flats === '' ? '' : ` di ${flats}`}`
-      : `${OUTGOING_KINDS[rule.as]} di ${flats}`,
-    `${rule.incoming ? 'in entrata sul' : 'dal'} conto «${rule.account}»`,
-    ...(rule.from === undefined ? [] : [`dal ${screenDate(rule.from)}`]),
-    ...(rule.to === undefined ? [] : [`fino al ${screenDate(rule.to)}`]),
+    rule.as === undefined ? TEXT.imuF24(flats) : TEXT.kindOf(OUTGOING_KINDS[rule.as], flats),
+    TEXT.account(rule.incoming, rule.account),
+    ...(rule.from === undefined ? [] : [TEXT.from(screenDate(rule.from))]),
+    ...(rule.to === undefined ? [] : [TEXT.until(screenDate(rule.to))]),
   ].join(' · ');
 }
 
 function rulesCard(state: Ready): HTMLElement {
   const card = el('section', 'card');
-  card.append(
-    el('h2', '', 'Regole ricordate'),
-    el(
-      'p',
-      'setting-help',
-      'Con «Togli» Robin non usa più quella regola: le uscite già classificate restano come sono. Una regola finita perché un’altra ne ha preso il posto resta finita.',
-    ),
-  );
+  card.append(el('h2', '', TEXT.remembered), el('p', 'setting-help', TEXT.rememberedNote));
   for (const rule of state.view.rules) {
-    const name = rule.counterparty ?? 'F24 senza controparte';
-    const button = remover(state, 'ricordate', 'Togli', `Togli la regola: ${name}`, () =>
+    const name = rule.counterparty ?? TEXT.noCounterparty;
+    const button = remover(state, 'ricordate', TEXT.remove, TEXT.removeRule(name), () =>
       state.actions.removeRule(rule),
     );
     card.append(settingRow(name, ruleText(rule), button));
