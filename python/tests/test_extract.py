@@ -835,7 +835,8 @@ class GenericCustomerCodeTest(ExtractTestCase):
     def test_after_the_label(self) -> None:
         for line in ("Codice cliente: 12345678", "Codice Cliente 12345678", "Cod. cliente 12345678",
                      "N. cliente 12345678", "Numero cliente: 12345678",
-                     "Codice cliente n. 12345678", "CODICE CLIENTE: 12345678 Pagina 1"):
+                     "Codice cliente n. 12345678", "CODICE CLIENTE: 12345678 Pagina 1",
+                     "Nr. cliente 12345678", "Cod.cliente 12345678"):
             self.assertEqual(self.customer(line), ["12345678"], line)
         self.assertEqual(self.customer("Codice cliente AB1234CD"), ["AB1234CD"])
 
@@ -858,7 +859,21 @@ class GenericCustomerCodeTest(ExtractTestCase):
             "Area clienti 12345678",
             "Numero di Telefono 0400000000",
             "Codice di Migrazione AB12CD34",
+            "codice cliente rssmra80a01h501u",
+            "Codice cliente RSSMRA80A01H50MU",
+            "Codice cliente 2025-01-31",
+            "Codice cliente: 2025/01/31",
+            "Codice cliente 1234-5678",
+            "Codice cliente 12345678/001",
+            "Codice cliente 1234 5678",
+            "Codice cliente 1.234,56",
+            "Codice cliente 2025",
+            "Codice cliente/contratto 12345678",
+            "Numero cliente e codice contratto 12345678",
+            "codice cliente finale 12345678",
+            "Codice cliente Codice contratto Data",
         ), [])
+        self.assertEqual(self.customer("Codice cliente", "2025 Gennaio"), [])
 
     def test_a_profile_customer_code_wins(self) -> None:
         profile = light_profile(identifiers=[
@@ -867,10 +882,10 @@ class GenericCustomerCodeTest(ExtractTestCase):
         self.assertEqual(self.customer("Contratto C000001", "Codice cliente 12345678",
                                        profile=profile), ["C000001"])
 
-    def test_with_a_pod_both_are_read(self) -> None:
+    def test_not_with_a_pod_or_a_pdr(self) -> None:
         self.assertEqual(self.identifiers("POD IT001E00000000", "Codice cliente 12345678"),
-                         [{"kind": "pod", "value": "IT001E00000000"},
-                          {"kind": "customer", "value": "12345678"}])
+                         [{"kind": "pod", "value": "IT001E00000000"}])
+        self.assertEqual(self.customer("PDR 00000000000000", "Codice cliente 12345678"), [])
 
 
 class SameLineWholeTest(ExtractTestCase):

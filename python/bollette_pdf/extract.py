@@ -259,9 +259,12 @@ def _identity(profile: dict[str, Any]) -> tuple[Any, ...]:
 _PDR_VALUE = r"(?<![0-9])([0-9]{14}|(?:[0-9]{4} ){3}[0-9]{2})(?![0-9])"
 # «Codice cliente», «Cod. cliente», «N. cliente», «Numero cliente» (never «clienti»).
 _CUSTOMER_LABEL = r"(?<![A-Za-z])(?:codice|cod\.|numero|nr?\.)[ \t]*cliente\b"
+_TAX_DIGIT = "[0-9LMNPQRSTUV]"  # a tax code may swap digits for these letters
 _CUSTOMER_VALUE = (
-    r"(?![A-Z]{6}[0-9]{2}[A-Z][0-9]{2}[A-Z][0-9]{3}[A-Z](?![A-Z0-9]))"  # never a tax code
-    r"(?=[A-Z]*[0-9])([A-Z0-9]{4,20})(?![A-Z0-9])"  # one token with a digit
+    rf"(?![A-Z]{{6}}{_TAX_DIGIT}{{2}}[A-Z]{_TAX_DIGIT}{{2}}[A-Z]{_TAX_DIGIT}{{3}}[A-Z](?![A-Z0-9]))"
+    r"(?!(?:19|20)[0-9]{2}(?![A-Z0-9]))"  # never a bare year
+    r"(?=[A-Z]*[0-9])([A-Z0-9]{4,20})"  # one token with a digit
+    r"(?![A-Z0-9]|[-/.,][A-Z0-9]|[ \t][0-9])"  # nothing rather than a piece of it
 )
 _GENERIC_IDENTIFIERS = (
     (
@@ -296,7 +299,10 @@ def _generic_identifiers(pages: list[str], given: set[str]) -> list[dict[str, st
     `given`."""
     found: list[dict[str, str]] = []
     for kind, compiled in _GENERIC_IDENTIFIERS:
-        if kind in given:
+        # The customer code only when the bill names no supply (as `codesToLearn` in the core):
+        # one customer code may cover several apartments.
+        supply = given | {item["kind"] for item in found}
+        if kind in given or (kind == "customer" and supply & {"pod", "pdr"}):
             continue
         for text in pages:
             for match in compiled.finditer(text):
