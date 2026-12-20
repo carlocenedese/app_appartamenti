@@ -40,6 +40,7 @@ from .locate import Layout, Text, box_of
 from .parse import parse_date, parse_date_range, parse_euro, parse_quantity
 from .profiles import matching_profiles
 from .reader import Document
+from .shapes import any_date_shape
 
 WARNING_REPEATED_PART = "Avviso TARI: parte ripetuta su più pagine, contata una volta."
 WARNING_UNREADABLE_PART = "Avviso TARI: parte non leggibile, esclusa."
@@ -124,7 +125,10 @@ def _read_at(
     `whole` is False when a `right` or `below` match leaves other text in its cell, or when a
     `same-line` match follows other text or is cut out of a longer number.
     """
-    compiled = _compile(rule.get("pattern"))
+    pattern = rule.get("pattern")
+    if rule.get("valueType") in ("date", "date-range") and isinstance(pattern, str):
+        pattern = any_date_shape(pattern)
+    compiled = _compile(pattern)
     if compiled is None:
         return None
     match = compiled.search(candidate.text)
@@ -253,6 +257,15 @@ def _identity(profile: dict[str, Any]) -> tuple[Any, ...]:
 # may touch another digit: a number after a space («3 kW», «1.234 Smc») is another column.
 # shortcut: only the 14-character Italian POD is read; widen if a supplier prints another form.
 _PDR_VALUE = r"(?<![0-9])([0-9]{14}|(?:[0-9]{4} ){3}[0-9]{2})(?![0-9])"
+# «Codice cliente», «Cod. cliente», «N. cliente», «Numero cliente» (never «clienti»).
+_CUSTOMER_LABEL = r"(?<![A-Za-z])(?:codice|cod\.|numero|nr?\.)[ \t]*cliente\b"
+_TAX_DIGIT = "[0-9LMNPQRSTUV]"  # a tax code may swap digits for these letters
+_CUSTOMER_VALUE = (
+    rf"(?![A-Z]{{6}}{_TAX_DIGIT}{{2}}[A-Z]{_TAX_DIGIT}{{2}}[A-Z]{_TAX_DIGIT}{{3}}[A-Z](?![A-Z0-9]))"
+    r"(?!(?:19|20)[0-9]{2}(?![A-Z0-9]))"  # never a bare year
+    r"(?=[A-Z]*[0-9])([A-Z0-9]{4,20})"  # one token with a digit
+    r"(?![A-Z0-9]|[-/.,][A-Z0-9]|[ \t][0-9])"  # nothing rather than a piece of it
+)
 _GENERIC_IDENTIFIERS = (
     (
         "pod",
@@ -269,14 +282,27 @@ _GENERIC_IDENTIFIERS = (
             re.IGNORECASE | re.MULTILINE,
         ),
     ),
+    (
+        "customer",
+        re.compile(
+            rf"(?:{_CUSTOMER_LABEL}(?:[ \t]*n[°.][ \t]*|[ \t]*:[ \t]*|[ \t]+)"
+            # The line under the label only when the label stands alone on its line.
+            rf"|^[ \t]*{_CUSTOMER_LABEL}[ \t:]*\n[ \t]*)" + _CUSTOMER_VALUE,
+            re.IGNORECASE | re.MULTILINE,
+        ),
+    ),
 )
 
 
 def _generic_identifiers(pages: list[str], given: set[str]) -> list[dict[str, str]]:
-    """POD and PDR of `_GENERIC_IDENTIFIERS`, compacted, for the kinds not in `given`."""
+    """POD, PDR and customer code of `_GENERIC_IDENTIFIERS`, compacted, for the kinds not in
+    `given`."""
     found: list[dict[str, str]] = []
     for kind, compiled in _GENERIC_IDENTIFIERS:
-        if kind in given:
+        # The customer code only when the bill names no supply (as `codesToLearn` in the core):
+        # one customer code may cover several apartments.
+        supply = given | {item["kind"] for item in found}
+        if kind in given or (kind == "customer" and supply & {"pod", "pdr"}):
             continue
         for text in pages:
             for match in compiled.finditer(text):

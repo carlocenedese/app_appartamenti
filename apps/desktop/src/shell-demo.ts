@@ -203,7 +203,13 @@ import type { TenantsData } from './tenants-data';
 import type { RentState } from './rent';
 import { loadRentData } from './rent-data';
 import type { RentData } from './rent-data';
-import { movementsHead, renderReview, setMovementsCount } from './review';
+import {
+  movementsHead,
+  renderReview,
+  setMovementsCount,
+  setRescanBusy,
+  setRescanEmpty,
+} from './review';
 import type { ReviewInput } from './review';
 import type { ConfirmResult, ReviewDoc, ReviewIo } from './review-data';
 import type {
@@ -526,6 +532,21 @@ export async function showShellDemo(
   let scan = (): Promise<InboxResult | undefined> => Promise.resolve(undefined);
   // The reading of Da_smistare under way: an import waits for it, never two at once (review M1).
   let scanning: Promise<unknown> = Promise.resolve();
+  // R583: whether every Da_smistare is empty, by the names alone; a folder only.
+  let inboxEmpty: (() => Promise<boolean>) | undefined;
+  // R583: the readings of Da_smistare under way (start, import, «Controlla Da_smistare»): the
+  // button of «Da rivedere» is busy while there is one.
+  let readsUnderWay = 0;
+  const reading = <T>(run: Promise<T>): Promise<T> => {
+    readsUnderWay += 1;
+    setRescanBusy(document, true);
+    const end = (): void => {
+      readsUnderWay -= 1;
+      if (readsUnderWay === 0) setRescanBusy(document, false);
+    };
+    void run.then(end, end);
+    return run;
+  };
   let operations: (limit: number, filter: LogFilter) => Promise<RecentOperation[]> = (
     _limit,
     filter,
@@ -660,7 +681,7 @@ export async function showShellDemo(
         },
       });
       purpose = (id, to) => notes.changeTransferPurpose(store, id, to, who);
-      const { readInbox } = await import('./inbox');
+      const { inboxIsEmpty, readInbox } = await import('./inbox');
       const review = await import('./review-data');
       // The Python reader inside the app; in the trial folder, what it would read.
       const readPdf: ReviewIo['readPdf'] =
@@ -669,6 +690,7 @@ export async function showShellDemo(
       const readings = new Map<string, Promise<ExtractionResult>>();
       // When Robin opens (choice of user1): read the new PDFs of every Da_smistare.
       scan = () => readInbox({ store, readPdf, ...who, readings });
+      inboxEmpty = () => inboxIsEmpty(store);
       const io = { store, readPdf, ...who, readings };
       reviewDocs = (onlyRead) => review.loadReviewDocs(io, onlyRead);
       confirm = (doc: ReviewDoc, choice: Parameters<typeof review.confirmDoc>[2]) =>
@@ -1423,10 +1445,10 @@ export async function showShellDemo(
         const { importMessage, importPdfs } = await import('./import-pdfs-data');
         // After the reading under way: never a copy while Da_smistare is read (re-review m2).
         await scanning;
-        const report = await importPdfs(io.store, apartment, picked.files);
+        const report = await reading(importPdfs(io.store, apartment, picked.files));
         let read: InboxResult | undefined;
         if (report.copied > 0) {
-          const run = scan();
+          const run = reading(scan());
           scanning = run.catch(() => undefined);
           read = await run;
         }
@@ -1442,6 +1464,61 @@ export async function showShellDemo(
           importing = false;
         });
     };
+  };
+
+  // R583: «Controlla Da_smistare» of «Da rivedere»: the reading of the start, again, one at a
+  // time, never during an import; never on a read-only folder (R565). The button is off while no
+  // Da_smistare holds a PDF, checked by the names alone, and until the first listing answers.
+  let rescanning = false;
+  let emptyNow: boolean | undefined;
+  // Only the latest listing counts: an older one that answers late is dropped.
+  let inboxTurn = 0;
+  const checkInbox = (): void => {
+    const check = inboxEmpty;
+    if (check === undefined || document.querySelector('.rescan-button') === null) return;
+    const mine = (inboxTurn += 1);
+    const show = (empty: boolean): void => {
+      if (mine !== inboxTurn) return;
+      emptyNow = empty;
+      setRescanEmpty(document, empty);
+    };
+    // Not known: on, as before there was a check.
+    void check().then(show, () => show(false));
+  };
+  // Until the frame goes (pagehide), as the presence.
+  const listening = new AbortController();
+  window.addEventListener('pagehide', () => listening.abort(), { once: true });
+  window.addEventListener('focus', checkInbox, { signal: listening.signal });
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.visibilityState === 'visible') checkInbox();
+    },
+    { signal: listening.signal },
+  );
+  const rescan = async (): Promise<void> => {
+    // An import copies into Da_smistare and reads after: never a reading during the copy.
+    // R565: no write offered while the folder is read-only (the button is off too).
+    if (rescanning || importing || reasons.length > 0 || assessFailed) return;
+    rescanning = true;
+    try {
+      await scanning;
+      const run = reading(scan());
+      scanning = run.catch(() => undefined);
+      const result = await run;
+      if (result === undefined) return;
+      const found = result.registered.length + result.waiting;
+      // As at the start: the data again only when something changed.
+      if (found > 0 || result.status === 'refused') load();
+      // A reading that stopped does not know whether something is new: it says only that.
+      const count = result.status === 'refused' && found === 0 ? '' : TEXT.newDocuments(found);
+      toast([count, inboxMessage(result) ?? ''].join(' ').trim());
+    } catch {
+      toast(TEXT.scanFailed);
+    } finally {
+      rescanning = false;
+      checkInbox();
+    }
   };
 
   // «Importa modelli» (R521, answer (b) of user1): Word files copied into Modelli, one pick at a
@@ -2703,6 +2780,11 @@ export async function showShellDemo(
             ...(opener === undefined ? {} : { onOpenPdf: (path: string) => openAt(path)?.() }),
             // R565: as «Impostazioni», no write offered while the folder is read-only.
             writable: reasons.length === 0 && !assessFailed,
+            ...(inboxEmpty === undefined
+              ? {}
+              : {
+                  rescan: { run: rescan, busy: rescanning || readsUnderWay > 0, empty: emptyNow },
+                }),
             toast,
             onDone: () => {
               // The data again (counter, Home), and with them this page: its drawings move the
@@ -2715,6 +2797,7 @@ export async function showShellDemo(
           outlet.querySelector('.page-head')?.after(reviewTabs('documenti'));
         };
         draw(Math.min(reviewIndex, Math.max(docs.length - 1, 0)), afterAction);
+        checkInbox();
         if (!loading) afterAction = false;
       },
       () => {
@@ -3146,7 +3229,7 @@ export async function showShellDemo(
       })
       .catch(() => undefined);
   }
-  const firstScan = scan();
+  const firstScan = reading(scan());
   scanning = firstScan.catch(() => undefined);
   firstScan
     .then(

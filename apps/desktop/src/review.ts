@@ -16,6 +16,8 @@ import {
   reviewFields,
 } from './review-model';
 import type { FieldName, ReviewField } from './review-model';
+import importIcon from './assets/inbox-import.svg?raw';
+import { TEXT as READ_ONLY_TEXT } from './first-run.text';
 import { told } from './toast';
 import type { Toast } from './toast';
 import { el, robinBox } from './view-util';
@@ -47,6 +49,11 @@ export interface ReviewInput {
   onOpenPdf?: (path: string) => void;
   /** R565: `false` while the folder is read-only (no button that writes). */
   writable?: boolean;
+  /**
+   * R583: «Controlla Da_smistare» beside the title reads every Da_smistare again; absent, no
+   * button. `busy`: a reading is under way; `empty`: no PDF in any Da_smistare, `undefined` until known.
+   */
+  rescan?: { run: () => Promise<void>; busy: boolean; empty: boolean | undefined };
   toast: Toast;
   /** Called after a document was confirmed or set aside: the list changes. */
   onDone: () => void;
@@ -74,12 +81,72 @@ function countChip(count: number, sentence: string): HTMLElement {
   return chip;
 }
 
-function heading(count: number): HTMLElement {
+const RESCAN = 'Controlla Da_smistare';
+const RESCAN_EMPTY = 'Da_smistare è vuota';
+
+/**
+ * R583: off (`aria-disabled`, still reachable by the keyboard), saying why in its tooltip and its
+ * description, while the folder is read-only or no Da_smistare holds a PDF; the shell checks the
+ * second again when Robin comes back in front.
+ */
+export function setRescanEmpty(root: ParentNode, empty: boolean | undefined): void {
+  const button = root.querySelector<HTMLButtonElement>('.rescan-button');
+  const tip = button?.parentElement?.querySelector('[role="tooltip"]');
+  const text = tip?.querySelector('.legend-paragraph');
+  if (button == null || tip == null || text == null) return;
+  const why =
+    button.dataset.readOnly === 'true'
+      ? READ_ONLY_TEXT.readOnlyTitle
+      : empty === true
+        ? RESCAN_EMPTY
+        : undefined;
+  text.textContent = why ?? RESCAN;
+  // Not known yet (the first listing has not answered): off, with nothing to say.
+  if (why === undefined && empty !== undefined) button.removeAttribute('aria-disabled');
+  else button.setAttribute('aria-disabled', 'true');
+  // On: the tooltip says the name again, not read out twice.
+  if (why === undefined) button.removeAttribute('aria-describedby');
+  else button.setAttribute('aria-describedby', tip.id);
+}
+
+/** R583: busy (the arrow drops in a loop) while Robin reads Da_smistare. */
+export function setRescanBusy(root: ParentNode, on: boolean): void {
+  const button = root.querySelector('.rescan-button');
+  if (on) button?.setAttribute('aria-busy', 'true');
+  else button?.removeAttribute('aria-busy');
+}
+
+/**
+ * R583: the round icon «Controlla Da_smistare», with its tooltip on hover and on focus (`infoTip`
+ * with the icon in place of the «i»); its arrow drops into the tray (review.css).
+ */
+function rescanButton(rescan: NonNullable<ReviewInput['rescan']>, writable: boolean): HTMLElement {
+  const icon = el('span', 'rescan-icon');
+  icon.innerHTML = importIcon;
+  const host = infoTip(RESCAN, 'controlla-da-smistare', [RESCAN], 'below', icon);
+  const button = host.querySelector('button') as HTMLButtonElement;
+  button.className = 'icon-button rescan-button';
+  if (!writable) button.dataset.readOnly = 'true';
+  setRescanBusy(host, rescan.busy);
+  button.addEventListener('click', () => {
+    const off = (name: string): boolean => button.getAttribute(name) === 'true';
+    if (off('aria-disabled') || off('aria-busy')) return;
+    setRescanBusy(host, true);
+    void rescan.run().finally(() => {
+      setRescanBusy(host, false);
+    });
+  });
+  setRescanEmpty(host, rescan.empty);
+  return host;
+}
+
+function heading(count: number, rescan?: ReviewInput['rescan'], writable = true): HTMLElement {
   // The height of the head of «Movimenti» too (review-head): the tabs do not move (R542).
   const head = el('header', 'page-head review-head');
   const text = el('div', 'page-head-text');
   const title = el('div', 'title-info');
   title.append(el('h1', '', 'Da rivedere'));
+  if (rescan !== undefined) title.append(rescanButton(rescan, writable));
   // Nothing waits: no chip, the card under the tabs says it.
   if (count > 0) {
     title.append(
@@ -370,7 +437,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   }
   outlet.classList.add('review');
   if (docs.length === 0) {
-    const head = heading(0);
+    const head = heading(0, input.rescan, input.writable !== false);
     outlet.replaceChildren(head, empty());
     const title = head.querySelector('h1');
     if (input.focusOnDraw === true && title !== null) {
@@ -763,7 +830,12 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   // After a confirmation, a «Salta» or a «Non è una bolletta» the old buttons are gone: the
   // keyboard continues from the position of the document now shown.
   const bar = trustedBar(input);
-  outlet.replaceChildren(heading(docs.length), ...(bar === undefined ? [] : [bar]), nav, body);
+  outlet.replaceChildren(
+    heading(docs.length, input.rescan, input.writable !== false),
+    ...(bar === undefined ? [] : [bar]),
+    nav,
+    body,
+  );
   position.tabIndex = -1;
   if (input.focusOnDraw === true && outlet.isConnected) position.focus();
 }

@@ -12,7 +12,7 @@
     "confidence": {
       "number": "high",
       "issueDate": "high",
-      "dueDate": "medium",
+      "dueDate": "high",
       "periodStart": "high",
       "periodEnd": "high",
       "amount": "medium"

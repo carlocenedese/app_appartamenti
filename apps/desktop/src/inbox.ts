@@ -142,6 +142,20 @@ export async function readInbox(input: InboxInput): Promise<InboxResult> {
   }
 }
 
+/**
+ * R583: whether no Da_smistare holds a PDF, by the names alone (no PDF is opened),
+ * as `readInbox` chooses them: «Controlla Da_smistare» is off then.
+ */
+export async function inboxIsEmpty(store: InboxStore): Promise<boolean> {
+  for (const apartment of (await loadAll(store, 'apartment', ApartmentSchema)).records) {
+    const names = await store.list(inboxFolder(apartment));
+    if (names.some((name) => name.toLowerCase().endsWith('.pdf') && !isArchived(name))) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Fills `report`; false when the core refused to write and the reading stopped. */
 async function readAll(input: InboxInput, report: InboxReport): Promise<boolean> {
   const { store } = input;

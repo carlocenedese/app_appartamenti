@@ -28,7 +28,7 @@ Appartamento-A/
 ```
 
 2. Aspetta che Dropbox finisca di sincronizzare.
-3. Apri Robin. Robin legge i PDF nuovi di ogni `Da_smistare` ogni volta che si apre.
+3. Apri Robin. Robin legge i PDF nuovi di ogni `Da_smistare` ogni volta che si apre. Se Robin è già aperto, vai in «Da rivedere» e premi il tondo con il vassoio e la freccia accanto al titolo (vedi «Controllare Da_smistare» sotto).
 
 Per aprire la cartella, nella scheda «Bollette» di un appartamento c'è il pulsante «Apri la cartella Da_smistare». Il pulsante c'è solo nell'app, e solo se la cartella esiste già.
 
@@ -38,6 +38,15 @@ Cosa succede dopo, due casi:
 - Qualcosa non torna: la bolletta aspetta in «Da rivedere · Documenti» (vedi sotto).
 
 Lo stesso PDF messo due volte è riconosciuto e non si registra di nuovo. Un file il cui nome finisce con `_archivio` Robin non lo legge mai. I codici dell'appartamento Robin li impara da solo: quando confermi una bolletta in «Da rivedere», il suo POD o il suo PDR diventano codici dell'appartamento (vedi sotto e [Appartamenti e utenze](02-appartamenti-e-utenze.md)).
+
+## Controllare Da_smistare senza riaprire Robin
+
+Quando serve: hai messo un PDF in `Da_smistare` mentre Robin era aperto.
+
+1. Nel menu a sinistra apri «Da rivedere».
+2. Accanto al titolo premi il pulsante tondo con il vassoio e la freccia («Controlla Da_smistare» passandoci sopra con il mouse o arrivandoci con il tasto Tab).
+
+Cosa succede dopo: Robin legge di nuovo le `Da_smistare` di tutti gli appartamenti, come quando si apre; mentre legge la freccia scende nel vassoio senza fermarsi e il pulsante non si può premere di nuovo. Alla fine un messaggio dice «Nessun documento nuovo.», oppure «1 documento nuovo.» o «3 documenti nuovi.», e la lista si aggiorna. Le bollette che Robin registra da solo sono dette nello stesso messaggio, come all'apertura. Quando in nessuna `Da_smistare` c'è un PDF il pulsante è spento e dice «Da_smistare è vuota»: si riaccende da solo quando arriva un PDF e torni su Robin. Il pulsante è occupato, con la freccia che scende, anche mentre Robin legge all'apertura o dopo «Importa da un'altra cartella». Con la cartella in sola lettura il pulsante è spento e dice «Sola lettura».
 
 ## Rivedere un documento
 

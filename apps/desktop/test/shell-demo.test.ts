@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { commitChange, createUser, createWorkspace, recordPath } from '@bollette/core';
+import {
+  apartmentFolder,
+  commitChange,
+  createUser,
+  createWorkspace,
+  recordPath,
+} from '@bollette/core';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -117,6 +123,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  // The frame of this test goes, with what it listens to (R583).
+  window.dispatchEvent(new Event('pagehide'));
   vi.restoreAllMocks();
   history.replaceState(null, '', '/');
 });
@@ -970,5 +978,119 @@ describe('showShellDemo: «Cartelle dei gruppi»', () => {
       ).toContain('Gruppo A (Disco › Gruppo)'),
     );
     expect(rowOf('Gruppo A (Dropbox › Gruppo)')).toBeDefined();
+  });
+});
+
+// R583: «Controlla Da_smistare» on «Da rivedere» reads every Da_smistare again.
+describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
+  const INBOX = `${ROOT}/${apartmentFolder('Bilocale')}/Da_smistare`;
+  const rescan = () => document.querySelector<HTMLButtonElement>('.rescan-button');
+  const toastText = () => document.querySelector('.toast-region')?.textContent ?? '';
+  const read = (waiting: number) => ({ status: 'read', registered: [], waiting, skipped: [] });
+  const off = () => rescan()?.getAttribute('aria-disabled') === 'true';
+  const tip = () => rescan()?.parentElement?.querySelector('[role="tooltip"]')?.textContent;
+  async function open(): Promise<void> {
+    await group();
+    await commitChange(
+      new TauriStore(ROOT, fs),
+      {
+        profileId: 'u-1',
+        kind: 'test',
+        summary: 'Prova',
+        changes: [
+          {
+            path: recordPath('apartment', 'apt-1'),
+            before: undefined,
+            after: {
+              v: 1,
+              rev: 1,
+              id: 'apt-1',
+              name: 'Bilocale',
+              locatore: 'user1',
+              posti: 2,
+              annualitaStart: { month: 10, day: 1 },
+            },
+          },
+        ],
+      },
+      () => '2026-11-13T10:00:00.000Z',
+      () => 'op-apt',
+    );
+    hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
+    hoisted.tauri = true;
+    history.replaceState(null, '', '/#/da-rivedere');
+    await showShellDemo(false);
+    await vi.waitFor(() => expect(rescan()).not.toBeNull());
+  }
+
+  it('is off while every Da_smistare is empty, and on when a PDF arrives and Robin is back in front', async () => {
+    hoisted.inbox = vi.fn(() => Promise.resolve(read(0)));
+    await open();
+    await vi.waitFor(() => expect(off()).toBe(true));
+    expect(tip()).toBe('Da_smistare è vuota');
+    fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
+    window.dispatchEvent(new Event('focus'));
+    await vi.waitFor(() => expect(off()).toBe(false));
+    expect(tip()).toBe('Controlla Da_smistare');
+  });
+
+  it('reads again, says how many are new, and never reads twice at once', async () => {
+    fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
+    const inbox = vi.fn(() => Promise.resolve<unknown>(read(0)));
+    hoisted.inbox = inbox;
+    await open();
+    await vi.waitFor(() => expect(off()).toBe(false));
+    // The reading at start.
+    expect(inbox).toHaveBeenCalledOnce();
+
+    rescan()?.click();
+    await vi.waitFor(() => expect(toastText()).toContain('Nessun documento nuovo.'));
+    expect(inbox).toHaveBeenCalledTimes(2);
+
+    inbox.mockImplementationOnce(() => Promise.resolve(read(1)));
+    const before = rescan();
+    rescan()?.click();
+    await vi.waitFor(() => expect(toastText()).toContain('1 documento nuovo.'));
+    // Something new: the list is read and drawn again.
+    await vi.waitFor(() => expect(rescan()).not.toBe(before));
+    await vi.waitFor(() => expect(rescan()).not.toBeNull());
+
+    let release = (): void => undefined;
+    inbox.mockImplementationOnce(
+      () => new Promise((resolve) => (release = () => resolve(read(3)))),
+    );
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    rescan()?.click();
+    await vi.waitFor(() => expect(inbox).toHaveBeenCalledTimes(4));
+    expect(rescan()?.getAttribute('aria-busy')).toBe('true');
+    rescan()?.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(inbox).toHaveBeenCalledTimes(4);
+    release();
+    await vi.waitFor(() => expect(toastText()).toContain('3 documenti nuovi.'));
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+
+    // A reading that stopped says only that, not «Nessun documento nuovo.».
+    document.querySelector('.toast-region')?.replaceChildren();
+    inbox.mockImplementationOnce(() => Promise.resolve({ ...read(0), status: 'refused' }));
+    rescan()?.click();
+    await vi.waitFor(() => expect(toastText()).toContain('si è fermata'));
+    expect(toastText()).not.toContain('Nessun documento nuovo.');
+  });
+
+  it('is busy during the reading at start, and stops with it', async () => {
+    fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
+    let release = (): void => undefined;
+    const inbox = vi.fn(
+      () => new Promise<unknown>((resolve) => (release = () => resolve(read(0)))),
+    );
+    hoisted.inbox = inbox;
+    await open();
+    expect(rescan()?.getAttribute('aria-busy')).toBe('true');
+    rescan()?.click();
+    release();
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    // The press during the reading at start did nothing.
+    expect(inbox).toHaveBeenCalledOnce();
   });
 });

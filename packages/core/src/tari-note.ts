@@ -5,23 +5,10 @@
  */
 import type { BankTransaction } from './model';
 import type { Cents } from './money';
+import { MONTH_NAMES } from './period';
 import type { ISODate, YearMonth } from './period';
 
-/** Italian month names, January first, as the notes and messages write them. */
-export const MONTH_NAMES = [
-  'gennaio',
-  'febbraio',
-  'marzo',
-  'aprile',
-  'maggio',
-  'giugno',
-  'luglio',
-  'agosto',
-  'settembre',
-  'ottobre',
-  'novembre',
-  'dicembre',
-] as const;
+export { MONTH_NAMES };
 
 /** `186,00 €`, `1.234,56 €`: the way the notes write amounts (the tables use `formatEuro`). */
 function noteEuro(amount: Cents): string {

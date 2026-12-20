@@ -16,7 +16,7 @@ import {
   loadAll,
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
-import { inboxMessage, readInbox } from '../src/inbox';
+import { inboxIsEmpty, inboxMessage, readInbox } from '../src/inbox';
 import type { InboxResult } from '../src/inbox';
 import { canUndo, recentOperations, undoAll, undoAutomatic } from '../src/notifications';
 import { renderReview } from '../src/review';
@@ -138,6 +138,20 @@ beforeEach(async () => {
       identifiers: [],
     }),
   );
+});
+
+describe('inboxIsEmpty (R583)', () => {
+  it('looks at the names only: empty with no PDF, or only _archivio and other files', async () => {
+    expect(await inboxIsEmpty(store)).toBe(true);
+    fs.put(`${INBOX}/note.txt`, 'non un pdf');
+    fs.put(`${INBOX}/vecchia_archivio.pdf`, new TextEncoder().encode('%PDF archivio'));
+    expect(await inboxIsEmpty(store)).toBe(true);
+    fs.put(`${INBOX}/nuova.PDF`, new TextEncoder().encode('%PDF nuova'));
+    expect(await inboxIsEmpty(store)).toBe(false);
+    const read = vi.spyOn(store, 'readBytes');
+    await inboxIsEmpty(store);
+    expect(read).not.toHaveBeenCalled();
+  });
 });
 
 describe('readInbox', () => {
