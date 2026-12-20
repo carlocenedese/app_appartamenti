@@ -16,7 +16,7 @@ Vedi l'annualità, il titolo **Gli inquilini sono in regola?**, quattro cifre (*
 
 In un'annualità passata **Atteso fino a …** arriva all'ultimo mese dell'annualità; in una futura non c'è ancora niente di atteso.
 
-Cosa succede dopo: un mese diventa **Incassato** quando Robin trova l'affitto nell'estratto conto (vedi [Riconciliazione](06-riconciliazione.md)). In fondo alla pagina **Registra un pagamento** serve per un affitto che gli estratti conto non mostrano: se il bonifico arriva con un estratto, confermalo invece in Da rivedere, perché registrarlo anche qui lo conterebbe due volte.
+Cosa succede dopo: un mese diventa **Incassato** quando Robin trova l'affitto nell'estratto conto (vedi [Riconciliazione](06-riconciliazione.md)). In fondo alla pagina **Registra un pagamento** serve per uno o più affitti che gli estratti conto non mostrano (qui tutti di questo inquilino): se il bonifico arriva con un estratto, confermalo invece in Da rivedere, perché registrarlo anche qui lo conterebbe due volte.
 
 ## L'elenco degli inquilini
 
