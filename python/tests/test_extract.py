@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import sys
+import re
 import tempfile
 import time
 import unittest
@@ -21,6 +22,7 @@ import pdfmaker  # noqa: E402
 from bollette_pdf.checks import run_checks  # noqa: E402
 from bollette_pdf.extract import OCR_MIN_WORD_CONFIDENCE, extract  # noqa: E402
 from bollette_pdf.reader import read_pdf  # noqa: E402
+from bollette_pdf.shapes import any_date_shape  # noqa: E402
 from bollette_pdf.schemas import validate  # noqa: E402
 
 FILLER = "Testo di riempimento della bolletta inventata, con abbastanza caratteri per la lettura."
@@ -900,6 +902,36 @@ class DateShapeTest(ExtractTestCase):
 
     def test_a_day_the_month_lacks_is_no_value(self) -> None:
         self.assertIsNone(self.read("dueDate", self.NUMERIC, "date", "31 Apr 2025"))
+
+    def test_widening_is_stable_and_keeps_the_groups(self) -> None:
+        pattern = r"(Scad)\D*(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})"
+        widened = any_date_shape(pattern)
+        self.assertEqual(any_date_shape(widened), widened)
+        self.assertEqual(re.compile(widened).groups, 2)
+        self.assertEqual(re.search(widened, "Scad. 01 Mag 2025").group(2), "01 Mag 2025")
+        other = "([0-9]{2}/[0-9]{2}/[0-9]{4})"
+        self.assertEqual(any_date_shape(other), other)
+
+    def test_seed_range_shape_reads_month_names(self) -> None:
+        seed = (
+            r"^[\s:]*(dal\s+\d{1,2}[/.]\d{1,2}[/.]\d{4}\s+al\s+"
+            r"\d{1,2}[/.]\d{1,2}[/.]\d{4})(?!\d|[.,]\d)"
+        )
+        self.assertEqual(
+            self.read("period", seed, "date-range", "dal 1 gen 2025 al 31 mar 2025"),
+            ["2025-01-01", "2025-03-31"],
+        )
+
+    def test_a_widened_rule_that_reads_no_date_gives_way_to_the_next(self) -> None:
+        profile = light_profile()
+        profile["fields"]["dueDate"]["rules"] = [
+            rule("Scadenza", self.NUMERIC, "date"),
+            rule("Scadenza", r"(\d{2}/\d{2}/\d{4})", "date"),
+        ]
+        doc = self.doc([(72, 80, "Luce Inventata"), (72, 140, "Scadenza 5 rate 2025 05/04/2025"),
+                        (72, 400, FILLER)])
+        due = extract(doc, [profile], AT)["fields"]["dueDate"]
+        self.assertEqual((due["value"], due["confidence"]), ("2025-04-05", "medium"))
 
 
 class ProfileChoiceTest(ExtractTestCase):

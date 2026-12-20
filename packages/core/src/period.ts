@@ -3,7 +3,21 @@
  * through a time zone, so results are the same everywhere (daylight saving included).
  */
 
-import { MONTH_NAMES } from './tari-note';
+/** Italian month names, January first, as the notes and messages write them. */
+export const MONTH_NAMES = [
+  'gennaio',
+  'febbraio',
+  'marzo',
+  'aprile',
+  'maggio',
+  'giugno',
+  'luglio',
+  'agosto',
+  'settembre',
+  'ottobre',
+  'novembre',
+  'dicembre',
+] as const;
 
 /** A calendar date, `YYYY-MM-DD`. Build one with `isoDate`. */
 export type ISODate = string & { readonly __brand: 'ISODate' };
@@ -145,12 +159,12 @@ export function isoDate(s: string): ISODate {
 }
 
 /**
- * `01 Mag 2025`, `1 maggio 2025`, `1 mag. 2025` (any case) → `2025-05-01` (R582): a day, an
+ * `01 Mag 2025`, `1° maggio 2025`, `1 mag. 2025` (any case) → `2025-05-01` (R582): a day, an
  * Italian month name in full or its first three letters, a four-digit year. `undefined` for
  * anything else, a day the month lacks included.
  */
 export function italianDate(text: string): ISODate | undefined {
-  const m = /^(\d{1,2})\s+([a-z]+)\.?\s+(\d{4})$/i.exec(text.trim());
+  const m = /^(\d{1,2})[°º]?\s+([a-z]+)\.?\s+(\d{4})$/i.exec(text.trim());
   const name = (m?.[2] ?? '').toLowerCase();
   const month = MONTH_NAMES.findIndex((full) => full === name || full.slice(0, 3) === name) + 1;
   if (m === null || month === 0) return undefined;

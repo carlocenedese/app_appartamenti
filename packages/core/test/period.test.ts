@@ -61,6 +61,7 @@ describe('italianDate', () => {
       '1 mag. 2025',
       '01 MAG 2025',
       '1 maggio 2025',
+      '1° maggio 2025',
       ' 1 Maggio 2025 ',
     ]) {
       expect(italianDate(text)).toBe('2025-05-01');
