@@ -428,6 +428,13 @@ function actionBar(
 /** What was typed in a document not yet confirmed: it is there again when the document comes back. */
 const drafts = new Map<string, Map<string, string>>();
 
+/**
+ * R584: the page and zoom the person chose with the tools of the preview. While they are on the
+ * document, the focus of a field turns no page and changes no zoom, and a redraw of the same
+ * document starts there; another document starts again from its own page.
+ */
+let held: { id: string; page: number; zoom: number } | undefined;
+
 export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   drawn = { outlet, input };
   const { docs } = input;
@@ -437,6 +444,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   }
   outlet.classList.add('review');
   if (docs.length === 0) {
+    held = undefined;
     const head = heading(0, input.rescan, input.writable !== false);
     outlet.replaceChildren(head, empty());
     const title = head.querySelector('h1');
@@ -448,6 +456,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   }
   const index = Math.min(Math.max(input.index, 0), docs.length - 1);
   const doc = docs[index] as ReviewDoc;
+  if (held !== undefined && doc.pendingId !== held.id) held = undefined;
 
   // «‹ 1 di 3 ›» (R569): round arrows on each side of where it is, then what it is.
   const nav = el('div', 'review-nav');
@@ -503,11 +512,18 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   } else {
     const reading = doc.reading;
     const fields = reviewFields(reading);
-    const file = el(
-      'p',
-      'small muted',
-      `${doc.fileName ?? ''} · ${reading.pages === 1 ? '1 pagina' : `${String(reading.pages)} pagine`}`,
-    );
+    const count = reading.pages === 1 ? '1 pagina' : `${String(reading.pages)} pagine`;
+    const file = el('p', 'small muted', `${doc.fileName ?? ''} · ${count}`);
+    const { onOpenPdf } = input;
+    const { path } = doc;
+    // R584: inside the app the name opens the PDF with the system app (plan 79).
+    if (onOpenPdf !== undefined && path !== undefined && doc.fileName !== undefined) {
+      const name = el('button', 'btn-link', doc.fileName);
+      name.type = 'button';
+      name.title = 'Apri con il lettore del computer';
+      name.addEventListener('click', () => onOpenPdf(path));
+      file.replaceChildren(name, ` · ${count}`);
+    }
     const page = el('div', 'pdf-page');
     page.textContent = 'Carico il documento…';
     // Pages and zoom: the person can look at the whole bill, not only the field in focus.
@@ -522,25 +538,30 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       return b;
     };
     const ZOOMS = [1, 1.5, 2, 3];
-    let zoom = 0;
+    const mine = held?.id === doc.pendingId ? held : undefined;
+    let zoom = mine?.zoom ?? 0;
     let view: { page: number; box?: [number, number, number, number] } = {
-      page: reading.pageRange?.[0] ?? 1,
+      page: mine?.page ?? reading.pageRange?.[0] ?? 1,
     };
     const pageText = el('span', 'small');
     const zoomText = el('span', 'small');
     pageText.setAttribute('aria-live', 'polite');
     zoomText.setAttribute('aria-live', 'polite');
     const pages = Math.max(1, reading.pages);
-    const back = tool('‹', 'Pagina precedente', () => draw({ page: view.page - 1 }));
-    const next = tool('›', 'Pagina successiva', () => draw({ page: view.page + 1 }));
-    const less = tool('−', 'Riduci', () => draw(view, zoom - 1));
-    const more = tool('+', 'Ingrandisci', () => draw(view, zoom + 1));
+    const byHand = (to: typeof view, level = zoom): void => {
+      held = { id: doc.pendingId, page: to.page, zoom: level };
+      draw(to, level, true);
+    };
+    const back = tool('‹', 'Pagina precedente', () => byHand({ page: view.page - 1 }));
+    const next = tool('›', 'Pagina successiva', () => byHand({ page: view.page + 1 }));
+    const less = tool('−', 'Riduci', () => byHand(view, zoom - 1));
+    const more = tool('+', 'Ingrandisci', () => byHand(view, zoom + 1));
     tools.append(back, pageText, next, el('span', 'spacer'), less, zoomText, more);
     left.append(file, tools, page);
     let shown = '';
     // A slower render of a field left behind must not cover the one in focus.
     let renders = 0;
-    function draw(to: typeof view, level = zoom): void {
+    function draw(to: typeof view, level = zoom, hand = false): void {
       const key = `${String(to.page)}:${to.box?.join(',') ?? ''}:${String(level)}`;
       if (key === shown || doc.bytes === undefined) return;
       shown = key;
@@ -566,9 +587,10 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
           page.replaceChildren(...target.childNodes);
           if (turned) page.scrollTop = 0;
           // The box of the field in focus may be out of sight: only the page scrolls to it, never
-          // the window (its offsets are from the frame, at the top left of the page).
+          // the window (its offsets are from the frame, at the top left of the page). Not after a
+          // turn or a zoom by hand (R584).
           const mark = page.querySelector<HTMLElement>('.pdf-highlight');
-          if (mark !== null) {
+          if (mark !== null && !hand) {
             const { offsetTop: y, offsetLeft: x, offsetHeight: h, offsetWidth: w } = mark;
             if (y < page.scrollTop || y + h > page.scrollTop + page.clientHeight)
               page.scrollTop = Math.max(0, y - page.clientHeight / 3);
@@ -584,12 +606,21 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         },
       );
     }
-    const showPdf = (field?: ReviewField): void =>
+    const showPdf = (field?: ReviewField): void => {
+      const { source } = field ?? {};
+      // R584: on a page chosen by hand, the box only if the field is on it.
+      if (held !== undefined) {
+        draw(
+          source?.page === view.page ? { page: view.page, box: source.box } : { page: view.page },
+        );
+        return;
+      }
       draw(
-        field?.source === undefined
+        source === undefined
           ? { page: reading.pageRange?.[0] ?? 1 }
-          : { page: field.source.page, box: field.source.box },
+          : { page: source.page, box: source.box },
       );
+    };
     showPdf(fields.find((f) => f.confidence !== 'high') ?? fields[0]);
 
     // Why it waits: the reasons of the core, at most two lines, then the checks that warn. A

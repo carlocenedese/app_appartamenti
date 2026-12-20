@@ -77,7 +77,7 @@ let input: ReviewInput & {
 beforeEach(() => {
   outlet = document.createElement('div');
   document.body.replaceChildren(outlet);
-  // No document: what was typed in the test before goes.
+  // No document: what was typed in the test before goes, and the page held (R584).
   renderReview(document.createElement('div'), { docs: [] } as unknown as ReviewInput);
   pdf = { render: vi.fn(() => Promise.resolve({ pages: 2 })) };
   input = {
@@ -260,6 +260,67 @@ describe('renderReview', () => {
     expect(tool('Ingrandisci')?.disabled).toBe(true);
     for (let i = 0; i < 3; i += 1) tool('Riduci')?.click();
     expect(tool('Riduci')?.disabled).toBe(true);
+  });
+
+  it('keeps the page and zoom the person chose while they fill in the fields (R584)', async () => {
+    draw();
+    await flush();
+    const tool = (label: string) =>
+      outlet.querySelector<HTMLButtonElement>(`.pdf-tools button[aria-label="${label}"]`);
+    // The type, first to check, has no place on the page: page 1.
+    expect(outlet.querySelector('.pdf-tools')?.textContent).toContain('Pagina 1 di 2');
+    tool('Pagina successiva')?.click();
+    tool('Ingrandisci')?.click();
+    pdf.render.mockClear();
+    // On page 2 the box of a field of page 2 still shows; a field of page 1 turns nothing.
+    field('dueDate').dispatchEvent(new Event('focus'));
+    expect(pdf.render.mock.calls.at(-1)?.slice(2)).toEqual([2, [10, 20, 110, 40], 1.5]);
+    field('amount').dispatchEvent(new Event('focus'));
+    expect(pdf.render.mock.calls.at(-1)?.slice(2)).toEqual([2, undefined, 1.5]);
+    expect(outlet.querySelector('.pdf-tools')?.textContent).toContain('Pagina 2 di 2');
+    // Drawn again with the same document (new data, a failed batch): where it was.
+    pdf.render.mockClear();
+    draw();
+    expect(pdf.render.mock.calls[0]?.slice(2)).toEqual([2, undefined, 1.5]);
+    expect(outlet.querySelector('.pdf-tools')?.textContent).toContain('150%');
+    // Another document starts from its own page, at 100%.
+    pdf.render.mockClear();
+    input.index = 1;
+    draw();
+    expect(pdf.render.mock.calls[0]?.slice(2)).toEqual([1, undefined, 1]);
+    // An index past the end shows the last document, held now: its zoom stays.
+    tool('Ingrandisci')?.click();
+    pdf.render.mockClear();
+    input.index = 5;
+    draw();
+    expect(pdf.render.mock.calls[0]?.slice(2)).toEqual([1, undefined, 1.5]);
+    // Back to the first: it starts again too.
+    pdf.render.mockClear();
+    input.index = 0;
+    draw();
+    expect(pdf.render.mock.calls[0]?.slice(2)).toEqual([1, undefined, 1]);
+  });
+
+  it('opens the PDF from its name inside the app; in the browser the name is plain (R584)', () => {
+    draw();
+    expect(outlet.querySelector('.review-pdf p button')).toBeNull();
+    expect(outlet.querySelector('.review-pdf p')?.textContent).toBe('gas.pdf · 2 pagine');
+    const onOpenPdf = vi.fn();
+    input.onOpenPdf = onOpenPdf;
+    draw();
+    const name = outlet.querySelector<HTMLButtonElement>('.review-pdf p button.btn-link');
+    expect(name?.textContent).toBe('gas.pdf');
+    expect(name?.type).toBe('button');
+    expect(name?.title).toBe('Apri con il lettore del computer');
+    expect(outlet.querySelector('.review-pdf p')?.textContent).toBe('gas.pdf · 2 pagine');
+    name?.click();
+    expect(onOpenPdf).toHaveBeenCalledWith('AppartamentoUno/Da_smistare/gas.pdf');
+    // No name to show: no empty button.
+    const nameless = doc();
+    delete nameless.fileName;
+    input.docs = [nameless];
+    draw();
+    expect(outlet.querySelector('.review-pdf p button')).toBeNull();
   });
 
   it('keeps the tools still and the box as high as the window: only the page scrolls (R533)', async () => {
