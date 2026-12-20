@@ -23,6 +23,15 @@ Istruzioni passo passo per le operazioni dell'app. Le pagine `NN-nome.md` sono l
 - Solo dati inventati: «Appartamento A», «Inquilino Uno», `user1`, l'IBAN d'esempio `GB82 WEST 1234 5698 7654 32`, importi di fantasia. Niente nomi, indirizzi o dati catastali veri.
 - Solo questa sintassi, l'unica che la Guida mostra (un test lo controlla, `apps/desktop/test/guide.test.ts`): titoli `#`, `##`, `###`; paragrafi; elenchi `- ` e `1. ` su un livello; tabelle a barre; `**grassetto**`; `` `codice` ``; blocchi ` ```text ` per gli alberi di cartelle; collegamenti solo ad altre pagine, `[Bollette](05-bollette.md)`. Niente immagini, HTML, citazioni, corsivo, indirizzi web o `#ancore`.
 
+## La Guida in inglese
+
+Le pagine inglesi stanno in `en/`, con lo stesso nome del file italiano: stesso indirizzo nell'app (`#/guida/05-bollette`) e collegamenti uguali. Nella lingua inglese la Guida mostra la pagina di `en/`; se manca, quella italiana con in cima «This page is not in English yet» (R597).
+
+- Prima riga `<!-- ARGOMENTO: <argomento in inglese> -->` (non nelle domande frequenti), poi `<!-- FONTE: <impronta> -->`: le prime 16 cifre esadecimali dello SHA-256 dei byte della pagina italiana da cui è tradotta (`shasum -a 256 docs/wiki/05-bollette.md | cut -c1-16`).
+- Stessa sequenza di titoli, stessi collegamenti nello stesso ordine, stessa divisione per argomento, stessa sintassi; l'ultima sezione è `## Related pages`.
+- Le etichette tra «», anche in inglese, sono quelle dei cataloghi inglesi (`apps/desktop/src/*.text.ts`); i riepiloghi di «Cronologia», le parole dell'Excel, i nomi delle cartelle, IMU, TARI, F24 e cedolare secca restano italiani. Le parole sono quelle di `docs/glossary-schermate.md`.
+- **Mantenimento:** chi cambia una pagina italiana cambia nella stessa PR anche quella inglese e la sua impronta. `apps/desktop/test/guide.test.ts` lo controlla: una pagina italiana cambiata senza quella inglese, o un'etichetta inglese che le schermate non mostrano, fa fallire il test.
+
 ## Immagini
 
 Le immagini non ci sono ancora. Ogni pagina ha i punti dove andranno, scritti come commento HTML, che non si vede:

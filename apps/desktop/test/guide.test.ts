@@ -152,7 +152,7 @@ describe('the English pages of docs/wiki/en, against their Italian ones (R597)',
       .filter((n) => /^\d\d-[a-z0-9-]+\.md$/.test(n))
       .sort();
   const italian = names(wiki);
-  const english = names(join(wiki, 'en'));
+  const englishPages = names(join(wiki, 'en'));
   const read = (...parts: string[]): string => readFileSync(join(wiki, ...parts), 'utf8');
   /** The text the guide shows: no comments, no fenced blocks. */
   const shown = (text: string): string =>
@@ -163,13 +163,12 @@ describe('the English pages of docs/wiki/en, against their Italian ones (R597)',
     [...text.matchAll(/\]\((\d\d-[a-z0-9-]+)\.md\)/g)].map((m) => m[1] ?? '');
   const topic = (text: string): string => /<!-- ARGOMENTO: (.+?) -->/.exec(text)?.[1] ?? '';
 
-  it('each has its Italian page (every Italian page its English one at the end of the phase)', () => {
-    expect(english.length).toBeGreaterThan(0);
-    for (const name of english) expect(italian, name).toContain(name);
+  it('are the same pages as the Italian ones', () => {
+    expect(englishPages).toEqual(italian);
   });
 
   it('say which Italian page they translate, as it is now', () => {
-    for (const name of english) {
+    for (const name of englishPages) {
       const hash = createHash('sha256')
         .update(readFileSync(join(wiki, name)))
         .digest('hex')
@@ -182,7 +181,7 @@ describe('the English pages of docs/wiki/en, against their Italian ones (R597)',
 
   it('have the shape of their Italian page: headings, links, topic, related pages, syntax', () => {
     const topics = new Map<string, string>();
-    for (const name of english) {
+    for (const name of englishPages) {
       const it = read(name);
       const en = read('en', name);
       expect(headings(en), name).toEqual(headings(it));
@@ -209,4 +208,109 @@ describe('the English pages of docs/wiki/en, against their Italian ones (R597)',
     expect([...faq.matchAll(/^### /gm)]).toHaveLength(33);
     expect(faq).toMatch(/^<!-- FONTE: [0-9a-f]{16} -->\n\n# .+\n\n## /);
   });
+
+  it('quote between «» only words the English screens show, or a known exception', () => {
+    const src = join(wiki, '../../apps/desktop/src');
+    // The English half of each catalogue, its strings split over lines joined again.
+    const english = readdirSync(src)
+      .filter((n) => n.endsWith('.text.ts'))
+      .map((n) => readFileSync(join(src, n), 'utf8'))
+      .map((t) => t.slice(Math.max(0, t.indexOf('\n  en: {'))).replace(/' \+\s*'/g, ''))
+      .join('\n');
+    // A phrase with a name or a number: the template with its pieces in order.
+    const templates = [...english.matchAll(/`((?:\\.|[^`\\])*)`/g)]
+      .map((m) => (m[1] ?? '').split(/\$\{(?:[^{}]|\{[^{}]*\})*\}/))
+      .filter((parts) => parts.length > 1 && parts.join('').length >= 6)
+      .map(
+        (parts) =>
+          new RegExp(parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*?'), 's'),
+      );
+    const shownByScreens = (label: string): boolean =>
+      english.includes(label) ||
+      templates.some((t) => t.test(label)) ||
+      // «To review · Documents»: a page and its tab, each its own label.
+      (label.includes(' · ') && label.split(' · ').every(shownByScreens)) ||
+      // «Received since …»: the words around what changes.
+      (label.includes('…') &&
+        label
+          .split('…')
+          .map((part) => part.replace(/^[\s:.]+|[\s:.]+$/g, ''))
+          .filter((part) => part !== '')
+          .every((part) => english.includes(part)));
+    expect(english).toContain('Import bank statement');
+    const wrong: string[] = [];
+    for (const name of englishPages) {
+      const text = read('en', name).replace(/<!--[\s\S]*?-->/g, '');
+      for (const [, label = ''] of text.matchAll(/«([^«»]+)»/g)) {
+        if (!shownByScreens(label) && !NOT_LABELS.has(label)) wrong.push(`${name}: «${label}»`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
 });
+
+/**
+ * Quoted in the English pages but not words of a screen (R597): data of the examples, History
+ * summaries and Excel words kept in Italian as saved (answer 3 of user1), phrases written out with
+ * example numbers or names, buttons drawn as signs, and the Guide's own headings.
+ */
+const NOT_LABELS = new Set([
+  // Invented data of the examples, and names typed by the user.
+  'Appartamento A',
+  'Appartamento A ×',
+  'Camera 1',
+  'Camera 2',
+  'Inquilino Uno',
+  'Gasnova · Gas',
+  'Final cleaning',
+  'user1',
+  'user2',
+  'Punto di riconsegna',
+  // History summaries and Excel words, Italian as they are saved.
+  'Importato un estratto conto: …',
+  'Importato un estratto conto…',
+  'Riconciliati gli incassi…',
+  'Classificate le uscite…',
+  'Affitti versati',
+  'Versamenti conguaglio',
+  'Conguaglio chiuso il 05/12/2026',
+  'Conguaglio provvisorio: voci in attesa 2',
+  'Generato il',
+  "dopo la chiusura c'è un conguaglio supplementare",
+  // The names of split periods, from the core in Italian (phase 7 translates them).
+  '2026-27, fino a marzo',
+  'fino a maggio',
+  'solo aprile',
+  'from April',
+  // Phrases written out with example numbers, months or names.
+  '(+ € 0,80)',
+  '1 consumption figure above average',
+  '1 consumption figure well above average',
+  '1 of 2 rooms',
+  '1 of 3',
+  '2 things to do',
+  '2/3',
+  '4 more: add a word to narrow the search.',
+  'Anna V., November 2026: This payment is already recorded, the same in everything.',
+  'April 2026',
+  'Bill saved in Appartamento A.',
+  'Check April 2026: already paid.',
+  'Due dates: 1 late',
+  'Good morning, user1.',
+  'There are 2 more things to do',
+  'Tuesday 16 December',
+  'Tuesday 16 December 2025',
+  'Undo 2',
+  'Undo N',
+  'from October 2025',
+  '…Choose the moved folder of the group.',
+  '€ 410,00 = 1 month of rent and flat-rate contribution of Inquilino Uno',
+  '€ 50,00 left: choose another month.',
+  // A field and its choice, as the panel shows them together.
+  'What: Deposit',
+  // Signs on buttons and the Guide's own headings.
+  '×',
+  'Frequently asked questions',
+  'Open a group that already exists',
+  'Check and install',
+]);
