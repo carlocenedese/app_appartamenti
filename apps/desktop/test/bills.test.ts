@@ -151,8 +151,25 @@ describe('renderBills', () => {
     expect(
       rows.map((r) => r.querySelector('.state [role=img]')?.getAttribute('aria-label')),
     ).toEqual(['In attesa di pagamento', 'Importo diverso', 'Pagata', 'Fuori conguaglio']);
-    // Other than expected: the half disc, as everywhere (signs.ts).
-    expect(rows[1]?.querySelector('.state [role=img]')?.className).toBe('sign sign-partial');
+    // R585: a € coloured by the state; the columns Bolletta, Stato, Importo, Addebito.
+    expect(rows.map((r) => r.querySelector('.state .bill-euro')?.classList[2])).toEqual([
+      'bill-euro-todo',
+      'bill-euro-different',
+      'bill-euro-ok',
+      'bill-euro-none',
+    ]);
+    expect([...(rows[0]?.children ?? [])].map((c) => c.className)).toEqual([
+      '',
+      'state',
+      'num',
+      'debit',
+    ]);
+    expect([...outlet.querySelectorAll('thead th')].map((t) => t.firstChild?.textContent)).toEqual([
+      'Bolletta',
+      'Stato',
+      'Importo',
+      'Addebito',
+    ]);
     expect(rows[3]?.querySelector('.amount.negative')?.textContent).toBe('- € 5,00');
     expect(texts('.bills-filters > .muted')).toEqual(['4 bollette']);
     expect(outlet.querySelector('#bills-legend')?.textContent).toContain('Fuori conguaglio');
@@ -160,10 +177,9 @@ describe('renderBills', () => {
       [...outlet.querySelectorAll('#bills-legend .legend-item')].map((i) => i.textContent),
     ).toEqual([
       'Pagata',
-      'In attesa di pagamento',
+      'In attesa di pagamento · Da verificare · Da controllare',
       'Importo diverso',
-      'Da verificare · Da controllare',
-      '—Fuori conguaglio',
+      'Fuori conguaglio · Nota di credito',
     ]);
     // One shape, one entry (signs.ts).
     const shapes = [...outlet.querySelectorAll('#bills-legend .legend-item > *:first-child')].map(
@@ -382,6 +398,9 @@ describe('renderBills', () => {
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
       'Documento: Fornitore Luce · N. 2026/97120',
     ]);
+    // R585: an icon, a file «PDF» beside the title, named on hover.
+    expect([buttons[0]?.textContent, buttons[0]?.title]).toEqual(['', 'Apri il PDF']);
+    expect(buttons[0]?.querySelector('.icon-file-pdf')).not.toBeNull();
     buttons[0]?.click();
     expect(open).toHaveBeenCalledWith(document);
   });
@@ -515,6 +534,10 @@ describe('renderBills', () => {
       'A cavallo: € 45,00 in questo periodo',
       'A cavallo con un altro periodo',
     ]);
+    // R585: on the line of the months.
+    expect(texts('tbody .list-detail')[1]).toBe(
+      'ottobre–novembre 2026 · A cavallo con un altro periodo',
+    );
   });
 
   it('offers «Importa da un’altra cartella» once loaded, with no folder to choose (plan 94)', () => {
