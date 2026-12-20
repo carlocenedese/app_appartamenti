@@ -35,9 +35,47 @@
 .bill-text .list-title-plain {
   font-weight: var(--peso-forte);
 }
-/* «Documento» (plan 80): a link under the months, as wide as its word. */
-.bill-text .btn-link {
-  align-self: flex-start;
+/* R585: the title with the icons of its PDF (open, or link one with «+»). */
+.bill-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-4);
+}
+.shell .bills-table .bill-icon-button {
+  width: var(--pulsante-altezza-piccolo);
+  height: var(--pulsante-altezza-piccolo);
+  color: var(--testo-collegamento);
+}
+.bill-icon-button .icon {
+  width: 18px;
+  height: 18px;
+}
+.icon-file-pdf {
+  --icon: url('./assets/file-pdf.svg');
+}
+.icon-file-plus {
+  --icon: url('./assets/file-plus.svg');
+}
+/* R585: the state of a bill, a € in the colour of its tone. */
+.bill-euro {
+  --icon: url('./assets/euro.svg');
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+}
+.bill-euro-ok {
+  color: var(--stato-in-regola-pieno);
+}
+.bill-euro-todo {
+  color: var(--stato-da-fare-pieno);
+}
+.bill-euro-different {
+  color: var(--stato-diverso-pieno);
+}
+.bill-euro-none {
+  color: var(--testo-secondario);
 }
 
 /* The kind of a bill: its icon on its tint (REGOLE §1, «categoria»). */

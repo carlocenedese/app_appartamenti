@@ -13,8 +13,6 @@ import { legendHeader } from './apartments';
 import { periodName, shownLabel } from './period-title';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
-import { legendOf, signOf } from './signs';
-import type { Signed } from './signs';
 import type { BillRow, BillState, BillsList } from './bills-data';
 import { LEASE_YEAR, leaseYears } from './bills-data';
 import type { PeriodChoice } from './settlement-data';
@@ -53,21 +51,46 @@ export const CATEGORIES: Record<CostCategory, [string, string]> = {
   condominio: ['Condominio', 'condominium'],
 };
 
-/** The sign and the word of each state, in the order of the legend; out of it, a dash. */
-const STATES: Record<BillState, Signed | undefined> = {
+/**
+ * R585 (user1, 20 Dec 2026): the state of a bill is a € coloured by its tone, in place of the
+ * signs of signs.ts: green paid, yellow to pay, orange another amount, grey nothing to pay.
+ */
+type Tone = 'ok' | 'todo' | 'different' | 'none';
+/** The tone and the word of each state, in the order of the legend. */
+const STATES: Record<BillState, readonly [Tone, string]> = {
   paid: ['ok', 'Pagata'],
-  waiting: ['soon', 'In attesa di pagamento'],
-  different: ['partial', 'Importo diverso'],
+  waiting: ['todo', 'In attesa di pagamento'],
+  different: ['different', 'Importo diverso'],
   unchecked: ['todo', 'Da verificare'],
   check: ['todo', 'Da controllare'],
-  excluded: undefined,
+  excluded: ['none', 'Fuori conguaglio'],
 };
-const EXCLUDED = 'Fuori conguaglio';
+const CREDIT_NOTE = 'Nota di credito';
 
-function stateMark(state: BillState): HTMLElement {
-  const known = STATES[state];
-  // Two states share the triangle (one entry in the legend): the exact word is on the sign.
-  return signOf(known ?? ['dash', EXCLUDED]);
+function euroMark(tone: Tone, word: string): HTMLElement {
+  const node = el('span', `icon bill-euro bill-euro-${tone}`);
+  node.setAttribute('role', 'img');
+  node.setAttribute('aria-label', word);
+  node.title = word;
+  return node;
+}
+
+/** A credit note still to settle is money back: grey, as nothing to pay. */
+const stateOf = (row: BillRow): readonly [Tone, string] =>
+  row.amount < 0 && row.state !== 'paid' && row.state !== 'excluded'
+    ? ['none', CREDIT_NOTE]
+    : STATES[row.state];
+
+/** A button of one icon, named by `label` and on hover by `hint`. */
+function iconButton(icon: string, label: string, hint: string, run: () => void): HTMLElement {
+  const node = button('', run);
+  node.className = 'icon-button bill-icon-button';
+  node.setAttribute('aria-label', label);
+  node.title = hint;
+  const glyph = el('span', `icon ${icon}`);
+  glyph.setAttribute('aria-hidden', 'true');
+  node.append(glyph);
+  return node;
 }
 
 /** «Fornitore · N. 123», «Condominio · rata 1/3 2026-27», «TARI · avviso 3/3 2026». */
@@ -204,45 +227,54 @@ function rowOf(
   const what = el('td');
   const cell = el('span', 'bill-cell');
   const text = el('span', 'bill-text');
-  text.append(
-    el('span', 'list-title-plain', billTitle(row)),
-    el('span', 'list-detail', monthRangeLabel(row.from, row.to)),
-  );
-  const crossing = crossingText(row);
-  if (crossing !== undefined) text.append(el('span', 'list-detail bill-crossing', crossing));
-  const note = row.byHand?.note;
-  if (note !== undefined) text.append(el('span', 'list-detail bill-hand-note', note));
+  // R585: the title with the icon of its PDF, the months and «a cavallo» on one line.
+  const title = el('span', 'bill-title-line');
+  title.append(el('span', 'list-title-plain', billTitle(row)));
   const { document } = row;
   if (document !== undefined && openDocument !== undefined) {
-    const show = button('Documento', () => openDocument(document));
-    show.className = 'btn-link';
-    show.setAttribute('aria-label', `Documento: ${billTitle(row)}`);
-    text.append(show);
+    title.append(
+      iconButton('icon-file-pdf', `Documento: ${billTitle(row)}`, 'Apri il PDF', () =>
+        openDocument(document),
+      ),
+    );
   }
   const link = add?.link;
   if (row.linkable === true && link !== undefined) {
-    const pick = button('Collega il PDF', () => link(row));
-    pick.className = 'btn-link';
-    pick.setAttribute('aria-label', `Collega il PDF: ${billTitle(row)}`);
+    const pick = iconButton(
+      'icon-file-plus',
+      `Collega il PDF: ${billTitle(row)}`,
+      'Collega il PDF',
+      () => link(row),
+    );
     // Plan 88 (answer 7), review M2: what a closing counted is read only until it is reopened.
-    text.append(row.locked === undefined ? pick : lockedButton(pick, row.locked));
+    title.append(row.locked === undefined ? pick : lockedButton(pick, row.locked));
   }
-  const paid = add?.paid;
-  if (paid !== undefined && open !== undefined && markable(row)) {
-    const mark = button('Segna pagata', () => open((onClose) => paid(row, onClose), mark));
-    mark.className = 'btn-link';
-    mark.setAttribute('aria-label', `Segna pagata: ${billTitle(row)}`);
-    text.append(mark);
-  }
+  const detail = el('span', 'list-detail', monthRangeLabel(row.from, row.to));
+  const crossing = crossingText(row);
+  if (crossing !== undefined) detail.append(' · ', el('span', 'bill-crossing', crossing));
+  text.append(title, detail);
+  const note = row.byHand?.note;
+  if (note !== undefined) text.append(el('span', 'list-detail bill-hand-note', note));
   cell.append(categoryIcon(row.category), text);
   what.append(cell);
   const amount = el('td', 'num');
   amount.append(el('span', row.amount < 0 ? 'amount negative' : 'amount', formatEuro(row.amount)));
   const state = el('td', 'state');
-  state.append(stateMark(row.state));
+  const [tone, word] = stateOf(row);
+  const sign = euroMark(tone, word);
+  const paid = add?.paid;
+  if (paid !== undefined && open !== undefined && markable(row)) {
+    // R585: the yellow € opens «Segna pagata»; on hover, the state and the action.
+    sign.removeAttribute('title');
+    const mark = iconButton('', `Segna pagata: ${billTitle(row)}`, `${word} · Segna pagata`, () =>
+      open((onClose) => paid(row, onClose), mark),
+    );
+    mark.replaceChildren(sign);
+    state.append(mark);
+  } else state.append(sign);
   // An amount never breaks across lines.
   const debit = el('td', 'debit', debitText(row).replace(/([-€]) /g, '$1\u00a0'));
-  tr.append(what, amount, debit, state);
+  tr.append(what, state, amount, debit);
   return tr;
 }
 
@@ -336,10 +368,7 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
     ),
     select(
       'Stato',
-      [
-        ['', 'Stato: tutti'],
-        ...states.map((s): [string, string] => [s, STATES[s]?.[1] ?? EXCLUDED]),
-      ],
+      [['', 'Stato: tutti'], ...states.map((s): [string, string] => [s, STATES[s][1]])],
       (value) => {
         state = value;
         draw();
@@ -354,10 +383,15 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
     cell.scope = 'col';
     return cell;
   };
-  const legend = legendOf([
-    ...Object.values(STATES).filter((s) => s !== undefined),
-    ['dash', EXCLUDED],
-  ]);
+  // One entry per colour, its states told together.
+  const words = new Map<Tone, string[]>();
+  for (const [tone, word] of [...Object.values(STATES), ['none', CREDIT_NOTE] as const]) {
+    words.set(tone, [...(words.get(tone) ?? []), word]);
+  }
+  const legend = [...words].map(([tone, list]) => {
+    const word = list.join(' · ');
+    return { sign: euroMark(tone, word), word };
+  });
   if (many !== undefined) {
     const pick = th('');
     pick.className = 'visually-hidden-th';
@@ -366,9 +400,9 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   }
   head.append(
     th('Bolletta'),
+    legendHeader('Stato', 'bills-legend', legend),
     th('Importo', 'num'),
     th('Addebito'),
-    legendHeader('Stato', 'bills-legend', legend),
   );
   const thead = el('thead');
   thead.append(head);

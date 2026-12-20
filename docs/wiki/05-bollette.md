@@ -11,7 +11,7 @@ Quando serve: per vedere tutte le bollette di un appartamento.
 1. Nel menu a sinistra apri «Appartamenti» e scegli l'appartamento.
 2. Apri la scheda «Bollette».
 
-La scheda mostra tre riquadri («Bollette dell'annualità», oppure «Bollette del periodo» se il conguaglio non è annuale; «Contano nel conguaglio»; «In attesa di pagamento») e l'elenco, dalla più recente. Ogni riga ha il fornitore, i mesi coperti, l'importo, l'addebito e uno stato: «Pagata», «In attesa di pagamento», «Importo diverso», «Da verificare», «Da controllare», «Fuori conguaglio». Passa il mouse sulla colonna «Stato» per vedere la legenda. Con i filtri «Tipologia» e «Stato» restringi l'elenco. Se l'appartamento ha più periodi, il selettore «Periodo» sceglie quello da guardare: le annualità passate le trovi anche in [Storico](15-home-ricerca-storico.md). Con un conguaglio ogni 3 o ogni 6 mesi il selettore offre anche l'annualità intera («Annualità 2024-25», prima dei suoi trimestri o semestri): l'elenco mette insieme le bollette dei suoi periodi, una volta sola anche quelle a cavallo, e i riquadri le sommano una volta sola, sotto il nome «Bollette dell'annualità».
+La scheda mostra tre riquadri («Bollette dell'annualità», oppure «Bollette del periodo» se il conguaglio non è annuale; «Contano nel conguaglio»; «In attesa di pagamento») e l'elenco, dalla più recente. Ogni riga ha il fornitore con l'icona del suo PDF, i mesi coperti, lo stato, l'importo e l'addebito. Lo stato è una «€» colorata: verde «Pagata»; gialla «In attesa di pagamento», «Da verificare» o «Da controllare»; arancione «Importo diverso»; grigia «Fuori conguaglio» o «Nota di credito». Passa il mouse sulla «€» per leggere lo stato, o sulla «i» della colonna «Stato» per la legenda. Con i filtri «Tipologia» e «Stato» restringi l'elenco. Se l'appartamento ha più periodi, il selettore «Periodo» sceglie quello da guardare: le annualità passate le trovi anche in [Storico](15-home-ricerca-storico.md). Con un conguaglio ogni 3 o ogni 6 mesi il selettore offre anche l'annualità intera («Annualità 2024-25», prima dei suoi trimestri o semestri): l'elenco mette insieme le bollette dei suoi periodi, una volta sola anche quelle a cavallo, e i riquadri le sommano una volta sola, sotto il nome «Bollette dell'annualità».
 
 Un importo negativo, in rosso, è una nota di credito.
 
@@ -94,16 +94,16 @@ Se c'è già una bolletta con lo stesso fornitore, numero, periodo e importo, Ro
 
 Quando serve: hai scritto una bolletta a mano e ora hai il PDF.
 
-1. Nella scheda «Bollette» trova la riga della bolletta e premi «Collega il PDF».
+1. Nella scheda «Bollette» trova la riga della bolletta e premi l'icona del file con il «+» accanto al nome («Collega il PDF»).
 2. Scegli il file PDF.
 
-Cosa succede dopo: il messaggio è «PDF collegato alla bolletta.» con «Annulla», e la riga ha il pulsante «Documento». Una bolletta che ha già il PDF non si può ricollegare.
+Cosa succede dopo: il messaggio è «PDF collegato alla bolletta.» con «Annulla», e accanto al nome c'è l'icona del file «PDF». Una bolletta che ha già il PDF non si può ricollegare.
 
 ## Segnare una bolletta pagata a mano
 
 Quando serve: hai pagato una bolletta ma l'addebito non è nell'estratto conto (per esempio l'hai pagata in posta). Segnata pagata, conta nel conguaglio per il suo importo finché non trovi l'addebito: da allora conta l'addebito.
 
-1. Nella scheda «Bollette» trova la riga della bolletta («In attesa di pagamento», «Da verificare» o «Da controllare») e premi «Segna pagata».
+1. Nella scheda «Bollette» trova la riga della bolletta e premi la «€» gialla nella colonna «Stato» (al passaggio del mouse dice lo stato e «Segna pagata»).
 2. Controlla la «Data del pagamento»: Robin propone la scadenza, o oggi se scade più avanti. Non può essere dopo oggi.
 3. Se vuoi, scrivi una «Nota».
 4. Premi «Segna pagata».
@@ -112,15 +112,15 @@ Cosa succede dopo: il messaggio è «Bolletta segnata pagata a mano. Si annulla 
 
 ### Più bollette insieme
 
-1. Nella scheda «Bollette» spunta la casella delle bollette pagate: c'è solo sulle righe che hanno «Segna pagata». Sopra l'elenco compare quante ne hai scelte.
+1. Nella scheda «Bollette» spunta la casella delle bollette pagate: c'è solo sulle righe con la «€» gialla che si può premere. Sopra l'elenco compare quante ne hai scelte.
 2. Scegli la data nel menu: «alla scadenza» (ogni bolletta la sua scadenza, o oggi se scade più avanti), «oggi», oppure «altra data…» e scrivi un giorno uguale per tutte, non dopo oggi.
 3. Premi «Segna pagate le 2» (il numero è quello delle bollette scelte).
 
-Cosa succede dopo: un solo messaggio, per esempio «2 bollette segnate pagate a mano. Si annulla da Cronologia.», con «Annulla» per tutte; in [Cronologia](13-annullare-e-riparare.md) c'è una riga per ogni bolletta. Se una non si è potuta segnare, il messaggio dice quale e perché. Cambiare un filtro toglie la scelta, così non si segnano bollette che non vedi. La nota si scrive solo dal «Segna pagata» della singola bolletta.
+Cosa succede dopo: un solo messaggio, per esempio «2 bollette segnate pagate a mano. Si annulla da Cronologia.», con «Annulla» per tutte; in [Cronologia](13-annullare-e-riparare.md) c'è una riga per ogni bolletta. Se una non si è potuta segnare, il messaggio dice quale e perché. Cambiare un filtro toglie la scelta, così non si segnano bollette che non vedi. La nota si scrive solo premendo la «€» della singola bolletta.
 
 ## Aprire il PDF di una bolletta
 
-Nella riga di una bolletta che ha il PDF c'è il pulsante «Documento»: apre il file con il programma del computer. Se il file è stato spostato o rinominato, Robin non lo trova.
+Nella riga di una bolletta che ha il PDF, accanto al nome, c'è l'icona del file «PDF» («Apri il PDF»): apre il file con il programma del computer. Se il file è stato spostato o rinominato, Robin non lo trova.
 
 ## Importare le bollette da un'altra cartella
 

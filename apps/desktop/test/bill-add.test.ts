@@ -44,7 +44,9 @@ beforeEach(() => {
   };
 });
 const buttons = (text: string) =>
-  [...outlet.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.textContent === text);
+  [...outlet.querySelectorAll<HTMLButtonElement>('button')].filter(
+    (b) => b.textContent === text || b.getAttribute('aria-label')?.startsWith(`${text}:`) === true,
+  );
 const type = (id: string, value: string) => {
   const input = outlet.querySelector<HTMLInputElement>(`#${id}`);
   if (input === null) throw new Error(id);
@@ -230,6 +232,13 @@ describe('«Collega il PDF»', () => {
         b.getAttribute('aria-label'),
       ),
     ).toEqual(['Collega il PDF: Fornitore Luce']);
+    // An icon, a file with «+», named on hover (user1, 20 Dec 2026).
+    const link = buttons('Collega il PDF')[0];
+    expect([link?.textContent, link?.title, !!link?.querySelector('.icon-file-plus')]).toEqual([
+      '',
+      'Collega il PDF',
+      true,
+    ]);
   });
 
   it('links the PDF picked, and does nothing when none is picked', async () => {
@@ -298,6 +307,16 @@ describe('«Segna pagata» on a bill (R547)', () => {
         b.getAttribute('aria-label'),
       ),
     ).toEqual(['Segna pagata: Fornitore Luce', 'Segna pagata: Gas', 'Segna pagata: Rete']);
+    // R585: the € of the column «Stato» is the button, its word and the action on hover.
+    const mark = marks()[1];
+    expect([
+      mark?.closest('td')?.className,
+      mark?.textContent,
+      mark?.title,
+      mark?.querySelector('.bill-euro')?.getAttribute('aria-label'),
+    ]).toEqual(['state', '', 'Da verificare · Segna pagata', 'Da verificare']);
+    // No word «Segna pagata» under the title any more.
+    expect(outlet.querySelectorAll('.bill-text button')).toHaveLength(0);
   });
 
   it('proposes the due date, never a day after today, and sends date and note', async () => {
