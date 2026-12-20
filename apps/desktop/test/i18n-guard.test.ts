@@ -45,10 +45,7 @@ const PENDING: readonly string[] = [
   'taxes-data.ts',
   'taxes.ts',
   'tenant-data.ts',
-  'tenant-folder-data.ts',
   'tenant.ts',
-  'tenants-data.ts',
-  'tenants.ts',
   'view-util.ts',
 ];
 
