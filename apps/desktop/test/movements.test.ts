@@ -334,6 +334,13 @@ describe('renderMovements', () => {
     const select = outlet.querySelector<HTMLSelectElement>('.effect select');
     expect(select?.value).toBe('');
     expect(select?.getAttribute('aria-describedby')).toBe('pagante-da-scegliere');
+    // Short in sight, the reason behind its «i» (R592).
+    expect(outlet.querySelector('.effect .list-detail')?.textContent).toBe(
+      'Robin non sa chi ha pagato.',
+    );
+    expect(outlet.querySelector('#pagante-da-scegliere')?.textContent).toBe(
+      'Né il nome né l’importo portano a un inquilino. Scegli chi è; se non è nella lista, aggiungilo prima nell’appartamento.',
+    );
     expect([...(select?.options ?? [])].map((o) => o.textContent)).toEqual([
       'Scegli l’inquilino',
       'Giulia R.',
@@ -347,6 +354,16 @@ describe('renderMovements', () => {
     // The keyboard stays on the list of tenants.
     expect(document.activeElement).toBe(outlet.querySelector('.effect select'));
     expect(outlet.querySelector<HTMLInputElement>('#ricorda-pagante')?.checked).toBe(false);
+    // A short label, what it means behind its «i» (R592).
+    expect(outlet.querySelector('label[for=ricorda-pagante]')?.textContent).toBe(
+      'Ricorda questo pagante per Giulia R.',
+    );
+    expect(outlet.querySelector('#ricorda-pagante')?.getAttribute('aria-describedby')).toBe(
+      'ricorda-pagante-aiuto',
+    );
+    expect(outlet.querySelector('#ricorda-pagante-aiuto')?.textContent).toBe(
+      'I prossimi bonifici uguali si registrano da soli, con Annulla.',
+    );
     button('Conferma la proposta').click();
     await flush();
     expect(input.onConfirmMonths).toHaveBeenCalledWith(blind, {
@@ -464,6 +481,11 @@ describe('renderMovements', () => {
     await flush();
     const effect = outlet.querySelector('.effect') as HTMLElement;
     expect(effect.textContent).toMatch(/Bonifico del \d\d\/\d\d\/\d{4} di € /);
+    // How the months are proposed is behind the «i» of the title (R592).
+    expect(effect.querySelector('#mesi-info')?.textContent).toBe(
+      'Robin propone i mesi scoperti, dal più vecchio. Puoi cambiarli prima di confermare.',
+    );
+    expect(effect.querySelector('.list-detail')).toBeNull();
     expect(opener.closest('tr')?.getAttribute('aria-current')).toBe('true');
     // Right under its row, not under the whole table.
     expect(opener.closest('tr')?.nextElementSibling?.querySelector('.effect')).toBe(effect);
@@ -546,6 +568,33 @@ describe('renderMovements', () => {
   });
 });
 
+describe('the months panel drawn again (R592 review)', () => {
+  it('another tenant redraws the panel under its «i» title', async () => {
+    const two = {
+      ...income,
+      proposal: {
+        ...(income.proposal as Extract<MovementRow['proposal'], { kind: 'income' }>),
+        tenants: [
+          { id: 't-1', name: 'Giulia R.' },
+          { id: 't-2', name: 'Marco T.' },
+        ],
+      },
+    };
+    input.rows = [two];
+    draw();
+    button('Scegli i mesi').click();
+    await flush();
+    const summary = () => outlet.querySelector('.effect .list-title')?.textContent ?? '';
+    expect(summary()).toContain('Giulia R.');
+    const select = outlet.querySelector('.effect select') as HTMLSelectElement;
+    select.value = 't-2';
+    select.dispatchEvent(new Event('change'));
+    await flush();
+    expect(summary()).toContain('Marco T.');
+    expect(outlet.querySelectorAll('.effect h2')).toHaveLength(1);
+  });
+});
+
 describe('a transfer between two accounts to confirm (plan 47)', () => {
   const effect = () => outlet.querySelector('.effect') as HTMLElement;
   const field = (id: string) => {
@@ -588,7 +637,14 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     expect(effect().querySelector('h2')?.textContent).toBe('Conferma il giroconto');
     expect(document.activeElement).toBe(effect().querySelector('h2'));
     expect(effect().textContent).toContain(
-      'Movimento del 18/11/2026 di - € 362,00: da Appartamento Due · Conto a Appartamento Uno · Conto.',
+      '18/11/2026 · - € 362,00 · da Appartamento Due · Conto a Appartamento Uno · Conto',
+    );
+    // What each purpose does is behind the «i» of «Scopo» (R592).
+    expect(effect().querySelector('#giro-scopo-info')?.textContent).toBe(
+      '«Restituzione tra conti»: conta in «Saldo tra conti» come restituzione dal primo conto al secondo. «Mutuo»: non tocca il saldo tra conti. «Altro»: non tocca il saldo tra conti.',
+    );
+    expect(field('giro-scopo').getAttribute('aria-describedby')).toBe(
+      'giro-scopo-effetto giro-scopo-info',
     );
     expect(button('Conferma').closest('tr')?.getAttribute('aria-current')).toBe('true');
     // No purpose is Robin's to choose.
@@ -602,9 +658,8 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
       'Va insieme al movimento del 19/11/2026 sull’altro conto.',
     );
     choose('giro-scopo', 'altro');
-    expect(effect().querySelector('#giro-scopo-effetto')?.textContent).toBe(
-      'Non tocca il saldo tra conti.',
-    );
+    // Only what touches the balance is said in sight.
+    expect(effect().querySelector('#giro-scopo-effetto')?.textContent).toBe('');
     choose('giro-scopo', 'saldo');
     expect(effect().querySelector('#giro-scopo-effetto')?.textContent).toBe(
       'Conta in «Saldo tra conti» come restituzione dal primo conto al secondo.',
@@ -612,7 +667,11 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     // Remembered unless the person says «only this once», as on the command line.
     expect((field('giro-ricorda') as HTMLInputElement).checked).toBe(true);
     expect(effect().querySelector('label[for=giro-ricorda]')?.textContent).toBe(
-      'Ricorda questi due conti: finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello; se poi cambi lo scopo di uno di loro da Cronologia, i prossimi prendono quello nuovo.',
+      'Ricorda questi due conti',
+    );
+    expect(field('giro-ricorda').getAttribute('aria-describedby')).toBe('giro-ricorda-aiuto');
+    expect(effect().querySelector('#giro-ricorda-aiuto')?.textContent).toBe(
+      'Finché in questo verso hanno un solo scopo, gli altri giroconti tra loro (quelli già in elenco, alla prossima apertura di Robin, e i prossimi) si registrano da soli con quello; se poi cambi lo scopo di uno di loro da Cronologia, i prossimi prendono quello nuovo.',
     );
     button('Conferma il giroconto').click();
     await flush();
@@ -650,6 +709,10 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     expect(effect().querySelector('#giro-gamba-aiuto')?.textContent).toBe(
       'Se nessuno è l’altro movimento, sistema prima quei movimenti nelle loro righe: poi qui non saranno più proposti.',
     );
+    expect(field('giro-gamba').getAttribute('aria-describedby')).toBe('giro-gamba-aiuto');
+    expect(
+      effect().querySelector('[aria-describedby=giro-gamba-aiuto].info-button'),
+    ).not.toBeNull();
     choose('giro-gamba', 'tx-5');
     (field('giro-ricorda') as HTMLInputElement).click();
     button('Conferma il giroconto').click();
@@ -674,6 +737,10 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     expect([...field('giro-tardivo').querySelectorAll('option')].map((o) => o.textContent)).toEqual(
       ['Scegli', 'È l’altro movimento del giroconto del 01/10/2026', 'È un altro giroconto'],
     );
+    expect(effect().querySelector('#giro-tardivo-aiuto')?.textContent).toBe(
+      'Tra questi due conti c’è un giroconto dello stesso importo a cui manca l’altro movimento. Se è quello, lo stesso denaro si conta una volta sola, con lo scopo scelto qui.',
+    );
+    expect(field('giro-tardivo').getAttribute('aria-describedby')).toBe('giro-tardivo-aiuto');
     choose('giro-tardivo', 'nuovo');
     button('Conferma il giroconto').click();
     await flush();
@@ -686,8 +753,11 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
 
   it('says when the other movement is not in a statement yet, and warns of a repayment by hand', () => {
     open(giroWith({ legs: [], manual: ['2026-11-17', '2026-11-20'] }));
-    expect(effect().textContent).toContain(
-      'Robin non trova l’altro movimento negli estratti. Se l’altro estratto lo riporta come giroconto da questo conto, con lo stesso importo e una data entro 5 giorni da questo movimento, si collega da solo.',
+    expect(effect().querySelector('.list-detail')?.textContent).toBe(
+      'Robin non trova l’altro movimento negli estratti.',
+    );
+    expect(effect().querySelector('#giro-altro-info')?.textContent).toBe(
+      'Se l’altro estratto lo riporta come giroconto da questo conto, con lo stesso importo e una data entro 5 giorni da questo movimento, si collega da solo.',
     );
     expect(effect().querySelector('.giro-warning')?.textContent).toBe(
       'Attenzione: tra questi due conti ci sono già 2 restituzioni registrate a mano dello stesso importo (17/11/2026, 20/11/2026). Se una è questo stesso giroconto, annullala da Cronologia prima di confermarlo come restituzione, oppure confermalo come «Altro» senza «Ricorda questi due conti»: altrimenti conterebbe due volte.',
@@ -754,7 +824,8 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
   it('between two accounts of one apartment no purpose counts in the balance', () => {
     open(giroWith({ sameFlat: true }));
     choose('giro-scopo', 'saldo');
-    expect(effect().querySelector('#giro-scopo-effetto')?.textContent).toBe(
+    expect(effect().querySelector('#giro-scopo-effetto')?.textContent).toBe('');
+    expect(effect().querySelector('#giro-scopo-info')?.textContent).toBe(
       'Non tocca il saldo tra conti: i due conti sono dello stesso appartamento.',
     );
   });
@@ -1153,6 +1224,12 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     open();
     expect(effect().querySelector('h2')?.textContent).toBe('Pagamento a un inquilino');
     expect(document.activeElement).toBe(effect().querySelector('h2'));
+    // Data in sight, the explanation behind the «i» of the title (R592).
+    expect(effect().textContent).toContain('13/11/2026 · - € 120,00 · conto di Appartamento Uno');
+    expect(effect().querySelector('#pagamento-info')?.textContent).toBe(
+      'Registra tutto il movimento come pagamento a un inquilino di questo appartamento. Non si ricorda: si conferma ogni volta. Va nel registro delle modifiche: si annulla da Cronologia.',
+    );
+    expect(effect().querySelector('.list-detail')).toBeNull();
     expect(outlet.querySelectorAll('tr.current')).toHaveLength(1);
     button('È una spesa').click();
     expect(effect().querySelector('h2')?.textContent).toBe('Classifica il movimento');
@@ -1177,12 +1254,14 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     ]);
     choose('pagamento-tipo', 'caparra');
     expect([confirm().disabled, monthShown()]).toEqual([false, false]);
-    expect(effect().querySelector('#pagamento-effetto')?.textContent).toContain(
-      'Robin la conta restituita',
+    // What each choice does is behind the «i» of «Che cosa» (R592).
+    expect(effect().querySelector('#pagamento-effetto')).toBeNull();
+    expect(field('pagamento-tipo').getAttribute('aria-describedby')).toBe('pagamento-tipo-info');
+    const meaning = effect().querySelector('#pagamento-tipo-info')?.textContent ?? '';
+    expect(meaning).toContain(
+      '«Caparra restituita»: se il versamento della caparra è registrato, Robin la conta restituita',
     );
-    expect(effect().querySelector('#pagamento-effetto')?.textContent).toContain(
-      'segna da solo la parte che la caparra copre',
-    );
+    expect(meaning).toContain('«Altro»: resta tra i pagamenti dell’inquilino');
     choose('pagamento-tipo', 'conguaglio');
     expect([confirm().disabled, monthShown()]).toEqual([true, true]);
     // No month of presence: no settlement to choose.
