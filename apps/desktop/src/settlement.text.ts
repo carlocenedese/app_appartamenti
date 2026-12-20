@@ -211,7 +211,7 @@ export const TEXT = texts<{
       'da-pagare': 'To receive',
       'versato-in-piu': 'Overpaid',
       'da-restituire': 'To refund',
-      deposit: 'Refunded with the deposit',
+      deposit: 'To refund with the deposit',
     },
     failed: 'It could not be completed. Try again in a moment.',
     close: 'Close the settlement',

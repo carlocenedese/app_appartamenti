@@ -21,16 +21,6 @@ const RATE_WORDS_EN: Record<RateStatus, string> = {
   'da-riconciliare': 'to reconcile',
 };
 
-/** Who owes whom for a pair, in English (`second` owes `first` when positive). */
-const owingEn = (names: Names, first: string, second: string, signed: Cents): string => {
-  const [a, b] = [names.get(first) ?? first, names.get(second) ?? second];
-  return signed === 0
-    ? `nothing owed between ${a} and ${b}`
-    : signed > 0
-      ? `${b} owes ${formatEuro(signed)} to ${a}`
-      : `${a} owes ${formatEuro(-signed as Cents)} to ${b}`;
-};
-
 /** The texts of payables-data.ts: the answers of the writes of «Scadenze e pagamenti». */
 export const TEXT = texts<{
   again: string;
@@ -160,7 +150,7 @@ export const TEXT = texts<{
       return `Instalment ${String(r.rateIndex)} of ${r.year} already has its F24 (${formatEuro(r.paid)}): ${[...moved, state].join(' and ')}.`;
     },
     balanceMoves: (names, first, second, before, after) =>
-      `Balance between accounts: ${owingEn(names, first, second, after)} (before: ${owingEn(names, first, second, before)}).`,
+      `Balance between accounts: ${owing(names, first, second, after)} (before: ${owing(names, first, second, before)}).`,
     imuSaved: (year, apartment, undoable) =>
       `IMU for ${year} saved for ${apartment}.${undoable ? ' It can be undone from History.' : ''}`,
     imuUnchanged: 'Nothing to save: the IMU is already like this.',
