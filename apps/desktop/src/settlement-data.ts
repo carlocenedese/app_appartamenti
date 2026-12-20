@@ -46,6 +46,7 @@ import type {
   ISODate,
   MarkCloseResult,
   PeriodClosed,
+  PeriodSplit,
   SettlementMode,
   SettlementStatus,
   Store,
@@ -356,6 +357,8 @@ export interface PeriodChoice {
   from: YearMonth;
   to: YearMonth;
   settlement: SettlementMode;
+  /** A part of a period split by a change of tenants (R550), to name it in English (R595). */
+  split?: PeriodSplit;
 }
 
 export type SettlementData =
@@ -410,6 +413,7 @@ export function periodsOf(
       from: known === undefined || p.from < known.from ? p.from : known.from,
       to: known === undefined || p.to > known.to ? p.to : known.to,
       settlement: known?.settlement ?? p.settlement,
+      ...(p.split === undefined ? {} : { split: p.split }),
     });
   }
   return [...byLabel.values()].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));

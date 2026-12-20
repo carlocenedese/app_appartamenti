@@ -80,6 +80,11 @@ describe('contractPeriods (R550)', () => {
       { label: '2026-27, fino a marzo', from: '2026-10', to: '2027-03' },
       { label: '2026-27, da aprile', from: '2027-04', to: '2027-09' },
     ]);
+    // R595: each part says which part it is, for the screens in another language.
+    expect(periods.filter((p) => p.split !== undefined).map((p) => p.split)).toEqual([
+      { of: '2026-27', kind: 'until' },
+      { of: '2026-27', kind: 'from' },
+    ]);
     // The other lease years keep their labels, and every label is once.
     expect(periods.map((p) => p.label)).toContain('2025-26');
     expect(new Set(periods.map((p) => p.label)).size).toBe(periods.length);
@@ -133,6 +138,11 @@ describe('contractPeriods (R550)', () => {
       { label: '2026-27, da giugno a luglio', from: '2027-06', to: '2027-07' },
       { label: '2026-27, da agosto', from: '2027-08', to: '2027-09' },
     ]);
+    expect(split.flatMap((p) => (p.split === undefined ? [] : [p.split.kind]))).toEqual([
+      'until',
+      'between',
+      'from',
+    ]);
     // A bill or payment of April (no contract) goes to the part before the gap, once.
     const april = yearMonth('2027-04');
     expect(split.filter((p) => p.from <= april && april <= p.to).map((p) => p.label)).toEqual([
@@ -148,6 +158,9 @@ describe('contractPeriods (R550)', () => {
       tenancy('t-b', '2027-04', '2027-04'),
       tenancy('t-c', '2027-05', undefined),
     ];
+    expect(
+      contractPeriods([OLD, one, last], OCTOBER, moves).flatMap((p) => p.split?.kind ?? []),
+    ).toEqual(['until', 'only', 'from']);
     expect(around(contractPeriods([OLD, one, last], OCTOBER, moves)).map((p) => p.label)).toEqual([
       '2026-27, fino a marzo',
       '2026-27, solo aprile',
