@@ -59,6 +59,22 @@ POSITIONS = ("same-line", "right", "below")
 UNREADABLE = "Il testo selezionato non è leggibile con il tipo del campo."
 
 
+# Has a digit but is no bill number: a percentage, or a bare year from 1900 to 2099 (R588).
+_NOT_A_BILL_NUMBER = re.compile(r"[-+]?[0-9][0-9.,]*\s*%|(?:19|20)[0-9]{2}")
+
+
+def bill_number(text: str) -> str | None:
+    """`text` read as a bill number (the only `text` field), or None.
+
+    One needs a digit (R586) and is neither a percentage nor a year (R588): prose such as an
+    advertising page («Detrazioni fiscali fino al 50%») is not read as the number.
+    """
+    text = text.strip()
+    if not re.search(r"[0-9]", text) or _NOT_A_BILL_NUMBER.fullmatch(text):
+        return None
+    return text
+
+
 def _read(text: str, value_type: str) -> Any:
     if value_type == "euro":
         return parse_euro(text)
@@ -72,9 +88,10 @@ def _read(text: str, value_type: str) -> Any:
             raise ValueError
         return {"quantity": quantity, "unit": unit}
     if value_type == "text":
-        if not re.search(r"\d", text):  # a bill number has a digit, as `extract` reads it (R586)
+        number = bill_number(text)
+        if number is None:
             raise ValueError
-        return text.strip()
+        return number
     raise ValueError
 
 

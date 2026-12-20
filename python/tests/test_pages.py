@@ -132,31 +132,32 @@ class ExtractRangeTest(unittest.TestCase):
         self.assertEqual((result["status"], result["documentKind"]), ("non-riconosciuta", "unknown"))
 
     def test_advertising_page_before_the_bill_gives_no_value(self) -> None:
-        # «fiscali» is the number's anchor of hera-luce-2024: prose after it is no bill number
-        ad = {
-            "fileHash": "0" * 64,
-            "pages": 1,
-            "hasText": True,
-            "lines": [
-                text_page(1, "Climatizzatori inventati: Detrazioni fiscali fino al 50% per te")
-            ],
-        }
+        # «fiscali» is the number's anchor of hera-luce-2024: prose after it is no bill number,
+        # nor a percentage or a year (R586, R588)
         alone = extract(load_dump(self.hera["dump"]), PROFILES, AT)
-        result = extract(load_dump(compose(ad, self.hera)), PROFILES, AT)
-        self.assertEqual(result["fields"]["number"]["value"], self.hera["expected"]["number"])
-        self.assertEqual((result["status"], result["warnings"]), (alone["status"], alone["warnings"]))
-        for name, field in alone["fields"].items():
-            got = result["fields"][name]
-            self.assertEqual((got["value"], got["confidence"]), (field["value"], field["confidence"]))
-            if field["source"]:
-                self.assertEqual(got["source"]["page"], field["source"]["page"] + 1, name)
-
-    def test_advertising_with_a_digit_after_the_anchor_is_not_high(self) -> None:
-        # known limit of R586: a digit makes it a value, but it disagrees with the bill's own
-        ad = {"fileHash": "0" * 64, "pages": 1, "hasText": True,
-              "lines": [text_page(1, "Detrazioni fiscali 50% per te")]}
-        number = extract(load_dump(compose(ad, self.hera)), PROFILES, AT)["fields"]["number"]
-        self.assertEqual((number["value"], number["confidence"]), ("50%", "medium"))
+        for text in (
+            "Climatizzatori inventati: Detrazioni fiscali fino al 50% per te",
+            "Detrazioni fiscali 50% per te",
+            "Detrazioni fiscali 50,5 % per te",
+            "Detrazioni fiscali 2026 per te",
+        ):
+            with self.subTest(text=text):
+                ad = {"fileHash": "0" * 64, "pages": 1, "hasText": True,
+                      "lines": [text_page(1, text)]}
+                result = extract(load_dump(compose(ad, self.hera)), PROFILES, AT)
+                self.assertEqual(
+                    result["fields"]["number"]["value"], self.hera["expected"]["number"]
+                )
+                self.assertEqual(
+                    (result["status"], result["warnings"]), (alone["status"], alone["warnings"])
+                )
+                for name, field in alone["fields"].items():
+                    got = result["fields"][name]
+                    self.assertEqual(
+                        (got["value"], got["confidence"]), (field["value"], field["confidence"])
+                    )
+                    if field["source"]:
+                        self.assertEqual(got["source"]["page"], field["source"]["page"] + 1, name)
 
     def test_scan_page_in_a_mixed_file(self) -> None:
         dump = compose(self.hera, fixture("acegas-acqua-ocr-01"))

@@ -590,6 +590,9 @@ class ShapePatternTest(unittest.TestCase):
             ("123", "quantity"),
             ("", "text"),
             ("fino", "text"),  # a bill number has a digit (R586)
+            ("50%", "text"),  # nor a percentage or a year (R588)
+            ("50,5 %", "text"),
+            ("2026", "text"),
             ("10/11/2026", "colour"),
         ):
             with self.subTest(text=text, value_type=value_type):
