@@ -112,8 +112,8 @@ export const TEXT = texts({
         title: 'The data of the folder are from an older version: for now they are read-only.',
         detail: (_n, alone) =>
           alone
-            ? 'Refresh them to change them; afterwards, older versions of Robin will open them read-only.'
-            : 'You can refresh them after fixing the other notices.',
+            ? 'Upgrade them to change them; afterwards, older versions of Robin will open them read-only.'
+            : 'You can upgrade them after fixing the other notices.',
       },
       'newer-data': {
         title: 'Some data are from a newer version of Robin: the folder is read-only.',
@@ -155,7 +155,7 @@ export const TEXT = texts({
     },
     labels: {
       'update-app': 'Update',
-      raise: 'Refresh the data',
+      raise: 'Upgrade the data',
       repair: 'Repair',
       choose: 'Choose the version',
       recheck: 'Check again',

@@ -95,7 +95,7 @@ export const TEXT = texts({
     atMost: (max: string) => `At most ${max}.`,
     noThreshold: 'no threshold',
     notSet: 'Not set: no alert for the apartments without thresholds of their own.',
-    asAll: 'Same as all',
+    asAll: 'Same as the others',
     levels: (yellow: string, red: string) => `Yellow: ${yellow}. Red: ${red}.`,
     title: 'Settings',
     titleInfo:
@@ -137,7 +137,7 @@ export const TEXT = texts({
     thresholds: 'Consumption thresholds',
     thresholdsNote:
       'How far a bill may differ from the previous ones, up or down, before it turns yellow or red. A bill over a threshold is confirmed by hand. An apartment with thresholds of its own does not use the common ones, until you remove them.',
-    ownThresholds: 'Own thresholds',
+    ownThresholds: 'Custom thresholds',
     thresholdsOf: (name: string) => `thresholds of ${name}`,
     levelField: (yellow: boolean, metric: string) => `${yellow ? 'Yellow' : 'Red'} · ${metric}`,
     thresholdsTitle: (name: string) => `Consumption thresholds · ${name}`,
@@ -145,8 +145,8 @@ export const TEXT = texts({
       'As a percentage, such as 20,00. Empty: no threshold. They apply to the apartments without thresholds of their own.',
     thresholdsOwn:
       'As a percentage, such as 20,00. Empty: no threshold. Once saved, this apartment no longer uses the common thresholds, even if you leave everything empty.',
-    removeOwn: 'Remove own thresholds',
-    removeOwnOf: (name: string) => `Remove own thresholds: ${name}`,
+    removeOwn: 'Remove custom thresholds',
+    removeOwnOf: (name: string) => `Remove custom thresholds: ${name}`,
     year: 'Year',
     yearHelp: 'Such as 2026.',
     rate: 'Rate',

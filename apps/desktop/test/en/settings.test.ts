@@ -44,11 +44,11 @@ describe('«Impostazioni» in English', () => {
     ]);
     const text = outlet.textContent;
     expect(text).toContain('this computer · no changes');
-    expect(text).toContain('Same as all');
+    expect(text).toContain('Same as the others');
     expect(text).toContain('1,60% · interest on the deposit');
     const labels = [...outlet.querySelectorAll('button')].map((b) => b.textContent);
     expect(labels).toEqual(
-      expect.arrayContaining(['Edit', 'Own thresholds', 'Remove', 'Add a rate']),
+      expect.arrayContaining(['Edit', 'Custom thresholds', 'Remove', 'Add a rate']),
     );
     renderSettings(outlet, state([]), []);
     expect(outlet.textContent).toContain(
