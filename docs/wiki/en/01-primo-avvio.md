@@ -1,7 +1,7 @@
 <!-- ARGOMENTO: First steps -->
 <!-- FONTE: d9cdf434488554ef -->
 
-# First start
+# Getting started
 
 The first time you open Robin, it asks for the group folder. The group is the shared folder where Robin saves everything: whoever shares it with you sees the same data. You can create a new one or open one that already exists.
 

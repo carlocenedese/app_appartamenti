@@ -282,7 +282,7 @@ export const TEXT = texts<{
     months: (from, to) => `from ${from} to ${to}`,
     sum: 'Total',
     caption: 'Instalments of the financial year',
-    lines: 'Details item by item',
+    lines: 'Item-by-item details',
     lineShare: (amount) =>
       amount === undefined ? 'tenants’ share not given' : `tenants’ share ${amount}`,
     manager: 'Building manager',

@@ -36,7 +36,7 @@ At the first start, if you already have the apartments but no bills, the Home sh
 
 ### If the Home does not open
 
-If the folder cannot be reached, the Home says «Robin cannot find its folder»: check that Dropbox is on and in sync, then press «Try again». If the folder has been moved, press «Find the moved folder» and choose its new place (it only accepts the folder of the same group; if it does not work, a message says why). Other messages: «The folder needs repairing» and «Some data cannot be read». With «Choose another folder» you start again from the first start. See [First start](01-primo-avvio.md) and [Undo and repair](13-annullare-e-riparare.md).
+If the folder cannot be reached, the Home says «Robin cannot find its folder»: check that Dropbox is on and in sync, then press «Try again». If the folder has been moved, press «Find the moved folder» and choose its new place (it only accepts the folder of the same group; if it does not work, a message says why). Other messages: «The folder needs repairing» and «Some data cannot be read». With «Choose another folder» you start again from the first start. See [Getting started](01-primo-avvio.md) and [Undo and repair](13-annullare-e-riparare.md).
 
 <!-- IMMAGINE: 15-home/01-home.png | La Home con le cose da fare e le schede degli appartamenti -->
 
@@ -130,7 +130,7 @@ This card lists the groups this computer knows, one per row: the name, the path 
 - **Open**: opens another group (it is there only with two or more groups). Robin checks the folder first; if it is fine it reopens on that group, and if the person in that group is not known it asks «Who are you?».
 - **Change location**: for a folder that was moved, renamed or is on another disk. Choose the new folder: Robin accepts it only if it holds the same group and saves the new path (if it is the open group it reopens; otherwise it says «New location saved for «Name».»).
 - **Remove from the list**: only for a group that is not open, with two or more groups. It asks for confirmation: «Robin forgets this folder on this computer. The files stay where they are.» The permission the system gave Robin on that folder is not removed.
-- **Add folder**, at the top right of the card: opens another group or creates a new one; see [First start](01-primo-avvio.md).
+- **Add folder**, at the top right of the card: opens another group or creates a new one; see [Getting started](01-primo-avvio.md).
 
 Refusal messages of **Open** and **Change location** (they save nothing):
 
@@ -195,6 +195,6 @@ The operations of «Settings» (thresholds, rate, rules) are undone from «Histo
 
 ## Related pages
 
-- [First start](01-primo-avvio.md)
+- [Getting started](01-primo-avvio.md)
 - [Bills](05-bollette.md)
 - [Undo and repair](13-annullare-e-riparare.md)

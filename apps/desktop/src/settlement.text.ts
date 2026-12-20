@@ -233,7 +233,7 @@ export const TEXT = texts<{
       `Provisional settlement: the period is not closed yet.${pending === 0 ? '' : pending === 1 ? ' 1 item waiting.' : ` ${String(pending)} items waiting.`}`,
     reopened: (on, pending) =>
       `Settlement reopened on ${on}: the calculation is provisional again.${pending === 0 ? '' : pending === 1 ? ' 1 item waiting.' : ` ${String(pending)} items waiting.`}`,
-    steps: 'Status of the settlement',
+    steps: 'Settlement status',
     done: ' (done)',
     toSend: 'To send',
     sentOn: (on) => `Sent on ${on}`,

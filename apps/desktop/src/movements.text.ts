@@ -577,7 +577,7 @@ export const TEXT = texts<{
         'Two payments, the deposit returned and the settlement refunded, for the amounts written here. The settlement counts in the period that includes the chosen month. Robin records by itself the part of the leaving settlement that the deposit covers, if it is closed.',
       ],
       rimborso: [
-        'Refund of rent overpaid',
+        'Refund of overpaid rent',
         'Reduces the tenant’s credit in that month, by the amount of the transaction.',
       ],
       altro: [
@@ -775,7 +775,7 @@ export const TEXT = texts<{
     rememberPairInfo:
       'As long as they have only one purpose in this direction, the other internal transfers between them (those already in the list, the next time Robin opens, and the next ones) are recorded by themselves with it; if you then change the purpose of one of them from History, the next ones take the new one.',
     transferConfirmed: 'Internal transfer confirmed. It can be undone from History.',
-    monthsTitle: 'Effect of the confirmation',
+    monthsTitle: 'What confirming does',
     transferOf: (date, amount) => `Bank transfer of ${date} for ${amount}.`,
     loadingMonths: 'Loading the months…',
     unknownPayer: 'Robin does not know who paid.',

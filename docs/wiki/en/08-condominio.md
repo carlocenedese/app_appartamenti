@@ -35,7 +35,7 @@ The «of which owner» and «Settlement» columns appear only if at least one in
 
 The statuses of an instalment are: «Paid», «Different amount», «To verify», «Charged twice», «Overdue, no debit found» and «Scheduled». An instalment goes into the settlement when its debit is in the bank statement.
 
-Below the table, «Details item by item» lists the items of the document, each with its tenants' share. At the bottom there are two boxes: «Building manager» (name and contact details, if they are in the contacts) and the «Final accounts» of the financial year.
+Below the table, «Item-by-item details» lists the items of the document, each with its tenants' share. At the bottom there are two boxes: «Building manager» (name and contact details, if they are in the contacts) and the «Final accounts» of the financial year.
 
 At the bottom of the tab is the «Suppliers» part (see below).
 

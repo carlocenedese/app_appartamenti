@@ -66,7 +66,7 @@ If an operation touched several things, the undo can work in part: «Undone in p
 
 ## A notice at the top of the screen
 
-When the folder has a problem, Robin writes it in a box above the content of every screen, with the button to solve it. While there is a problem the folder may be read-only: you can look but not change anything. The «Read-only» notice and the «Upgrade the data» button are explained in [First start](01-primo-avvio.md).
+When the folder has a problem, Robin writes it in a box above the content of every screen, with the button to solve it. While there is a problem the folder may be read-only: you can look but not change anything. The «Read-only» notice and the «Upgrade the data» button are explained in [Getting started](01-primo-avvio.md).
 
 ### Interrupted operation
 
@@ -98,6 +98,6 @@ Robin can list the data that point to missing data, but today this operation has
 
 ## Related pages
 
-- [First start](01-primo-avvio.md)
+- [Getting started](01-primo-avvio.md)
 - [Reconciliation](06-riconciliazione.md)
 - [Settlement and Excel](10-conguaglio-ed-excel.md)

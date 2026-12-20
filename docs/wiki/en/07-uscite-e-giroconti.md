@@ -28,7 +28,7 @@ When: you gave money back to a tenant (a deposit, a settlement, rent overpaid).
 
 1. In the row of the outgoing press «Classify» and then «It is a payment to a tenant». The button is there only if the account's apartment has tenants. The «Payment to a tenant» panel opens, with date, amount and account of the transaction; the «i» next to the title says what it records.
 2. Choose the «Tenant».
-3. Choose «What»: «Deposit returned», «Settlement refunded», «Deposit and settlement together», «Refund of rent overpaid» or «Other».
+3. Choose «What»: «Deposit returned», «Settlement refunded», «Deposit and settlement together», «Refund of overpaid rent» or «Other».
 4. What effect each choice has is said by the «i» next to «What». For a settlement, a refund or «together» also choose the «Month». For «together» write «Deposit returned» and «Settlement refunded»: together they must make the amount of the transaction.
 5. If the refund is above the credit of that month, Robin warns («Note: the transaction is above the credit of …») and asks for a «Note» with the reason.
 6. Press «Record the payment». «It is an expense» goes back to choosing the type.
@@ -97,7 +97,7 @@ When: you want to know how much one apartment owes another, after the shared exp
 
 1. In the menu on the left open «Balance between accounts».
 2. Each card is a pair of apartments. The title says who owes whom, for example «Appartamento B owes Appartamento A», with the amount. Below, the items that make it up: each row has the date, what it is and the amount. On the bills there is the «Document» button.
-3. The list starts from the last day **nothing was owed**, that is the last day the balance went back exactly to 0,00 (read at the end of the day). Above the items the card writes «Items since nothing was owed, on …»: older items are no longer listed, but the balance already counts them. If the balance never went back to zero, all the items are there.
+3. The list starts from the last time **nothing was owed**, that is the last day the balance went back exactly to 0,00 (read at the end of the day). Above the items the card writes «Items since nothing was owed, on …»: older items are no longer listed, but the balance already counts them. If the balance never went back to zero, all the items are there.
 4. At zero balance the card says the last internal transfer or the last repayment, and does not list the items.
 
 If something is not clear yet, at the top there is the sentence «N items still to clarify: the balance may change.» It means for example an F24 not yet split between the apartments, or an F24 an apartment paid for itself but which could also pay the IMU of another (see [Due dates and taxes](09-tasse-e-scadenze.md)). With a single apartment the page says «At least two apartments are needed for a balance between accounts.»

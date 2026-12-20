@@ -12,7 +12,7 @@ When: you want to check by hand, or turn the automatic check on or off.
 1. In the sidebar press **Settings**.
 2. Scroll down to the **Updates** card, near the bottom of the page.
 
-Updates are a choice of this computer, not of the group: everyone decides for their own. The same box also appears under the first start screens, for example when the folder is from a newer version than yours (see [First start](01-primo-avvio.md)).
+Updates are a choice of this computer, not of the group: everyone decides for their own. The same box also appears under the first start screens, for example when the folder is from a newer version than yours (see [Getting started](01-primo-avvio.md)).
 
 What happens next: in the box you see, under the title, the installed version (for example «Robin 0.1.9») and next to it how the last check went; on the right the **Check now** button; below, the **Check at start** switch.
 
@@ -54,7 +54,7 @@ What happens next: Robin reopens with the new version and your data are still th
 
 When: the new version changes the way Robin saves the data.
 
-If so, the first time Robin opens the folder read-only and offers to upgrade the data, with the **Upgrade the folder data** button (see [First start](01-primo-avvio.md)). Pressing the button is your consent. If the folder is shared, upgrade the data only once: the other people find it already upgraded.
+If so, the first time Robin opens the folder read-only and offers to upgrade the data, with the **Upgrade the folder data** button (see [Getting started](01-primo-avvio.md)). Pressing the button is your consent. If the folder is shared, upgrade the data only once: the other people find it already upgraded.
 
 The opposite happens when someone else in the group already has a newer version than yours: Robin opens the folder read-only and tells you to update the app. Use **Update** and follow «Check and install». Until you update you can look at the data, but not change them, not even to undo.
 
@@ -64,5 +64,5 @@ Nothing bad: Robin keeps working. Remember, though, that if someone in the group
 
 ## Related pages
 
-- [First start](01-primo-avvio.md)
+- [Getting started](01-primo-avvio.md)
 - [Home, Search, Past periods and Settings](15-home-ricerca-storico.md)

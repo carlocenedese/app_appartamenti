@@ -37,7 +37,7 @@ At the top two notices without buttons may appear. «Missing document» lists th
 
 When: a bank transfer from a tenant arrives and Robin is not sure which months it pays.
 
-1. In the row of the bank transfer press «Choose the months». The «Effect of the confirmation» panel opens under the row. The «i» next to the title says how Robin proposes the months.
+1. In the row of the bank transfer press «Choose the months». The «What confirming does» panel opens under the row. The «i» next to the title says how Robin proposes the months.
 2. If Robin does not know who paid, the panel says «Robin does not know who paid.»; its «i» explains that neither the name nor the amount lead to a tenant. Choose the tenant from the list. If they are not there, first add them to the apartment (see [Tenants and contracts](03-inquilini-e-contratti.md)).
 3. Robin proposes the uncovered months, from the oldest, as buttons with the month's name (for example «April 2026»). A month already paid is off («· already paid»). Press a month to remove or add it.
 4. Read the row that sums up, for example «€ 410,00 = 1 month of rent and flat-rate contribution of Inquilino Uno». If some euros are left, it says «€ 50,00 left: choose another month.» A bank transfer that pays two months is split by choosing two months.

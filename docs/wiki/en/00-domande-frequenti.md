@@ -62,7 +62,7 @@ The reason is written under the «History» title. Usually other data depend on 
 
 ### Robin says «Read-only»: what must I do?
 
-It means Robin can read the folder but not change it. For each reason the notice says what to do, for example update the app or the data, or close the programs that keep some files open. Then press «Check again». See [First start](01-primo-avvio.md).
+It means Robin can read the folder but not change it. For each reason the notice says what to do, for example update the app or the data, or close the programs that keep some files open. Then press «Check again». See [Getting started](01-primo-avvio.md).
 
 ### The period is closed and I must change some data: how do I do it?
 
@@ -72,7 +72,7 @@ Open «Settlement», choose the period and press «Reopen the settlement». Writ
 
 ### How do I work on two computers or with another person?
 
-Share the group folder, for example with Dropbox. On the other computer wait until it is synced, open Robin, choose «Open a Robin folder» and then your name. No passwords are needed. See [First start](01-primo-avvio.md).
+Share the group folder, for example with Dropbox. On the other computer wait until it is synced, open Robin, choose «Open a Robin folder» and then your name. No passwords are needed. See [Getting started](01-primo-avvio.md).
 
 ### What happens if two people change the same data?
 
@@ -80,11 +80,11 @@ If Dropbox has not synced, there are two versions of the same data. Robin says s
 
 ### Robin says «Robin cannot find its folder»: what do I do?
 
-The folder cannot be reached: the disk is disconnected, the folder was moved, or Dropbox is off or has not finished syncing. Check and press «Try again». If the folder was moved, press «Find the moved folder» and choose its new place (only the folder of the same group is accepted). Or «Choose another folder». See [First start](01-primo-avvio.md).
+The folder cannot be reached: the disk is disconnected, the folder was moved, or Dropbox is off or has not finished syncing. Check and press «Try again». If the folder was moved, press «Find the moved folder» and choose its new place (only the folder of the same group is accepted). Or «Choose another folder». See [Getting started](01-primo-avvio.md).
 
 ### I have apartments in two folders shared with different people: how do I do it?
 
-Robin opens one group at a time, but remembers as many as you like. In Settings, on the «Group folders» card, press «Add folder» and follow the steps of «Open a Robin folder». Then you switch from one group to the other with the «Group» selector under the logo in the sidebar (it is there with two or more groups and not with the icon bar), or with «Open» in Settings. Each group has its own data: Home, Taxes and estimates and Balance between accounts are not added up across groups. See [First start](01-primo-avvio.md) and [Home, Search, Past periods and Settings](15-home-ricerca-storico.md).
+Robin opens one group at a time, but remembers as many as you like. In Settings, on the «Group folders» card, press «Add folder» and follow the steps of «Open a Robin folder». Then you switch from one group to the other with the «Group» selector under the logo in the sidebar (it is there with two or more groups and not with the icon bar), or with «Open» in Settings. Each group has its own data: Home, Taxes and estimates and Balance between accounts are not added up across groups. See [Getting started](01-primo-avvio.md) and [Home, Search, Past periods and Settings](15-home-ricerca-storico.md).
 
 ### How do I change the image of a person, an apartment or a supplier?
 
@@ -150,7 +150,7 @@ Press «Update» in the notice, or open «Settings» and scroll down to the «Up
 
 ## Related pages
 
-- [First start](01-primo-avvio.md)
+- [Getting started](01-primo-avvio.md)
 - [Bills](05-bollette.md)
 - [Undo and repair](13-annullare-e-riparare.md)
 - [Home, Search, Past periods and Settings](15-home-ricerca-storico.md)
