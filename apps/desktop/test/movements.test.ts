@@ -568,6 +568,33 @@ describe('renderMovements', () => {
   });
 });
 
+describe('the months panel drawn again (R592 review)', () => {
+  it('another tenant redraws the panel under its «i» title', async () => {
+    const two = {
+      ...income,
+      proposal: {
+        ...(income.proposal as Extract<MovementRow['proposal'], { kind: 'income' }>),
+        tenants: [
+          { id: 't-1', name: 'Giulia R.' },
+          { id: 't-2', name: 'Marco T.' },
+        ],
+      },
+    };
+    input.rows = [two];
+    draw();
+    button('Scegli i mesi').click();
+    await flush();
+    const summary = () => outlet.querySelector('.effect .list-title')?.textContent ?? '';
+    expect(summary()).toContain('Giulia R.');
+    const select = outlet.querySelector('.effect select') as HTMLSelectElement;
+    select.value = 't-2';
+    select.dispatchEvent(new Event('change'));
+    await flush();
+    expect(summary()).toContain('Marco T.');
+    expect(outlet.querySelectorAll('.effect h2')).toHaveLength(1);
+  });
+});
+
 describe('a transfer between two accounts to confirm (plan 47)', () => {
   const effect = () => outlet.querySelector('.effect') as HTMLElement;
   const field = (id: string) => {

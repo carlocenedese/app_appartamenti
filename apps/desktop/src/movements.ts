@@ -155,7 +155,7 @@ const TENANT_KINDS: Record<TenantPaymentKind, [label: string, effect: string]> =
   ],
   insieme: [
     'Caparra e conguaglio insieme',
-    'Due pagamenti: la caparra restituita e il conguaglio restituito, per gli importi scritti qui. Il conguaglio conta nel periodo che comprende il mese scelto. Robin segna da solo la parte che la caparra copre del conguaglio di uscita, se chiuso.',
+    'Sono due pagamenti, la caparra restituita e il conguaglio restituito, per gli importi scritti qui. Il conguaglio conta nel periodo che comprende il mese scelto. Robin segna da solo la parte che la caparra copre del conguaglio di uscita, se chiuso.',
   ],
   rimborso: [
     'Rimborso di affitto pagato in più',
@@ -1383,7 +1383,8 @@ async function openMonths(
     }
     const data = await input.monthsFor(row, tenantId).catch(() => undefined);
     // Closed, or open on another transfer, while the months were read: this one is not shown.
-    if (title.parentElement !== effect) return;
+    // The title sits in its «i» row after the first draw: inside the panel is what counts.
+    if (!effect.contains(title)) return;
     if (data === undefined) {
       const back = el('button', 'btn btn-secondary', 'Annulla');
       back.type = 'button';
