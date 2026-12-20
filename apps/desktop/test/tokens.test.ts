@@ -23,6 +23,16 @@ describe('tokens.css', () => {
     expect([...dark.keys()].sort()).toEqual(lightColours.sort());
   });
 
+  it('multiplies every size of type by the text scale, 1 unless this computer chose (R574)', () => {
+    const sizes = [...light].filter(([k]) => k.startsWith('--tipo-'));
+    expect(sizes.length).toBeGreaterThan(8);
+    for (const [k, v] of sizes) expect(v, k).toMatch(/^calc\([\d.]+px \* var\(--scala-testo\)\)$/);
+    expect(light.get('--scala-testo')).toBe('1');
+    expect(declarations(":root[data-text-size='small']").get('--scala-testo')).toBe('0.9');
+    expect(declarations(":root[data-text-size='large']").get('--scala-testo')).toBe('1.125');
+    expect(declarations(":root[data-text-size='xlarge']").get('--scala-testo')).toBe('1.25');
+  });
+
   it('holds the values of REGOLE-FRONTEND §1', () => {
     expect(light.get('--neutri-fondo')).toBe('#f5f6f8');
     expect(dark.get('--neutri-fondo')).toBe('#0b1220');

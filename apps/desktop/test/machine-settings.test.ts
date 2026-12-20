@@ -48,6 +48,15 @@ describe('machine settings', () => {
     expect(await loadMachineSettings(backend)).toEqual({ folder: '/Dropbox/Gruppo' });
   });
 
+  it('keeps the text size and reads an unknown one as no choice (R574)', async () => {
+    expect(await loadMachineSettings(memoryBackend('{"textSize":"large"}'))).toEqual({
+      textSize: 'large',
+    });
+    expect(await loadMachineSettings(memoryBackend('{"folder":"/x","textSize":"huge"}'))).toEqual({
+      folder: '/x',
+    });
+  });
+
   it('keeps the side bar choice and reads an unknown one as no choice', async () => {
     expect(await loadMachineSettings(memoryBackend('{"sidebar":"icons"}'))).toEqual({
       sidebar: 'icons',

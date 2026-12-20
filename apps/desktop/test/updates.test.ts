@@ -8,6 +8,7 @@ import {
   updatesOn,
 } from '../src/updates';
 import type { UpdateBackend } from '../src/updates';
+import { infoText } from './helpers/info';
 
 let saved: string | undefined;
 const settings: SettingsBackend = {
@@ -111,6 +112,52 @@ describe('checkForUpdate', () => {
 });
 
 describe('renderUpdatesPanel', () => {
+  it('shows the installed version beside the state, and «Controlla ora» as a button of the app (R574)', async () => {
+    const updater: UpdateBackend = {
+      ...fakeUpdater(null),
+      currentVersion: () => Promise.resolve('0.1.9'),
+    };
+    await renderUpdatesPanel(root, { settings, updater });
+    await flush();
+    const line = () => root.querySelector('.updates-version')?.parentElement?.textContent;
+    // Nothing is said of the newest version before a check answers.
+    expect(line()).toBe('Robin 0.1.9');
+    expect(buttonNamed('Controlla ora')?.className).toBe('btn btn-small btn-outline');
+    click('Controlla ora');
+    await flush();
+    expect(root.querySelector('.updates-version')?.textContent).toBe('Robin 0.1.9');
+    expect(status()).toBe("è l'ultima versione");
+    expect(root.querySelector('.updates-status')?.getAttribute('aria-live')).toBe('polite');
+  });
+
+  it('says «Robin» alone when the version is not known', async () => {
+    const failing: UpdateBackend = {
+      ...fakeUpdater(null),
+      currentVersion: () => Promise.reject(new Error('no')),
+    };
+    await renderUpdatesPanel(root, { settings, updater: failing });
+    await flush();
+    expect(root.querySelector('.updates-version')?.textContent).toBe('Robin');
+    await renderUpdatesPanel(root, { settings, updater: fakeUpdater(null) });
+    expect(root.querySelector('.updates-version')?.textContent).toBe('Robin');
+  });
+
+  it('«Controlla all’avvio» is a switch on a real checkbox, its reason behind an «i» (R574)', async () => {
+    await renderUpdatesPanel(root, { settings, updater: fakeUpdater(null) });
+    const box = toggle();
+    expect(box.className).toBe('switch');
+    expect(box.getAttribute('role')).toBe('switch');
+    const label = root.querySelector('label');
+    expect(label?.textContent).toBe("Controlla all'avvio");
+    expect(label?.htmlFor).toBe(box.id);
+    // The «i» is outside the label: pressing it does not flip the switch.
+    expect(label?.querySelector('button')).toBeNull();
+    expect(infoText(root, "Informazioni su Controlla all'avvio")).toBe(
+      'Robin cerca una versione nuova a ogni avvio. È la sua unica connessione a internet.',
+    );
+    expect(root.textContent).not.toContain('(');
+  });
+
   it('makes no network call at start when the switch is off, and «Controlla ora» is disabled', async () => {
     save({ checkUpdates: false });
     const updater = fakeUpdater({ version: '0.2.0', currentVersion: '0.1.0' });
@@ -129,6 +176,7 @@ describe('renderUpdatesPanel', () => {
     expect(install).not.toHaveBeenCalled();
     expect(restart).not.toHaveBeenCalled();
 
+    expect(buttonNamed('Installa e riavvia')?.className).toBe('btn btn-small btn-primary');
     click('Installa e riavvia');
     await flush();
     expect(install).toHaveBeenCalledTimes(1);
@@ -143,7 +191,7 @@ describe('renderUpdatesPanel', () => {
     click('Controlla ora');
     await flush();
     expect(updater.check).toHaveBeenCalledTimes(1);
-    expect(status()).toBe('Stai usando la versione più recente.');
+    expect(status()).toBe("è l'ultima versione");
     expect(buttonNamed('Installa e riavvia')).toBeUndefined();
   });
 

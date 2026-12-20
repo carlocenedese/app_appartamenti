@@ -105,6 +105,7 @@ beforeEach(() => {
   // A new window for each test: the very first launch is not carried over (R3-M1), nor the theme.
   sessionStorage.clear();
   delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.textSize;
   root = document.createElement('div');
   // In the document, so where the focus goes can be checked.
   document.body.replaceChildren(root);
@@ -400,6 +401,16 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
     renderFirstRun(root, input());
     await screen(CREATE);
     expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+
+  it('applies the text size of this computer, «Normale» when none is saved (R574)', async () => {
+    saved = JSON.stringify({ textSize: 'large' });
+    renderFirstRun(root, input());
+    await screen(CREATE);
+    expect(document.documentElement.dataset.textSize).toBe('large');
+    saved = JSON.stringify({});
+    renderFirstRun(root, input());
+    await vi.waitFor(() => expect(document.documentElement.dataset.textSize).toBe('normal'));
   });
 
   it('«Come il computer» follows the computer, until the first start is stopped', async () => {
@@ -1284,9 +1295,7 @@ describe('renderFirstRun: opening a folder', () => {
     renderFirstRun(root, input({ updater }));
     await screen('Sola lettura');
     await vi.waitFor(() =>
-      expect(root.querySelector('.updates-status')?.textContent).toBe(
-        'Stai usando la versione più recente.',
-      ),
+      expect(root.querySelector('.updates-status')?.textContent).toBe("è l'ultima versione"),
     );
     expect(buttonNamed('Controlla ora')).toBeDefined();
     buttonNamed('Ricontrolla').click();

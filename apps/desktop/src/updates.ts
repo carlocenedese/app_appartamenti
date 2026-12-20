@@ -1,11 +1,12 @@
 /**
  * Updates (plan 16b): the «Aggiornamenti» panel. The check is the app's only network call (spec
  * section 28): never made while the switch in the machine settings is off, and an update is
- * installed only after the user's click. The updater plugin checks the signature. Plain markup:
- * the look is someone else's job.
+ * installed only after the user's click. The updater plugin checks the signature. The card (R574):
+ * the installed version and the state in one line, «Controlla ora» beside it, the switch below.
  */
 import { loadMachineSettings, saveMachineSettings } from './machine-settings';
 import type { SettingsBackend } from './machine-settings';
+import { withInfo } from './info-tip';
 import { button, el } from './view-util';
 
 export interface AvailableUpdate {
@@ -22,6 +23,8 @@ export interface UpdateBackend {
   /** `null` when there is nothing newer. */
   check(): Promise<AvailableUpdate | null>;
   restart(): Promise<void>;
+  /** The installed version of the app, said in the card; absent: «Robin» alone. */
+  currentVersion?(): Promise<string>;
 }
 
 export type CheckResult =
@@ -138,7 +141,7 @@ export function checkAtLaunch(
 const TEXT = {
   off: 'Controllo degli aggiornamenti disattivato.',
   checking: 'Controllo in corso…',
-  none: 'Stai usando la versione più recente.',
+  none: "è l'ultima versione",
   checkError:
     'Non è stato possibile controllare gli aggiornamenti. Controlla la connessione a internet e riprova più tardi.',
   installing: 'Scaricamento e installazione in corso…',
@@ -161,18 +164,39 @@ export async function renderUpdatesPanel(
   input: UpdatesPanelInput,
 ): Promise<void> {
   const { settings, updater } = input;
-  const toggle = el('input');
+  const toggle = el('input', 'switch');
   toggle.type = 'checkbox';
-  const label = el('label');
-  label.append(
+  toggle.id = 'aggiornamenti-avvio';
+  toggle.setAttribute('role', 'switch');
+  const label = el('label', 'setting-name', "Controlla all'avvio");
+  label.htmlFor = toggle.id;
+  const start = el('div', 'setting updates-start');
+  start.append(
+    withInfo(label, 'aggiornamenti-avvio-info', [
+      'Robin cerca una versione nuova a ogni avvio. È la sua unica connessione a internet.',
+    ]),
     toggle,
-    " Controlla gli aggiornamenti all'avvio (l'unica connessione a internet dell'app)",
   );
-  const status = el('p', 'updates-status');
+  // One small line: «Robin 0.1.9 · è l'ultima versione» (the dot is drawn by the style).
+  const version = el('span', 'updates-version', 'Robin');
+  const status = el('span', 'updates-status');
   status.setAttribute('aria-live', 'polite');
-  const actions = el('p');
+  const line = el('p', 'setting-help');
+  line.append(version, status);
+  const text = el('div', 'setting-text');
+  text.append(el('h2', '', 'Aggiornamenti'), line);
+  const actions = el('div', 'setting-actions');
   const checkNow = button('Controlla ora', () => void runCheck());
-  root.replaceChildren(el('h2', '', 'Aggiornamenti'), label, actions, status);
+  checkNow.className = 'btn btn-small btn-outline';
+  const top = el('div', 'setting');
+  top.append(text, actions);
+  root.replaceChildren(top, start);
+  void updater.currentVersion?.().then(
+    (v) => {
+      version.textContent = `Robin ${v}`;
+    },
+    () => undefined,
+  );
 
   /** The update on offer, closed when it is replaced or the switch goes off. */
   let offered: AvailableUpdate | undefined;
@@ -213,7 +237,8 @@ export async function renderUpdatesPanel(
     if (result.kind === 'available') {
       const update = result.update;
       offered = update;
-      const install = button('Installa e riavvia', () => void runInstall(update), true);
+      const install = button('Installa e riavvia', () => void runInstall(update));
+      install.className = 'btn btn-small btn-primary';
       installButton = install;
       show(
         `È disponibile la versione ${update.version} (in uso: ${update.currentVersion}).`,

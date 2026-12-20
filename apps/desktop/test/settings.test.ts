@@ -71,7 +71,11 @@ describe('«Impostazioni» (plan 55)', () => {
     );
     const text = outlet.textContent;
     expect(text).toContain('/Dropbox/Gruppo');
-    expect(text).toContain('Cartella leggibile e scrivibile');
+    // One sign says it is in use and can be written; no words for it on the page (R574).
+    const sign = (): Element | null => outlet.querySelector('.settings-cards .settings-sign .sign');
+    expect(sign()?.className).toBe('sign sign-ok');
+    expect(sign()?.getAttribute('aria-label')).toBe('In uso · cartella leggibile e scrivibile');
+    expect(text).not.toContain('Cartella leggibile');
     expect(text).not.toContain('formato dei dati');
     expect(text).toContain('questo computer · ultima modifica 24/11/2026');
     expect(text).toContain('nessuna modifica');
@@ -100,7 +104,6 @@ describe('«Impostazioni» (plan 55)', () => {
       'Regole e controlli',
       'Soglie dei consumi',
       'Tasso legale',
-      'Regole ricordate',
       '',
     ]);
     // Opened for a section, the page goes to its card.
@@ -108,7 +111,9 @@ describe('«Impostazioni» (plan 55)', () => {
     expect(document.activeElement?.tagName).toBe('H2');
     expect(document.activeElement?.textContent).toBe('Tasso legale');
     draw(ready({ writable: false }));
-    expect(outlet.textContent).toContain('Cartella da controllare');
+    expect(sign()?.className).toBe('sign sign-todo');
+    expect(sign()?.getAttribute('title')).toBe('In uso · cartella da controllare');
+    expect(outlet.textContent).not.toContain('da controllare');
     expect(outlet.textContent).not.toContain('formato dei dati');
     expect(outlet.textContent).toContain('Dati inventati: nessuna cartella');
   });
@@ -131,8 +136,12 @@ describe('«Impostazioni» (plan 55)', () => {
   });
 
   it('lists the remembered rules, and takes one away', async () => {
+    // R574: no rule, no card.
     draw();
-    expect(outlet.textContent).toContain('Nessuna: si ricordano in «Da rivedere');
+    expect(outlet.textContent).not.toContain('Regole ricordate');
+    // The last rule taken away: the keyboard goes to the title of the page.
+    draw(ready({ focus: 'ricordate' }));
+    expect(document.activeElement?.tagName).toBe('H1');
     const rules = [
       {
         kind: 'movementRule' as const,
@@ -148,6 +157,7 @@ describe('«Impostazioni» (plan 55)', () => {
     ];
     const base = ready();
     draw(ready({ view: { ...(base.kind === 'ready' ? base.view : {}), rules } }));
+    expect(outlet.textContent).toContain('Regole ricordate');
     expect(outlet.textContent).toContain('Utenze di Alfa · dal conto «Conto» · dal 01/03/2026');
     expect(outlet.textContent).toContain('F24 dell’IMU · dal conto «Conto»');
     expect(outlet.textContent).not.toContain('rule-1');
@@ -331,11 +341,27 @@ describe('«Cartelle dei gruppi» (plan 104)', () => {
     draw(withGroups());
     expect(card().textContent).toContain('/Dropbox/Gruppo · tu sei user1');
     expect(card().textContent).toContain('/Dropbox/Gruppo B · tu sei user2');
-    expect(rowOf('Gruppo A').textContent).toContain('In uso');
+    // R574: one sign on the folder in use, nothing written; none on the others.
+    expect(card().textContent).not.toContain('In uso');
+    expect(card().querySelector('.settings-you')).toBeNull();
+    expect(card().querySelectorAll('.sign')).toHaveLength(1);
+    const sign = rowOf('Gruppo A').firstElementChild?.firstElementChild;
+    expect(sign?.className).toBe('sign sign-ok');
+    expect(sign?.getAttribute('aria-label')).toBe('In uso · cartella leggibile e scrivibile');
+    expect(sign?.getAttribute('title')).toBe('In uso · cartella leggibile e scrivibile');
+    expect(rowOf('Gruppo B').querySelector('.sign')).toBeNull();
     expect(labels(rowOf('Gruppo A'))).toEqual(['Cambia posizione']);
     expect(labels(rowOf('Gruppo B'))).toEqual(['Apri', 'Cambia posizione', "Togli dall'elenco"]);
-    expect(labels(card())).toContain('Aggiungi cartella');
-    expect(card().textContent).toContain('Cartella leggibile e scrivibile');
+    // «Aggiungi cartella» is on the row of the title.
+    const add = card().querySelector('h2')?.nextElementSibling;
+    expect(add?.textContent).toBe('Aggiungi cartella');
+    expect(add?.className).toBe('btn btn-small btn-outline');
+    expect(card().textContent).not.toContain('Cartella leggibile');
+    draw({ ...withGroups(), writable: false } as SettingsState);
+    expect(rowOf('Gruppo A').querySelector('.sign')?.className).toBe('sign sign-todo');
+    expect(rowOf('Gruppo A').querySelector('.sign')?.getAttribute('aria-label')).toBe(
+      'In uso · cartella da controllare',
+    );
     expect(card().textContent).not.toMatch(/ws-|u-1|workspaceId|userId/);
   });
 
@@ -352,7 +378,7 @@ describe('«Cartelle dei gruppi» (plan 104)', () => {
 
   it('with one group there is no «Apri» and no «Togli»', () => {
     draw(withGroups(rows.slice(0, 1)));
-    expect(labels(card())).toEqual(['Cambia posizione', 'Aggiungi cartella']);
+    expect(labels(card())).toEqual(['Aggiungi cartella', 'Cambia posizione']);
   });
 
   it('without the list the card is the one of today', () => {

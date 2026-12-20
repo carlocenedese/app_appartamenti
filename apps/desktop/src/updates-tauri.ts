@@ -3,6 +3,7 @@
  * latest.json, downloads, and checks the signature with the public key of tauri.conf.json
  * (requireSignedVersion: the signature binds the version too).
  */
+import { getVersion } from '@tauri-apps/api/app';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check } from '@tauri-apps/plugin-updater';
 import type { UpdateBackend } from './updates';
@@ -23,4 +24,5 @@ export const tauriUpdateBackend: UpdateBackend = {
         };
   },
   restart: relaunch,
+  currentVersion: getVersion,
 };

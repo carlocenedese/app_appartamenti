@@ -344,35 +344,7 @@
   font-size: var(--tipo-piccolo);
 }
 
-/* The updates panel under the card: a card too, its plain buttons in the look of the frame's. */
+/* The updates panel under the card: a card too; its rows and buttons are the frame's (shell.css). */
 .shell.first-run .updates h2 {
   font-size: var(--tipo-titolo-2);
-}
-.first-run .updates label {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--spazio-8);
-}
-.first-run .updates p:empty {
-  display: none;
-}
-.first-run .updates button {
-  height: var(--pulsante-altezza-piccolo);
-  margin-right: var(--spazio-8);
-  padding: 0 var(--spazio-16);
-  border: 0;
-  border-radius: var(--raggio-pulsante);
-  background: var(--secondario-tenue);
-  color: var(--testo-collegamento);
-  font: inherit;
-  font-weight: var(--peso-forte);
-  cursor: pointer;
-}
-.first-run .updates button.primary {
-  background: var(--accento-base);
-  color: var(--accento-su);
-}
-.first-run .updates button:disabled {
-  opacity: 0.42;
-  cursor: default;
 }
