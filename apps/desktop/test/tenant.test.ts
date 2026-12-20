@@ -213,6 +213,15 @@ describe('renderTenant', () => {
     );
   });
 
+  it('gives the naming rules once, behind the «i» of «File da sistemare» (audit A1)', async () => {
+    renderFiles(files({ names: ['scansione 12.pdf', 'scansione 13.pdf'] }));
+    const box = outlet.querySelector('.tenant-files-fix');
+    await vi.waitFor(() => expect(box?.querySelectorAll('input[type=radio]')).toHaveLength(6));
+    expect(box?.textContent?.split('Nome giusto:')).toHaveLength(2);
+    expect(box?.querySelector('.title-info [role=tooltip]')?.textContent).toContain('Nome giusto:');
+    expect(box?.querySelector('.tenant-file-fix')?.textContent).not.toContain('Nome giusto:');
+  });
+
   it('«Rinomina» calls the action with the chosen name, then toasts and reloads', async () => {
     const f = files();
     const folder = renderFiles(f);
@@ -222,7 +231,7 @@ describe('renderTenant', () => {
       return r;
     });
     radios[1]?.click();
-    const go = outlet.querySelector<HTMLButtonElement>('.tenant-files-fix button');
+    const go = outlet.querySelector<HTMLButtonElement>('.tenant-file-fix button');
     expect(go?.textContent).toBe('Rinomina');
     go?.click();
     await vi.waitFor(() => expect(folder.reload).toHaveBeenCalled());
@@ -241,7 +250,7 @@ describe('renderTenant', () => {
     );
     const radios = outlet.querySelectorAll<HTMLInputElement>('.tenant-files-fix input[type=radio]');
     radios[2]?.click();
-    const go = outlet.querySelector<HTMLButtonElement>('.tenant-files-fix button');
+    const go = outlet.querySelector<HTMLButtonElement>('.tenant-file-fix button');
     expect(go?.textContent).toBe('Conferma');
     go?.click();
     await vi.waitFor(() => expect(folder.reload).toHaveBeenCalled());
@@ -268,7 +277,7 @@ describe('renderTenant', () => {
       'Per conservare un file senza che Robin lo legga: _archivio alla fine del nome.',
     );
     radios[0]?.click();
-    const go = outlet.querySelector<HTMLButtonElement>('.tenant-files-fix button');
+    const go = outlet.querySelector<HTMLButtonElement>('.tenant-file-fix button');
     expect(go?.textContent).toBe('Conferma');
     go?.click();
     await vi.waitFor(() => expect(folder.reload).toHaveBeenCalled());
@@ -284,7 +293,7 @@ describe('renderTenant', () => {
       expect(outlet.querySelectorAll('.tenant-files-fix input[type=radio]')).toHaveLength(3),
     );
     outlet.querySelector<HTMLInputElement>('.tenant-files-fix input[type=radio]')?.click();
-    const go = outlet.querySelector<HTMLButtonElement>('.tenant-files-fix button');
+    const go = outlet.querySelector<HTMLButtonElement>('.tenant-file-fix button');
     go?.click();
     await vi.waitFor(() => expect(folder.toast).toHaveBeenCalledWith('Già c’è.'));
     expect(folder.reload).not.toHaveBeenCalled();
@@ -296,7 +305,7 @@ describe('renderTenant', () => {
     const box = outlet.querySelector('.tenant-files-fix');
     await vi.waitFor(() => expect(box?.querySelectorAll('input[type=radio]')).toHaveLength(3));
     const radios = [...(box?.querySelectorAll<HTMLInputElement>('input[type=radio]') ?? [])];
-    const go = box?.querySelector<HTMLButtonElement>('button');
+    const go = box?.querySelector<HTMLButtonElement>('.tenant-file-fix button');
     expect(radios.some((r) => r.checked)).toBe(false);
     expect(go?.disabled).toBe(true);
     radios[0]?.click();
@@ -313,7 +322,7 @@ describe('renderTenant', () => {
     expect(box?.textContent).toContain('Nome giusto:');
     expect(box?.textContent).not.toContain('non è riuscito');
     expect(radio?.checked).toBe(false);
-    expect(box?.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
+    expect(box?.querySelector<HTMLButtonElement>('.tenant-file-fix button')?.disabled).toBe(true);
   });
 
   it('says it could not read the file, with only the instructions and «Non è un modulo»', async () => {
@@ -335,7 +344,7 @@ describe('renderTenant', () => {
     expect(box?.textContent).toContain('Nome giusto:');
     expect(box?.textContent).not.toContain('È «Conferma cauzione»');
     expect(box?.querySelector<HTMLInputElement>('input[type=radio]')?.checked).toBe(false);
-    const go = box?.querySelector<HTMLButtonElement>('button');
+    const go = box?.querySelector<HTMLButtonElement>('.tenant-file-fix button');
     expect(go?.disabled).toBe(true);
     box?.querySelector<HTMLInputElement>('input[type=radio]')?.click();
     expect(go?.disabled).toBe(false);

@@ -7,7 +7,7 @@ import { formatEuro } from '@bollette/core';
 import type { Cents, ModuleKind } from '@bollette/core';
 import type { FormLine, Suggestion } from './folder-files-data';
 import { legendHeader, legendItems } from './apartments';
-import { infoTip } from './info-tip';
+import { infoTip, withInfo } from './info-tip';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { MONTH_SIGNS, NOT_DUE } from './rent';
@@ -207,7 +207,7 @@ const NOT_A_FORM = TEXT.notAForm;
 /** «File da sistemare»: each file with a name out of the schema and the names it could take. */
 function filesToFix(folder: FolderActions, files: FileFixActions): HTMLElement {
   const box = el('div', 'tenant-files-fix');
-  box.append(el('h3', '', TEXT.filesToFix));
+  box.append(withInfo(el('h3', '', TEXT.filesToFix), 'file-da-sistemare-info', [NAMING]));
   files.names.forEach((file, index) => {
     const group = el('fieldset', 'tenant-file-fix');
     group.append(el('legend', '', file));
@@ -219,7 +219,6 @@ function filesToFix(folder: FolderActions, files: FileFixActions): HTMLElement {
     const show = (readable: boolean, suggestions: Suggestion[]): void => {
       body.replaceChildren();
       if (!readable) body.append(el('p', '', TEXT.notRead));
-      body.append(el('p', 'muted', NAMING));
       const go = button(TEXT.confirm, () => undefined);
       go.className = 'btn btn-secondary';
       // Nothing is ticked at first: the button waits for a choice (a guess is never one click).
