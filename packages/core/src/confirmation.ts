@@ -219,7 +219,8 @@ export type RegisterProposalResult =
  * `no-instalments`, a TARI notice without instalments; `not-auto`, with `mode: 'auto'`, what
  * `decideRegistration` sends to a person.
  */
-export type RejectionCode = 'needs-kind' | 'file-changed' | 'nothing' | 'no-instalments' | 'not-auto';
+export type RejectionCode =
+  'needs-kind' | 'file-changed' | 'nothing' | 'no-instalments' | 'not-auto';
 
 /**
  * The registered TARI instalment (not deleted) that one of `records` repeats: one with the same

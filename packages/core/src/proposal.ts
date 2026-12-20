@@ -46,7 +46,12 @@ export type CheckAbout =
   | { what: 'duplicate-number'; supplier: string; number: string }
   | { what: 'file-name' }
   /** `declared`: the period the notice says, when it says one. */
-  | { what: 'tari-months'; from: YearMonth; to: YearMonth; declared?: { start: string; end: string } }
+  | {
+      what: 'tari-months';
+      from: YearMonth;
+      to: YearMonth;
+      declared?: { start: string; end: string };
+    }
   | { what: 'missing-parts' }
   | { what: 'duplicate-supply'; label: string }
   | { what: 'unknown-part'; label: string }
