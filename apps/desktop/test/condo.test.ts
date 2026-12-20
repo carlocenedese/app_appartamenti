@@ -731,7 +731,7 @@ describe('renderCondo: «Fornitori» (R565)', () => {
 
   it('a supplier gone meanwhile: the tab is read again, for «Togli» and «Modifica»', async () => {
     const a = show(demo());
-    const gone = { ok: false, text: GONE_SUPPLIER } as const;
+    const gone = { ok: false, text: GONE_SUPPLIER, gone: true } as const;
     a.removeSupplier.mockResolvedValue(gone);
     a.saveSupplier.mockResolvedValue(gone);
     const item = (label: string) =>

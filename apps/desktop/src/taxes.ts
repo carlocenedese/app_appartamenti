@@ -781,17 +781,17 @@ function tableOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
   table.append(el('caption', 'visually-hidden', `Tasse e stime di ${view.taxpayer}, ${year}`));
   const head = el('thead');
   const headRow = el('tr');
-  for (const [label, cls] of [
-    ['Voce', ''],
-    ['Stima di inizio anno', 'num'],
-    ['Pagato finora', 'num'],
-    ['Ancora previsto', 'num'],
-    ['Differenza', 'num'],
+  for (const [key, label, cls] of [
+    ['voce', 'Voce', ''],
+    ['estimate', 'Stima di inizio anno', 'num'],
+    ['paid', 'Pagato finora', 'num'],
+    ['expected', 'Ancora previsto', 'num'],
+    ['difference', 'Differenza', 'num'],
   ] as const) {
     const th = el('th', cls, label);
     th.scope = 'col';
     // How the difference is made (R542): in the «i» of its column.
-    if (label === 'Differenza') {
+    if (key === 'difference') {
       th.append(
         infoTip(
           'Informazioni su Differenza',

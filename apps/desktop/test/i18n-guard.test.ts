@@ -22,7 +22,6 @@ const PENDING: readonly string[] = [
   'payment-data.ts',
   'payment-panel.ts',
   'pdf-reader-tauri.ts',
-  'registration-data.ts',
   'settlement-data.ts',
   'settlement.ts',
   'statement-import-data.ts',

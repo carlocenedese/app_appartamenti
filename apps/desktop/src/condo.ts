@@ -7,7 +7,7 @@ import type { Cents } from '@bollette/core';
 import { legendHeader } from './apartments';
 import type { AvatarOf } from './avatar';
 import { CATEGORIES, categoryTile, figure, select, voci } from './bills';
-import { GONE_SUPPLIER, TRADE_ORDER } from './condo-data';
+import { TRADE_ORDER } from './condo-data';
 import type {
   CondoSupplier,
   CondoView,
@@ -480,7 +480,7 @@ function supplierRow(title: string, detail: string, icon: string | HTMLElement):
 /** A supplier no longer there: the tab is read again, so its row goes too. */
 const gone = (actions: CondoActions, write: Promise<ActionOutcome>): Promise<ActionOutcome> =>
   write.then((outcome) => {
-    if (!outcome.ok && outcome.text === GONE_SUPPLIER) actions.refresh();
+    if (!outcome.ok && outcome.gone === true) actions.refresh();
     return outcome;
   });
 

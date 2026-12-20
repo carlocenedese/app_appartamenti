@@ -522,8 +522,9 @@ export interface SettlementIo {
 
 /** What an action did, in words for the screen (never the core's text, R386). */
 /** `undo`: the operations written, oldest first, that the message offers to undo (R518). */
+/** `gone` (R594): the record the write was about is no longer there, so the page is read again. */
 export type ActionOutcome =
-  { ok: true; text: string; undo?: readonly string[] } | { ok: false; text: string };
+  { ok: true; text: string; undo?: readonly string[] } | { ok: false; text: string; gone?: true };
 
 /** The operation a write of the core made, for «Annulla» in its message (R518). */
 export const undoOf = (result: object): { undo?: readonly string[] } =>

@@ -456,7 +456,7 @@ export const setAutoRegister = (
     const profile = (
       await loadAll(io.store, 'supplierProfile', SupplierProfileSchema)
     ).records.find((p) => p.id === profileId);
-    if (profile === undefined) return { ok: false, text: GONE_SUPPLIER };
+    if (profile === undefined) return { ok: false, text: GONE_SUPPLIER, gone: true };
     const text = on
       ? `Le bollette di ${profile.supplier} si registrano da sole.`
       : `Per ${profile.supplier} Robin chiede sempre conferma.`;
@@ -470,7 +470,7 @@ export const setAutoRegister = (
     }
   });
 
-/** R565: the view reads the tab again on this one (`refresh`), so it asks nothing more. */
+/** R565: the view reads the tab again on this one (`gone`, `refresh`), so it asks nothing more. */
 export const GONE_SUPPLIER = 'Questo fornitore non c’è più.';
 const CHANGED = 'Nel frattempo è cambiato: ricarica la pagina e riprova.';
 
@@ -494,7 +494,8 @@ export const saveSupplier = (io: SettlementIo, input: SupplierInput): Promise<Ac
         : (await loadAll(io.store, 'contact', ContactSchema)).records.find(
             (c) => c.id === input.id,
           );
-    if (input.id !== undefined && before === undefined) return { ok: false, text: GONE_SUPPLIER };
+    if (input.id !== undefined && before === undefined)
+      return { ok: false, text: GONE_SUPPLIER, gone: true };
     const { id, ...fields } = input;
     const result = await saveContact(
       io.store,
@@ -535,5 +536,7 @@ export const removeSupplier = (io: SettlementIo, id: string): Promise<ActionOutc
     const result = await removeContact(io.store, id, io.profileId, io.clock, io.newId);
     if (result.status === 'removed')
       return { ok: true, text: 'Fornitore tolto.', ...undoOf(result) };
-    return { ok: false, text: result.reason === 'inconsistent-store' ? CHECK : GONE_SUPPLIER };
+    return result.reason === 'inconsistent-store'
+      ? { ok: false, text: CHECK }
+      : { ok: false, text: GONE_SUPPLIER, gone: true };
   });

@@ -3,9 +3,7 @@
  * the code and date saved on the contract. The code is personal data: never in a log or message.
  */
 import {
-  COMMAND_MESSAGES,
   ContractSchema,
-  MONTH_NAMES,
   isArchived,
   leaseYearPath,
   loadAll,
@@ -17,17 +15,19 @@ import {
 import type { Contract, ISODate, YearMonth } from '@bollette/core';
 import type { FileText, FileTextBackend } from './file-text-tauri';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
+import { TEXT } from './registration-data.text';
+import type { RegistrationRefusal } from './registration-data.text';
+import { monthOnly } from './view-util';
 
 export interface RegistrationLine {
   contractId: string;
-  /** «ott 2026 – set 2027». */
+  /** «ott 2026 – set 2027»; «Oct 2026 – Sep 2027» in English. */
   months: string;
   registered?: { code?: string; date?: ISODate };
   found?: { file: string; code: string; date: ISODate };
 }
 
-const label = (m: YearMonth): string =>
-  `${(MONTH_NAMES[Number(m.slice(5, 7)) - 1] ?? m).slice(0, 3)} ${m.slice(0, 4)}`;
+const label = (m: YearMonth): string => `${monthOnly(m).slice(0, 3)} ${m.slice(0, 4)}`;
 
 /** Folders below the year folder that are looked into: «<anno>/a/b/c/file.pdf» is found, one more is not. */
 const DEPTH = 3;
@@ -147,17 +147,14 @@ async function findReceipt(
   return undefined;
 }
 
-const AGAIN = 'Non è stato possibile salvare. Riprova tra poco.';
-
 /**
- * The words of a refusal of `saveContract`. The core's texts are the command line's (R387): the
- * ones that name a command or an option never reach the screen (R529).
+ * The words of a refusal of `saveContract`, written for the screen (R594): never the core's
+ * command line texts (R387, R529). A reason not known here is «try again».
  */
 export function refusalText(reason: string): string {
-  if (reason === 'inconsistent-store')
-    return 'La cartella va controllata: per ora non si può scrivere.';
-  const text = COMMAND_MESSAGES[reason];
-  return text === undefined || /pnpm|--/.test(text) ? AGAIN : text;
+  return Object.hasOwn(TEXT.refusals, reason)
+    ? TEXT.refusals[reason as RegistrationRefusal]
+    : TEXT.again;
 }
 
 /** Saves the code and the date of the registration; every other field of the contract stays. */
@@ -169,7 +166,7 @@ export async function saveRegistration(
   const before = (await loadAll(io.store, 'contract', ContractSchema)).records.find(
     (c) => c.id === contractId && c.deleted !== true,
   );
-  if (before === undefined) return { ok: false, text: AGAIN };
+  if (before === undefined) return { ok: false, text: TEXT.again };
   // saveContract keeps the rent and the takeovers itself and refuses them in its input.
   const data = Object.fromEntries(
     Object.entries(before).filter(
@@ -185,5 +182,5 @@ export async function saveRegistration(
   );
   return saved.status === 'refused'
     ? { ok: false, text: refusalText(saved.reason) }
-    : { ok: true, text: 'Registrazione salvata.' };
+    : { ok: true, text: TEXT.saved };
 }
