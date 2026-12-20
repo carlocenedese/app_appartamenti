@@ -8,13 +8,14 @@ import type { ISODate } from '@bollette/core';
 import { SAME_ACCOUNT } from './balances-data';
 import type { BalanceAccount, BalanceCard, BalanceLine, RepaymentFields } from './balances-data';
 import type { FiledDocument } from './open-file';
-import { categoryTile, voci } from './bills';
+import { categoryTile } from './bills';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { amountField, dateField, formPanel, selectField } from './payables';
 import type { ActionOutcome } from './settlement-data';
 import { withInfo } from './info-tip';
 import { button, day, el, robinBox } from './view-util';
+import { TEXT } from './balances.text';
 
 export interface BalanceActions {
   repay: (fields: RepaymentFields) => Promise<ActionOutcome>;
@@ -45,15 +46,12 @@ const shown = ({ lines, evenOn }: BalanceCard): BalanceLine[] =>
 export function cardDetail(card: BalanceCard): string {
   const n = card.amount > 0 ? shown(card).length : card.lines.length;
   if (card.amount > 0) {
-    return card.oneWay
-      ? `${voci(n)} ${n === 1 ? 'pagata' : 'pagate'} dal conto di ${card.creditor}`
-      : `${voci(n)} tra i due conti`;
+    return card.oneWay ? TEXT.paidFrom(n, card.creditor) : TEXT.between(n);
   }
   if (card.last !== undefined) {
-    const what = card.last.manual ? 'ultima restituzione' : 'ultimo giroconto';
-    return `${what} ${formatEuro(card.last.amount)} il ${day(card.last.date)}`;
+    return TEXT.last(card.last.manual, formatEuro(card.last.amount), day(card.last.date));
   }
-  return n === 0 ? 'nessuna spesa in comune' : 'le voci si compensano';
+  return n === 0 ? TEXT.noShared : TEXT.cancelOut;
 }
 
 function cardOf(card: BalanceCard, openDocument?: (document: FiledDocument) => void): HTMLElement {
@@ -65,12 +63,12 @@ function cardOf(card: BalanceCard, openDocument?: (document: FiledDocument) => v
     el(
       'h2',
       'balance-title',
-      open ? `${card.debtor} deve a ${card.creditor}` : `${card.creditor} · ${card.debtor}`,
+      open ? TEXT.owes(card.debtor, card.creditor) : `${card.creditor} · ${card.debtor}`,
     ),
     el('p', 'list-detail', cardDetail(card)),
   );
   // Decoration here: every card has the same tile, and the title says what the card is.
-  const tile = categoryTile('Conti', 'bank');
+  const tile = categoryTile(TEXT.accounts, 'bank');
   tile.setAttribute('aria-hidden', 'true');
   head.append(
     tile,
@@ -82,7 +80,7 @@ function cardOf(card: BalanceCard, openDocument?: (document: FiledDocument) => v
   // At zero nothing is owed: the items behind it are not listed (Figma 16).
   if (!open) return box;
   if (card.evenOn !== undefined) {
-    box.append(el('p', 'list-detail balance-since', `Voci dal pareggio del ${day(card.evenOn)}`));
+    box.append(el('p', 'list-detail balance-since', TEXT.since(day(card.evenOn))));
   }
   const list = el('ul', 'balance-lines');
   for (const line of shown(card)) {
@@ -92,9 +90,9 @@ function cardOf(card: BalanceCard, openDocument?: (document: FiledDocument) => v
     if (line.note !== undefined) what.append(el('span', 'list-detail', line.note));
     const { document } = line;
     if (document !== undefined && openDocument !== undefined) {
-      const show = button('Documento', () => openDocument(document));
+      const show = button(TEXT.document, () => openDocument(document));
       show.className = 'btn-link';
-      show.setAttribute('aria-label', `Documento: ${line.title}`);
+      show.setAttribute('aria-label', TEXT.documentOf(line.title));
       what.append(show);
     }
     row.append(
@@ -124,13 +122,13 @@ function repayPanel(state: Ready, onClose: () => void): HTMLElement {
   const toId =
     first(owed?.creditorId) ?? accounts.find((a) => a.apartmentId !== flatOf(fromId))?.id ?? '';
   const options = accounts.map((a) => [a.id, a.name] as const);
-  const from = selectField('restituzione-da', 'Dal conto', options, fromId, {
+  const from = selectField('restituzione-da', TEXT.from, options, fromId, {
     required: true,
-    help: 'Il conto di chi restituisce.',
+    help: TEXT.fromHelp,
   });
-  const to = selectField('restituzione-a', 'Al conto', options, toId, {
+  const to = selectField('restituzione-a', TEXT.to, options, toId, {
     required: true,
-    help: 'Il conto che aveva pagato.',
+    help: TEXT.toHelp,
   });
   /** Two accounts of one apartment would be recorded and change no balance. */
   const pair = (): boolean =>
@@ -138,23 +136,20 @@ function repayPanel(state: Ready, onClose: () => void): HTMLElement {
       from.node.value === to.node.value
         ? SAME_ACCOUNT
         : flatOf(from.node.value) === flatOf(to.node.value)
-          ? 'I due conti sono dello stesso appartamento: nessun saldo cambierebbe.'
+          ? TEXT.sameApartment
           : '',
     );
   from.node.addEventListener('change', pair);
   to.node.addEventListener('change', pair);
   const amount = amountField('restituzione-importo', true);
-  const on = dateField('restituzione-data', 'Data', day(state.today), state.today);
+  const on = dateField('restituzione-data', TEXT.date, day(state.today), state.today);
   return formPanel({
-    title: 'Registra restituzione',
+    title: TEXT.repay,
     // Only the warning against counting it twice stays in sight (R542).
-    intro:
-      'Un giroconto letto da un estratto si conferma in Da rivedere: registrato anche qui conterebbe due volte.',
-    about: [
-      'Per una restituzione che non passa da un estratto conto: dal conto di chi deve riduce subito il saldo. Va nel registro delle modifiche: si annulla da Cronologia.',
-    ],
+    intro: TEXT.repayIntro,
+    about: [TEXT.repayAbout],
     fields: [from.wrap, to.wrap, amount.wrap, on.wrap],
-    submit: 'Registra restituzione',
+    submit: TEXT.repay,
     run: () => {
       // Every field is read: each says what is wrong with it.
       const [distinct, cents, date] = [pair(), amount.read(), on.read()];
@@ -179,18 +174,13 @@ export function renderBalances(outlet: HTMLElement, state: BalancesState): void 
 
   const head = el('header', 'page-head');
   const text = el('div', 'page-head-text');
-  const heading = el('h1', '', 'Saldo tra conti');
+  const heading = el('h1', '', TEXT.title);
   heading.tabIndex = -1;
-  text.append(
-    withInfo(heading, 'saldo-info', [
-      'Quando un conto paga una spesa di un altro appartamento, qui vedi quanto deve tornare e da quali voci nasce.',
-      'Il saldo conta le spese abbinate o riconosciute negli estratti conto, i giroconti registrati come restituzione (confermati in Da rivedere, o riconosciuti poi da Robin) e le restituzioni registrate qui.',
-    ]),
-  );
+  text.append(withInfo(heading, 'saldo-info', [...TEXT.about]));
   head.append(text);
 
   if (state.kind === 'loading') {
-    const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+    const status = el('p', 'visually-hidden', TEXT.loading);
     status.setAttribute('role', 'status');
     outlet.replaceChildren(head, status, placeholder('placeholder-table'));
     return;
@@ -203,7 +193,7 @@ export function renderBalances(outlet: HTMLElement, state: BalancesState): void 
   const slot = el('div', 'payables-slot');
   // A repayment goes between two apartments: with the accounts of one there is none to record.
   if (new Set(state.accounts.map((a) => a.apartmentId)).size > 1) {
-    const repay = el('button', 'btn btn-primary', 'Registra restituzione');
+    const repay = el('button', 'btn btn-primary', TEXT.repay);
     repay.type = 'button';
     repay.addEventListener('click', () => {
       const panel = repayPanel(state, () => {
@@ -221,17 +211,12 @@ export function renderBalances(outlet: HTMLElement, state: BalancesState): void 
     const pending = el('p', 'page-note balance-pending');
     const glyph = el('span', 'icon icon-info');
     glyph.setAttribute('aria-hidden', 'true');
-    pending.append(glyph, `${voci(state.pending)} ancora da chiarire: il saldo può cambiare.`);
+    pending.append(glyph, TEXT.pending(state.pending));
     parts.push(pending);
   }
   if (state.cards.length === 0) {
     // Nothing to compare: Robin confused, in the colours of the logo (R573).
-    parts.push(
-      robinBox(
-        'confused',
-        el('p', 'muted', 'Servono almeno due appartamenti per avere un saldo tra conti.'),
-      ),
-    );
+    parts.push(robinBox('confused', el('p', 'muted', TEXT.needTwo)));
   } else {
     parts.push(...state.cards.map((c) => cardOf(c, state.actions.open)));
   }

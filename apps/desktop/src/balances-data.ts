@@ -29,15 +29,14 @@ import type {
   ISODate,
   ImuYear,
   Instalment,
-  ManualTransferResult,
   MovementClass,
   Store,
   Transfer,
 } from '@bollette/core';
-import { AGAIN } from './payables-data';
 import type { FiledDocument } from './open-file';
 import { undoOf } from './settlement-data';
 import type { ActionOutcome } from './settlement-data';
+import { TEXT } from './balances-data.text';
 
 export interface BalanceLine {
   date: ISODate;
@@ -106,7 +105,7 @@ const byName = (a: string, b: string): number => a.localeCompare(b, 'it');
 /** The cards of the screen, the accounts of its panel and the count of what is to clear. */
 export function balancesView(input: BalancesInput): BalancesView {
   const nameOf = new Map(input.apartments.map((a) => [a.id, a.name]));
-  const name = (id: string): string => nameOf.get(id) ?? 'Appartamento non più nel gruppo';
+  const name = (id: string): string => nameOf.get(id) ?? TEXT.goneApartment;
   const instalmentOf = new Map(input.instalments.map((i) => [i.id, i]));
   const billOf = new Map(input.bills.map((b) => [b.id, b]));
   const transferOf = new Map(input.transfers.map((t) => [t.id, t]));
@@ -127,17 +126,16 @@ export function balancesView(input: BalancesInput): BalancesView {
   const titleOf = (item: BalanceItem): [title: string, share?: boolean] => {
     if (item.kind === 'rata') {
       const i = instalmentOf.get(item.refId);
-      if (i === undefined) return ['Rata'];
-      const what = i.kind === 'tari' ? 'TARI · avviso' : 'Condominio · rata';
+      if (i === undefined) return [TEXT.instalment];
       return [
-        `${what} ${String(i.rateIndex)}/${String(i.rateCount)} ${i.esercizio}`,
+        TEXT.instalmentOf(i.kind === 'tari', i.rateIndex, i.rateCount, i.esercizio),
         i.shared !== undefined,
       ];
     }
     if (item.kind === 'bolletta') {
       const b = billOf.get(item.refId);
-      if (b === undefined) return ['Bolletta'];
-      return [b.number === undefined ? b.supplier : `${b.supplier} · N. ${b.number}`];
+      if (b === undefined) return [TEXT.bill];
+      return [b.number === undefined ? b.supplier : TEXT.billNumber(b.supplier, b.number)];
     }
     if (item.kind === 'imu') {
       const imu = classOf.get(item.refId)?.imu;
@@ -146,25 +144,19 @@ export function balancesView(input: BalancesInput): BalancesView {
         ?.rates.length;
       const rate =
         count === undefined ? String(imu.rateIndex) : `${String(imu.rateIndex)}/${String(count)}`;
-      return [`IMU · rata ${rate} ${imu.year}`, true];
+      return [TEXT.imuInstalment(rate, imu.year), true];
     }
     if (item.kind === 'giroconto') {
       return [
-        transferOf.get(item.refId)?.source === 'manual'
-          ? 'Restituzione registrata a mano'
-          : 'Giroconto',
+        transferOf.get(item.refId)?.source === 'manual' ? TEXT.manualRepayment : TEXT.transfer,
       ];
     }
     // The core gives a refund as an outgoing below zero: it lowers what is owed.
-    if (item.kind === 'uscita' && item.amount < 0) return ['Rimborso ricevuto sul conto'];
+    if (item.kind === 'uscita' && item.amount < 0) return [TEXT.refund];
     if (item.kind === 'f24' && classOf.get(item.refId)?.imu !== undefined) {
-      return ['F24 · parte non IMU', true];
+      return [TEXT.f24NotImu, true];
     }
-    return [
-      { commissione: 'Commissione bancaria', uscita: 'Spesa pagata dal conto', f24: 'F24' }[
-        item.kind
-      ],
-    ];
+    return [TEXT.kinds[item.kind]];
   };
 
   const cards = input.balances.pairs.map((pair): BalanceCard => {
@@ -190,7 +182,7 @@ export function balancesView(input: BalancesInput): BalancesView {
             ...(document === undefined ? {} : { document }),
             date: i.date,
             title,
-            ...(share === true ? { note: `quota di ${name(i.forApartmentId)}` } : {}),
+            ...(share === true ? { note: TEXT.shareOf(name(i.forApartmentId)) } : {}),
             // The sign of who owes in this pair: no sum, the total is the core's.
             amount: (i.forApartmentId === debtorId ? i.amount : -i.amount) as Cents,
           };
@@ -297,16 +289,9 @@ export interface RepaymentFields {
   date: ISODate;
 }
 
-export const SAME_ACCOUNT = 'Scegli due conti diversi.';
-type Refusal = Extract<ManualTransferResult, { status: 'refused' }>['reason'];
-/** In words for the screen, never the core's text. `AGAIN`: what the panel cannot cause. */
-const REFUSALS: Record<Refusal, string> = {
-  'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
-  'unknown-account': 'I conti sono cambiati: riapri «Saldo tra conti» e riprova.',
-  'same-account': SAME_ACCOUNT,
-  'invalid-amount': 'L’importo deve essere maggiore di zero.',
-  'id-in-use': AGAIN,
-};
+export const SAME_ACCOUNT = TEXT.sameAccount;
+/** In words for the screen, never the core's text. */
+const REFUSALS = TEXT.refused;
 
 /**
  * «Registra restituzione». Always a `saldo`: the other purposes of a transfer never touch the
@@ -325,6 +310,6 @@ export async function recordRepayment(
   );
   if (result.status === 'refused') return { ok: false, text: REFUSALS[result.reason] };
   return result.status === 'unchanged'
-    ? { ok: false, text: 'Questa restituzione c’è già.' }
-    : { ok: true, text: 'Restituzione registrata. Si annulla da Cronologia.', ...undoOf(result) };
+    ? { ok: false, text: TEXT.already }
+    : { ok: true, text: TEXT.recorded, ...undoOf(result) };
 }
