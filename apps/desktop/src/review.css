@@ -245,12 +245,12 @@
 }
 /* Only for whoever has not asked the system for less motion. */
 @media (prefers-reduced-motion: no-preference) {
-  .shell .rescan-button:not(:disabled, [aria-busy='true']):hover .arr,
-  .shell .rescan-button:not(:disabled, [aria-busy='true']):focus-visible .arr {
+  .shell .rescan-button:not([aria-disabled='true'], [aria-busy='true']):hover .arr,
+  .shell .rescan-button:not([aria-disabled='true'], [aria-busy='true']):focus-visible .arr {
     animation: rescan-drop 0.55s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   }
-  .shell .rescan-button:not(:disabled, [aria-busy='true']):hover .tray,
-  .shell .rescan-button:not(:disabled, [aria-busy='true']):focus-visible .tray {
+  .shell .rescan-button:not([aria-disabled='true'], [aria-busy='true']):hover .tray,
+  .shell .rescan-button:not([aria-disabled='true'], [aria-busy='true']):focus-visible .tray {
     animation: rescan-dip 0.35s ease-out 0.4s;
   }
   .shell .rescan-button[aria-busy='true'] .arr {
@@ -263,8 +263,8 @@
 .shell .rescan-button[aria-busy='true'] {
   cursor: progress;
 }
-.shell .rescan-button:disabled,
-.shell .rescan-button:disabled:hover {
+.shell .rescan-button[aria-disabled='true'],
+.shell .rescan-button[aria-disabled='true']:hover {
   opacity: 0.42;
   cursor: default;
   background: transparent;

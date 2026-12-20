@@ -985,6 +985,8 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
   const rescan = () => document.querySelector<HTMLButtonElement>('.rescan-button');
   const toastText = () => document.querySelector('.toast-region')?.textContent ?? '';
   const read = (waiting: number) => ({ status: 'read', registered: [], waiting, skipped: [] });
+  const off = () => rescan()?.getAttribute('aria-disabled') === 'true';
+  const tip = () => rescan()?.parentElement?.querySelector('[role="tooltip"]')?.textContent;
   async function open(): Promise<void> {
     await group();
     await commitChange(
@@ -1022,12 +1024,12 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
   it('is off while every Da_smistare is empty, and on when a PDF arrives and Robin is back in front', async () => {
     hoisted.inbox = vi.fn(() => Promise.resolve(read(0)));
     await open();
-    await vi.waitFor(() => expect(rescan()?.disabled).toBe(true));
-    expect(rescan()?.parentElement?.title).toBe('Da_smistare è vuota');
+    await vi.waitFor(() => expect(off()).toBe(true));
+    expect(tip()).toBe('Da_smistare è vuota');
     fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
     window.dispatchEvent(new Event('focus'));
-    await vi.waitFor(() => expect(rescan()?.disabled).toBe(false));
-    expect(rescan()?.parentElement?.title).toBe('Controlla Da_smistare');
+    await vi.waitFor(() => expect(off()).toBe(false));
+    expect(tip()).toBe('Controlla Da_smistare');
   });
 
   it('reads again, says how many are new, and never reads twice at once', async () => {
@@ -1035,7 +1037,7 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     const inbox = vi.fn(() => Promise.resolve<unknown>(read(0)));
     hoisted.inbox = inbox;
     await open();
-    await vi.waitFor(() => expect(rescan()?.disabled).toBe(false));
+    await vi.waitFor(() => expect(off()).toBe(false));
     // The reading at start.
     expect(inbox).toHaveBeenCalledOnce();
 
@@ -1072,5 +1074,21 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     rescan()?.click();
     await vi.waitFor(() => expect(toastText()).toContain('si è fermata'));
     expect(toastText()).not.toContain('Nessun documento nuovo.');
+  });
+
+  it('is busy during the reading at start, and stops with it', async () => {
+    fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
+    let release = (): void => undefined;
+    const inbox = vi.fn(
+      () => new Promise<unknown>((resolve) => (release = () => resolve(read(0)))),
+    );
+    hoisted.inbox = inbox;
+    await open();
+    expect(rescan()?.getAttribute('aria-busy')).toBe('true');
+    rescan()?.click();
+    release();
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    // The press during the reading at start did nothing.
+    expect(inbox).toHaveBeenCalledOnce();
   });
 });

@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExtractionResultSchema } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
 import type { PdfRenderer } from '../src/pdf-view';
-import { movementsHead, renderReview, setMovementsCount, setRescanEmpty } from '../src/review';
+import {
+  movementsHead,
+  renderReview,
+  setMovementsCount,
+  setRescanBusy,
+  setRescanEmpty,
+} from '../src/review';
 import reviewCss from '../src/review.css?raw';
 import type { ReviewInput } from '../src/review';
 import type { ConfirmResult, ReviewDoc, TrustedResult } from '../src/review-data';
@@ -714,7 +720,12 @@ describe('R569: the document view in one bar', () => {
 
 describe('R583: «Controlla Da_smistare»', () => {
   const rescan = () => outlet.querySelector<HTMLButtonElement>('.rescan-button');
-  const tip = () => rescan()?.parentElement?.title;
+  const tip = () => rescan()?.parentElement?.querySelector('[role="tooltip"]');
+  const description = () => {
+    const id = rescan()?.getAttribute('aria-describedby');
+    return id === null || id === undefined ? undefined : document.getElementById(id)?.textContent;
+  };
+  const off = () => rescan()?.getAttribute('aria-disabled') === 'true';
 
   it('is not there without a reading of the folder', () => {
     draw();
@@ -728,13 +739,15 @@ describe('R583: «Controlla Da_smistare»', () => {
       draw();
       const button = rescan();
       expect(button?.getAttribute('aria-label')).toBe('Controlla Da_smistare');
-      expect(tip()).toBe('Controlla Da_smistare');
+      // The tooltip of the app, on hover and on keyboard focus; not read out a second time.
+      expect(tip()?.textContent).toBe('Controlla Da_smistare');
+      expect(button?.hasAttribute('aria-describedby')).toBe(false);
       expect(button?.classList.contains('icon-button')).toBe(true);
       expect(outlet.querySelector('h1')?.nextElementSibling?.contains(button ?? null)).toBe(true);
       // The arrow in its own group, so it can move; the drawing is not read out.
       expect(button?.querySelector('svg g.arr')).not.toBeNull();
       expect(button?.querySelector('svg g.tray')).not.toBeNull();
-      expect(button?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+      expect(button?.querySelector('svg')?.closest('[aria-hidden="true"]')).not.toBeNull();
     }
   });
 
@@ -759,24 +772,50 @@ describe('R583: «Controlla Da_smistare»', () => {
     expect(rescan()?.getAttribute('aria-busy')).toBe('true');
     rescan()?.click();
     expect(run).not.toHaveBeenCalled();
+    setRescanBusy(outlet, false);
+    rescan()?.click();
+    expect(run).toHaveBeenCalledOnce();
   });
 
-  it('is off, saying why, while every Da_smistare is empty', () => {
+  it('is off, focusable, saying why, while every Da_smistare is empty', () => {
     const run = vi.fn(() => Promise.resolve());
     input.rescan = { run, busy: false, empty: true };
     draw();
-    expect(rescan()?.disabled).toBe(true);
-    expect(tip()).toBe('Da_smistare è vuota');
-    setRescanEmpty(outlet, false);
+    expect(off()).toBe(true);
     expect(rescan()?.disabled).toBe(false);
-    expect(tip()).toBe('Controlla Da_smistare');
+    expect(tip()?.textContent).toBe('Da_smistare è vuota');
+    expect(description()).toBe('Da_smistare è vuota');
+    rescan()?.click();
+    expect(run).not.toHaveBeenCalled();
+    setRescanEmpty(outlet, false);
+    expect(off()).toBe(false);
+    expect(tip()?.textContent).toBe('Controlla Da_smistare');
+    expect(rescan()?.hasAttribute('aria-describedby')).toBe(false);
     setRescanEmpty(outlet, true);
-    expect(rescan()?.disabled).toBe(true);
+    expect(off()).toBe(true);
+  });
+
+  it('is off while the folder is read-only, saying so, even with PDFs to read (R565)', () => {
+    const run = vi.fn(() => Promise.resolve());
+    input.rescan = { run, busy: false, empty: false };
+    input.writable = false;
+    draw();
+    expect(off()).toBe(true);
+    expect(tip()?.textContent).toBe('Sola lettura');
+    expect(description()).toBe('Sola lettura');
+    rescan()?.click();
+    expect(run).not.toHaveBeenCalled();
+    // A check of Da_smistare does not turn it on.
+    setRescanEmpty(outlet, false);
+    expect(off()).toBe(true);
+    expect(description()).toBe('Sola lettura');
   });
 
   it('moves only when allowed: not off, not with reduced motion', () => {
     const css = reviewCss.replace(/\s+/g, ' ');
-    expect(css).toContain(".rescan-button:not(:disabled, [aria-busy='true']):hover .arr");
+    expect(css).toContain(
+      ".rescan-button:not([aria-disabled='true'], [aria-busy='true']):hover .arr",
+    );
     expect(css).toContain(".rescan-button[aria-busy='true'] .arr");
     // Every animation of the button is inside the media query: none with reduced motion.
     const animated = css.slice(0, css.indexOf('@media (prefers-reduced-motion: no-preference)'));

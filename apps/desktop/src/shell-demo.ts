@@ -203,7 +203,13 @@ import type { TenantsData } from './tenants-data';
 import type { RentState } from './rent';
 import { loadRentData } from './rent-data';
 import type { RentData } from './rent-data';
-import { movementsHead, renderReview, setMovementsCount, setRescanEmpty } from './review';
+import {
+  movementsHead,
+  renderReview,
+  setMovementsCount,
+  setRescanBusy,
+  setRescanEmpty,
+} from './review';
 import type { ReviewInput } from './review';
 import type { ConfirmResult, ReviewDoc, ReviewIo } from './review-data';
 import type {
@@ -528,6 +534,19 @@ export async function showShellDemo(
   let scanning: Promise<unknown> = Promise.resolve();
   // R583: whether every Da_smistare is empty, by the names alone; a folder only.
   let inboxEmpty: (() => Promise<boolean>) | undefined;
+  // R583: the readings of Da_smistare under way (start, import, «Controlla Da_smistare»): the
+  // button of «Da rivedere» is busy while there is one.
+  let readsUnderWay = 0;
+  const reading = <T>(run: Promise<T>): Promise<T> => {
+    readsUnderWay += 1;
+    setRescanBusy(document, true);
+    const end = (): void => {
+      readsUnderWay -= 1;
+      if (readsUnderWay === 0) setRescanBusy(document, false);
+    };
+    void run.then(end, end);
+    return run;
+  };
   let operations: (limit: number, filter: LogFilter) => Promise<RecentOperation[]> = (
     _limit,
     filter,
@@ -1426,10 +1445,10 @@ export async function showShellDemo(
         const { importMessage, importPdfs } = await import('./import-pdfs-data');
         // After the reading under way: never a copy while Da_smistare is read (re-review m2).
         await scanning;
-        const report = await importPdfs(io.store, apartment, picked.files);
+        const report = await reading(importPdfs(io.store, apartment, picked.files));
         let read: InboxResult | undefined;
         if (report.copied > 0) {
-          const run = scan();
+          const run = reading(scan());
           scanning = run.catch(() => undefined);
           read = await run;
         }
@@ -1470,11 +1489,12 @@ export async function showShellDemo(
   });
   const rescan = async (): Promise<void> => {
     // An import copies into Da_smistare and reads after: never a reading during the copy.
-    if (rescanning || importing) return;
+    // R565: no write offered while the folder is read-only (the button is off too).
+    if (rescanning || importing || reasons.length > 0 || assessFailed) return;
     rescanning = true;
     try {
       await scanning;
-      const run = scan();
+      const run = reading(scan());
       scanning = run.catch(() => undefined);
       const result = await run;
       if (result === undefined) return;
@@ -2753,7 +2773,9 @@ export async function showShellDemo(
             writable: reasons.length === 0 && !assessFailed,
             ...(inboxEmpty === undefined
               ? {}
-              : { rescan: { run: rescan, busy: rescanning, empty: emptyNow } }),
+              : {
+                  rescan: { run: rescan, busy: rescanning || readsUnderWay > 0, empty: emptyNow },
+                }),
             toast,
             onDone: () => {
               // The data again (counter, Home), and with them this page: its drawings move the
@@ -3198,7 +3220,7 @@ export async function showShellDemo(
       })
       .catch(() => undefined);
   }
-  const firstScan = scan();
+  const firstScan = reading(scan());
   scanning = firstScan.catch(() => undefined);
   firstScan
     .then(
