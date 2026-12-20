@@ -149,10 +149,10 @@ export const TEXT = texts({
         'you are on this computer.',
       diverged:
         'Some data are not as the change log says: syncing in progress or incomplete, or an ' +
-        'interrupted save. Wait for Dropbox to finish; if the message stays, use «Repair».',
+        'interrupted save. Wait for Dropbox to finish; if the message persists, use «Repair».',
       'damaged-journal':
         'A file of the change log is empty or damaged. Wait for Dropbox to finish and check again; if the ' +
-        'message stays, restore the file from the version history of Dropbox (do not ' +
+        'message persists, restore the file from the version history of Dropbox (do not ' +
         'delete it).',
       'unreadable-files':
         'Some data files cannot be used: they are empty or damaged, of a form this ' +
@@ -228,12 +228,12 @@ export const TEXT = texts({
     notRepaired:
       'Some data cannot be repaired by themselves: the data on the disk is not a state ' +
       'the change log starts from. Wait for Dropbox to finish syncing and ' +
-      'check again; if it stays, the version must be chosen by hand.',
+      'check again; if it persists, the version must be chosen by hand.',
     chooseVersion: 'Choose the version',
     unknownUser:
       'On this computer Robin does not know yet who you are, and while the folder is ' +
-      'read-only it cannot ask you: the version is kept by someone who already uses Robin with ' +
-      'this group, from their computer.',
+      'read-only it cannot ask you: the version must be chosen by someone who already uses Robin ' +
+      'with this group, on their computer.',
     recheck: 'Check again',
     whoAreYou: 'Who are you?',
     noChanges: 'no changes',

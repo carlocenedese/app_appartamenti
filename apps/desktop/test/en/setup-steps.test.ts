@@ -9,6 +9,9 @@ describe('the strip of the first steps in English', () => {
       text: 'Add the first apartment: in Apartments, «Add apartment». Without an apartment the other steps are skipped.',
       action: { label: 'Go to Apartments', hash: '#/appartamenti' },
     });
+    expect(setupStepView(3, { ...facts, apartments: 1 })).toMatchObject({
+      title: 'STEP 3 OF 5 · TENANTS',
+    });
     expect(SETUP_DONE.title).toBe('FIRST STEPS DONE');
     const strip = setupStrip({ later: vi.fn(), summary: vi.fn(), close: vi.fn() });
     expect(strip.box.getAttribute('aria-label')).toBe('First steps');

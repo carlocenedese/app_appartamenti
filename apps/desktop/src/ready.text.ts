@@ -20,6 +20,6 @@ export const TEXT = texts({
     goHome: 'Go to Home',
     title: 'Robin is ready',
     subtitle: 'This is what it found in the folder',
-    note: 'You will find the same things on the Home. The folder settings are in Settings.',
+    note: 'You will find the same things on the Home page. The folder settings are in Settings.',
   },
 });

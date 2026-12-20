@@ -67,7 +67,8 @@ import type { UpdateBackend } from './updates';
 import { firstRunHead, readyData, renderReady } from './ready';
 import { TEXT as READY } from './ready.text';
 import { TEXT } from './first-run.text';
-import { button, el } from './view-util';
+import { button, el, italian, list } from './view-util';
+import { language } from './i18n';
 import { renderWelcome } from './welcome';
 
 /** `S`: the store of the folder, handed on as it is to `onReady` (the frame needs a `TauriStore`). */
@@ -153,7 +154,9 @@ export function startPresence(input: {
 
 /** «Lucia sta lavorando»: the others of `startPresence`, by name; `''` when nobody else is. */
 export function presenceText(others: string[], names: ReadonlyMap<string, string>): string {
-  const who = others.map((id) => names.get(id) ?? TEXT.anotherUser).join(', ');
+  const named = others.map((id) => names.get(id) ?? TEXT.anotherUser);
+  // Italian keeps «a, b» as before; English «a and b» (plan 106, coordinator round 1).
+  const who = language() === 'it' ? named.join(', ') : list(named);
   return others.length === 0 ? '' : TEXT.working(who, others.length);
 }
 
@@ -390,11 +393,11 @@ export function renderFirstRun<S extends Store>(
     if (settings.folder !== folder || settings.userId !== next.userId)
       await saveMachineSettings(input.settings, next);
   }
-  function message(title: string, text: string): void {
+  function message(title: string, text: string | HTMLElement): void {
     show(
       title,
       {},
-      el('p', '', text),
+      typeof text === 'string' ? el('p', '', text) : text,
       actions(action(TEXT.otherFolder, () => showJoin(), 'primary')),
     );
   }
@@ -402,7 +405,11 @@ export function renderFirstRun<S extends Store>(
    * The saved folder that does not answer at start (disk unplugged, moved; or an error reading
    * it): «Riprova», and never «Crea il gruppo» (recovery).
    */
-  function notFound(folder: string, title = NOT_FOUND, text = NOT_REACHED): void {
+  function notFound(
+    folder: string,
+    title = NOT_FOUND,
+    text: string | HTMLElement = NOT_REACHED,
+  ): void {
     // The list is read first, so the buttons of the other groups come with the screen.
     load().then(
       (s) => drawNotFound(folder, title, text, s),
@@ -431,7 +438,7 @@ export function renderFirstRun<S extends Store>(
   function drawNotFound(
     folder: string,
     title: string,
-    text: string,
+    text: string | HTMLElement,
     settings: MachineSettings,
   ): void {
     const retry = (): void => open(folder, '', true);
@@ -512,7 +519,7 @@ export function renderFirstRun<S extends Store>(
     show(
       title,
       {},
-      el('p', '', text),
+      typeof text === 'string' ? el('p', '', text) : text,
       actions(
         ...buttons,
         action(TEXT.otherFolder, () => showJoin()),
@@ -556,8 +563,9 @@ export function renderFirstRun<S extends Store>(
       // These errors carry a relative path and say what to do; any other stays generic. At start
       // the saved folder is kept, with «Riprova», as when it is not found (final review I2).
       const known = error instanceof FileAccessError || error instanceof UnreadableRecordsError;
-      if (known && auto) notFound(folder, TEXT.readOnlyTitle, error.message);
-      else if (known) message(TEXT.readOnlyTitle, error.message);
+      // The core says these in Italian until they move to codes (R579).
+      if (known && auto) notFound(folder, TEXT.readOnlyTitle, italian(el('p', '', error.message)));
+      else if (known) message(TEXT.readOnlyTitle, italian(el('p', '', error.message)));
       else if (auto) notFound(folder, TEXT.unreachable, TEXT.unreadable);
       else message(TEXT.unreachable, TEXT.unreadable);
     });

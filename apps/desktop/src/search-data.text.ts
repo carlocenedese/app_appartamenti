@@ -95,7 +95,7 @@ export const TEXT = texts({
     results: 'Results',
     keys: '↑ ↓ to choose · Enter to open · Esc to close',
     more: (n: number) =>
-      `${n === 1 ? 'One more' : `${String(n)} more`}: add a word to narrow them down.`,
+      `${n === 1 ? 'One more' : `${String(n)} more`}: add a word to narrow the search.`,
     tally: (found: number, shown: number) =>
       found === 1
         ? '1 result'

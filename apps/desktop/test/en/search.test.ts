@@ -34,7 +34,7 @@ describe('«Cerca» in English', () => {
     expect(document.querySelector('.search-group')?.getAttribute('aria-label')).toBe('Bills');
     expect(status()).toBe('8 results, 6 shown');
     expect(document.querySelector('.search-more')?.textContent).toBe(
-      '2 more: add a word to narrow them down.',
+      '2 more: add a word to narrow the search.',
     );
     input.value = 'luce 3';
     input.dispatchEvent(new Event('input'));

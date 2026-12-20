@@ -106,7 +106,7 @@ export const TEXT = texts({
       'newer-format': {
         title: 'This folder uses a newer format: Robin opens it read-only.',
         detail: () =>
-          'Someone in the group has already updated the app. Update it too to change the data.',
+          'Someone in the group has already updated the app. Update your copy too to change the data.',
       },
       'older-format': {
         title: 'The data of the folder are from an older version: for now they are read-only.',
@@ -144,12 +144,13 @@ export const TEXT = texts({
       'damaged-journal': {
         title: 'A file of the change log is empty or damaged.',
         detail: () =>
-          'Wait for Dropbox to finish and check again; if it stays, restore it from the version ' +
+          'Wait for Dropbox to finish and check again; if it persists, restore it from the version ' +
           'history of Dropbox, without deleting it.',
       },
       diverged: {
         title: 'Some data are not yet as the change log says.',
-        detail: () => 'Usually Dropbox is still syncing: wait a few minutes. If it stays, repair.',
+        detail: () =>
+          'Usually Dropbox is still syncing: wait a few minutes. If it persists, use «Repair».',
       },
     },
     labels: {
@@ -178,7 +179,7 @@ export const TEXT = texts({
     repaired: 'Folder repaired.',
     repairRefused:
       'Some data cannot be repaired by themselves: wait for Dropbox to finish and ' +
-      'try again; if it stays, they need fixing by hand.',
+      'try again; if it persists, they need fixing by hand.',
     repairFailed:
       'Robin could not complete some repairs: check that Dropbox is ' +
       'on and that there is space on the disk, then try again.',

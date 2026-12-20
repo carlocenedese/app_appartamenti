@@ -11,6 +11,8 @@ describe('the welcome in English', () => {
       'Skip',
       'Next',
     ]);
+    renderWelcome(root, { start: vi.fn(), open: vi.fn() }, 2);
+    expect(root.querySelector('h2 .visually-hidden')?.textContent).toBe(', 2 of 5');
     renderWelcome(root, { start: vi.fn(), open: vi.fn() }, 5);
     expect([...root.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
       'Start from scratch',

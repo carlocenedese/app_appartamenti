@@ -34,7 +34,7 @@ export const TEXT = texts({
     statement: 'Import the bank statement: in To review · Transactions, «Import bank statement».',
     goMovements: 'Go to the transactions',
     bills:
-      'Import this year’s bills from the Home, or put their PDFs in the Da_smistare folder of the apartment.',
+      'Import this year’s bills from the Home page, or put their PDFs in the Da_smistare folder of the apartment.',
     goHome: 'Go to Home',
     doneTitle: 'FIRST STEPS DONE',
     doneText: 'Robin is ready: the summary says what it found in the folder.',

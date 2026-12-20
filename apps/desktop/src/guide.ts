@@ -5,7 +5,7 @@
  */
 import { TEXT, WIKI_RELATED } from './guide.text';
 import { renderMarkdown } from './guide-markdown';
-import { el } from './view-util';
+import { el, italian } from './view-util';
 
 export interface GuidePage {
   /** `05-bollette`, the name of its file. */
@@ -33,13 +33,14 @@ export function renderGuide(
     crumbs.setAttribute('aria-label', TEXT.crumbs);
     const up = el('a', '', TEXT.guide);
     up.href = '#/guida';
-    const here = el('span', '', page.title);
+    const here = italian(el('span', '', page.title));
     here.setAttribute('aria-current', 'page');
     // The arrow of the other breadcrumbs (shell.ts), not read aloud.
     const arrow = el('span', 'icon icon-chevron-right');
     arrow.setAttribute('aria-hidden', 'true');
     crumbs.append(up, arrow, here);
-    const body = el('article', 'guide');
+    // The pages are Italian until phase 8 of plan 106.
+    const body = italian(el('article', 'guide'));
     body.append(...renderMarkdown(page.text, linkTo));
     outlet.replaceChildren(crumbs, body);
     return;
@@ -56,9 +57,12 @@ export function renderGuide(
     if (p.slug.startsWith(QUESTIONS)) continue;
     let list = topics.get(p.topic);
     if (list === undefined) {
-      list = el('ul', 'guide-pages');
+      list = italian(el('ul', 'guide-pages'));
       const group = el('div', 'guide-topic');
-      group.append(el('h3', '', p.topic === '' ? TEXT.other : p.topic), list);
+      group.append(
+        p.topic === '' ? el('h3', '', TEXT.other) : italian(el('h3', '', p.topic)),
+        list,
+      );
       how.append(group);
       topics.set(p.topic, list);
     }
@@ -76,14 +80,14 @@ export function renderGuide(
     // Its own title is the section's; each topic (`##`) an accordion of its questions (`###`),
     // each question an accordion of its answer. The related pages are their own section, last and
     // in the open (R575).
-    let section = el('section', 'guide');
+    let section = italian(el('section', 'guide'));
     let open: HTMLElement = section;
     nodes.push(section);
     for (const node of renderMarkdown(questions.text, linkTo)) {
       if (node.tagName === 'H1') {
         section.append(el('h2', '', node.textContent ?? ''));
       } else if (node.tagName === 'H2' && node.textContent === RELATED) {
-        section = el('section', 'guide');
+        section = italian(el('section', 'guide'));
         section.append(el('h2', '', RELATED));
         open = section;
         nodes.push(section);

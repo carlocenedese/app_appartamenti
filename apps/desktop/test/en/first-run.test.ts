@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createWorkspace } from '@bollette/core';
+import { FileAccessError, createWorkspace } from '@bollette/core';
 import { presenceText, renderFirstRun } from '../../src/first-run';
 import type { FirstRunInput } from '../../src/first-run';
 import type { SettingsBackend } from '../../src/machine-settings';
@@ -40,7 +40,10 @@ function setup() {
   const root = document.createElement('div');
   document.body.replaceChildren(root);
   sessionStorage.clear();
-  return { fs, store, root, input };
+  const save = (text: string) => {
+    saved = text;
+  };
+  return { fs, store, root, input, save };
 }
 
 describe('the first start in English', () => {
@@ -93,7 +96,28 @@ describe('the first start in English', () => {
       ['b', 'user2'],
     ]);
     expect(presenceText(['a'], names)).toBe('user1 is working');
-    expect(presenceText(['a', 'b'], names)).toBe('user1, user2 are working');
+    expect(presenceText(['a', 'b'], names)).toBe('user1 and user2 are working');
     expect(presenceText(['x'], names)).toBe('Another user is working');
+  });
+
+  it('an error of the core, still in Italian, is marked lang="it"', async () => {
+    const { fs, store, root, input, save } = setup();
+    let n = 0;
+    await createWorkspace(
+      new TauriStore(ROOT, fs),
+      { workspaceId: 'ws-1', name: 'Gruppo', user: { id: 'u-1', name: 'user1' } },
+      [],
+      () => NOW,
+      () => `seed-op-${String(n++)}`,
+    );
+    save(JSON.stringify({ folder: ROOT, userId: 'u-1' }));
+    store.list = () => Promise.reject(new FileAccessError('_app/workspace.json', 'unknown'));
+    renderFirstRun(root, input({ mode: undefined }));
+    await vi.waitFor(() =>
+      expect(root.querySelector('p[lang="it"]')?.textContent).toContain(
+        'il file non si può usare ora',
+      ),
+    );
+    expect(root.querySelector('h2')?.textContent).toBe('Read-only');
   });
 });
