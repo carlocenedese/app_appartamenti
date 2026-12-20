@@ -1,6 +1,6 @@
 /** The revenue agency's registration receipt (plan 77): read from its text, matched to a contract. */
 import type { Contract } from './model';
-import { isoDate } from './period';
+import { isoDate, italianDate } from './period';
 import type { ISODate } from './period';
 
 export interface RegistrationReceipt {
@@ -12,7 +12,8 @@ export interface RegistrationReceipt {
 
 const MARKER = /RICEVUTA\s+DI\s+AVVENUTA\s+REGISTRAZIONE/;
 const CODE = /codice\s+identificativo(?:\s+del\s+contratto)?\s+([a-z0-9]{17})\b/gi;
-const D = String.raw`(\d{2})\/(\d{2})\/(\d{4})`;
+// `29/10/2026` or `29 ottobre 2026` (R582).
+const D = String.raw`(\d{2}\/\d{2}\/\d{4}|\d{1,2}\s+[A-Za-z]+\.?\s+\d{4})`;
 const REGISTERED = new RegExp(String.raw`registrato\s+il\s+${D}`);
 const FROM = new RegExp(String.raw`Durata\s+dal\s+${D}`);
 const SIGNED = new RegExp(String.raw`Data\s+di\s+stipula\s+${D}`);
@@ -20,8 +21,10 @@ const SIGNED = new RegExp(String.raw`Data\s+di\s+stipula\s+${D}`);
 function dateOf(text: string, re: RegExp): ISODate | undefined {
   const m = re.exec(text);
   if (m === null) return undefined;
+  const [day, month, year] = (m[1] ?? '').split('/');
+  if (year === undefined) return italianDate(m[1] ?? '');
   try {
-    return isoDate(`${m[3] ?? ''}-${m[2] ?? ''}-${m[1] ?? ''}`);
+    return isoDate(`${year}-${month ?? ''}-${day ?? ''}`);
   } catch {
     return undefined;
   }

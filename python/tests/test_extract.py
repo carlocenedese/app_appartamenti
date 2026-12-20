@@ -863,6 +863,45 @@ class SameLineWholeTest(ExtractTestCase):
         self.assertEqual(self.due("Scadenza: 15/03/2026"), ("2026-03-15", "high"))
 
 
+class DateShapeTest(ExtractTestCase):
+    """R582: a date taught as `15/03/2026` also reads `01 Mag 2025`, and the other way round."""
+
+    NUMERIC = r"^[\s:€]*(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})(?![\d.,])"
+    TEXT = r"^[\s:€]*(\d{1,2}[°º]?\s+[A-Za-z]+\.?\s+\d{2,4})(?![\d.,])"
+    RANGE = (
+        r"^[\s:€]*((?:[Dd][Aa][Ll]\s+)?\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}\s+[Aa][Ll]\s+"
+        r"\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})(?![\d.,])"
+    )
+
+    def read(self, field, pattern, value_type, text):
+        profile = light_profile()
+        anchor = profile["fields"][field]["rules"][0]["anchor"]
+        profile["fields"][field]["rules"] = [rule(anchor, pattern, value_type)]
+        doc = self.doc([(72, 80, "Luce Inventata"), (72, 140, f"{anchor} {text}"),
+                        (72, 400, FILLER)])
+        fields = extract(doc, [profile], AT)["fields"]
+        if field == "period":
+            return [fields["periodStart"]["value"], fields["periodEnd"]["value"]]
+        return fields[field]["value"]
+
+    def test_numeric_shape_reads_a_month_name(self) -> None:
+        for text in ("01 Mag 2025", "1 mag. 2025", "01 MAGGIO 2025"):
+            with self.subTest(text=text):
+                self.assertEqual(self.read("dueDate", self.NUMERIC, "date", text), "2025-05-01")
+
+    def test_text_shape_reads_a_numeric_date(self) -> None:
+        self.assertEqual(self.read("dueDate", self.TEXT, "date", "05/04/2025"), "2025-04-05")
+
+    def test_numeric_range_reads_month_names(self) -> None:
+        self.assertEqual(
+            self.read("period", self.RANGE, "date-range", "dal 01 Mar 2025 al 30 Apr 2025"),
+            ["2025-03-01", "2025-04-30"],
+        )
+
+    def test_a_day_the_month_lacks_is_no_value(self) -> None:
+        self.assertIsNone(self.read("dueDate", self.NUMERIC, "date", "31 Apr 2025"))
+
+
 class ProfileChoiceTest(ExtractTestCase):
     def profiles(self):
         old = light_profile(id="luce-2020", validFrom="2020-01-01", validTo="2024-12-31")

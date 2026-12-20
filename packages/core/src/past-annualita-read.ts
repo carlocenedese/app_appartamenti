@@ -15,7 +15,7 @@ import type {
   PastSettlementField,
 } from './model';
 import { cents, parseEuro, type Cents } from './money';
-import { addDays, isoDate, yearMonth, type ISODate, type YearMonth } from './period';
+import { addDays, isoDate, italianDate, yearMonth, type ISODate, type YearMonth } from './period';
 import type { StatementCell, StatementTable } from './statement-table';
 import { foldText } from './text';
 
@@ -159,7 +159,10 @@ function readDate(cell: StatementCell | undefined): Read<ISODate> {
       : 'unread';
   }
   const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(cell?.v.trim() ?? '');
-  if (m === null) return 'unread';
+  if (m === null) {
+    const named = italianDate(cell?.v ?? '');
+    return named === undefined ? 'unread' : { value: named };
+  }
   try {
     return {
       value: isoDate(`${m[3]}-${(m[2] ?? '').padStart(2, '0')}-${(m[1] ?? '').padStart(2, '0')}`),

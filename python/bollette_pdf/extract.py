@@ -40,6 +40,7 @@ from .locate import Layout, Text, box_of
 from .parse import parse_date, parse_date_range, parse_euro, parse_quantity
 from .profiles import matching_profiles
 from .reader import Document
+from .shapes import any_date_shape
 
 WARNING_REPEATED_PART = "Avviso TARI: parte ripetuta su più pagine, contata una volta."
 WARNING_UNREADABLE_PART = "Avviso TARI: parte non leggibile, esclusa."
@@ -124,7 +125,10 @@ def _read_at(
     `whole` is False when a `right` or `below` match leaves other text in its cell, or when a
     `same-line` match follows other text or is cut out of a longer number.
     """
-    compiled = _compile(rule.get("pattern"))
+    pattern = rule.get("pattern")
+    if rule.get("valueType") in ("date", "date-range") and isinstance(pattern, str):
+        pattern = any_date_shape(pattern)
+    compiled = _compile(pattern)
     if compiled is None:
         return None
     match = compiled.search(candidate.text)
