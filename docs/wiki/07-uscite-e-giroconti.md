@@ -25,10 +25,10 @@ Per togliere la classificazione: «Annulla» nel messaggio, oppure da Cronologia
 
 Quando serve: hai restituito soldi a un inquilino (una caparra, un conguaglio, un affitto pagato in più).
 
-1. Nella riga dell'uscita premi «Classifica» e poi «È un pagamento a un inquilino». Il pulsante c'è solo se l'appartamento del conto ha inquilini. Si apre il pannello «Pagamento a un inquilino».
+1. Nella riga dell'uscita premi «Classifica» e poi «È un pagamento a un inquilino». Il pulsante c'è solo se l'appartamento del conto ha inquilini. Si apre il pannello «Pagamento a un inquilino», con data, importo e conto del movimento; la «i» accanto al titolo dice che cosa registra.
 2. Scegli l'«Inquilino».
 3. Scegli «Che cosa»: «Caparra restituita», «Conguaglio restituito», «Caparra e conguaglio insieme», «Rimborso di affitto pagato in più» oppure «Altro».
-4. Sotto la scelta Robin dice che effetto ha. Per un conguaglio, un rimborso o «insieme» scegli anche il «Mese». Per «insieme» scrivi «Caparra restituita» e «Conguaglio restituito»: devono fare insieme l'importo del movimento.
+4. Che effetto ha ogni scelta lo dice la «i» accanto a «Che cosa». Per un conguaglio, un rimborso o «insieme» scegli anche il «Mese». Per «insieme» scrivi «Caparra restituita» e «Conguaglio restituito»: devono fare insieme l'importo del movimento.
 5. Se il rimborso supera il credito di quel mese, Robin avvisa («Attenzione: il movimento supera il credito di …») e chiede una «Nota» con il motivo.
 6. Premi «Registra il pagamento». «È una spesa» torna alla scelta del tipo.
 
@@ -46,11 +46,11 @@ Come lo riconosce: se l'estratto riporta l'IBAN di un altro conto del gruppo, op
 
 Una riga con il testo «Giroconto da Appartamento A a Appartamento B» ha lo stato «Da confermare» e il pulsante «Conferma».
 
-1. Premi «Conferma». Si apre il pannello «Conferma il giroconto».
-2. Scegli lo «Scopo»: «Restituzione tra conti» (conta in «Saldo tra conti» come restituzione dal primo conto al secondo), «Mutuo» o «Altro» (non toccano il saldo). Lo scopo lo dici tu: Robin non lo inventa. Se i due conti sono dello stesso appartamento, nessuno scopo tocca il saldo.
-3. Se più movimenti sull'altro conto possono essere l'altra parte, scegli il «Movimento sull’altro conto».
-4. Se la riga è l'altra parte arrivata tardi di un giroconto già registrato, scegli in «Questo movimento»: «È l’altro movimento del giroconto del …» oppure «È un altro giroconto».
-5. Per i giroconti futuri tra gli stessi due conti c'è la casella «Ricorda questi due conti»: gli altri giroconti tra loro, finché hanno un solo scopo, si registrano da soli con quello scopo.
+1. Premi «Conferma». Si apre il pannello «Conferma il giroconto», con data, importo e i due conti. Se Robin non ha ancora l'altro movimento lo dice («Robin non trova l’altro movimento negli estratti.»); la «i» accanto spiega quando si collega da solo.
+2. Scegli lo «Scopo»: «Restituzione tra conti» (conta in «Saldo tra conti» come restituzione dal primo conto al secondo: Robin lo scrive sotto il campo), «Mutuo» o «Altro» (non toccano il saldo). La «i» accanto a «Scopo» lo ripete. Lo scopo lo dici tu: Robin non lo inventa. Se i due conti sono dello stesso appartamento, nessuno scopo tocca il saldo.
+3. Se più movimenti sull'altro conto possono essere l'altra parte, scegli il «Movimento sull’altro conto». La sua «i» dice cosa fare se nessuno è quello giusto.
+4. Se la riga è l'altra parte arrivata tardi di un giroconto già registrato, scegli in «Questo movimento»: «È l’altro movimento del giroconto del …» oppure «È un altro giroconto». La sua «i» spiega la differenza.
+5. Per i giroconti futuri tra gli stessi due conti c'è la casella «Ricorda questi due conti», spiegata dalla sua «i»: gli altri giroconti tra loro, finché hanno un solo scopo, si registrano da soli con quello scopo.
 6. Premi «Conferma il giroconto».
 
 Cosa succede dopo: il messaggio è «Giroconto confermato. Si annulla da Cronologia.» Se tra gli stessi due conti c'è già una restituzione registrata a mano dello stesso importo, e la sua data non è a più di 5 giorni da questa, il pannello avvisa: se è lo stesso passaggio, annullala da Cronologia prima di confermare, oppure confermalo come «Altro» senza «Ricorda questi due conti», altrimenti conterebbe due volte.
