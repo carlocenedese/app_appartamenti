@@ -227,6 +227,117 @@ export function pickAndLink(
   };
 }
 
+/** R547: the day proposed for a bill paid by hand: its due date, never after today. */
+const proposedDay = (row: BillRow, today: ISODate): ISODate =>
+  row.dueDate !== undefined && row.dueDate <= today ? row.dueDate : today;
+
+/** R585: «Data» of several bills marked paid together; «alla scadenza» is `proposedDay`. */
+const WHEN = [
+  ['due', 'alla scadenza'],
+  ['today', 'oggi'],
+  ['other', 'altra data…'],
+] as const;
+
+/**
+ * R585: the bar of the bills ticked in «Bollette»: their number, «Data» and «Segna pagate le N».
+ * Each bill goes through `paid`, as «Segna pagata» (one operation each); one message for all,
+ * with every operation to undo.
+ */
+function paidBar(
+  actions: BillAddActions,
+  paid: NonNullable<BillAddActions['paid']>,
+  today: () => ISODate,
+  chosen: () => readonly BillRow[],
+): { bar: HTMLElement; changed: () => void } {
+  const bar = el('div', 'selection-bar bills-selection');
+  const count = el('span', 'selection-count');
+  const when = el('select', 'field-input select-small');
+  when.setAttribute('aria-label', 'Data del pagamento');
+  for (const [value, label] of WHEN) {
+    const option = el('option', '', label);
+    option.value = value;
+    when.append(option);
+  }
+  // «altra data…»: one day for all, never after today (read when the bar is drawn).
+  const other = dateField('bollette-pagate-data', 'Data del pagamento', '', today());
+  other.wrap.classList.add('bills-other-date');
+  other.wrap.hidden = true;
+  // In the bar the menu says what the day is: the label is for screen readers.
+  other.wrap.querySelector('label')?.classList.add('visually-hidden');
+  when.addEventListener('change', () => {
+    other.wrap.hidden = when.value !== 'other';
+  });
+  const run = el('button', 'btn btn-small btn-primary');
+  run.type = 'button';
+  const problem = el('p', 'field-error bills-selection-error');
+  problem.setAttribute('role', 'alert');
+  let running = false;
+  const changed = (): void => {
+    const n = chosen().length;
+    count.textContent =
+      n === 0
+        ? 'Nessuna bolletta selezionata'
+        : n === 1
+          ? '1 bolletta selezionata'
+          : `${String(n)} bollette selezionate`;
+    run.textContent = n > 1 ? `Segna pagate le ${String(n)}` : 'Segna pagata';
+    run.setAttribute(
+      'aria-label',
+      n > 1
+        ? `Segna pagate le ${String(n)} bollette selezionate`
+        : 'Segna pagata la bolletta selezionata',
+    );
+    run.disabled = running || n === 0;
+  };
+  run.addEventListener('click', () => {
+    const rows = chosen();
+    const day = today();
+    const fixed = when.value === 'other' ? other.read() : when.value === 'today' ? day : undefined;
+    if (rows.length === 0 || fixed === null) return;
+    running = true;
+    changed();
+    problem.textContent = '';
+    void (async () => {
+      const undo: string[] = [];
+      const failed: string[] = [];
+      for (const row of rows) {
+        // One after the other: each write reads the journal the one before left.
+        const outcome = await paid(row.id, { date: fixed ?? proposedDay(row, day) }).catch(() => ({
+          ok: false as const,
+          text: 'Non è stato possibile salvare. Riprova tra poco.',
+        }));
+        if (outcome.ok) undo.push(...(outcome.undo ?? []));
+        else
+          failed.push(
+            rows.length === 1 ? outcome.text : `${billTitle(row)} non segnata: ${outcome.text}`,
+          );
+      }
+      running = false;
+      const done = rows.length - failed.length;
+      if (done === 0) {
+        changed();
+        problem.textContent = failed.join(' ');
+        run.focus();
+        return;
+      }
+      told(
+        actions.toast,
+        [
+          done === 1
+            ? 'Bolletta segnata pagata a mano. Si annulla da Cronologia.'
+            : `${String(done)} bollette segnate pagate a mano. Si annulla da Cronologia.`,
+          ...failed,
+        ].join(' '),
+        undo,
+      );
+      actions.reload();
+    })();
+  });
+  bar.append(count, el('span', 'spacer'), when, other.wrap, run, problem);
+  changed();
+  return { bar, changed };
+}
+
 /** R547: «Segna pagata» of a bill: the day (the due date, never after today) and a note. */
 function paidPanel(
   actions: BillAddActions,
@@ -235,8 +346,12 @@ function paidPanel(
   row: BillRow,
   onClose: () => void,
 ): HTMLElement {
-  const proposed = row.dueDate !== undefined && row.dueDate <= today ? row.dueDate : today;
-  const on = dateField('bolletta-pagata-data', 'Data del pagamento', screenDate(proposed), today);
+  const on = dateField(
+    'bolletta-pagata-data',
+    'Data del pagamento',
+    screenDate(proposedDay(row, today)),
+    today,
+  );
   const note = lineField('bolletta-pagata-nota', 'Nota');
   return formPanel({
     title: `Segna pagata · ${billTitle(row)}`,
@@ -264,6 +379,9 @@ export function billsAdd(actions: BillAddActions): BillsAdd {
     ...(pick === undefined ? {} : { link: pickAndLink(actions, pick) }),
     ...(paid === undefined || today === undefined
       ? {}
-      : { paid: (row, onClose) => paidPanel(actions, paid, today(), row, onClose) }),
+      : {
+          paid: (row, onClose) => paidPanel(actions, paid, today(), row, onClose),
+          paidMany: (chosen) => paidBar(actions, paid, today, chosen),
+        }),
   };
 }

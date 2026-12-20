@@ -192,3 +192,38 @@
   align-items: center;
   gap: var(--spazio-8);
 }
+
+/* Filters, selection and table: one block, further from the box above (user1, 20 Dec 2026). */
+.bills-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+  margin-top: var(--spazio-16);
+}
+.bills-list > :empty {
+  display: none;
+}
+
+/* R584: the bar of the bills ticked; the box column only as wide as its box. */
+.bills-selection {
+  flex-wrap: wrap;
+}
+.bills-selection .bills-other-date {
+  flex: 0 0 9rem;
+}
+.bills-selection .bills-other-date .field-input {
+  height: var(--pulsante-altezza-piccolo);
+}
+.bills-selection .bills-other-date[hidden] {
+  display: none;
+}
+.bills-selection .bills-selection-error {
+  flex-basis: 100%;
+}
+.bills-selection .bills-selection-error:empty {
+  display: none;
+}
+.shell .bills-table .bill-check {
+  width: 1px;
+  padding-right: 0;
+}

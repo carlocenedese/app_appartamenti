@@ -152,10 +152,19 @@ export interface BillsAdd {
   panel: (onClose: () => void) => HTMLElement;
   link?: (row: Pick<BillRow, 'id'>) => void;
   paid?: (row: BillRow, onClose: () => void) => HTMLElement;
+  /** R585: the bar that marks paid the bills ticked, read from `chosen`; `changed` after a tick. */
+  paidMany?: (chosen: () => readonly BillRow[]) => { bar: HTMLElement; changed: () => void };
 }
 
 /** R547: the states of a bill that may be marked paid by hand. */
 const UNPAID: readonly BillState[] = ['waiting', 'unchecked', 'check'];
+
+/** R547: a bill that may be marked paid by hand; a credit note is money back, not «paid». */
+const markable = (row: BillRow): boolean =>
+  row.itemType === 'bill' &&
+  row.amount >= 0 &&
+  row.locked === undefined &&
+  UNPAID.includes(row.state);
 
 /** Opens a panel of a row above the table, in place of the one open (with what opened it). */
 type OpenPanel = (make: (onClose: () => void) => HTMLElement, opener: HTMLElement) => void;
@@ -174,8 +183,24 @@ function rowOf(
   openDocument?: OpenDocument,
   add?: BillsAdd,
   open?: OpenPanel,
+  /** R585: the box of the selection, on a bill that may be marked paid. */
+  tick?: (row: BillRow, on: boolean) => void,
 ): HTMLElement {
   const tr = el('tr');
+  if (tick !== undefined) {
+    const cell = el('td', 'bill-check');
+    if (markable(row)) {
+      const check = el('input');
+      check.type = 'checkbox';
+      check.setAttribute('aria-label', `Seleziona: ${billTitle(row)}`);
+      check.addEventListener('change', () => tick(row, check.checked));
+      // The box inside a target of 32 px (REGOLE §6).
+      const target = el('label', 'check-target');
+      target.append(check);
+      cell.append(target);
+    }
+    tr.append(cell);
+  }
   const what = el('td');
   const cell = el('span', 'bill-cell');
   const text = el('span', 'bill-text');
@@ -203,15 +228,7 @@ function rowOf(
     text.append(row.locked === undefined ? pick : lockedButton(pick, row.locked));
   }
   const paid = add?.paid;
-  if (
-    paid !== undefined &&
-    open !== undefined &&
-    row.itemType === 'bill' &&
-    // A credit note is money back: not «paid» (review R547).
-    row.amount >= 0 &&
-    row.locked === undefined &&
-    UNPAID.includes(row.state)
-  ) {
+  if (paid !== undefined && open !== undefined && markable(row)) {
     const mark = button('Segna pagata', () => open((onClose) => paid(row, onClose), mark));
     mark.className = 'btn-link';
     mark.setAttribute('aria-label', `Segna pagata: ${billTitle(row)}`);
@@ -251,7 +268,7 @@ export function select(
 
 const count = (n: number): string => `${String(n)} ${n === 1 ? 'bolletta' : 'bollette'}`;
 
-function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): HTMLElement[] {
+function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): HTMLElement {
   let category = '';
   let state = '';
   const body = el('tbody');
@@ -270,11 +287,24 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
     slot.replaceChildren(panel);
     panel.querySelector<HTMLElement>('h2')?.focus();
   };
+  // R585: the bills ticked, marked paid together; a filter starts the selection again.
+  const chosen = new Map<string, BillRow>();
+  const many = list.rows.some(markable) ? add?.paidMany?.(() => [...chosen.values()]) : undefined;
+  const tick =
+    many === undefined
+      ? undefined
+      : (row: BillRow, on: boolean): void => {
+          if (on) chosen.set(row.id, row);
+          else chosen.delete(row.id);
+          many.changed();
+        };
   const draw = (): void => {
     const rows = list.rows.filter(
       (r) => (category === '' || r.category === category) && (state === '' || r.state === state),
     );
-    body.replaceChildren(...rows.map((r) => rowOf(r, openDocument, add, open)));
+    chosen.clear();
+    many?.changed();
+    body.replaceChildren(...rows.map((r) => rowOf(r, openDocument, add, open, tick)));
     shown.textContent = count(rows.length);
     wrap.hidden = rows.length === 0;
     empty.hidden = rows.length > 0;
@@ -328,6 +358,12 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
     ...Object.values(STATES).filter((s) => s !== undefined),
     ['dash', EXCLUDED],
   ]);
+  if (many !== undefined) {
+    const pick = th('');
+    pick.className = 'visually-hidden-th';
+    pick.append(el('span', 'visually-hidden', 'Seleziona'));
+    head.append(pick);
+  }
   head.append(
     th('Bolletta'),
     th('Importo', 'num'),
@@ -339,7 +375,10 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   table.append(thead, body);
   wrap.append(table);
   draw();
-  return [filters, slot, wrap, empty];
+  // Filters and selection with their list, apart from the box above (user1, 20 Dec 2026).
+  const group = el('div', 'bills-list');
+  group.append(filters, ...(many === undefined ? [] : [many.bar]), slot, wrap, empty);
+  return group;
 }
 
 /**
@@ -518,6 +557,6 @@ export function renderBills(
     top,
     ...closedNotes(state),
     box(list, annual),
-    ...listOf(list, openDocument, add),
+    listOf(list, openDocument, add),
   );
 }

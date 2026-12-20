@@ -110,6 +110,14 @@ Quando serve: hai pagato una bolletta ma l'addebito non è nell'estratto conto (
 
 Cosa succede dopo: il messaggio è «Bolletta segnata pagata a mano. Si annulla da Cronologia.»; la riga è «Pagata», nella colonna dell'addebito c'è «Pagata a mano il» e la data, e la nota è sotto il nome. Una bolletta contata da un periodo chiuso non si segna.
 
+### Più bollette insieme
+
+1. Nella scheda «Bollette» spunta la casella delle bollette pagate: c'è solo sulle righe che hanno «Segna pagata». Sopra l'elenco compare quante ne hai scelte.
+2. Scegli la data nel menu: «alla scadenza» (ogni bolletta la sua scadenza, o oggi se scade più avanti), «oggi», oppure «altra data…» e scrivi un giorno uguale per tutte, non dopo oggi.
+3. Premi «Segna pagate le 2» (il numero è quello delle bollette scelte).
+
+Cosa succede dopo: un solo messaggio, per esempio «2 bollette segnate pagate a mano. Si annulla da Cronologia.», con «Annulla» per tutte; in [Cronologia](13-annullare-e-riparare.md) c'è una riga per ogni bolletta. Se una non si è potuta segnare, il messaggio dice quale e perché. Cambiare un filtro toglie la scelta, così non si segnano bollette che non vedi. La nota si scrive solo dal «Segna pagata» della singola bolletta.
+
 ## Aprire il PDF di una bolletta
 
 Nella riga di una bolletta che ha il PDF c'è il pulsante «Documento»: apre il file con il programma del computer. Se il file è stato spostato o rinominato, Robin non lo trova.

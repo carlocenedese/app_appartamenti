@@ -279,7 +279,7 @@ describe('«Segna pagata» on a bill (R547)', () => {
       billsAdd(actions),
     );
   const marks = () => [
-    ...outlet.querySelectorAll<HTMLButtonElement>('button[aria-label^="Segna pagata"]'),
+    ...outlet.querySelectorAll<HTMLButtonElement>('button[aria-label^="Segna pagata:"]'),
   ];
   const paid = vi.fn(() =>
     Promise.resolve({
@@ -294,7 +294,7 @@ describe('«Segna pagata» on a bill (R547)', () => {
     Object.assign(actions, { paid, today: () => '2026-11-20' });
     draw();
     expect(
-      [...outlet.querySelectorAll('button[aria-label^="Segna pagata"]')].map((b) =>
+      [...outlet.querySelectorAll('button[aria-label^="Segna pagata:"]')].map((b) =>
         b.getAttribute('aria-label'),
       ),
     ).toEqual(['Segna pagata: Fornitore Luce', 'Segna pagata: Gas', 'Segna pagata: Rete']);
@@ -345,5 +345,170 @@ describe('«Segna pagata» on a bill (R547)', () => {
     submit();
     await flush();
     expect(paid).toHaveBeenCalledWith('b3', { date: '2026-11-20' });
+  });
+});
+
+describe('«Segna pagate» on several bills (R585)', () => {
+  const rows = (): BillsList => ({
+    ...list(),
+    rows: [
+      row({ id: 'b1', dueDate: '2026-12-10' as ISODate }),
+      row({ id: 'b2', supplier: 'Gas', state: 'unchecked', dueDate: '2026-11-05' as ISODate }),
+      row({ id: 'b3', supplier: 'Rete', category: 'internet', state: 'check' }),
+      row({ id: 'b4', supplier: 'Pagata', state: 'paid' }),
+      row({ id: 'b5', supplier: 'Chiusa', locked: '2025-26' }),
+      row({ id: 'b8', supplier: 'Nota', amount: -500 as never }),
+    ],
+  });
+  const draw = () =>
+    renderBills(
+      outlet,
+      { kind: 'ready', list: rows(), annual: true },
+      undefined,
+      undefined,
+      undefined,
+      billsAdd(actions),
+    );
+  const boxes = () => [
+    ...outlet.querySelectorAll<HTMLInputElement>('.bills-table input[type="checkbox"]'),
+  ];
+  const tick = (...at: number[]) => {
+    for (const i of at) boxes()[i]?.click();
+  };
+  const bar = () => outlet.querySelector<HTMLElement>('.selection-bar');
+  const run = () => bar()?.querySelector<HTMLButtonElement>('button');
+  const when = (value: string) => {
+    const choice = bar()?.querySelector<HTMLSelectElement>('select');
+    if (choice === null || choice === undefined) throw new Error('select');
+    choice.value = value;
+    choice.dispatchEvent(new Event('change'));
+  };
+  let n = 0;
+  const paid = vi.fn((id: string) => {
+    n += 1;
+    return Promise.resolve({ ok: true as const, text: 'ok', undo: [`op-${id}-${String(n)}`] });
+  });
+  beforeEach(() => {
+    n = 0;
+    paid.mockClear();
+  });
+
+  it('is there only with the action, a box on each bill that can be marked paid', () => {
+    draw();
+    expect(boxes()).toHaveLength(0);
+    expect(bar()).toBeNull();
+    Object.assign(actions, { paid, today: () => '2026-11-20' });
+    draw();
+    expect(boxes().map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Seleziona: Fornitore Luce',
+      'Seleziona: Gas',
+      'Seleziona: Rete',
+    ]);
+    expect(bar()?.querySelector('.selection-count')?.textContent).toBe(
+      'Nessuna bolletta selezionata',
+    );
+    expect(run()?.disabled).toBe(true);
+  });
+
+  it('«alla scadenza»: each on its due date, today when due later; one message for all', async () => {
+    Object.assign(actions, { paid, today: () => '2026-11-20' });
+    draw();
+    tick(0, 1);
+    expect(bar()?.querySelector('.selection-count')?.textContent).toBe('2 bollette selezionate');
+    expect(run()?.textContent).toBe('Segna pagate le 2');
+    run()?.click();
+    await flush();
+    expect(paid.mock.calls).toEqual([
+      ['b1', { date: '2026-11-20' }],
+      ['b2', { date: '2026-11-05' }],
+    ]);
+    expect(actions.toast).toHaveBeenCalledTimes(1);
+    expect(actions.toast).toHaveBeenCalledWith(
+      '2 bollette segnate pagate a mano. Si annulla da Cronologia.',
+      ['op-b1-1', 'op-b2-2'],
+    );
+    expect(actions.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('«oggi» and «altra data…», never after today', async () => {
+    Object.assign(actions, { paid, today: () => '2026-11-20' });
+    draw();
+    tick(1);
+    expect(run()?.textContent).toBe('Segna pagata');
+    when('today');
+    run()?.click();
+    await flush();
+    expect(paid).toHaveBeenCalledWith('b2', { date: '2026-11-20' });
+    paid.mockClear();
+    draw();
+    tick(1, 2);
+    expect(outlet.querySelector<HTMLElement>('.bills-other-date')?.hidden).toBe(true);
+    when('other');
+    expect(outlet.querySelector<HTMLElement>('.bills-other-date')?.hidden).toBe(false);
+    type('bollette-pagate-data', '21/11/2026');
+    run()?.click();
+    await flush();
+    expect(paid).not.toHaveBeenCalled();
+    expect(outlet.querySelector('#bollette-pagate-data-errore')?.textContent).toBe(
+      'La data non può essere dopo oggi.',
+    );
+    type('bollette-pagate-data', '02/11/2026');
+    run()?.click();
+    await flush();
+    expect(paid.mock.calls).toEqual([
+      ['b2', { date: '2026-11-02' }],
+      ['b3', { date: '2026-11-02' }],
+    ]);
+  });
+
+  it('a filter empties the selection: nothing hidden is marked', () => {
+    Object.assign(actions, { paid, today: () => '2026-11-20' });
+    draw();
+    tick(0, 1);
+    const type = outlet.querySelector<HTMLSelectElement>('select[aria-label="Tipologia"]');
+    if (type === null) throw new Error('Tipologia');
+    type.value = 'internet';
+    type.dispatchEvent(new Event('change'));
+    expect(boxes()).toHaveLength(1);
+    expect(bar()?.querySelector('.selection-count')?.textContent).toBe(
+      'Nessuna bolletta selezionata',
+    );
+    expect(run()?.disabled).toBe(true);
+  });
+
+  it('says what was not marked; with nothing marked, an error in the bar and no reload', async () => {
+    const half = vi.fn((id: string) =>
+      Promise.resolve(
+        id === 'b1'
+          ? { ok: false as const, text: 'Questa bolletta risulta già pagata.' }
+          : { ok: true as const, text: 'ok', undo: ['op-2'] },
+      ),
+    );
+    Object.assign(actions, { paid: half, today: () => '2026-11-20' });
+    draw();
+    tick(0, 1);
+    run()?.click();
+    await flush();
+    expect(actions.toast).toHaveBeenCalledWith(
+      'Bolletta segnata pagata a mano. Si annulla da Cronologia. Fornitore Luce non segnata: Questa bolletta risulta già pagata.',
+      ['op-2'],
+    );
+    expect(actions.reload).toHaveBeenCalledTimes(1);
+    const none = vi.fn(() =>
+      Promise.resolve({ ok: false as const, text: 'La cartella è in sola lettura.' }),
+    );
+    Object.assign(actions, { paid: none });
+    actions.toast.mockClear();
+    actions.reload.mockClear();
+    draw();
+    tick(1);
+    run()?.click();
+    await flush();
+    expect(actions.toast).not.toHaveBeenCalled();
+    expect(actions.reload).not.toHaveBeenCalled();
+    expect(bar()?.querySelector('.bills-selection-error')?.textContent).toBe(
+      'La cartella è in sola lettura.',
+    );
+    expect(run()?.disabled).toBe(false);
   });
 });
