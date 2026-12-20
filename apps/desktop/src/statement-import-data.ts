@@ -24,6 +24,7 @@ import {
 import type { ImportResult } from '@bollette/core';
 import { no, oneOperation, undoable } from './apartment-new-data';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
+import { DISK, TEXT } from './statement-import-data.text';
 
 // The one bank profile Robin knows (R108, R482, R483): written into the group when missing.
 const profiles = import.meta.glob<unknown>(
@@ -54,22 +55,6 @@ export async function importChoices(
     .sort((a, b) => a.name.localeCompare(b.name, 'it') || (a.id < b.id ? -1 : 1));
 }
 
-const REFUSED: Record<Extract<ImportResult, { status: 'rejected' }>['reason'], string> = {
-  'unknown-account': 'Il conto non c’è più: ricarica la pagina.',
-  'wrong-profile': 'Il conto è di un’altra banca: ricarica la pagina.',
-  'wrong-account': 'L’IBAN non è quello del conto scritto nell’estratto: controllalo.',
-  'bad-declared-account': 'Il numero di conto nell’estratto è troppo corto per riconoscerlo.',
-  'masked-account':
-    'Il numero di conto nell’estratto è nascosto: scarica di nuovo l’estratto con il conto in chiaro.',
-  'needs-period': 'L’estratto non dice il suo periodo: Robin non può importarlo.',
-  'period-mismatch': 'Il periodo non è quello dell’estratto.',
-  'row-outside-period':
-    'Una riga è fuori dal periodo scritto nell’estratto: il file sembra modificato.',
-};
-
-const count = (n: number, one: string, many: string): string =>
-  `${String(n)} ${n === 1 ? one : many}`;
-
 /**
  * Imports `file`. Without `newAccount`, into the account whose IBAN the file names; with it, into
  * a new account of that apartment, written with the import in one operation (plan 93).
@@ -80,20 +65,17 @@ export async function importStatementFile(
   newAccount?: { apartmentId: string; iban: string },
 ): Promise<ImportOutcome> {
   const table = StatementTableSchema.safeParse(file.table);
-  if (!table.success) return { ok: false, text: 'Robin non riesce a leggere questo file.' };
+  if (!table.success) return { ok: false, text: TEXT.unreadable };
   // The file must name its account: without it the core would take any account (R484).
   let declared: string | undefined;
   try {
     declared = readStatementTable(table.data, BANK_PROFILE).declaredAccount;
   } catch (error) {
     if (!(error instanceof StatementReadError)) throw error;
-    return {
-      ok: false,
-      text: 'Il file non è una «Lista operazioni» della banca che Robin sa leggere.',
-    };
+    return { ok: false, text: TEXT.notAList };
   }
   if (declared === undefined) {
-    return { ok: false, text: 'L’estratto non dice il suo conto: Robin non può importarlo.' };
+    return { ok: false, text: TEXT.noAccount };
   }
   const { profileId, clock, newId } = io;
   let needsAccount = false;
@@ -118,7 +100,7 @@ export async function importStatementFile(
         );
       } catch (error) {
         if (error instanceof StatementReadError) {
-          return no('Il file non è una «Lista operazioni» della banca che Robin sa leggere.');
+          return no(TEXT.notAList);
         }
         throw error;
       }
@@ -141,7 +123,7 @@ export async function importStatementFile(
               store,
               {
                 apartmentId: newAccount.apartmentId,
-                label: 'Conto',
+                label: DISK.accountLabel,
                 bankProfileId: BANK_PROFILE.id,
                 iban: newAccount.iban,
               },
@@ -152,12 +134,12 @@ export async function importStatementFile(
       if (account.status === 'rejected') {
         return no(
           account.reason === 'bad-iban'
-            ? 'L’IBAN non è valido: controllalo.'
+            ? TEXT.badIban
             : account.reason === 'iban-in-use'
-              ? 'Questo IBAN è già di un altro conto, e non è quello dell’estratto: controllalo.'
+              ? TEXT.ibanInUse
               : account.reason === 'unknown-account' || account.reason === 'has-iban'
-                ? 'Il conto è cambiato nel frattempo: ricarica la pagina.'
-                : 'L’appartamento non c’è più: ricarica la pagina.',
+                ? TEXT.accountChanged
+                : TEXT.apartmentGone,
         );
       }
       result = await tryInto(account.account.id);
@@ -176,18 +158,16 @@ export async function importStatementFile(
         (result.status === 'rejected' && result.reason === 'wrong-account')
       ) {
         needsAccount = true;
-        return no(
-          'Robin non conosce ancora il conto di questo estratto: scegli l’appartamento e scrivi il suo IBAN.',
-        );
+        return no(TEXT.unknownAccount);
       }
     }
-    if (result.status === 'rejected') return no(REFUSED[result.reason]);
+    if (result.status === 'rejected') return no(TEXT.refused[result.reason]);
     if (result.status === 'already-imported') {
       // A new account for a file already imported: nothing is written.
-      if (newAccount !== undefined) return no('Questo estratto era già stato importato.');
+      if (newAccount !== undefined) return no(TEXT.already);
       // Only a newer bank profile can be left to write: not an import, which Cronologia undoes.
-      Object.assign(meta, { kind: 'bank-profile.save', summary: 'Profilo della banca salvato' });
-      return 'Questo estratto era già stato importato.';
+      Object.assign(meta, { kind: 'bank-profile.save', summary: DISK.profileSaved });
+      return TEXT.already;
     }
     filed = result;
     // The words and the apartment of the import, as `importStatement` writes them alone.
@@ -195,25 +175,14 @@ export async function importStatementFile(
       summary: importSummary(result.added, result.held),
       apartmentId: into,
     });
-    const known =
-      result.alreadyKnown === 0
-        ? ''
-        : `, ${count(result.alreadyKnown, 'già importato', 'già importati')}`;
-    const held =
-      result.held === 0 ? '' : `, ${count(result.held, 'riga da rivedere', 'righe da rivedere')}`;
-    return `Estratto importato: ${count(result.added, 'movimento nuovo', 'movimenti nuovi')}${known}${held}.`;
+    return TEXT.imported(result.added, result.alreadyKnown, result.held);
   });
   if (needsAccount) return { ...outcome, needsAccount };
   if (!outcome.ok || filed?.status !== 'imported') return outcome;
   // The copy of the file once the operation is written, never for a refused import.
   const copy = await io.store.writeNewFile(filed.statement.suggestedPath, file.bytes);
-  const kept =
-    copy === 'written'
-      ? ' Il file è in Riservato_proprietari.'
-      : copy === 'file-exists'
-        ? ' In Riservato_proprietari c’è già un file con il suo nome: lì non è stato copiato.'
-        : ' Il file non è stato copiato in Riservato_proprietari: salvalo tu.';
-  return { ...outcome, text: `${outcome.text}${kept} Si annulla da Cronologia.` };
+  const kept = TEXT.copy(copy === 'written' || copy === 'file-exists' ? copy : 'not-copied');
+  return { ...outcome, text: [outcome.text, kept, TEXT.undo].join(' ') };
 }
 
 /** How many imported movements would get their payer or payee from the description (R492). */
@@ -235,12 +204,7 @@ export async function fillNames(io: SettlementIo): Promise<ActionOutcome> {
         wrote(operation.id);
       },
     );
-    const done =
-      filled === 0
-        ? 'Nessun nome da leggere.'
-        : `Robin ha letto il nome in ${count(filled, 'movimento', 'movimenti')}: Annulla in Cronologia.`;
-    return skipped === 0
-      ? done
-      : `${done} ${count(skipped, 'movimento resta', 'movimenti restano')} senza nome: ${skipped === 1 ? 'è' : 'sono'} in un periodo di conguaglio chiuso.`;
+    const done = TEXT.namesRead(filled);
+    return skipped === 0 ? done : `${done} ${TEXT.namesLeft(skipped)}`;
   });
 }

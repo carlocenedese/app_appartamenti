@@ -57,6 +57,7 @@ import type {
 } from '@bollette/core';
 import { monthName } from './view-util';
 import { undoOf } from './settlement-data';
+import { TEXT } from './movements-data.text';
 
 export interface MovementsIo {
   store: Store;
@@ -87,26 +88,9 @@ export async function autoReconcile(io: MovementsIo): Promise<AutoReport | 'refu
 
 /** The words at opening for what the reconciliation wrote alone, or nothing when it wrote nothing. */
 export function reconcileMessage(report: AutoReport | 'refused'): string | undefined {
-  if (report === 'refused') {
-    return 'Robin non ha potuto riconciliare i movimenti: guarda lo stato della cartella.';
-  }
-  const count = (n: number, one: string, many: string): string[] =>
-    n === 0 ? [] : [n === 1 ? one : many.replace('#', String(n))];
-  const parts = [
-    ...count(report.matched, 'abbinato un addebito', 'abbinato # addebiti'),
-    ...count(report.paid, 'registrato un affitto', 'registrato # affitti'),
-  ];
-  // «altri» only after the others.
-  parts.push(
-    ...(parts.length === 0
-      ? count(report.other, 'riconosciuto un movimento', 'riconosciuto # movimenti')
-      : count(report.other, 'riconosciuto un altro movimento', 'riconosciuto # altri movimenti')),
-  );
-  if (parts.length === 0) return undefined;
-  const total = report.matched + report.paid + report.other;
-  const last = parts.pop() ?? '';
-  const list = parts.length === 0 ? last : `${parts.join(', ')} e ${last}`;
-  return `Robin ha ${list} da solo: ${total === 1 ? 'lo trovi' : 'li trovi'} in Cronologia.`;
+  if (report === 'refused') return TEXT.reconcileRefused;
+  const { matched, paid, other } = report;
+  return matched + paid + other === 0 ? undefined : TEXT.reconciled(matched, paid, other);
 }
 
 /** A tenant an outgoing may have been paid to (plan 54). */
@@ -310,10 +294,10 @@ export async function loadMovementsPage(
     if (item === undefined) continue;
     const what =
       'supplier' in item
-        ? `Bolletta ${item.supplier} · ${monthName(item.periodStart.slice(0, 7))}`
+        ? TEXT.billOf(item.supplier, monthName(item.periodStart.slice(0, 7)))
         : item.kind === 'tari'
-          ? 'Rata TARI'
-          : 'Rata del condominio';
+          ? TEXT.tariRate
+          : TEXT.condoRate;
     byTx.set(p.transactionId, {
       kind: 'match',
       ...(p.replacesClass === undefined ? {} : { replacesClass: p.replacesClass }),
@@ -385,9 +369,9 @@ export async function loadMovementsPage(
   const flatOf = (id: string): string | undefined => accounts.find((a) => a.id === id)?.apartmentId;
   const accountName = (id: string): string => {
     const account = accounts.find((a) => a.id === id);
-    if (account === undefined) return 'Conto non più nel gruppo';
+    if (account === undefined) return TEXT.accountGone;
     const flat = apartments.find((a) => a.id === account.apartmentId)?.name;
-    return `${flat ?? 'Appartamento non più nel gruppo'} · ${account.label}`;
+    return `${flat ?? TEXT.apartmentGone} · ${account.label}`;
   };
   for (const p of dry.transfers.proposals) {
     const tx = transactions.find((t) => t.id === p.transactionId);
@@ -542,19 +526,15 @@ export type ConfirmResult =
 
 /** #31: what the toast says of the settlement marked together with the return of the deposit. */
 export function settlementMessage(settlement: DepositSettlement): string {
-  if ('atClosing' in settlement) {
-    return 'Il saldo del conguaglio si segna da solo quando chiudi il periodo.';
-  }
+  if ('atClosing' in settlement) return TEXT.settledAtClosing;
   const { main, supplementary } = settlement.left;
-  if (main === 0 && supplementary === 0) {
-    return `Conguaglio ${settlement.periodLabel} segnato saldato con la caparra.`;
-  }
+  if (main === 0 && supplementary === 0) return TEXT.settled(settlement.periodLabel);
   // Each part on its own: a debt on one and a credit on the other are never added up.
-  const left = [
-    ...(main === 0 ? [] : [formatEuro(main)]),
-    ...(supplementary === 0 ? [] : [`${formatEuro(supplementary)} di supplementare`]),
-  ].join(' e ');
-  return `Conguaglio ${settlement.periodLabel} segnato in parte con la caparra: restano ${left} da segnare in «Conguaglio».`;
+  return TEXT.settledInPart(
+    settlement.periodLabel,
+    main === 0 ? undefined : formatEuro(main),
+    supplementary === 0 ? undefined : formatEuro(supplementary),
+  );
 }
 
 /**
@@ -626,8 +606,7 @@ export async function rejectBill(
   io: MovementsIo,
   row: MovementRow,
 ): Promise<{ ok: boolean; text: string; undo?: readonly string[] }> {
-  if (row.proposal.kind !== 'match')
-    return { ok: false, text: 'Questa riga non ha una bolletta proposta.' };
+  if (row.proposal.kind !== 'match') return { ok: false, text: TEXT.noBillProposed };
   const result = await rejectMatchProposal(
     io.store,
     {
@@ -642,15 +621,12 @@ export async function rejectBill(
   return result.status === 'rejected'
     ? {
         ok: true,
-        text: `${row.proposal.what} non sarà più proposta per questo movimento.`,
+        text: TEXT.billRejected(row.proposal.what),
         ...undoOf(result),
       }
     : {
         ok: false,
-        text:
-          result.reason === 'unknown-proposal'
-            ? 'La proposta non c’è più: la pagina si aggiorna.'
-            : 'Non è stato possibile salvare. Riprova tra poco.',
+        text: result.reason === 'unknown-proposal' ? TEXT.proposalGone : TEXT.notSaved,
       };
 }
 

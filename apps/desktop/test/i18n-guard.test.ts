@@ -6,14 +6,7 @@ import { humanTexts } from './helpers/human-texts';
  * catalogue beside it (`x.text.ts`, in two languages). The files not converted yet are listed
  * here; every phase takes its files off the list.
  */
-const PENDING: readonly string[] = [
-  'movements-data.ts',
-  'movements.ts',
-  'payables-data.ts',
-  'payables.ts',
-  'statement-import-data.ts',
-  'statement-import.ts',
-];
+const PENDING: readonly string[] = [];
 
 /** Never converted, and why. */
 const EXCEPTIONS: Readonly<Record<string, string>> = {

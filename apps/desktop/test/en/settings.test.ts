@@ -55,4 +55,25 @@ describe('«Impostazioni» in English', () => {
       'No rate written: without one, the interest on the deposit is not calculated.',
     );
   });
+
+  it('a remembered rule says its kind in English', () => {
+    const outlet = document.createElement('div');
+    document.body.replaceChildren(outlet);
+    const base = state([]);
+    if (base.kind !== 'ready') throw new Error('not ready');
+    const rules = [
+      {
+        kind: 'movementRule' as const,
+        id: 'rule-1',
+        counterparty: 'supplier',
+        incoming: false,
+        as: 'condominio' as const,
+        apartments: ['Flat'],
+        account: 'Conto',
+        from: '2026-03-01',
+      },
+    ];
+    renderSettings(outlet, { ...base, view: { ...base.view, rules } }, []);
+    expect(outlet.textContent).toContain('Building fees of Flat');
+  });
 });
