@@ -378,27 +378,27 @@ Ogni stato ha una parola sola. Le quattro parole vicine («rivedere», «conferm
 
 ## Impostazioni, cartella e aggiornamenti
 
-| Italiano                       | English                 | Nota                                                                       |
-| ------------------------------ | ----------------------- | -------------------------------------------------------------------------- |
-| Aspetto                        | Appearance              |                                                                            |
-| Tema                           | Theme                   | Fase 0 (R578), da confermare. «Chiaro» Light, «Scuro» Dark.                |
-| Come il computer               | Same as the computer    | Fase 0 (R578), da confermare.                                              |
-| Dimensione del testo           | Text size               | Fase 0 (R578), da confermare. Small, Normal, Large, Very large.            |
-| Lingua                         | Language                | Fase 0 (R578), da confermare. Le scelte: «Italiano», «English».            |
-| Gruppo                         | Group                   | Le persone che condividono una cartella di Robin.                          |
-| Persone del gruppo             | People in the group     |                                                                            |
-| Cartelle dei gruppi            | Group folders           |                                                                            |
-| cartella del gruppo            | group folder            |                                                                            |
-| cartella di prova              | trial folder            | Dati inventati per provare. Non «test folder», che fa pensare a un errore. |
-| Apri una cartella di Robin     | Open a Robin folder     |                                                                            |
-| Cerca la cartella spostata     | Find the moved folder   | Qui «Cerca» è «Find», non «Search»: si sceglie una cartella.               |
-| Aggiorna i dati della cartella | Refresh the folder data | «Aggiorna», senso 1: rilegge i dati.                                       |
-| Ripara                         | Repair                  |                                                                            |
-| Cartella e moduli              | Folder and forms        |                                                                            |
-| Regole e controlli             | Rules and checks        |                                                                            |
-| Aggiornamenti                  | Updates                 |                                                                            |
-| Aggiorna                       | Update                  | «Aggiorna», senso 2: installa una versione nuova.                          |
-| Controlla ora                  | Check now               |                                                                            |
-| Installa e riavvia             | Install and restart     |                                                                            |
-| Come si fa                     | How to                  | Nella Guida.                                                               |
-| Voci correlate                 | Related pages           | Nella Guida.                                                               |
+| Italiano                       | English                 | Nota                                                                                     |
+| ------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------- |
+| Aspetto                        | Appearance              |                                                                                          |
+| Tema                           | Theme                   | Fase 0 (R578), approvata da user1 il 20 dicembre 2026. «Chiaro» Light, «Scuro» Dark.     |
+| Come il computer               | Same as the computer    | Fase 0 (R578), approvata da user1 il 20 dicembre 2026.                                   |
+| Dimensione del testo           | Text size               | Fase 0 (R578), approvata da user1 il 20 dicembre 2026. Small, Normal, Large, Very large. |
+| Lingua                         | Language                | Fase 0 (R578), approvata da user1 il 20 dicembre 2026. Le scelte: «Italiano», «English». |
+| Gruppo                         | Group                   | Le persone che condividono una cartella di Robin.                                        |
+| Persone del gruppo             | People in the group     |                                                                                          |
+| Cartelle dei gruppi            | Group folders           |                                                                                          |
+| cartella del gruppo            | group folder            |                                                                                          |
+| cartella di prova              | trial folder            | Dati inventati per provare. Non «test folder», che fa pensare a un errore.               |
+| Apri una cartella di Robin     | Open a Robin folder     |                                                                                          |
+| Cerca la cartella spostata     | Find the moved folder   | Qui «Cerca» è «Find», non «Search»: si sceglie una cartella.                             |
+| Aggiorna i dati della cartella | Refresh the folder data | «Aggiorna», senso 1: rilegge i dati.                                                     |
+| Ripara                         | Repair                  |                                                                                          |
+| Cartella e moduli              | Folder and forms        |                                                                                          |
+| Regole e controlli             | Rules and checks        |                                                                                          |
+| Aggiornamenti                  | Updates                 |                                                                                          |
+| Aggiorna                       | Update                  | «Aggiorna», senso 2: installa una versione nuova.                                        |
+| Controlla ora                  | Check now               |                                                                                          |
+| Installa e riavvia             | Install and restart     |                                                                                          |
+| Come si fa                     | How to                  | Nella Guida.                                                                             |
+| Voci correlate                 | Related pages           | Nella Guida.                                                                             |
