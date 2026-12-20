@@ -307,7 +307,7 @@ describe('accountBalances (plan 3c, task 9)', () => {
     expect(inBalance(cls('t-asso', { kind: 'escluso', excludeReason: 'doppione' }))).toBe(false);
   });
 
-  it('a mortgage instalment counts like «Altro»: only when it is of another apartment (R588)', () => {
+  it('a mortgage instalment counts like «Altro»: only when it is of another apartment (R590)', () => {
     const result = accountBalances({
       accounts,
       bills: [],

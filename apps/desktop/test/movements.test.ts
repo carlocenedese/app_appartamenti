@@ -826,7 +826,7 @@ describe('an outgoing to classify (plan 48)', () => {
     open();
     expect(effect().querySelector('h2')?.textContent).toBe('Classifica il movimento');
     expect(effect().textContent).toContain('13/11/2026 · - € 120,00 · conto di Appartamento Uno');
-    // The explanations are behind an «i» (R588, user1): data first.
+    // The explanations are behind an «i» (R590, user1): data first.
     expect(
       effect()
         .querySelector('[aria-label="Informazioni su Classifica il movimento"]')
@@ -1137,7 +1137,7 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     input.rows = [expenseWith({ tenants })];
     draw();
     button('Classifica').click();
-    // Under the movement line, before «È un F24» and the fields (R588 review).
+    // Under the movement line, before «È un F24» and the fields (R590 review).
     const children = [...effect().children];
     expect([
       children[0]?.querySelector('h2')?.textContent,

@@ -573,7 +573,7 @@ describe('runOutgoing and confirmOutgoing (plan 3c, task 6, question 1)', () => 
     expect((await run(store)).missingDocument).toEqual(['x']);
   });
 
-  it('a mortgage instalment needs no document and its rule classifies the next one (R588)', async () => {
+  it('a mortgage instalment needs no document and its rule classifies the next one (R590)', async () => {
     const store = await storeWith(tx('x', '2027-02-10', -60000, supplier));
     await confirm(store, 'p-uscita-x', 'mutuo');
     expect((await run(store)).missingDocument).toEqual([]);

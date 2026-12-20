@@ -74,7 +74,7 @@ const FINGERPRINTS: Record<number, string> = {
   17: '241685fc2bf998767fb4821179914e1e403669ae9f711021d2bde3fd4a4c047d',
   // R566 (design approved by user1, 18 Dec 2026): the avatar record.
   18: 'dd9a778bfd1fb4136a521af22b116dc5310c6fef38cad51d414cb1f595dcb2b6',
-  // R588 (approved by user1, 20 Dec 2026): kind `mutuo` of a movement class and of a rule.
+  // R590 (approved by user1, 20 Dec 2026): kind `mutuo` of a movement class and of a rule.
   19: '9229653b92250f5148d7c73e18d00bcf52f6b67833f8e7b3df0a2bb1a17a6db6',
 };
 

@@ -708,7 +708,7 @@ function openExpense(
   );
   // A refund coming in (R-G19): no F24, and the balance the other way round.
   const incoming = row.amount > 0;
-  // Explanations behind an «i», data first (R588, user1).
+  // Explanations behind an «i», data first (R590, user1).
   const heading = withInfo(title, 'spesa-info', [
     incoming
       ? 'Dice di che cosa è l’entrata e di quale appartamento, per esempio un rimborso di un fornitore. Non crea costi nel conguaglio e non registra pagamenti degli inquilini: se è un affitto, usa «Scegli i mesi».'
