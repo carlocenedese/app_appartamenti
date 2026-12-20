@@ -102,12 +102,12 @@ describe('«Inquilini» in English', () => {
         {
           contractId: 'c1',
           months: '10/2026 – 09/2027',
-          registered: { code: 'TXX26T000001000AA', date: '2026-10-20' },
+          registered: { code: 'CODICE-PROVA-0001', date: '2026-10-20' },
         },
         {
           contractId: 'c2',
           months: '10/2027 – 09/2028',
-          found: { file: 'ricevuta.pdf', code: 'TXX26T000002000AA', date: '2027-10-20' },
+          found: { file: 'ricevuta.pdf', code: 'CODICE-PROVA-0002', date: '2027-10-20' },
         },
         { contractId: 'c3', months: '10/2028 – 09/2029' },
       ] as RegistrationBox['lines'],
@@ -117,9 +117,9 @@ describe('«Inquilini» in English', () => {
     };
     const text = render(box).querySelector('.tenants-registration')?.textContent ?? '';
     expect(text).toContain('Contract registration');
-    expect(text).toContain('Registered on 20/10/2026 · code TXX26T000001000AA');
+    expect(text).toContain('Registered on 20/10/2026 · code CODICE-PROVA-0001');
     expect(text).toContain(
-      'Receipt found, ricevuta.pdf: code TXX26T000002000AA, registered on 20/10/2027.',
+      'Receipt found, ricevuta.pdf: code CODICE-PROVA-0002, registered on 20/10/2027.',
     );
     expect(text).toContain('Save in the contract');
     expect(text).toContain('Registration: not found yet.');
