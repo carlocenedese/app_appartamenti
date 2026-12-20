@@ -10,7 +10,7 @@ Quando serve: una riga ha lo stato «Da classificare» e il pulsante «Classific
 
 1. Premi «Classifica» nella riga. Sotto la riga si apre il pannello «Classifica il movimento», con data, importo e conto del movimento. La «i» accanto al titolo dice che cosa fa la classificazione.
 2. Scegli il «Tipo»: «Utenze», «Tasse», «Condominio», «Mutuo» o «Altro». Robin mette in cima quello che propone. «Mutuo» è la rata del mutuo: una spesa del proprietario, che conta come «Altro» e non aspetta nessuna bolletta.
-3. Scegli l'«Appartamento» di cui è la spesa. Se è l'appartamento del conto il saldo tra conti non cambia e sotto il campo non compare niente; se è un altro, Robin avvisa: «Entra in «Saldo tra conti»: Appartamento A deve questo importo a Appartamento B.»
+3. Scegli l'«Appartamento» di cui è la spesa. Se è l'appartamento del conto il saldo tra conti non cambia e sotto il campo non compare niente (con «È un F24» spuntato Robin dice invece dove resta l'F24); se è un altro, Robin avvisa: «Entra in «Saldo tra conti»: Appartamento A deve questo importo a Appartamento B.»
 4. Se è il pagamento di un F24 spunta «È un F24» (la sua «i» ripete quanto segue). Un F24 è sempre «Tasse» e si conferma ogni volta: non si ricorda. Se paga l'IMU, confermalo per l'appartamento del conto; poi, se l'IMU dell'anno è inserita, lo assegni alla sua rata in «Scadenze e pagamenti» (vedi [Scadenze e tasse](09-tasse-e-scadenze.md)).
 5. La casella «Ricorda questa controparte» è spuntata; la sua «i» lo spiega. Vuol dire che le altre uscite uguali sullo stesso conto si classificano da sole così (quelle già in elenco alla prossima apertura di Robin, e le prossime). Toglila se vale solo questa volta.
 6. Premi «Classifica il movimento». «Annulla» chiude il pannello senza scrivere.

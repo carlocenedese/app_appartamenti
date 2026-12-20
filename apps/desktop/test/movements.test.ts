@@ -1134,6 +1134,22 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     draw();
     button('Classifica').click();
     expect(button('È un pagamento a un inquilino')).toBeUndefined();
+    input.rows = [expenseWith({ tenants })];
+    draw();
+    button('Classifica').click();
+    // Under the movement line, before «È un F24» and the fields (R588 review).
+    const children = [...effect().children];
+    expect([
+      children[0]?.querySelector('h2')?.textContent,
+      children[1]?.textContent,
+      children[2]?.querySelector('button')?.textContent,
+      children[3]?.querySelector('input')?.id,
+    ]).toEqual([
+      'Classifica il movimento',
+      '13/11/2026 · - € 120,00 · conto di Appartamento Uno',
+      'È un pagamento a un inquilino',
+      'spesa-f24',
+    ]);
     open();
     expect(effect().querySelector('h2')?.textContent).toBe('Pagamento a un inquilino');
     expect(document.activeElement).toBe(effect().querySelector('h2'));
