@@ -3,7 +3,7 @@
  * their months year by year and their settlements. A view over `tenantPage`: it formats, it
  * computes nothing.
  */
-import { MODULE_TITLES, formatEuro } from '@bollette/core';
+import { formatEuro } from '@bollette/core';
 import type { Cents, ModuleKind } from '@bollette/core';
 import type { FormLine, Suggestion } from './folder-files-data';
 import { legendHeader, legendItems } from './apartments';
@@ -12,7 +12,6 @@ import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { MONTH_SIGNS, NOT_DUE } from './rent';
 import { STATES } from './settlement';
-import { toWhom } from './settlement-data';
 import type { ActionOutcome } from './settlement-data';
 import { routeHash } from './shell';
 import { legendOf, signOf } from './signs';
@@ -26,7 +25,9 @@ import type { PaymentsInput } from './payment-panel';
 import { reminderText } from './tenant-data';
 import { PAGE_TODO } from './tenants';
 import type { MonthTile, SettlementLine, TenantPage } from './tenant-data';
-import { button, day, el, monthName, monthOnly } from './view-util';
+import { button, day, el, italian, monthName, monthOnly } from './view-util';
+import { TEXT as MODULES } from './modules-data.text';
+import { TEXT } from './tenant.text';
 
 type TenantStateReady = Extract<TenantState, { kind: 'ready' }>;
 
@@ -83,23 +84,20 @@ export interface FolderActions {
 /** «Cartella e moduli»: where the documents of the stay go, and the form of the deposit. */
 function folderCard(folder: FolderActions): HTMLElement {
   const box = el('section', 'card tenant-folder');
-  const title = el('h2', '', 'Cartella e moduli');
+  const title = el('h2', '', TEXT.folderAndForms);
   title.id = 'cartella-inquilino';
   box.setAttribute('aria-labelledby', title.id);
   box.append(title);
   if (folder.path === undefined && folder.ownersPath !== undefined) {
     // Plan 94: Robin no longer reads the owners' folders; «Crea la cartella» makes one of its own.
-    const before = el('p', 'muted', 'La cartella di prima, ');
-    before.append(
-      el('code', '', folder.ownersPath),
-      ', è nelle tue cartelle: Robin non la legge più. Crea la cartella di questa presenza nella cartella dell’appartamento.',
-    );
+    const before = el('p', 'muted', TEXT.ownersFolder.before);
+    before.append(el('code', '', folder.ownersPath), TEXT.ownersFolder.after);
     box.append(before);
   } else if (folder.path === undefined) {
-    box.append(el('p', 'muted', 'Robin non ha ancora creato la cartella di questa presenza.'));
+    box.append(el('p', 'muted', TEXT.noFolderYet));
   }
   if (folder.path === undefined) {
-    const make = button('Crea la cartella', () => {
+    const make = button(TEXT.makeFolder, () => {
       make.disabled = true;
       folder.make().then(
         (out) => {
@@ -108,7 +106,7 @@ function folderCard(folder: FolderActions): HTMLElement {
           else make.disabled = false;
         },
         () => {
-          folder.toast('Non è stato possibile creare la cartella. Riprova tra poco.');
+          folder.toast(TEXT.folderNotMade);
           make.disabled = false;
         },
       );
@@ -116,9 +114,9 @@ function folderCard(folder: FolderActions): HTMLElement {
     make.className = 'btn btn-secondary';
     box.append(make);
   } else {
-    const where = el('p', 'muted', 'I documenti vanno in ');
-    where.append(el('code', '', folder.path), '.');
-    const prepare = button('Prepara il modulo caparra', folder.prepare);
+    const where = el('p', 'muted', TEXT.documentsGo.before);
+    where.append(el('code', '', folder.path), TEXT.documentsGo.after);
+    const prepare = button(TEXT.prepareDeposit, folder.prepare);
     prepare.className = 'btn btn-secondary';
     box.append(where, documentsList(folder), prepare);
     if (folder.files !== undefined && folder.files.names.length > 0) {
@@ -133,7 +131,7 @@ function run(
   folder: FolderActions,
   action: () => Promise<ActionOutcome>,
   undo: () => void,
-  failure = 'Non è stato possibile salvare. Riprova tra poco.',
+  failure = TEXT.notSaved,
 ): void {
   action().then(
     (out) => {
@@ -152,11 +150,11 @@ function run(
 function documentsList(folder: FolderActions): HTMLElement {
   const wrap = el('div', 'tenant-docs');
   const forms = folder.forms ?? [];
-  if (folder.unreachable === true) wrap.append(el('p', 'muted', 'La cartella ora non si legge.'));
-  else if (forms.length === 0) wrap.append(el('p', 'muted', 'Nessun modulo nella cartella.'));
+  if (folder.unreachable === true) wrap.append(el('p', 'muted', TEXT.unreadable));
+  else if (forms.length === 0) wrap.append(el('p', 'muted', TEXT.noForms));
   const list = el('ul');
   for (const form of forms) {
-    const item = el('li', '', `${MODULE_TITLES[form.kind]}: `);
+    const item = el('li', '', `${MODULES.titles[form.kind]}: `);
     item.append(el('code', '', form.file));
     if (form.needsSignature) item.append(signedPart(folder, form));
     list.append(item);
@@ -167,10 +165,11 @@ function documentsList(folder: FolderActions): HTMLElement {
 
 function signedPart(folder: FolderActions, form: FormLine): HTMLElement {
   const part = el('div', 'tenant-docs-signed');
-  const text = el('span', '', 'Firmato: ');
-  if (form.signedFile !== undefined) text.append(`sì (${form.signedFile})`);
-  else if (form.signedOn !== undefined) text.append(`sì (ricevuto il ${day(form.signedOn)})`);
-  else text.append('manca');
+  const text = el(
+    'span',
+    '',
+    TEXT.signed(form.signedFile, form.signedOn === undefined ? undefined : day(form.signedOn)),
+  );
   part.append(text);
   // A signed PDF in the folder settles it: the checkbox is for a paper or a file named otherwise.
   const { markSigned } = folder;
@@ -196,33 +195,32 @@ function signedPart(folder: FolderActions, form: FormLine): HTMLElement {
         },
       );
     });
-    label.append(box, ' Firmato ricevuto');
+    label.append(box, TEXT.signedReceived);
     part.append(label);
   }
   return part;
 }
 
-const NAMING =
-  'Nome giusto: AAAAMMGG_Nome__modulo.pdf, e _firmato alla fine per la copia firmata. Moduli: promessa, subentro, cauzione_conferma, impegno_canone, aumento_prezzi, conferma_disdetta, restituzione. Per conservare un file senza che Robin lo legga: _archivio alla fine del nome.';
-const NOT_A_FORM = 'Non è un modulo';
+const NAMING = TEXT.naming;
+const NOT_A_FORM = TEXT.notAForm;
 
 /** «File da sistemare»: each file with a name out of the schema and the names it could take. */
 function filesToFix(folder: FolderActions, files: FileFixActions): HTMLElement {
   const box = el('div', 'tenant-files-fix');
-  box.append(el('h3', '', 'File da sistemare'));
+  box.append(el('h3', '', TEXT.filesToFix));
   files.names.forEach((file, index) => {
     const group = el('fieldset', 'tenant-file-fix');
     group.append(el('legend', '', file));
     const body = el('div');
     body.setAttribute('aria-live', 'polite');
-    body.append(el('p', 'muted', 'Sto leggendo il file…'));
+    body.append(el('p', 'muted', TEXT.reading));
     group.append(body);
     box.append(group);
     const show = (readable: boolean, suggestions: Suggestion[]): void => {
       body.replaceChildren();
-      if (!readable) body.append(el('p', '', 'Robin non è riuscito a leggere il file.'));
+      if (!readable) body.append(el('p', '', TEXT.notRead));
       body.append(el('p', 'muted', NAMING));
-      const go = button('Conferma', () => undefined);
+      const go = button(TEXT.confirm, () => undefined);
       go.className = 'btn btn-secondary';
       // Nothing is ticked at first: the button waits for a choice (a guess is never one click).
       let chosen: string | undefined;
@@ -245,7 +243,7 @@ function filesToFix(folder: FolderActions, files: FileFixActions): HTMLElement {
           chosen = name;
           picked = true;
           go.disabled = false;
-          go.textContent = name === undefined ? 'Conferma' : 'Rinomina';
+          go.textContent = name === undefined ? TEXT.confirm : TEXT.rename;
         });
         label.append(radio, ` ${text}`);
         body.append(label);
@@ -261,7 +259,7 @@ function filesToFix(folder: FolderActions, files: FileFixActions): HTMLElement {
           () => {
             go.disabled = false;
           },
-          'Non è stato possibile completare. Riprova tra poco.',
+          TEXT.notCompleted,
         );
       });
       body.append(go);
@@ -274,9 +272,9 @@ function filesToFix(folder: FolderActions, files: FileFixActions): HTMLElement {
   return box;
 }
 
-const PROVISIONAL: Signed = ['soon', 'Provvisorio'];
-const AFTER = "Dopo l'uscita";
-const ABSENT = 'Non presente';
+const PROVISIONAL: Signed = ['soon', TEXT.provisional];
+const AFTER = TEXT.afterExit;
+const ABSENT = TEXT.absent;
 const nbsp = (text: string): string => text.replace(/ /g, '\u00a0');
 
 const money = (amount: Cents, className = 'amount'): HTMLElement =>
@@ -286,7 +284,7 @@ const dayMonth = (iso: string): string => day(iso).slice(0, 5);
 
 function crumbs(apartmentId: string, apartmentName: string, name?: string): HTMLElement {
   const nav = el('nav', 'breadcrumbs');
-  nav.setAttribute('aria-label', 'Percorso');
+  nav.setAttribute('aria-label', TEXT.breadcrumb);
   const step = (label: string, href: string): HTMLElement => {
     const a = el('a', '', label);
     a.href = href;
@@ -295,9 +293,9 @@ function crumbs(apartmentId: string, apartmentName: string, name?: string): HTML
     nav.append(a, arrow);
     return a;
   };
-  step('Appartamenti', routeHash({ page: 'appartamenti' }));
+  step(TEXT.apartments, routeHash({ page: 'appartamenti' }));
   step(apartmentName, routeHash({ page: 'appartamento', apartmentId, tab: 'affitti' }));
-  const up = step('Inquilini', routeHash({ page: 'appartamento', apartmentId, tab: 'inquilini' }));
+  const up = step(TEXT.tenants, routeHash({ page: 'appartamento', apartmentId, tab: 'inquilini' }));
   // Without the name (the page is not read yet) «Inquilini» is the last step: no arrow after it.
   if (name === undefined) up.nextElementSibling?.remove();
   else {
@@ -330,11 +328,11 @@ function head(page: TenantPage, onEdit?: () => void): HTMLElement {
     title.append(node);
   };
   if (page.situation === 'uscita' && page.exit !== undefined) {
-    chip('soon', `In uscita il ${day(page.exit)}`);
+    chip('soon', TEXT.leavingOn(day(page.exit)));
   } else if (page.situation === 'uscito' && page.exit !== undefined) {
-    title.append(el('span', 'status status-none', `Uscito il ${day(page.exit)}`));
-  } else if (page.situation === 'arrivo') chip('soon', 'In arrivo');
-  else if (page.situation === 'cessionario') chip('ok-soft', 'Cessionario');
+    title.append(el('span', 'status status-none', TEXT.leftOn(day(page.exit))));
+  } else if (page.situation === 'arrivo') chip('soon', TEXT.arriving);
+  else if (page.situation === 'cessionario') chip('ok-soft', TEXT.successor);
   // R518 (answer 17): no warning in the Home, only here and in the list.
   if (page.incomplete === true) chip('todo', PAGE_TODO[1]);
   const text = el('div', 'tenant-head-text');
@@ -348,8 +346,8 @@ function head(page: TenantPage, onEdit?: () => void): HTMLElement {
           ? undefined
           : page.room.charAt(0).toLocaleUpperCase('it') + page.room.slice(1),
         page.apartmentName,
-        `da ${monthName(page.since)}`,
-        `affitto ${nbsp(formatEuro(page.rent))} + forfait ${nbsp(formatEuro(page.forfait))}`,
+        TEXT.since(monthName(page.since)),
+        TEXT.rentAndForfait(nbsp(formatEuro(page.rent)), nbsp(formatEuro(page.forfait))),
       ]
         .filter((part) => part !== undefined)
         .join(' · '),
@@ -358,9 +356,9 @@ function head(page: TenantPage, onEdit?: () => void): HTMLElement {
   box.append(face, text);
   if (onEdit !== undefined) {
     // As «Modifica» of an apartment (R479): the pencil before the word, at the end of the head.
-    const edit = button('Modifica', onEdit);
+    const edit = button(TEXT.edit, onEdit);
     edit.className = 'btn btn-secondary btn-small apartment-edit';
-    edit.setAttribute('aria-label', `Modifica ${page.name}`);
+    edit.setAttribute('aria-label', TEXT.editOf(page.name));
     const pencil = el('span', 'icon icon-pencil');
     pencil.setAttribute('aria-hidden', 'true');
     edit.prepend(pencil);
@@ -377,7 +375,7 @@ function tile(
   t: MonthTile,
   open?: (from: HTMLElement) => void,
   locked?: string,
-  verb = 'correggi',
+  verb: 'correct' | 'confirm' = 'correct',
 ): HTMLElement {
   const item = el('li');
   const li = el(open === undefined ? 'div' : 'button', `month-tile month-${t.state}`);
@@ -387,7 +385,12 @@ function tile(
     const said = t.state === 'after' || t.state === 'absent' ? undefined : MONTH_SIGNS[t.state];
     li.setAttribute(
       'aria-label',
-      `${monthName(t.month)}${said === undefined ? '' : `, ${said[1]}`}${t.paidOn === undefined ? '' : `, ${day(t.paidOn)}`}: ${verb}`,
+      TEXT.tile(
+        monthName(t.month),
+        said?.[1],
+        t.paidOn === undefined ? undefined : day(t.paidOn),
+        verb,
+      ),
     );
   }
   li.append(el('span', 'month-name', monthOnly(t.month).slice(0, 3)));
@@ -422,7 +425,7 @@ function monthPanel(
   }
   openIn(slot, from, () => {
     const box = el('section', 'card settle-panel');
-    const title = el('h2', '', 'Quale pagamento?');
+    const title = el('h2', '', TEXT.whichPayment);
     title.tabIndex = -1;
     title.id = 'quale-pagamento';
     box.setAttribute('role', 'dialog');
@@ -433,13 +436,13 @@ function monthPanel(
     };
     box.append(title);
     for (const p of list) {
-      const pick = button(`Correggi ${formatEuro(p.amount)} del ${day(p.date)}`, () =>
+      const pick = button(TEXT.correctOne(formatEuro(p.amount), day(p.date)), () =>
         openIn(slot, from, (close) => correctionPanel(input, p, close)),
       );
       pick.className = 'btn btn-outline';
       box.append(p.locked === undefined ? pick : lockedButton(pick, p.locked));
     }
-    const cancel = button('Annulla', shut);
+    const cancel = button(TEXT.cancel, shut);
     cancel.className = 'btn btn-secondary';
     box.append(cancel);
     box.addEventListener('keydown', (event) => {
@@ -452,7 +455,7 @@ function monthPanel(
 function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
   const slot = el('div', 'payables-slot');
   const card = el('section', 'card tenant-months');
-  const title = el('h2', '', `Mesi di ${page.name}`);
+  const title = el('h2', '', TEXT.monthsOf(page.name));
   title.id = 'mesi-inquilino';
   card.setAttribute('aria-labelledby', title.id);
   // The signs have no word beside them here: their legend in the «i» of the title, opened by its
@@ -461,7 +464,7 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
   head.append(
     title,
     infoTip(
-      'Legenda dei mesi',
+      TEXT.monthsLegend,
       'tenant-months-legend',
       legendItems(
         legendOf([
@@ -493,10 +496,10 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
     const label = el('div', 'tenant-year-label');
     label.append(
       el('span', 'list-title-plain', year.label),
-      el('span', 'list-detail', `${formatEuro(year.monthly)} al mese`),
+      el('span', 'list-detail', TEXT.perMonth(formatEuro(year.monthly))),
     );
     const list = el('ul', 'month-tiles');
-    list.setAttribute('aria-label', `Mesi dell'annualità ${year.label}`);
+    list.setAttribute('aria-label', TEXT.monthsOfYear(year.label));
     list.append(
       ...year.months.map((t) => {
         const own =
@@ -517,7 +520,7 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
                   monthPaymentPanel(payments, page.tenantId, t.month, due, close),
                 ),
               undefined,
-              'conferma il pagamento',
+              'confirm',
             )
           : tile(t);
       }),
@@ -530,11 +533,7 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
     const way = registerButton(payments, mine);
     const actions = el('div');
     actions.append(way.open);
-    card.append(
-      el('p', 'field-help', 'Clicca un mese per registrarne o correggerne il pagamento.'),
-      actions,
-      way.slot,
-    );
+    card.append(el('p', 'field-help', TEXT.clickMonth), actions, way.slot);
   }
   card.append(slot);
   return card;
@@ -543,12 +542,12 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
 /** «inviato il 15/10/2026», «chiuso il …», «calcolo provvisorio». */
 const stepText = (step: SettlementLine['step']): string =>
   step.state === 'provisional'
-    ? 'calcolo provvisorio'
+    ? TEXT.step.provisional
     : step.state === 'sent' && step.sentOn !== undefined
-      ? `inviato il ${day(step.sentOn)}`
+      ? TEXT.step.sent(day(step.sentOn))
       : step.state === 'settled'
-        ? 'saldato da tutti'
-        : `chiuso il ${day(step.closedOn)}`;
+        ? TEXT.step.settled
+        : TEXT.step.closed(day(step.closedOn));
 
 function settlements(page: TenantPage): HTMLElement[] {
   if (page.settlements.length === 0 && page.uncomputed.length === 0) return [];
@@ -569,11 +568,11 @@ function settlements(page: TenantPage): HTMLElement[] {
   };
   const headRow = el('tr');
   headRow.append(
-    th('Periodo'),
-    th('Dovuto', 'num'),
-    th('Versato', 'num'),
-    th('Residuo', 'num'),
-    legendHeader('Stato', 'tenant-legend', legendOf([...Object.values(STATES), PROVISIONAL])),
+    th(TEXT.period),
+    th(TEXT.due, 'num'),
+    th(TEXT.paid, 'num'),
+    th(TEXT.remaining, 'num'),
+    legendHeader(TEXT.status, 'tenant-legend', legendOf([...Object.values(STATES), PROVISIONAL])),
   );
   const thead = el('thead');
   thead.append(headRow);
@@ -605,12 +604,12 @@ function settlements(page: TenantPage): HTMLElement[] {
     const tr = el('tr');
     const which = el('th');
     which.scope = 'row';
-    which.append(to(label), el('span', 'list-detail', 'non si può calcolare ora'));
+    which.append(to(label), el('span', 'list-detail', TEXT.notComputable));
     tr.append(which, ...Array.from({ length: 4 }, () => el('td')));
     body.append(tr);
   }
   const table = el('table', 'table tenant-settlements');
-  const title = el('h2', '', 'Conguagli');
+  const title = el('h2', '', TEXT.settlements);
   title.id = 'conguagli-inquilino';
   table.setAttribute('aria-labelledby', title.id);
   table.append(thead, body);
@@ -624,25 +623,21 @@ function maybeTheirs(page: TenantPage): HTMLElement | undefined {
   const found = page.reminder?.proposals ?? [];
   if (found.length === 0) return undefined;
   const box = el('section', 'card tenant-maybe');
-  box.setAttribute('aria-label', 'Bonifici da controllare');
+  box.setAttribute('aria-label', TEXT.transfersToCheck);
   const items = el('ul');
   for (const p of found) {
     items.append(
       el(
         'li',
         '',
-        // «Sofia B.» ends the sentence with its own full stop.
-        `Un bonifico di ${formatEuro(p.amount)} del ${day(p.date)} potrebbe essere di ${page.name}${p.others === true ? ' o di un altro inquilino.' : ''}`.replace(
-          /\.?$/,
-          '.',
-        ),
+        TEXT.maybeTheirs(formatEuro(p.amount), day(p.date), page.name, p.others === true),
       ),
     );
   }
-  const go = el('a', '', 'Controllalo in Da rivedere');
+  const go = el('a', '', TEXT.checkFirst.link);
   go.href = routeHash({ page: 'movimenti' });
   const end = el('p');
-  end.append(go, ' prima di preparare un sollecito.');
+  end.append(go, TEXT.checkFirst.rest);
   box.append(items, end);
   return box;
 }
@@ -661,34 +656,37 @@ function reminderPanel(
   const title = el(
     'h2',
     '',
-    `Sollecito · ${only !== undefined && months.length === 1 ? `affitto di ${monthName(only.month)}` : 'affitti non incassati'}`,
+    TEXT.reminderTitle(
+      only !== undefined && months.length === 1 ? monthName(only.month) : undefined,
+    ),
   );
   title.id = 'sollecito-inquilino';
   title.tabIndex = -1;
   box.setAttribute('aria-labelledby', title.id);
-  const area = document.createElement('textarea');
+  // The message is for the tenant: Italian in every language (plan 106).
+  const area = italian(document.createElement('textarea'));
   area.readOnly = true;
   area.value = text;
   area.rows = 6;
-  area.setAttribute('aria-label', 'Testo del sollecito');
+  area.setAttribute('aria-label', TEXT.reminderText);
   const row = el('div', 'deposit-actions');
   if (actions !== undefined) {
-    const copy = button('Copia il testo', () => {
+    const copy = button(TEXT.copy, () => {
       actions.copy(text).then(
         (out) => {
-          if (out.ok) copy.textContent = 'Testo copiato';
+          if (out.ok) copy.textContent = TEXT.copied;
           else actions.toast(out.text);
         },
-        () => actions.toast('Non è stato possibile copiare il testo.'),
+        () => actions.toast(TEXT.notCopied),
       );
     });
     copy.className = 'btn btn-secondary';
     row.append(copy);
   }
-  const shut = button('Chiudi', close);
+  const shut = button(TEXT.close, close);
   shut.className = 'btn btn-outline';
   row.append(shut);
-  box.append(title, area, el('p', 'muted', 'Robin prepara solo il testo: l’invio lo fai tu.'), row);
+  box.append(title, area, el('p', 'muted', TEXT.youSend), row);
   box.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') close();
   });
@@ -697,10 +695,10 @@ function reminderPanel(
 
 type TabId = 'pagamenti' | 'documenti' | 'note' | 'dati';
 const TABS: readonly [TabId, string][] = [
-  ['pagamenti', 'Pagamenti'],
-  ['documenti', 'Documenti'],
-  ['note', 'Note'],
-  ['dati', 'Dati'],
+  ['pagamenti', TEXT.tabs.pagamenti],
+  ['documenti', TEXT.tabs.documenti],
+  ['note', TEXT.tabs.note],
+  ['dati', TEXT.tabs.dati],
 ];
 /** The tab chosen for each tenant, kept while Robin is open: a reload draws the same one. */
 const chosenTab = new Map<string, TabId>();
@@ -718,7 +716,7 @@ function tabbed(
 ): { nodes: HTMLElement[]; select: (id: TabId) => void } {
   const bar = el('div', 'tabs tenant-tabs');
   bar.setAttribute('role', 'tablist');
-  bar.setAttribute('aria-label', 'Schede dell’inquilino');
+  bar.setAttribute('aria-label', TEXT.tabsLabel);
   const tabs = new Map<TabId, HTMLButtonElement>();
   const boxes = new Map<TabId, HTMLElement>();
   const select = (id: TabId): void => {
@@ -766,7 +764,7 @@ function tabbed(
 
 /** «Note»: the notes on the stays of the tenant, with who wrote them and when. */
 function notesTab(page: TenantPage): HTMLElement[] {
-  if (page.notes.length === 0) return [el('p', 'muted', 'Nessuna nota.')];
+  if (page.notes.length === 0) return [el('p', 'muted', TEXT.noNotes)];
   const items = el('ul', 'tenant-notes');
   for (const note of page.notes) {
     const item = el('li', 'card');
@@ -779,31 +777,29 @@ function notesTab(page: TenantPage): HTMLElement[] {
   return [items];
 }
 
-const LANGUAGES = { it: 'Italiano', en: 'Inglese' } as const;
+const LANGUAGES = TEXT.languages;
 
 /** «Dati»: who the tenant is for the forms, as saved with «Modifica». Never an IBAN. */
 function dataTab(page: TenantPage): HTMLElement[] {
   const { card } = page;
   const doc = card?.idDocument;
   const rows: [string, string | undefined][] = [
-    ['Nome', page.name],
-    ['Lingua dei moduli', page.language === undefined ? undefined : LANGUAGES[page.language]],
-    ['Codice fiscale', card?.taxCode],
-    ['Luogo di nascita', card?.birthPlace],
-    ['Data di nascita', card?.birthDate === undefined ? undefined : day(card.birthDate)],
-    ['Residenza', card?.residence],
+    [TEXT.name, page.name],
+    [TEXT.formsLanguage, page.language === undefined ? undefined : LANGUAGES[page.language]],
+    [TEXT.taxCode, card?.taxCode],
+    [TEXT.birthPlace, card?.birthPlace],
+    [TEXT.birthDate, card?.birthDate === undefined ? undefined : day(card.birthDate)],
+    [TEXT.residence, card?.residence],
     [
-      'Documento',
+      TEXT.document,
       doc === undefined
         ? undefined
-        : [
+        : TEXT.documentLine(
             doc.number,
-            doc.issuer === undefined ? undefined : `rilasciato da ${doc.issuer}`,
-            doc.issuedOn === undefined ? undefined : `il ${day(doc.issuedOn)}`,
-            doc.expiresOn === undefined ? undefined : `scade il ${day(doc.expiresOn)}`,
-          ]
-            .filter((part) => part !== undefined)
-            .join(', '),
+            doc.issuer,
+            doc.issuedOn === undefined ? undefined : day(doc.issuedOn),
+            doc.expiresOn === undefined ? undefined : day(doc.expiresOn),
+          ),
     ],
   ];
   const list = el('dl', 'statement tenant-data');
@@ -813,7 +809,7 @@ function dataTab(page: TenantPage): HTMLElement[] {
     row.append(el('dt', '', label), el('dd', '', value));
     list.append(row);
   }
-  return [list, el('p', 'muted', 'Si cambiano con «Modifica».')];
+  return [list, el('p', 'muted', TEXT.changedWithEdit)];
 }
 
 /** Draws the page into `outlet`, replacing what was there. */
@@ -825,11 +821,11 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
       ? []
       : [
           crumbs(state.apartment.id, state.apartment.name),
-          el('h1', 'visually-hidden', 'Scheda inquilino'),
+          el('h1', 'visually-hidden', TEXT.tenantDetails),
         ];
   if (state.kind === 'loading') {
     outlet.setAttribute('aria-busy', 'true');
-    const status = el('p', 'visually-hidden', 'Caricamento dei dati…');
+    const status = el('p', 'visually-hidden', TEXT.loading);
     status.setAttribute('role', 'status');
     outlet.replaceChildren(
       ...before(),
@@ -845,15 +841,15 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
     return;
   }
   if (state.kind === 'missing') {
-    const back = el('a', '', 'Vai agli inquilini');
+    const back = el('a', '', TEXT.goToTenants);
     back.href = routeHash({
       page: 'appartamento',
       apartmentId: state.apartmentId,
       tab: 'inquilini',
     });
-    const text = el('p', '', 'Questo inquilino non è in questo appartamento. ');
+    const text = el('p', '', TEXT.notHere);
     text.append(back);
-    outlet.replaceChildren(el('h1', '', 'Inquilino non trovato'), text);
+    outlet.replaceChildren(el('h1', '', TEXT.notFound), text);
     return;
   }
   const { page } = state;
@@ -861,7 +857,7 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
   const parts: HTMLElement[] = [crumbs(page.apartmentId, page.apartmentName, page.name), top];
   if ((page.reminder?.months.length ?? 0) > 0) {
     const slot = el('div', 'payables-slot');
-    const open = button('Prepara messaggio', () =>
+    const open = button(TEXT.prepareMessage, () =>
       openIn(slot, open, (close) => reminderPanel(page, state.reminder, close)),
     );
     open.className = 'btn btn-outline btn-small';
@@ -876,23 +872,19 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
     state.takeover === undefined ? [] : takeoverCards(state.takeover.data, state.takeover.actions);
   if (page.exitTotal !== undefined && page.exit !== undefined) {
     const box = el('section', 'card tenant-exit');
-    box.setAttribute('aria-label', "All'uscita");
+    box.setAttribute('aria-label', TEXT.atExit);
     // The whole name: two tenants of a house may share the first one.
     const first = page.name;
     // The total of the core holds more than deposit and settlements (rents, recoveries): the
     // sentence says where it comes from, not what is in it.
     box.append(
-      el('span', 'figure-label', `All'uscita, il ${day(page.exit)}`),
+      el('span', 'figure-label', TEXT.atExitOn(day(page.exit))),
       money(Math.abs(page.exitTotal) as Cents, 'figure-value'),
-      el(
-        'span',
-        'list-detail',
-        `${page.exitTotal < 0 ? `da ricevere da ${first}` : `da bonificare ${toWhom(first)}`}, secondo il prospetto della caparra a oggi. Altre trattenute si aggiungono nel prospetto.`,
-      ),
+      el('span', 'list-detail', TEXT.exitSentence(page.exitTotal < 0, first)),
     );
     const statement = takeover.find((card) => card.classList.contains('deposit'));
     if (statement !== undefined) {
-      const see = button('Vedi il prospetto', () => {
+      const see = button(TEXT.seeStatement, () => {
         toTab.select?.('pagamenti');
         statement.querySelector<HTMLElement>('h2')?.focus();
       });
@@ -907,7 +899,7 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
       pagamenti: [months(page, state.payments), ...settlements(page), ...takeover],
       documenti:
         state.folder === undefined
-          ? [el('p', 'muted', 'I documenti si vedono con la cartella di Robin aperta.')]
+          ? [el('p', 'muted', TEXT.documentsClosed)]
           : [folderCard(state.folder)],
       note: notesTab(page),
       dati: dataTab(page),

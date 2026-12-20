@@ -3,7 +3,7 @@
  * place, and the statement of the deposit of who leaves, with the charges typed by the person.
  */
 import { formatEuro } from '@bollette/core';
-import type { Cents, ISODate, YearMonth } from '@bollette/core';
+import type { ISODate, YearMonth } from '@bollette/core';
 import { amountField, dateField, fieldOf, formPanel, selectField, textInput } from './payables';
 import type { Field } from './payables';
 import type { PeriodChange } from './apartment-new-data';
@@ -19,7 +19,8 @@ import type {
   TakeoverOptions,
 } from './takeover-data';
 import type { Toast } from './toast';
-import { button, day, el, monthName } from './view-util';
+import { button, day, el, italian, monthName } from './view-util';
+import { TEXT } from './takeover.text';
 
 export interface TakeoverActions {
   register: (form: TakeoverForm) => Promise<ActionOutcome>;
@@ -55,17 +56,17 @@ function takeoverPanel(
 ): HTMLElement {
   const month = selectField(
     'subentro-mese',
-    `Ultimo mese di ${options.outName}`,
-    [['', 'Scegli il mese'], ...options.months.map((m) => [m, monthName(m)] as const)],
+    TEXT.lastMonthOf(options.outName),
+    [['', TEXT.chooseMonthOption], ...options.months.map((m) => [m, monthName(m)] as const)],
     '',
     {
       required: true,
-      help: 'Chi entra comincia dal mese dopo, con la stessa camera.',
+      help: TEXT.lastMonthHelp,
     },
   );
-  const end = selectField('subentro-fine', 'Ultimo mese di chi entra', [], '', {
+  const end = selectField('subentro-fine', TEXT.lastMonthIn, [], '', {
     required: true,
-    help: 'Al massimo la fine del contratto. Non è quella di chi esce.',
+    help: TEXT.lastMonthInHelp,
   });
   // Only the months after the last one of who leaves; a choice still there stays.
   const fillEnds = (): void => {
@@ -73,8 +74,8 @@ function takeoverPanel(
     const after = options.ends.filter((m) => m > month.node.value);
     end.node.replaceChildren(
       ...[
-        ['', 'Scegli il mese'],
-        ...(options.openEnd ? [[OPEN, 'Nessuna fine per ora']] : []),
+        ['', TEXT.chooseMonthOption],
+        ...(options.openEnd ? [[OPEN, TEXT.noEnd]] : []),
         ...after.map((m) => [m, monthName(m)]),
       ].map(([key, text]) => {
         const option = el('option', '', text);
@@ -88,33 +89,32 @@ function takeoverPanel(
   fillEnds();
   const who = selectField(
     'subentro-chi',
-    'Chi entra',
+    TEXT.who,
     [
-      ['', 'Scegli la persona'],
-      [NEW, 'Una persona nuova…'],
+      ['', TEXT.choosePersonOption],
+      [NEW, TEXT.newPerson],
       ...options.people.map((p) => [p.id, p.name] as const),
     ],
     '',
     { required: true },
   );
-  const name = requiredText('subentro-nome', 'Nome di chi entra', 'Scrivi il nome di chi entra.');
+  const name = requiredText('subentro-nome', TEXT.name, TEXT.writeName);
   name.wrap.hidden = true;
   who.node.addEventListener('change', () => {
     name.wrap.hidden = who.node.value !== NEW;
   });
-  const now = (amount: Cents): string => `In euro. Chi esce: ${formatEuro(amount)} al mese.`;
   const rent = amountField('subentro-affitto', true, undefined, {
-    label: 'Affitto al mese',
-    help: now(options.rent),
+    label: TEXT.rent,
+    help: TEXT.rentHelp(formatEuro(options.rent)),
     zero: true,
   });
   const forfait = amountField('subentro-forfait', true, undefined, {
-    label: 'Forfait spese al mese',
-    help: `${now(options.forfait)} Anche 0,00.`,
+    label: TEXT.forfait,
+    help: TEXT.forfaitHelp(formatEuro(options.forfait)),
     zero: true,
   });
   const deposit = amountField('subentro-caparra', false, undefined, {
-    label: 'Caparra attesa',
+    label: TEXT.deposit,
   });
   const guard = periodChangeGuard({
     yesId: 'subentro-periodi-conferma',
@@ -123,8 +123,8 @@ function takeoverPanel(
     blocked: PERIOD_OF_STAYS,
   });
   return formPanel({
-    title: 'Registra un subentro',
-    intro: `${options.outName} esce${options.room === undefined ? '' : ` da ${options.room}`} e un’altra persona prende il posto, nello stesso contratto. Robin chiude la presenza di chi esce e apre quella di chi entra.`,
+    title: TEXT.record,
+    intro: TEXT.intro(options.outName, options.room),
     fields: [
       month.wrap,
       end.wrap,
@@ -135,11 +135,11 @@ function takeoverPanel(
       deposit.wrap,
       guard.box,
     ],
-    submit: 'Registra il subentro',
+    submit: TEXT.submit,
     run: () => {
-      const goodMonth = month.say(month.node.value === '' ? 'Scegli il mese.' : '');
-      const goodEnd = end.say(end.node.value === '' ? 'Scegli l’ultimo mese di chi entra.' : '');
-      const goodWho = who.say(who.node.value === '' ? 'Scegli la persona.' : '');
+      const goodMonth = month.say(month.node.value === '' ? TEXT.chooseMonth : '');
+      const goodEnd = end.say(end.node.value === '' ? TEXT.chooseLastMonthIn : '');
+      const goodWho = who.say(who.node.value === '' ? TEXT.choosePerson : '');
       const fresh = who.node.value === NEW;
       const newName = fresh ? name.read() : undefined;
       const r = rent.read();
@@ -172,9 +172,9 @@ function closePanels(): void {
 /** «Registra un subentro», with its panel below. */
 export function takeoverCard(options: TakeoverOptions, actions: TakeoverActions): HTMLElement {
   const card = el('section', 'card takeover');
-  const title = el('h2', '', 'Subentro');
+  const title = el('h2', '', TEXT.title);
   const slot = el('div', 'payables-slot');
-  const open = button('Registra un subentro', () => {
+  const open = button(TEXT.record, () => {
     closePanels();
     const panel = takeoverPanel(options, actions, () => {
       slot.replaceChildren();
@@ -186,20 +186,17 @@ export function takeoverCard(options: TakeoverOptions, actions: TakeoverActions)
   open.className = 'btn btn-outline';
   const way = el('div');
   way.append(open);
-  card.append(
-    title,
-    el('p', 'muted', 'Quando un’altra persona prende il posto prima della fine del contratto.'),
-    way,
-    slot,
-  );
+  card.append(title, el('p', 'muted', TEXT.when), way, slot);
   return card;
 }
 
-const linesOf = (lines: readonly ExtraCharge[]): HTMLElement[] =>
-  lines.map((line) => {
+/** The labels of the core are the Italian ones of the statement; the last `typed` are the person's. */
+const linesOf = (lines: readonly ExtraCharge[], typed = 0): HTMLElement[] =>
+  lines.map((line, i) => {
     const row = el('div', 'statement-line');
+    const label = el('dt', '', line.label);
     row.append(
-      el('dt', '', line.label),
+      i < lines.length - typed ? italian(label) : label,
       el('dd', line.amount < 0 ? 'amount negative' : 'amount', formatEuro(line.amount)),
     );
     return row;
@@ -208,7 +205,7 @@ const linesOf = (lines: readonly ExtraCharge[]): HTMLElement[] =>
 /** The statement of the deposit, line by line as the core gives it. */
 export function depositCard(first: DepositStatement, actions: TakeoverActions): HTMLElement {
   const card = el('section', 'card deposit');
-  const heading = el('h2', '', 'Prospetto della caparra');
+  const heading = el('h2', '', TEXT.statement);
   heading.tabIndex = -1;
   const charges: ExtraCharge[] = [];
   /** The charges of the statement on screen. */
@@ -232,24 +229,24 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
       throw error;
     }
     // Asked again meanwhile: only the last answer counts.
-    if (mine !== turn) return { ok: true, text: 'Prospetto aggiornato.' };
+    if (mine !== turn) return { ok: true, text: TEXT.updated };
     drawn = next;
     slot.replaceChildren();
     draw(statement);
     heading.focus({ preventScroll: true });
-    return { ok: true, text: 'Prospetto aggiornato.' };
+    return { ok: true, text: TEXT.updated };
   };
   const openCharge = (): void => {
     closePanels();
-    const label = requiredText('trattenuta-voce', 'Voce', 'Scrivi di che cosa si tratta.');
+    const label = requiredText('trattenuta-voce', TEXT.item, TEXT.writeItem);
     const amount = amountField('trattenuta-importo', true);
     const panel = formPanel({
-      title: 'Aggiungi una trattenuta',
+      title: TEXT.addDeduction,
       // That it is not saved stays in sight (R542).
-      intro: 'Non viene salvata: serve a questo prospetto.',
-      about: ['Si toglie da quello che torna a chi esce.'],
+      intro: TEXT.notSaved,
+      about: [TEXT.deductionAbout],
       fields: [label.wrap, amount.wrap],
-      submit: 'Aggiungi',
+      submit: TEXT.add,
       run: () => {
         const text = label.read();
         const value = amount.read();
@@ -265,13 +262,12 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
   };
   const openKeep = (): void => {
     closePanels();
-    const on = dateField('trattenuta-data', 'Data', day(actions.today), actions.today);
+    const on = dateField('trattenuta-data', TEXT.date, day(actions.today), actions.today);
     const panel = formPanel({
-      title: 'Caparra trattenuta',
-      intro:
-        'Robin registra la caparra come restituita a € 0,00 e segna il conguaglio per la parte che copre. Si può annullare.',
+      title: TEXT.withheld,
+      intro: TEXT.withheldIntro,
       fields: [on.wrap],
-      submit: 'Registra',
+      submit: TEXT.recordShort,
       run: () => {
         const date = on.read();
         return date === null ? undefined : actions.keepDeposit(date);
@@ -287,7 +283,7 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
     if (statement.state === 'refused') {
       const text = el('p', '', statement.text);
       if (statement.rates === true) {
-        const link = el('a', '', 'Scrivilo in Impostazioni');
+        const link = el('a', '', TEXT.writeInSettings);
         link.href = routeHash({ page: 'impostazioni' });
         text.append(' ', link, '.');
       }
@@ -295,66 +291,51 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
       if (statement.toRequest.length > 0) {
         const list = el('dl', 'statement');
         list.append(...linesOf(statement.toRequest));
-        parts.push(el('p', 'muted', 'Da richiedere o da verificare a parte:'), list);
+        parts.push(el('p', 'muted', TEXT.toRequest), list);
       }
     } else {
       const list = el('dl', 'statement');
       const total = el('div', 'statement-line statement-total');
       total.append(
-        el('dt', '', statement.total < 0 ? 'Saldo, da ricevere' : 'Saldo, da bonificare'),
+        el('dt', '', TEXT.balance(statement.total < 0)),
         el('dd', statement.total < 0 ? 'amount negative' : 'amount', formatEuro(statement.total)),
       );
-      list.append(...linesOf(statement.lines), total);
+      list.append(...linesOf(statement.lines, drawn.length), total);
       parts.push(list);
       if (statement.waiting > 0) {
-        parts.push(
-          el(
-            'p',
-            'muted',
-            statement.waiting === 1
-              ? 'Una spesa da recuperare non è ancora pagata: non è nel saldo.'
-              : `${String(statement.waiting)} spese da recuperare non sono ancora pagate: non sono nel saldo.`,
-          ),
-        );
+        parts.push(el('p', 'muted', TEXT.waiting(statement.waiting)));
       }
       if (statement.missing.length > 0) {
         const months = el('ul', 'muted');
         months.append(...statement.missing.map((text) => el('li', '', text)));
-        parts.push(
-          el(
-            'p',
-            'muted',
-            'Conguaglio provvisorio. Mesi senza una bolletta nel conto, non stimati: la bolletta che arriva dopo si chiede a parte.',
-          ),
-          months,
-        );
+        parts.push(el('p', 'muted', TEXT.provisional), months);
       }
       if (statement.toCheck.length > 0) {
         const check = el('dl', 'statement');
         check.append(...linesOf(statement.toCheck));
-        parts.push(el('p', 'muted', 'Da verificare, non nel saldo:'), check);
+        parts.push(el('p', 'muted', TEXT.toCheck), check);
       }
     }
     const buttons = el('div', 'deposit-actions');
     if (statement.state === 'computed') {
-      const add = button('Aggiungi una trattenuta', openCharge);
+      const add = button(TEXT.addDeduction, openCharge);
       add.className = 'btn btn-outline';
       buttons.append(add);
       // Only when nothing is owed to who leaves: the deposit is kept whole (E6).
       if (statement.total <= 0) {
-        const keep = button('Caparra trattenuta', openKeep);
+        const keep = button(TEXT.withheld, openKeep);
         keep.className = 'btn btn-outline';
         buttons.append(keep);
       }
     }
     if (charges.length > 0) {
-      const remove = button('Togli le trattenute aggiunte', () => {
+      const remove = button(TEXT.removeDeductions, () => {
         remove.disabled = true;
         recompute([]).then(
           (outcome) => actions.toast(outcome.text),
           () => {
             remove.disabled = false;
-            actions.toast('Non è stato possibile ricalcolare. Riprova tra poco.');
+            actions.toast(TEXT.notRecomputed);
           },
         );
       });
