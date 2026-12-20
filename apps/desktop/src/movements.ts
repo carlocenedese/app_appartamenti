@@ -140,6 +140,7 @@ export const OUTGOING_KINDS: Record<OutgoingKind, string> = {
   utenze: 'Utenze',
   tasse: 'Tasse',
   condominio: 'Condominio',
+  mutuo: 'Mutuo',
   altro: 'Altro',
 };
 /** What an outgoing to a tenant is, in the order of the choice, each with what it does. */

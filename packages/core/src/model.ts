@@ -735,8 +735,18 @@ export const BillMatchSchema = RecordBaseSchema.extend({
 });
 export type BillMatch = z.infer<typeof BillMatchSchema>;
 
-/** What a movement is (plan 3c): left out of everything (`escluso`) or a category of expense. */
-export const MovementKindSchema = z.enum(['escluso', 'utenze', 'tasse', 'condominio', 'altro']);
+/**
+ * What a movement is (plan 3c): left out of everything (`escluso`) or a category of expense.
+ * `mutuo` (R588): a mortgage instalment of the owner, counted like `altro`, never with a document.
+ */
+export const MovementKindSchema = z.enum([
+  'escluso',
+  'utenze',
+  'tasse',
+  'condominio',
+  'mutuo',
+  'altro',
+]);
 export type MovementKind = z.infer<typeof MovementKindSchema>;
 export const OutgoingKindSchema = MovementKindSchema.exclude(['escluso']);
 export type OutgoingKind = z.infer<typeof OutgoingKindSchema>;

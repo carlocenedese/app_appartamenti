@@ -64,7 +64,10 @@ export const OPEN_STAY_CALC_VERSIONS: readonly string[] = ['0.1.0', '0.2.0'];
 // read-only.
 // 18: R566 (design and raise approved by user1, 18 Dec 2026): the avatar record. Additive: an app
 // of format 17 reads the folder and goes read-only.
-export const DATA_FORMAT = 18;
+// 19: R588 (approved by user1, 20 Dec 2026): kind `mutuo` of a movement class and of a rule.
+// Additive: an app of format 18 would not read such a class; it reads the folder and goes
+// read-only.
+export const DATA_FORMAT = 19;
 
 /**
  * A plain `MAJOR.MINOR.PATCH` version: three numbers without leading zeros, digits `0-9` only

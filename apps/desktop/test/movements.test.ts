@@ -882,6 +882,7 @@ describe('an outgoing to classify (plan 48)', () => {
       'Condominio',
       'Utenze',
       'Tasse',
+      'Mutuo',
       'Altro',
     ]);
     expect(field('spesa-tipo').value).toBe('');
