@@ -35,9 +35,54 @@
 .bill-text .list-title-plain {
   font-weight: var(--peso-forte);
 }
-/* «Documento» (plan 80): a link under the months, as wide as its word. */
-.bill-text .btn-link {
-  align-self: flex-start;
+/* R585: the title with the icons of its PDF (open, or link one with «+»). */
+.bill-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-4);
+}
+.shell .bills-table .bill-icon-button {
+  width: var(--pulsante-altezza-piccolo);
+  height: var(--pulsante-altezza-piccolo);
+  color: var(--testo-collegamento);
+}
+.bill-icon-button .icon {
+  width: 18px;
+  height: 18px;
+}
+.bill-icon-button .bill-euro {
+  width: 20px;
+  height: 20px;
+}
+.shell .bills-table .is-locked:hover {
+  background: transparent;
+}
+.icon-file-pdf {
+  --icon: url('./assets/file-pdf.svg');
+}
+.icon-file-plus {
+  --icon: url('./assets/file-plus.svg');
+}
+/* R585: the state of a bill, a € in the colour of its tone. */
+.bill-euro {
+  --icon: url('./assets/euro.svg');
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+}
+.bill-euro-ok {
+  color: var(--stato-in-regola-pieno);
+}
+.bill-euro-todo {
+  color: var(--stato-da-fare-pieno);
+}
+.bill-euro-different {
+  color: var(--stato-diverso-pieno);
+}
+.bill-euro-none {
+  color: var(--testo-secondario);
 }
 
 /* The kind of a bill: its icon on its tint (REGOLE §1, «categoria»). */
@@ -191,4 +236,40 @@
   display: flex;
   align-items: center;
   gap: var(--spazio-8);
+}
+
+/* Filters, selection and table: one block, further from the box above (user1, 20 Dec 2026). */
+.bills-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+  margin-top: var(--spazio-16);
+}
+.bills-list > :empty,
+.bills-list > [hidden] {
+  display: none;
+}
+
+/* R584: the bar of the bills ticked; the box column only as wide as its box. */
+.bills-selection {
+  flex-wrap: wrap;
+}
+.bills-selection .bills-other-date {
+  flex: 0 0 9rem;
+}
+.bills-selection .bills-other-date .field-input {
+  height: var(--pulsante-altezza-piccolo);
+}
+.bills-selection .bills-other-date[hidden] {
+  display: none;
+}
+.bills-selection .bills-selection-error {
+  flex-basis: 100%;
+}
+.bills-selection .bills-selection-error:empty {
+  display: none;
+}
+.shell .bills-table .bill-check {
+  width: 1px;
+  padding-right: 0;
 }
