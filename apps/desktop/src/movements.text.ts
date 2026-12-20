@@ -596,7 +596,7 @@ export const TEXT = texts<{
         'A month was paid in the meantime: Robin read the months again, check the proposal.',
       'stale-proposal': 'The proposal has changed: reload the page.',
       'unknown-proposal': 'The proposal is no longer there: reload the page.',
-      'no-presence': 'The tenant has no stay in that apartment.',
+      'no-presence': 'The tenant does not live in that apartment.',
       'tenant-not-allowed': 'This tenant is not allowed for this transaction: reload the page.',
       'split-mismatch':
         'Deposit and settlement must come to the amount of the transaction together.',
@@ -676,8 +676,8 @@ export const TEXT = texts<{
     classifyTitle: 'Classify the transaction',
     expenseInfo: (incoming) =>
       incoming
-        ? 'It says what the money coming in is for and which apartment it is of, for example a refund from a supplier. It creates no costs in the settlement and records no payments from tenants: if it is rent, use «Choose the months».'
-        : 'It says what the expense is for and which apartment it is of. It creates no costs in the settlement and records no payments to tenants. If it is the debit of a bill or instalment that Robin does not have yet, you can wait for the document: classified here, when the document arrives Robin proposes to match it instead of the classification.',
+        ? 'It says what the money coming in is for and which apartment it belongs to, for example a refund from a supplier. It creates no costs in the settlement and records no payments from tenants: if it is rent, use «Choose the months».'
+        : 'It says what the expense is for and which apartment it belongs to. It creates no costs in the settlement and records no payments to tenants. If it is the debit of a bill or instalment that Robin does not have yet, you can wait for the document: classified here, when the document arrives Robin proposes to match it instead of the classification.',
     type: 'Type',
     chooseType: 'Choose the type',
     isF24: 'It is an F24',
@@ -687,7 +687,7 @@ export const TEXT = texts<{
     chooseApartment: 'Choose the apartment',
     rememberCounterparty: 'Remember this counterparty',
     rememberInfo: (incoming, conflict) =>
-      `The other identical ${incoming ? 'credits' : 'outgoings'} on this account (those already in the list, at the next opening of Robin, and the next ones) are classified like this by themselves, except those whose automatic classification was undone. Undoing this classification from History makes them to classify again too.${
+      `The other identical ${incoming ? 'credits' : 'outgoings'} on this account (those already in the list, the next time Robin opens, and the next ones) are classified like this by themselves, except those whose automatic classification was undone. Undoing this classification from History sends those back to be classified too.${
         conflict
           ? ' If a different rule was remembered before, it ends the day before this transaction and the new one applies from then on.'
           : ''
@@ -749,7 +749,7 @@ export const TEXT = texts<{
     purpose: 'Purpose',
     choosePurpose: 'Choose the purpose',
     sameFlat:
-      'It does not touch the balance between accounts: the two accounts are of the same apartment.',
+      'It does not touch the balance between accounts: both accounts belong to the same apartment.',
     otherLeg: 'Transaction on the other account',
     chooseMovement: 'Choose the transaction',
     thisMovement: 'This transaction',
@@ -773,7 +773,7 @@ export const TEXT = texts<{
         : `Note: between these two accounts there are already ${String(days.length)} repayments recorded by hand for the same amount (${list(days)}). If one of them is this same internal transfer, undo it from History before confirming this one as a repayment, or confirm this one as «Other» without «Remember these two accounts»: otherwise it would count twice.`,
     rememberPair: 'Remember these two accounts',
     rememberPairInfo:
-      'As long as they have only one purpose in this direction, the other internal transfers between them (those already in the list, at the next opening of Robin, and the next ones) are recorded by themselves with it; if you then change the purpose of one of them from History, the next ones take the new one.',
+      'As long as they have only one purpose in this direction, the other internal transfers between them (those already in the list, the next time Robin opens, and the next ones) are recorded by themselves with it; if you then change the purpose of one of them from History, the next ones take the new one.',
     transferConfirmed: 'Internal transfer confirmed. It can be undone from History.',
     monthsTitle: 'Effect of the confirmation',
     transferOf: (date, amount) => `Bank transfer of ${date} for ${amount}.`,

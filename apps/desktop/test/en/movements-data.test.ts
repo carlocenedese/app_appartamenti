@@ -79,10 +79,10 @@ describe('movements data in English', () => {
   it('says in one English sentence what the reconciliation wrote by itself', () => {
     expect(reconcileMessage({ matched: 0, paid: 0, other: 0 })).toBeUndefined();
     expect(reconcileMessage({ matched: 0, paid: 1, other: 0 })).toBe(
-      'Robin recorded a rent by itself: you will find it in History.',
+      'Robin recorded a rent payment by itself: you will find it in History.',
     );
     expect(reconcileMessage({ matched: 2, paid: 1, other: 3 })).toBe(
-      'Robin matched 2 debits, recorded a rent and recognised 3 other transactions by itself: you will find them in History.',
+      'Robin matched 2 debits, recorded a rent payment and recognised 3 other transactions by itself: you will find them in History.',
     );
     expect(reconcileMessage({ matched: 0, paid: 0, other: 2 })).toBe(
       'Robin recognised 2 transactions by itself: you will find them in History.',

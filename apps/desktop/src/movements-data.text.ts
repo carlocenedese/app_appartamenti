@@ -70,7 +70,9 @@ export const TEXT = texts<{
         ...(matched === 0
           ? []
           : [matched === 1 ? 'matched a debit' : `matched ${String(matched)} debits`]),
-        ...(paid === 0 ? [] : [paid === 1 ? 'recorded a rent' : `recorded ${String(paid)} rents`]),
+        ...(paid === 0
+          ? []
+          : [paid === 1 ? 'recorded a rent payment' : `recorded ${String(paid)} rent payments`]),
       ];
       // «other» only after the others.
       const others =

@@ -281,7 +281,11 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
       const many = !p.noGuess && p.tenants.length > 2;
       proposal.append(
         statusWhy(TEXT.toConfirm, whyId, [...(many ? [who] : []), INCOME_REASONS[p.reason]]),
-        el('span', 'list-detail', who === '' || many ? TEXT.tenantToChoose : who),
+        el(
+          'span',
+          'list-detail',
+          p.noGuess || p.tenants.length === 0 || many ? TEXT.tenantToChoose : who,
+        ),
       );
       if (row.amount > 0 && p.tenants.length > 0) {
         const choose = el('button', 'btn btn-small btn-secondary', TEXT.chooseMonths);

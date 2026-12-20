@@ -277,6 +277,10 @@ describe('«Da rivedere · Movimenti» in English', () => {
       'Mortgage',
       'Other',
     ]);
+    // The «i» of «Purpose» says what each purpose does.
+    expect(effect().querySelector('#giro-scopo-info')?.textContent).toContain(
+      '«Mortgage»: does not touch the balance between accounts.',
+    );
     expect(effect().querySelector('.giro-warning')?.textContent).toBe(
       'Note: between these two accounts there are already 2 repayments recorded by hand for the same amount (02/10/2026 and 09/10/2026). If one of them is this same internal transfer, undo it from History before confirming this one as a repayment, or confirm this one as «Other» without «Remember these two accounts»: otherwise it would count twice.',
     );
