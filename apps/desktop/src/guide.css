@@ -15,8 +15,15 @@
 .shell .guide :is(h2, h3, h4) {
   margin: var(--spazio-16) 0 0;
 }
+/*
+ * Three steps under the page's title (R575): a section (h2) larger than the other pages' h2, which
+ * is the size a topic or a sub-section (h3) had; h3 body size and strong; the text plain.
+ */
+.shell .page .guide h2 {
+  font-size: var(--tipo-titolo-3);
+}
 .shell .guide h3 {
-  font-size: var(--tipo-titolo-2);
+  font-size: var(--tipo-corpo);
   font-weight: var(--peso-forte);
   line-height: 1.25;
 }
@@ -81,15 +88,19 @@
   color: var(--testo-secondario);
   font-size: var(--tipo-etichetta);
 }
-/* A group of questions: its title over them, with room above it. */
-.shell .guide-group {
-  margin-top: var(--spazio-16);
+/* The first page: a topic's name sits in its group or in its summary. */
+.shell .guide :is(.guide-topic, .guide-group) h3 {
+  margin: 0;
 }
-/* The questions closed, the answer under its question when opened. */
-.shell .guide-question {
+/* Room over a topic's name, so it reads with its own pages and not with the ones above. */
+.shell .guide .guide-topic h3 {
+  margin-top: var(--spazio-12);
+}
+/* The topics and the questions closed; a topic opens on its questions, a question on its answer. */
+.shell :is(.guide-group, .guide-question) {
   border-bottom: 1px solid var(--neutri-filo);
 }
-.shell .guide-question summary {
+.shell :is(.guide-group, .guide-question) > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -97,14 +108,21 @@
   list-style: none;
   min-height: 44px;
   padding: var(--spazio-8) 0;
-  font-weight: var(--peso-forte);
   cursor: pointer;
 }
-.shell .guide-question summary::-webkit-details-marker {
+.shell :is(.guide-group, .guide-question) > summary::-webkit-details-marker {
   display: none;
 }
-.shell .guide-question[open] .icon-chevron-down {
+/* Its own chevron only: a topic's open state must not turn its questions'. */
+.shell :is(.guide-group, .guide-question)[open] > summary > .icon-chevron-down {
   transform: rotate(180deg);
+}
+/* The questions stepped in under their topic; the last one's line is the topic's. */
+.shell .guide-group > .guide-question {
+  margin-left: var(--spazio-16);
+}
+.shell .guide-group > .guide-question:last-child {
+  border-bottom: 0;
 }
 .shell .guide-question > :not(summary) {
   margin-bottom: var(--spazio-12);
