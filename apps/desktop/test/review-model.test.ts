@@ -91,6 +91,8 @@ describe('parseAmount and parseDate', () => {
     expect(parseDate('01/01/0999')).toBe('0999-01-01');
     expect(parseDate('1/2/2027')).toBe('2027-02-01');
     expect(parseDate('2O/12/2026')).toBeUndefined();
+    expect(parseDate('01 Mag 2025')).toBe('2025-05-01'); // R582
+    expect(parseDate('31 Apr 2025')).toBeUndefined();
     expect(parseDate('31/11/2026')).toBeUndefined();
     expect(parseDate('29/02/2028')).toBe('2028-02-29');
     expect(parseDate('20/12/26')).toBeUndefined();

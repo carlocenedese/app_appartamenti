@@ -106,8 +106,16 @@ describe('readStatementTable', () => {
     expect(number.rows[0]?.amount).toBe(1250);
   });
 
+  it('reads a date with an Italian month name in a DD/MM/YYYY profile (R582)', () => {
+    const r = readStatementTable(
+      table(HEADER, line(s('01 Mag 2026'), s('Bonifico'), null, s('-5,00'))),
+      base,
+    );
+    expect(r.rows[0]?.date).toBe('2026-05-01');
+  });
+
   it('rejects a bad date with the row', () => {
-    for (const cell of [s('31/02/2026'), s('2026-10-27'), n('5'), null]) {
+    for (const cell of [s('31/02/2026'), s('31 Apr 2026'), s('2026-10-27'), n('5'), null]) {
       const e = failure(
         table(
           HEADER,

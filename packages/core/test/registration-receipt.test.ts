@@ -28,6 +28,14 @@ describe('registrationReceipt', () => {
       signedOn: '2026-09-30',
     });
   });
+  it('reads dates with an Italian month name (R582)', () => {
+    const text = RECEIPT.replace('29/10/2026', '29 Ott 2026').replace(
+      '01/10/2026',
+      '1° ottobre 2026',
+    );
+    expect(registrationReceipt(text)).toMatchObject({ date: '2026-10-29', from: '2026-10-01' });
+    expect(registrationReceipt(RECEIPT.replace('29/10/2026', '31 Apr 2026'))).toBeUndefined();
+  });
   it('refuses other documents, bad codes and bad dates', () => {
     expect(
       registrationReceipt(

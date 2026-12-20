@@ -2,7 +2,7 @@ import type { BankProfile } from './model';
 import { cents, parseEuro, type Cents } from './money';
 import { normaliseIban } from './iban';
 import { MAX_PATTERN_INPUT, isSafePattern } from './safe-pattern';
-import { isoDate, type ISODate } from './period';
+import { isoDate, italianDate, type ISODate } from './period';
 import type { StatementCell, StatementTable } from './statement-table';
 import { foldText } from './text';
 
@@ -79,7 +79,7 @@ function toDate(value: string, format: BankProfile['dateFormat']): ISODate | und
   const m = (
     format === 'DD/MM/YYYY' ? /^(\d{2})\/(\d{2})\/(\d{4})$/ : /^(\d{4})-(\d{2})-(\d{2})$/
   ).exec(value.trim());
-  if (m === null) return undefined;
+  if (m === null) return format === 'DD/MM/YYYY' ? italianDate(value) : undefined;
   try {
     return isoDate(format === 'DD/MM/YYYY' ? `${m[3]}-${m[2]}-${m[1]}` : value.trim());
   } catch {
