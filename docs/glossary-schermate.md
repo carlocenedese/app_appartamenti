@@ -547,7 +547,7 @@ lettura di Da_smistare e delle importazioni che il glossario non aveva, scelte s
 
 | Italiano                                       | English                                                 | Note                                                                                   |
 | ---------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Salta, Altre azioni                            | Skip, More actions                                      | La barra di «Da rivedere».                                                             |
+| Altre azioni                                   | More actions                                            | La barra di «Da rivedere».                                                             |
 | Non è una bolletta                             | Not a bill                                              |                                                                                        |
 | Controlla Da_smistare                          | Check Da_smistare                                       | La cartella resta col suo nome.                                                        |
 | Letti con sicurezza                            | Read with certainty                                     | I campi che la lettura non mette in dubbio.                                            |

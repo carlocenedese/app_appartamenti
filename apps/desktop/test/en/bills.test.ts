@@ -112,6 +112,12 @@ describe('«Bollette» in English', () => {
     expect(outlet.textContent).toContain(
       'No bill in the period 2026-27. Those of past periods are in the «Past periods» tab.',
     );
+    renderBills(outlet, {
+      kind: 'ready',
+      list: { ...list(), label: 'annualita:2026-27', rows: [] },
+      annual: false,
+    });
+    expect(outlet.textContent).toContain('No bill in the lease year 2026-27.');
     renderBills(outlet, { kind: 'missing' });
     expect(outlet.textContent).toContain('This apartment is not in the group.');
   });
@@ -157,6 +163,19 @@ describe('messages of the bills in English', () => {
     ).toBe(
       'Robin recorded 2 bills by itself; 1 PDF stayed in Da_smistare: you will find them in History. Note: there is already a bill of the same type and the same period for bill X (Flat One): check in Bills.',
     );
+  });
+
+  it('one bill recorded by itself', () => {
+    expect(
+      inboxMessage({
+        status: 'read',
+        registered: [
+          { apartmentName: 'Flat One', what: 'TARI notice', operationId: 'o', filedTo: 'a/b.pdf' },
+        ],
+        waiting: 0,
+        skipped: [],
+      }),
+    ).toBe('Robin recorded one bill by itself and moved its PDF: you will find it in History.');
   });
 
   it('counts the files imported', () => {

@@ -54,7 +54,7 @@ export const TEXT = texts<{
               ? '; its PDF stayed in Da_smistare'
               : '; their PDFs stayed in Da_smistare'
             : `; ${String(stayed)} ${stayed === 1 ? 'PDF' : 'PDFs'} stayed in Da_smistare`;
-      return `Robin recorded ${what} by itself${where}: you will find them in History.`;
+      return `Robin recorded ${what} by itself${where}: you will find ${n === 1 ? 'it' : 'them'} in History.`;
     },
     emptyFiles: (paths) =>
       `${paths.length === 1 ? 'Remove by hand the empty file' : 'Remove by hand the empty files'} in ${list(paths)}.`,
