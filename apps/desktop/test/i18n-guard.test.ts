@@ -7,9 +7,6 @@ import { humanTexts } from './helpers/human-texts';
  * here; every phase takes its files off the list.
  */
 const PENDING: readonly string[] = [
-  'apartment-new-data.ts',
-  'apartment-new.ts',
-  'apartments.ts',
   'balances-data.ts',
   'balances.ts',
   'bill-add-data.ts',
@@ -22,8 +19,6 @@ const PENDING: readonly string[] = [
   'excel.ts',
   'folder-files-data.ts',
   'history.ts',
-  'home-model.ts',
-  'home.ts',
   'import-pdfs-data.ts',
   'inbox.ts',
   'modules-data.ts',
@@ -39,9 +34,7 @@ const PENDING: readonly string[] = [
   'payment-data.ts',
   'payment-panel.ts',
   'pdf-reader-tauri.ts',
-  'period-change-box.ts',
   'registration-data.ts',
-  'removals-data.ts',
   'rent.ts',
   'review-data.ts',
   'review-model.ts',
@@ -50,8 +43,6 @@ const PENDING: readonly string[] = [
   'settlement.ts',
   'statement-import-data.ts',
   'statement-import.ts',
-  'supplies-view.ts',
-  'supply-link-view.ts',
   'takeover-data.ts',
   'takeover.ts',
   'taxes-data.ts',
