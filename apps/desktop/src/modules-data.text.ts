@@ -104,7 +104,7 @@ export const TEXT = texts<{
       affitto_mensile: 'Monthly rent',
       forfait_mensile: 'Monthly flat-rate contribution',
       canone_camera: 'Monthly rent of the room',
-      tipo_contratto: 'Type of contract',
+      tipo_contratto: 'Contract type',
       inizio_contratto: 'Start of the contract',
       fine_contratto: 'End of the contract',
       durata_contratto_mesi: 'Length of the contract (months)',
