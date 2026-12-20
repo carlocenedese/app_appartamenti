@@ -237,7 +237,7 @@ export const TEXT = texts<{
         ? '1 bill is from a trusted supplier and was read without doubts'
         : `${String(n)} bills are from trusted suppliers and were read without doubts`,
     register: (n) => (n === 1 ? 'Record' : `Record all ${String(n)}`),
-    registerFailed: 'They could not be recorded. Try again shortly.',
+    registerFailed: 'They could not be recorded. Try again in a moment.',
     trustedInfo: 'About the bills of trusted suppliers',
     trustedAbout: [
       'Robin would have recorded them by itself, but they were already here before the supplier became trusted. The others stay here with their reason.',
@@ -249,7 +249,7 @@ export const TEXT = texts<{
     openPdf: 'Open the PDF',
     dismissCheck: 'It could not be set aside: the folder needs checking.',
     dismissed: 'Document set aside: it is not a bill.',
-    dismissFailed: 'It could not be set aside. Try again shortly.',
+    dismissFailed: 'It could not be set aside. Try again in a moment.',
     tari: 'TARI notice',
     document: 'Document',
     billOf: (category) => `${category} bill`,
@@ -291,6 +291,6 @@ export const TEXT = texts<{
       tari ? 'This TARI notice is already recorded.' : 'This bill is already recorded.',
     maybeAlready: 'This bill may already be recorded: check the bills of this apartment.',
     saveCheck: 'It could not be saved: the folder needs checking.',
-    saveFailed: 'It could not be saved. Try again shortly.',
+    saveFailed: 'The change could not be saved. Try again in a moment.',
   },
 });

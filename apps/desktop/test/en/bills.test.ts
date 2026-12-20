@@ -1,0 +1,211 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Cents, ISODate, YearMonth } from '@bollette/core';
+import { billTitle, debitText, renderBills } from '../../src/bills';
+import type { BillRow, BillsList } from '../../src/bills-data';
+import { samePeriodWarning } from '../../src/bill-add-data';
+import { inboxMessage } from '../../src/inbox';
+import { importMessage, templatesMessage } from '../../src/import-pdfs-data';
+import { missingText, pastImportText } from '../../src/past-import-data';
+import { suggestionsFor } from '../../src/folder-files-data';
+import { monthRange } from '../../src/view-util';
+
+const c = (n: number) => n as Cents;
+const ym = (m: string) => m as YearMonth;
+const d = (s: string) => s as ISODate;
+
+const row = (over: Partial<BillRow>): BillRow => ({
+  itemType: 'bill',
+  id: 'b',
+  category: 'elettricita',
+  supplier: 'Power One',
+  from: ym('2026-10'),
+  to: ym('2026-11'),
+  amount: c(14280),
+  debitDates: [],
+  state: 'waiting',
+  ...over,
+});
+const list = (): BillsList => ({
+  label: '2026-27',
+  from: ym('2026-10'),
+  to: ym('2027-09'),
+  rows: [
+    row({ id: 'b1', number: '2026/97120', dueDate: d('2026-12-10') }),
+    row({
+      id: 'b2',
+      category: 'internet',
+      supplier: 'Net One',
+      amount: c(2790),
+      debited: c(2990),
+      debitDates: [d('2026-11-12')],
+      state: 'different',
+    }),
+  ],
+  total: { amount: c(17070), count: 2 },
+  counted: { amount: c(2790), count: 1 },
+  waiting: { amount: c(14280), count: 1 },
+});
+
+let outlet: HTMLElement;
+beforeEach(() => {
+  outlet = document.createElement('div');
+  document.body.replaceChildren(outlet);
+});
+const texts = (selector: string) =>
+  [...outlet.querySelectorAll(selector)].map((n) => n.textContent?.trim() ?? '');
+
+describe('«Bollette» in English', () => {
+  it('names the rows, their debits and their months', () => {
+    expect(billTitle(row({ number: 'N1' }))).toBe('Power One · No. N1');
+    expect(
+      billTitle(
+        row({
+          category: 'tari',
+          supplier: undefined,
+          instalment: { index: 3, count: 3, esercizio: '2026' },
+        }),
+      ),
+    ).toBe('TARI · notice 3/3 2026');
+    expect(
+      billTitle(
+        row({ category: 'condominio', instalment: { index: 1, count: 3, esercizio: '2026-27' } }),
+      ),
+    ).toBe('Building fees · instalment 1/3 2026-27');
+    expect(debitText(row({ dueDate: d('2026-12-10') }))).toBe('Due on 10/12/2026');
+    expect(debitText(row({ debitDates: [d('2026-11-12')], debited: c(2990) }))).toBe(
+      'Debited 12/11/2026, € 29,90',
+    );
+    expect(debitText(row({ debitDates: [d('2026-10-10'), d('2026-11-10')], state: 'paid' }))).toBe(
+      'Debited 10/10/2026 and 10/11/2026',
+    );
+    expect(debitText(row({ state: 'paid', byHand: { date: d('2025-01-05') } }))).toBe(
+      'Paid by hand on 05/01/2025',
+    );
+    expect(monthRange('2026-01', '2026-04')).toBe('January–April 2026');
+    expect(monthRange('2025-12', '2026-01')).toBe('December 2025–January 2026');
+  });
+
+  it('shows the box, the filters, the heads and the states', () => {
+    renderBills(outlet, { kind: 'ready', list: list(), annual: true });
+    expect(texts('.period-chip')).toEqual(['Lease year 2026-27']);
+    expect(texts('.rent-box .figure-label')).toEqual([
+      'Bills of the lease year',
+      '2 items since October',
+      'Count in the settlement',
+      'paid: in the bank statement or marked by hand',
+      'Awaiting payment',
+      '1 item: outside the settlement until there is the debit',
+    ]);
+    expect(texts('th').slice(-2)).toEqual(['Amount', 'Debit']);
+    expect(texts('th').join(' ')).toContain('Bill Status');
+    expect(texts('th').join(' ')).toContain(
+      'Paid Awaiting payment · To verify · To check Different amount Outside the settlement · Credit note',
+    );
+    expect(outlet.textContent).toContain('Electricity');
+    expect(outlet.textContent).toContain('October–November 2026');
+    expect(outlet.textContent).toContain('Type: all (2)');
+    expect(outlet.textContent).toContain('Status: all');
+  });
+
+  it('says there are no bills, and that a lease year is missing', () => {
+    renderBills(outlet, { kind: 'ready', list: { ...list(), rows: [] }, annual: true });
+    expect(outlet.textContent).toContain(
+      'No bill in the period 2026-27. Those of past periods are in the «Past periods» tab.',
+    );
+    renderBills(outlet, { kind: 'missing' });
+    expect(outlet.textContent).toContain('This apartment is not in the group.');
+  });
+});
+
+describe('messages of the bills in English', () => {
+  it('warns of a bill of the same type and period', () => {
+    const bill = {
+      id: 'b',
+      v: 1 as const,
+      rev: 1,
+      apartmentId: 'a',
+      supplier: 'Gas One',
+      periodStart: d('2026-01-01'),
+      periodEnd: d('2026-02-28'),
+      amount: c(1),
+      category: 'gas' as const,
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+    };
+    expect(samePeriodWarning([bill])).toBe(
+      'Note: there is already a bill of the same type and the same period: Gas One (January–February 2026).',
+    );
+    expect(samePeriodWarning([bill, { ...bill, number: '7' }])).toBe(
+      'Note: there are already 2 bills of the same type and the same period: Gas One (January–February 2026); Gas One · No. 7 (January–February 2026).',
+    );
+  });
+
+  it('says what Robin did by itself in Da_smistare', () => {
+    const one = {
+      apartmentName: 'Flat One',
+      what: 'bill X',
+      operationId: 'o',
+      samePeriod: true as const,
+    };
+    expect(
+      inboxMessage({
+        status: 'read',
+        registered: [one, { ...one, filedTo: 'a/b.pdf', samePeriod: undefined }],
+        waiting: 0,
+        skipped: [],
+      }),
+    ).toBe(
+      'Robin recorded 2 bills by itself; 1 PDF stayed in Da_smistare: you will find them in History. Note: there is already a bill of the same type and the same period for bill X (Flat One): check in Bills.',
+    );
+  });
+
+  it('counts the files imported', () => {
+    expect(importMessage({ copied: 2, duplicate: 1, archived: 2, failed: 1 })).toBe(
+      'Robin copied 2 PDFs into Da_smistare. One PDF was already there or Robin already knows it: it was not copied. 2 files end in _archivio: left out. One file could not be copied (it is not a PDF, cannot be read or is too big). The files you chose stay where they are.',
+    );
+    expect(templatesMessage({ copied: 1, duplicate: 0, archived: 0, failed: 0 })).toBe(
+      'Robin copied one template into Modelli. The files you chose stay where they are.',
+    );
+  });
+
+  it('says what a past lease year lacks and what was imported', () => {
+    expect(
+      missingText({
+        bills: 3,
+        amount: c(0),
+        finalAmount: c(0),
+        missing: { type: 3, issueDate: 1 },
+      }),
+    ).toBe(
+      'Not in the file: the type in all bills, the issue date in 1 bill and no Conguagli sheet.',
+    );
+    expect(
+      pastImportText({
+        status: 'imported',
+        operationId: 'o',
+        recordId: 'r',
+        bills: 4,
+        settlements: 1,
+        skipped: 2,
+      }).text,
+    ).toBe(
+      'Lease year imported: 4 bills, 1 settlement row. 2 rows were already imported and were left out.',
+    );
+  });
+
+  it('offers a name for a file of the tenant’s folder', () => {
+    const [first] = suggestionsFor(
+      { name: 'scan 05-11-2026.pdf' },
+      [
+        {
+          kind: 'impegno-canone',
+          file: '20261105_Tenant one__impegno_canone.docx',
+          on: d('2026-11-05'),
+          needsSignature: true,
+        },
+      ],
+      new Map(),
+    );
+    expect(first?.label).toMatch(/^It is «.+» \(to sign\)$/);
+  });
+});

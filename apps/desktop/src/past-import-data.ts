@@ -25,6 +25,7 @@ import type {
 } from '@bollette/core';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { undoOf } from './settlement-data';
+import { TEXT } from './past-import-data.text';
 
 /** The workbook picked: its name (screen only) and what the core read of it. */
 export interface PastFile {
@@ -48,21 +49,14 @@ export interface PastChoice {
   leaveOut: { bills: ReadonlySet<number>; settlements: ReadonlySet<number> };
 }
 
-const BLOCKED = 'La cartella va controllata: per ora non si può scrivere.';
-const rows = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
+const BLOCKED = TEXT.blocked;
 
 /** The sentence of each outcome of the core. */
 export function pastImportText(result: ImportPastResult): ActionOutcome {
   if (result.status === 'imported') {
-    const skipped =
-      result.skipped === 0
-        ? ''
-        : ` ${rows(result.skipped, 'riga era già importata ed è stata lasciata fuori', 'righe erano già importate e sono state lasciate fuori')}.`;
     return {
       ok: true,
-      text:
-        `Annualità importata: ${rows(result.bills, 'bolletta', 'bollette')}, ` +
-        `${rows(result.settlements, 'riga', 'righe')} di conguaglio.${skipped}`,
+      text: TEXT.imported(result.bills, result.settlements, result.skipped),
       ...undoOf(result),
     };
   }
@@ -70,21 +64,18 @@ export function pastImportText(result: ImportPastResult): ActionOutcome {
     case 'overlap':
       return {
         ok: false,
-        text: `Questi mesi sono già nei periodi che Robin gestisce (${result.periodLabels.join(', ')}): scegli mesi che finiscono prima.`,
+        text: TEXT.overlap(result.periodLabels),
       };
     case 'nothing-new':
-      return { ok: false, text: 'Queste righe sono già tutte importate: niente di nuovo.' };
+      return { ok: false, text: TEXT.nothingNew };
     case 'empty':
-      return { ok: false, text: 'Non resta nessuna riga da importare.' };
+      return { ok: false, text: TEXT.empty };
     case 'invalid':
-      return { ok: false, text: 'Controlla il nome e i mesi dell’annualità.' };
+      return { ok: false, text: TEXT.invalid };
     case 'contracts':
-      return {
-        ok: false,
-        text: 'Prima vanno controllati i contratti dell’appartamento: Robin non sa quali mesi gestisce.',
-      };
+      return { ok: false, text: TEXT.contracts };
     case 'unknown-apartment':
-      return { ok: false, text: 'L’appartamento non c’è più: ricarica la pagina.' };
+      return { ok: false, text: TEXT.unknownApartment };
     case 'inconsistent-store':
       return { ok: false, text: BLOCKED };
   }
@@ -100,10 +91,7 @@ export async function importPastFile(
   try {
     await refuseNewerData(io.store);
   } catch {
-    return {
-      ok: false,
-      text: 'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.',
-    };
+    return { ok: false, text: TEXT.newer };
   }
   // A name the record cannot hold is left out, not a reason to refuse.
   const named = OriginalFileNameSchema.safeParse(file.name.normalize('NFC'));
@@ -141,25 +129,22 @@ export interface PastRow {
   bills: readonly PastBill[];
 }
 
-const MISSING_WORDS: [keyof PastSummary['missing'], string][] = [
-  ['type', 'il tipo'],
-  ['amount', 'l’importo'],
-  ['finalAmount', 'l’importo finale'],
-  ['issueDate', 'la data di emissione'],
-  ['months', 'i mesi'],
+const MISSING: readonly (keyof PastSummary['missing'])[] = [
+  'type',
+  'amount',
+  'finalAmount',
+  'issueDate',
+  'months',
 ];
 
 /** What the file lacks, in words: «il tipo in 2 bollette, …; nessun foglio Conguagli». */
 export function missingText(summary: PastSummary): string | undefined {
-  const parts = MISSING_WORDS.flatMap(([key, words]) => {
-    const n = summary.missing[key];
-    if (n === undefined) return [];
-    return [
-      `${words} ${n === summary.bills ? 'in tutte' : `in ${rows(n, 'bolletta', 'bollette')}`}`,
-    ];
+  const items = MISSING.flatMap((what) => {
+    const n = summary.missing[what];
+    return n === undefined ? [] : [{ what, n, all: n === summary.bills }];
   });
-  if (summary.settlements === undefined) parts.push('nessun foglio Conguagli');
-  return parts.length === 0 ? undefined : `Non nel file: ${parts.join(', ')}.`;
+  const noSettlements = summary.settlements === undefined;
+  return items.length === 0 && !noSettlements ? undefined : TEXT.missing(items, noSettlements);
 }
 
 export async function loadPastRows(store: Store, apartmentId: string): Promise<PastRow[]> {

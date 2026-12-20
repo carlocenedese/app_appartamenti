@@ -10,6 +10,7 @@ import type { PastChoice, PastFile } from './past-import-data';
 import { fieldOf, formPanel, textInput } from './payables';
 import type { ActionOutcome } from './settlement-data';
 import { day, el, monthName } from './view-util';
+import { TEXT } from './past-import.text';
 
 export interface PastImportActions {
   run: (choice: PastChoice) => Promise<ActionOutcome>;
@@ -17,8 +18,8 @@ export interface PastImportActions {
   reload: () => void;
 }
 
-const NOT_IN_FILE = 'non nel file';
-const NOT_READ = 'non letto';
+const NOT_IN_FILE = TEXT.notInFile;
+const NOT_READ = TEXT.notRead;
 
 /** A cell: the value, or «non letto» / «non nel file» marked. */
 function cell<T>(
@@ -48,7 +49,7 @@ function rowsTable<R extends { row: number; unread?: readonly string[] }>(
   const table = el('table', 'table past-table');
   table.append(el('caption', '', caption));
   const head = el('tr');
-  for (const label of ['Lascia fuori', 'Riga', ...heads]) {
+  for (const label of [TEXT.leaveOut, TEXT.row, ...heads]) {
     const th = el('th', '', label);
     th.scope = 'col';
     head.append(th);
@@ -61,7 +62,7 @@ function rowsTable<R extends { row: number; unread?: readonly string[] }>(
     const tick = el('input');
     tick.type = 'checkbox';
     tick.checked = leftOut(r);
-    tick.setAttribute('aria-label', `Lascia fuori la riga ${String(r.row)}`);
+    tick.setAttribute('aria-label', TEXT.leaveOutRow(r.row));
     ticks.set(r.row, tick);
     const first = el('td');
     first.append(tick);
@@ -92,14 +93,14 @@ function billCells(b: PastBill, unread: (field: string) => boolean): HTMLElement
       el(
         'span',
         months === undefined ? 'list-detail past-missing' : 'list-detail',
-        months ?? 'mesi non letti',
+        months ?? TEXT.monthsNotRead,
       ),
     );
     return td;
   };
   // The bank fee has no column here: when it was there and could not be read, the row says so.
   const code = cell(b.code, unread('code'), text);
-  if (unread('fee')) code.append(el('span', 'list-detail past-missing', 'non letto: commissione'));
+  if (unread('fee')) code.append(el('span', 'list-detail past-missing', TEXT.feeNotRead));
   return [
     code,
     cell(b.type, unread('type'), text),
@@ -122,8 +123,6 @@ function settlementCells(r: PastSettlement, unread: (field: string) => boolean):
   ];
 }
 
-const count = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
-
 export function pastImportPanel(
   file: PastFile,
   actions: PastImportActions,
@@ -133,38 +132,25 @@ export function pastImportPanel(
   // What was read in each sheet.
   const sheets = el('ul', 'past-sheets');
   for (const sheet of read.sheets) {
-    const said =
-      sheet.used === 'register'
-        ? `${count(read.bills.length, 'bolletta letta', 'bollette lette')}`
-        : sheet.used === 'settlements'
-          ? `${count(read.settlements.length, 'riga di conguaglio letta', 'righe di conguaglio lette')}`
-          : 'non letto';
-    sheets.append(el('li', '', `${sheet.name}: ${said}`));
+    const n = sheet.used === 'register' ? read.bills.length : read.settlements.length;
+    sheets.append(el('li', '', TEXT.sheet(sheet.name, sheet.used, n)));
   }
   const fromFile = el('div', 'field');
-  fromFile.append(el('span', 'field-label', `Letto da ${file.name}`), sheets);
+  fromFile.append(el('span', 'field-label', TEXT.readFrom(file.name)), sheets);
 
   const proposal = read.proposal;
   const labelRead = (): string | null => {
     const value = label.value.trim();
-    return say(value === '' ? 'Scrivi il nome dell’annualità, per esempio 2023-24.' : '')
-      ? value
-      : null;
+    return say(value === '' ? TEXT.writeName : '') ? value : null;
   };
   const label = textInput(proposal?.label ?? '', labelRead);
-  const { wrap: labelWrap, say } = fieldOf('passata-nome', 'Annualità', label, {
+  const { wrap: labelWrap, say } = fieldOf('passata-nome', TEXT.name, label, {
     required: true,
-    help: 'Il nome con cui compare nello Storico.',
+    help: TEXT.nameHelp,
   });
-  const from = monthField('passata-da', 'Dal mese', proposal?.from);
-  const to = monthField('passata-a', 'Al mese', proposal?.to);
-  const help = el(
-    'p',
-    'field-help',
-    proposal === undefined
-      ? 'Robin non ha letto i mesi nel file: scrivili tu.'
-      : 'Robin propone i mesi dalla prima all’ultima bolletta letta: correggili se serve.',
-  );
+  const from = monthField('passata-da', TEXT.fromMonth, proposal?.from);
+  const to = monthField('passata-a', TEXT.toMonth, proposal?.to);
+  const help = el('p', 'field-help', proposal === undefined ? TEXT.noMonths : TEXT.proposedMonths);
 
   const billTicks = new Map<number, HTMLInputElement>();
   const settlementTicks = new Map<number, HTMLInputElement>();
@@ -172,8 +158,8 @@ export function pastImportPanel(
   if (read.bills.length > 0) {
     parts.push(
       rowsTable(
-        'Bollette',
-        ['Codice', 'Tipo', 'Importo', 'Importo finale', 'Emessa il', 'Scadenza', 'Periodo'],
+        TEXT.bills,
+        TEXT.billHeads,
         read.bills,
         billCells,
         // A row with neither kind nor code (only amounts) is often a total: left out to start with.
@@ -182,43 +168,31 @@ export function pastImportPanel(
       ),
     );
     if (read.bills.some((b) => b.type === undefined && b.code === undefined)) {
-      parts.push(
-        el(
-          'p',
-          'field-help',
-          'Le righe senza tipo né codice sono spesso dei totali: sono lasciate fuori, togli la spunta per tenerle.',
-        ),
-      );
+      parts.push(el('p', 'field-help', TEXT.totalsBills));
     }
   }
   if (read.settlements.length > 0) {
     parts.push(
       rowsTable(
-        'Conguagli',
-        ['Inquilino', 'Camera', 'Periodo', 'Forfait versato', 'Conguaglio versato', 'Da versare'],
+        TEXT.settlements,
+        TEXT.settlementHeads,
         read.settlements,
         settlementCells,
         // A row without a tenant is often a subtotal: left out unless the person keeps it.
         (r) => r.tenant === undefined,
         settlementTicks,
       ),
-      el(
-        'p',
-        'field-help',
-        'Le righe senza inquilino sono spesso dei totali: sono lasciate fuori, togli la spunta per tenerle.',
-      ),
+      el('p', 'field-help', TEXT.totalsSettlements),
     );
   }
   const ticked = (ticks: Map<number, HTMLInputElement>) =>
     new Set([...ticks].filter(([, tick]) => tick.checked).map(([row]) => row));
 
   return formPanel({
-    title: 'Importa annualità conclusa',
-    about: [
-      'Robin la tiene chiusa e in sola lettura: non entra in nessun conguaglio né calcolo, solo nello Storico e nel confronto dei consumi. Si annulla da Cronologia.',
-    ],
+    title: TEXT.title,
+    about: [TEXT.about],
     fields: parts,
-    submit: 'Importa',
+    submit: TEXT.submit,
     run: () => {
       const name = labelRead();
       const first = from.read();
@@ -227,7 +201,7 @@ export function pastImportPanel(
       if (first > last) {
         return Promise.resolve({
           ok: false,
-          text: 'Il mese finale viene prima di quello iniziale.',
+          text: TEXT.order,
         });
       }
       return actions.run({

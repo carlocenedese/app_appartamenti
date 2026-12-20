@@ -6,7 +6,6 @@ import {
   ApartmentSchema,
   MATCH_THRESHOLD,
   MODULE_KINDS,
-  MODULE_TITLES,
   SIGNED_KINDS,
   TenancySchema,
   TenantFolderSchema,
@@ -23,6 +22,8 @@ import {
 } from '@bollette/core';
 import type { ISODate, ModuleKind, TenantFolder } from '@bollette/core';
 import type { SettlementIo } from './settlement-data';
+import { TEXT } from './folder-files-data.text';
+import { TEXT as MODULE_TEXT } from './modules-data.text';
 import type { FileText, FileTextBackend } from './file-text-tauri';
 
 /** The latest form of one kind in the folder, and whether its signed copy came back. */
@@ -188,7 +189,7 @@ export function saveFolder(
 /** A name offered for a file out of the schema, with the words that say what it is. */
 export type Suggestion = { label: string; name: string } | { label: string; dismiss: true };
 
-export const RECEIPT_LABEL = 'È la ricevuta di registrazione';
+export const RECEIPT_LABEL = TEXT.receipt;
 
 const words = (text: string): number => text.split(/\s+/).filter((w) => w !== '').length;
 
@@ -233,15 +234,15 @@ export function suggestionsFor(
   const forForms = matches.flatMap(({ form, fewer }) => {
     const stem = formStem(form.file);
     if (stem === undefined) return [];
-    const title = MODULE_TITLES[form.kind];
+    const title = MODULE_TEXT.titles[form.kind];
     const unsigned = {
-      label: SIGNED_KINDS.includes(form.kind) ? `È «${title}» (da firmare)` : `È «${title}»`,
+      label: TEXT.isForm(title, SIGNED_KINDS.includes(form.kind)),
       name: freeName(`${stem}${ext}`, taken),
     };
     // Only a PDF is a signed copy (`moduleFileOf` refuses `_firmato.docx`).
     if (!SIGNED_KINDS.includes(form.kind) || !/\.pdf$/i.test(ext)) return [unsigned];
     const signed = {
-      label: `È «${title}» firmato`,
+      label: TEXT.isSigned(title),
       name: freeName(signedFileName(form.file), taken),
     };
     return file.text?.source === 'ocr' || fewer ? [signed, unsigned] : [unsigned, signed];
@@ -333,12 +334,12 @@ async function folderOf(io: SettlementIo, tenancyId: string): Promise<TenantFold
 export type RenameOutcome = 'renamed' | 'missing' | 'taken' | 'failed' | 'empty-left';
 
 const RENAME_TEXT: Record<Exclude<RenameOutcome, 'empty-left'>, string> = {
-  renamed: 'File rinominato.',
-  missing: 'Il file non c’è più.',
-  taken: 'C’è già un file con questo nome.',
-  failed: 'Non è stato possibile rinominare il file.',
+  renamed: TEXT.renamed,
+  missing: TEXT.missing,
+  taken: TEXT.taken,
+  failed: TEXT.failed,
 };
-const RENAMED_NO_UNDO = 'File rinominato. Non si potrà annullare.';
+const RENAMED_NO_UNDO = TEXT.renamedNoUndo;
 
 /** One file name: no folder, no `..`, nothing Windows forbids. */
 const SAFE_NAME = /^(?!\.\.?$)[^/\\<>:"|?*]+$/;
@@ -366,7 +367,7 @@ export async function renameFile(
   if (moved === 'reserved-left') {
     return {
       outcome: 'empty-left',
-      text: `Non è stato possibile rinominare il file (forse è aperto in un altro programma). È rimasto un file vuoto con il nome nuovo, «${to}»: toglilo tu e riprova.`,
+      text: TEXT.emptyLeft(to),
     };
   }
   if (moved !== 'moved') return done('failed');

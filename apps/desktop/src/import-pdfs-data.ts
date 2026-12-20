@@ -24,6 +24,7 @@ import type { PickedPdf } from './bill-add-data';
 import { inboxFolder } from './bills-folder-data';
 import { TEMPLATES_FOLDER } from './documents';
 import type { TauriStore } from './tauri-store';
+import { TEXT } from './import-pdfs-data.text';
 
 export type ImportStore = Store & Pick<TauriStore, 'list' | 'fileSize' | 'writeNewFile'>;
 
@@ -87,8 +88,8 @@ export function parsePicked(raw: ArrayBuffer | Uint8Array | number[]): PickedPdf
   return { files, unreadable: body.head.getUint32(0, true) };
 }
 
-const BLOCKED = 'La cartella va controllata: per ora non si può scrivere.';
-const NEWER = 'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.';
+const BLOCKED = TEXT.blocked;
+const NEWER = TEXT.newer;
 
 /** Why nothing can be written now, in the words of the other writers; `undefined`: it can. */
 async function refusal(store: Store): Promise<string | undefined> {
@@ -227,28 +228,10 @@ export function templatesMessage(report: ImportReport, unreadable = 0): string {
   if (report.refused !== undefined) return report.refused;
   const failed = report.failed + unreadable;
   return [
-    report.copied === 0
-      ? 'Nessun modello copiato.'
-      : count(
-          report.copied,
-          'Robin ha copiato un modello in Modelli.',
-          'Robin ha copiato # modelli in Modelli.',
-        ),
-    report.duplicate === 0
-      ? ''
-      : count(
-          report.duplicate,
-          'Un modello c’era già: non è stato copiato.',
-          '# modelli c’erano già: non sono stati copiati.',
-        ),
-    failed === 0
-      ? ''
-      : count(
-          failed,
-          'Un file non si è potuto copiare (non è un file Word, non si legge o è troppo grande).',
-          '# file non si sono potuti copiare (non sono file Word, non si leggono o sono troppo grandi).',
-        ),
-    'I file scelti restano dove sono.',
+    TEXT.templatesCopied(report.copied),
+    report.duplicate === 0 ? '' : TEXT.templatesThere(report.duplicate),
+    failed === 0 ? '' : TEXT.templatesFailed(failed),
+    TEXT.stay,
   ]
     .filter((t) => t !== '')
     .join(' ');
@@ -267,43 +250,16 @@ export async function apartmentsWithoutBills(store: Store): Promise<Set<string>>
   return new Set(apartments.records.map((a) => a.id).filter((id) => !billed.has(id)));
 }
 
-const count = (n: number, one: string, many: string): string =>
-  n === 1 ? one : many.replace('#', String(n));
-
 /** The message of an import; `unreadable`: the files the dialog gave that could not be read. */
 export function importMessage(report: ImportReport, unreadable = 0): string {
   if (report.refused !== undefined) return report.refused;
   const failed = report.failed + unreadable;
   const sentences = [
-    report.copied === 0
-      ? 'Nessun PDF copiato.'
-      : count(
-          report.copied,
-          'Robin ha copiato un PDF in Da_smistare.',
-          'Robin ha copiato # PDF in Da_smistare.',
-        ),
-    report.duplicate === 0
-      ? ''
-      : count(
-          report.duplicate,
-          'Un PDF c’era già o Robin lo conosce già: non è stato copiato.',
-          '# PDF c’erano già o Robin li conosce già: non sono stati copiati.',
-        ),
-    report.archived === 0
-      ? ''
-      : count(
-          report.archived,
-          'Un file finisce con _archivio: lasciato fuori.',
-          '# file finiscono con _archivio: lasciati fuori.',
-        ),
-    failed === 0
-      ? ''
-      : count(
-          failed,
-          'Un file non si è potuto copiare (non è un PDF, non si legge o è troppo grande).',
-          '# file non si sono potuti copiare (non sono PDF, non si leggono o sono troppo grandi).',
-        ),
-    report.copied === 0 ? '' : 'I file scelti restano dove sono.',
+    TEXT.pdfsCopied(report.copied),
+    report.duplicate === 0 ? '' : TEXT.pdfsThere(report.duplicate),
+    report.archived === 0 ? '' : TEXT.archived(report.archived),
+    failed === 0 ? '' : TEXT.pdfsFailed(failed),
+    report.copied === 0 ? '' : TEXT.stay,
   ];
   return sentences.filter((s) => s !== '').join(' ');
 }
