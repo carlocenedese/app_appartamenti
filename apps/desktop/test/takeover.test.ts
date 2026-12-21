@@ -530,7 +530,7 @@ describe('the takeover on the page (plan 56)', () => {
     expect(outlet.querySelector('li')?.textContent).toBe('Luce: novembre 2025');
     // What happens to those bills is in the «i» (audit A31).
     expect(outlet.textContent?.split('si chiede a parte')).toHaveLength(2);
-    expect(outlet.querySelector('[role=tooltip]')?.textContent).toContain(
+    expect(infoText(outlet, 'Informazioni su Conguaglio provvisorio')).toBe(
       'La bolletta che arriva dopo si chiede a parte.',
     );
     expect(outlet.textContent).toContain('Da verificare, non nel saldo');

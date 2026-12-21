@@ -119,7 +119,10 @@ describe('«Trattenuta» (#31, E6)', () => {
     });
     const cell = outlet.querySelectorAll('tbody tr td')[3];
     expect(cell?.textContent).toBe('—');
-    expect(cell?.querySelector<HTMLElement>('[title]')?.title).toBe('Caparra trattenuta');
+    // Named for screen readers too.
+    expect(cell?.querySelector('[role=img]')?.getAttribute('aria-label')).toBe(
+      'Caparra trattenuta',
+    );
     expect(outlet.querySelector('#tenants-deposit-legend')?.textContent).toContain(
       'Caparra trattenuta',
     );

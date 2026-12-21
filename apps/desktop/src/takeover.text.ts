@@ -46,6 +46,7 @@ export const TEXT = texts<{
   waiting: (n: number) => string;
   provisional: string;
   provisionalAbout: string;
+  provisionalLabel: string;
   toCheck: string;
   removeDeductions: string;
   notRecomputed: string;
@@ -100,6 +101,7 @@ export const TEXT = texts<{
         : `${String(n)} spese da recuperare non sono ancora pagate: non sono nel saldo.`,
     provisional: 'Conguaglio provvisorio. Mesi senza una bolletta nel conto, non stimati:',
     provisionalAbout: 'La bolletta che arriva dopo si chiede a parte.',
+    provisionalLabel: 'Conguaglio provvisorio',
     toCheck: 'Da verificare, non nel saldo:',
     removeDeductions: 'Togli le trattenute aggiunte',
     notRecomputed: 'Non è stato possibile ricalcolare. Riprova tra poco.',
@@ -155,6 +157,7 @@ export const TEXT = texts<{
         : `${String(n)} expenses to recover are not paid yet: they are not in the balance.`,
     provisional: 'Provisional settlement. Months without a bill in the account, not estimated:',
     provisionalAbout: 'The bill that arrives later is asked for separately.',
+    provisionalLabel: 'Provisional settlement',
     toCheck: 'To verify, not in the balance:',
     removeDeductions: 'Remove the deductions added',
     notRecomputed: 'It could not be calculated again. Try again in a moment.',

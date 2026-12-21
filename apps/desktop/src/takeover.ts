@@ -9,7 +9,8 @@ import type { Field } from './payables';
 import type { PeriodChange } from './apartment-new-data';
 import { PERIOD_OF_STAYS } from './apartment-new-data';
 import { periodChangeGuard } from './period-change-box';
-import { withInfo } from './info-tip';
+import { infoTip, withInfo } from './info-tip';
+import { TEXT as INFO } from './info-tip.text';
 import type { ActionOutcome } from './settlement-data';
 import { routeHash } from './shell';
 import type {
@@ -312,9 +313,10 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
         const months = el('ul', 'muted');
         months.append(...statement.missing.map((text) => el('li', '', text)));
         // What happens to those bills is in the «i» (audit A31).
-        const note = withInfo(el('p', 'muted', TEXT.provisional), 'provvisorio-info', [
-          TEXT.provisionalAbout,
-        ]);
+        const note = el('p', 'muted', TEXT.provisional);
+        note.append(
+          infoTip(INFO.about(TEXT.provisionalLabel), 'provvisorio-info', [TEXT.provisionalAbout]),
+        );
         parts.push(note, months);
       }
       if (statement.toCheck.length > 0) {
