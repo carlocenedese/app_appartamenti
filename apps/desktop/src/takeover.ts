@@ -9,8 +9,7 @@ import type { Field } from './payables';
 import type { PeriodChange } from './apartment-new-data';
 import { PERIOD_OF_STAYS } from './apartment-new-data';
 import { periodChangeGuard } from './period-change-box';
-import { infoTip, withInfo } from './info-tip';
-import { TEXT as INFO } from './info-tip.text';
+import { withInfo } from './info-tip';
 import type { ActionOutcome } from './settlement-data';
 import { routeHash } from './shell';
 import type {
@@ -268,8 +267,8 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
     const on = dateField('trattenuta-data', TEXT.date, day(actions.today), actions.today);
     const panel = formPanel({
       title: TEXT.withheld,
-      intro: TEXT.canUndo,
-      about: [TEXT.withheldIntro],
+      intro: TEXT.withheldIntro,
+      about: [TEXT.withheldAbout],
       fields: [on.wrap],
       submit: TEXT.recordShort,
       run: () => {
@@ -312,12 +311,8 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
       if (statement.missing.length > 0) {
         const months = el('ul', 'muted');
         months.append(...statement.missing.map((text) => el('li', '', text)));
-        // What happens to those bills is in the «i» (audit A31).
-        const note = el('p', 'muted', TEXT.provisional);
-        note.append(
-          infoTip(INFO.about(TEXT.provisionalLabel), 'provvisorio-info', [TEXT.provisionalAbout]),
-        );
-        parts.push(note, months);
+        // What is still to do stays in sight (review A2).
+        parts.push(el('p', 'muted', TEXT.provisional), months);
       }
       if (statement.toCheck.length > 0) {
         const check = el('dl', 'statement');

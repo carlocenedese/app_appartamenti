@@ -528,11 +528,11 @@ describe('the takeover on the page (plan 56)', () => {
     expect(outlet.textContent).toContain('2 spese da recuperare');
     expect(outlet.textContent).toContain('non stimati');
     expect(outlet.querySelector('li')?.textContent).toBe('Luce: novembre 2025');
-    // What happens to those bills is in the «i» (audit A31).
-    expect(outlet.textContent?.split('si chiede a parte')).toHaveLength(2);
-    expect(infoText(outlet, 'Informazioni su Conguaglio provvisorio')).toBe(
-      'La bolletta che arriva dopo si chiede a parte.',
+    // What is still to do stays in sight (review A2): no «i» for it.
+    expect(outlet.textContent).toContain(
+      'non stimati: la bolletta che arriva dopo si chiede a parte.',
     );
+    expect(infoText(outlet, 'Informazioni su Conguaglio provvisorio')).toBeUndefined();
     expect(outlet.textContent).toContain('Da verificare, non nel saldo');
   });
 
@@ -544,11 +544,13 @@ describe('the takeover on the page (plan 56)', () => {
     const debt = { ...computed(), total: euro(-5000) } as DepositStatement;
     outlet.append(depositCard(debt, actions));
     button('Caparra trattenuta').click();
-    // «Si può annullare.» in sight, what Robin does in the «i» (audit A31).
+    // What «Registra» records and that it can be undone in sight, the rest in the «i» (review A2).
     const keepPanel = outlet.querySelector<HTMLElement>('[role=dialog]') ?? outlet;
-    expect(keepPanel.querySelector(':scope > .field-help')?.textContent).toBe('Si può annullare.');
+    expect(keepPanel.querySelector(':scope > .field-help')?.textContent).toBe(
+      'Robin registra la caparra come restituita a € 0,00. Si può annullare.',
+    );
     expect(infoText(keepPanel, 'Informazioni su Caparra trattenuta')).toBe(
-      'Robin registra la caparra come restituita a € 0,00 e segna il conguaglio per la parte che copre.',
+      'Segna anche il conguaglio per la parte che copre.',
     );
     expect(field('trattenuta-data').value).toBe('02/12/2026');
     type('trattenuta-data', '03/12/2026');
