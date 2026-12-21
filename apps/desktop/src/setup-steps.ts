@@ -4,8 +4,16 @@
  * are already. A step closes by itself once its thing exists; the counts come from the core
  * (`setupCounts`), the strip only compares them with zero.
  */
+import { parseRoute, routeHash } from './shell';
 import { TEXT } from './setup-steps.text';
 import { el } from './view-util';
+
+/** The page an address shows, written one way: «», «#/» and «#/home» are the Home (choice 16). */
+const pageOf = (hash: string): string => {
+  const route = parseRoute(hash);
+  // A movement opens over the list of «Movimenti», the same page.
+  return routeHash('movement' in route ? { page: 'movimenti' } : route);
+};
 
 export type SetupStep = 2 | 3 | 4 | 5;
 
@@ -87,7 +95,8 @@ export const SETUP_DONE = {
  */
 export function setupStrip(on: { later: () => void; summary: () => void; close: () => void }): {
   box: HTMLElement;
-  show: (step: SetupStep, view: SetupView, hash: string) => void;
+  /** `run`: at step 5 with one apartment waiting, the import of its card (choice 16, R602). */
+  show: (step: SetupStep, view: SetupView, hash: string, run?: () => void) => void;
   done: () => void;
 } {
   const box = el('section', 'setup-strip');
@@ -114,13 +123,15 @@ export function setupStrip(on: { later: () => void; summary: () => void; close: 
     });
     return b;
   };
+  let importNow: (() => void) | undefined;
+  const imports = press(TEXT.importBills, 'btn-secondary', () => importNow?.());
   const later = press(TEXT.later, 'btn-link', on.later);
   const summary = press(TEXT.summary, 'btn-secondary', on.summary);
   const close = press(TEXT.close, 'btn-link', on.close);
   const actions = el('div', 'setup-strip-actions');
-  actions.append(go, later, summary, close);
+  actions.append(go, imports, later, summary, close);
   // Each state shows its own buttons when its words come: none before (no empty flash, N2).
-  for (const b of [go, later, summary, close]) b.hidden = true;
+  for (const b of [go, imports, later, summary, close]) b.hidden = true;
   box.append(words, bar, actions);
   let latest = (): void => undefined;
   const apply = (fill: () => void): void => {
@@ -150,14 +161,16 @@ export function setupStrip(on: { later: () => void; summary: () => void; close: 
   let finished = false;
   return {
     box,
-    show: (step, view, hash) =>
+    show: (step, view, hash, run) =>
       apply(() => {
         finished = false;
         say(view.title, view.text, step);
         go.textContent = view.action.label;
         go.href = view.action.hash;
-        // On the page of the step already: nothing to go to.
-        go.hidden = hash === view.action.hash;
+        importNow = run;
+        imports.hidden = run === undefined;
+        // On the page of the step already, or the import at hand: nothing to go to.
+        go.hidden = run !== undefined || pageOf(hash) === pageOf(view.action.hash);
         later.hidden = false;
         summary.hidden = true;
         close.hidden = true;
@@ -166,6 +179,8 @@ export function setupStrip(on: { later: () => void; summary: () => void; close: 
       apply(() => {
         say(SETUP_DONE.title, SETUP_DONE.text, 5);
         go.hidden = true;
+        imports.hidden = true;
+        importNow = undefined;
         later.hidden = true;
         summary.hidden = false;
         close.hidden = false;
