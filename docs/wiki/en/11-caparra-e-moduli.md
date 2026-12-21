@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Settlement and documents -->
-<!-- FONTE: f49ade4617bb7f47 -->
+<!-- FONTE: 4cb064dd601b639b -->
 
 # Deposit and Word forms
 
@@ -92,7 +92,7 @@ The forms are listed below. The documents Robin writes stay in Italian, like you
 Robin looks for the templates only in the group's `Modelli` folder. Each template is a Word file (`.docx`) written by you, with the fields between double curly brackets, such as `{{inquilino}}`: Robin replaces them with the data. The text of the template does not change.
 
 1. Open the apartment's «Forms» tab.
-2. At the top, beside the «i» of the tab, press «Import templates» and choose the Word files to copy into the `Modelli` folder.
+2. At the top, beside the line «Word templates are looked for only in the Modelli folder.», press «Import templates» and choose the Word files to copy into the `Modelli` folder.
 
 The «Import templates» button is there only in the app. Today there is no screen for an empty sample template to start from: ask whoever looks after Robin.
 

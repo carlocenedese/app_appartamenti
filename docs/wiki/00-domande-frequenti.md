@@ -12,7 +12,7 @@ Nella scheda «Bollette» dell'appartamento premi «Aggiungi bolletta» e scrivi
 
 ### Posso cambiare i codici delle utenze o la rubrica dall'app?
 
-I fornitori di fiducia sì: nella scheda «Condominio», in «Fornitori», li aggiungi con «Aggiungi fornitore» e li cambi o togli con «⋯». I codici delle utenze (POD e PDR) Robin li impara quando confermi una bolletta; li vedi e li togli in «Modifica» dell'appartamento, sotto «Codici delle utenze» (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)). Gli amministratori di condominio no, oggi non hanno una schermata: chiedi a chi gestisce Robin. Vedi [Rubrica e allarme consumi](12-rubrica-e-consumi.md).
+I fornitori di fiducia sì: nella scheda «Condominio», in «Fornitori», li aggiungi con «+ Aggiungi fornitore» e li cambi o togli con «⋯». I codici delle utenze (POD e PDR) Robin li impara quando confermi una bolletta; li vedi e li togli in «Modifica» dell'appartamento, sotto «Codici delle utenze» (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)). Gli amministratori di condominio no, oggi non hanno una schermata: chiedi a chi gestisce Robin. Vedi [Rubrica e allarme consumi](12-rubrica-e-consumi.md).
 
 ### Perché Robin mi chiede sempre di confermare le bollette?
 

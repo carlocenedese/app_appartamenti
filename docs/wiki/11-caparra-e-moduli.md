@@ -91,7 +91,7 @@ I moduli sono:
 Robin cerca i modelli solo nella cartella `Modelli` del gruppo. Ogni modello è un file Word (`.docx`) scritto da voi, con i campi tra doppie graffe, come `{{inquilino}}`: Robin li sostituisce con i dati. Il testo del modello non cambia.
 
 1. Apri la scheda «Moduli» dell'appartamento.
-2. In alto, accanto alla «i» della scheda, premi «Importa modelli» e scegli i file Word da copiare nella cartella `Modelli`.
+2. In alto, accanto alla riga «I modelli Word si cercano solo nella cartella Modelli.», premi «Importa modelli» e scegli i file Word da copiare nella cartella `Modelli`.
 
 Il pulsante «Importa modelli» c'è solo nell'app. Un modello vuoto di prova da cui partire oggi non ha una schermata: chiedi a chi gestisce Robin.
 
