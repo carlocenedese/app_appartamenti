@@ -155,7 +155,6 @@ export const RecordBaseSchema = z.object({
   rev: z.int().min(1),
   deleted: z.boolean().optional(),
 });
-export type RecordBase = z.infer<typeof RecordBaseSchema>;
 
 // Dates and months compare as text: the formats have a fixed width with a four-digit year.
 const notAfter = (earlier: string, later: string): boolean => earlier <= later;
@@ -503,7 +502,6 @@ export const ModuleTemplateSchema = RecordBaseSchema.extend({
   description:
     'id is the apartment id; templates maps a form kind to a .docx path; rentFolder is the folder of the rents; billsFolder is the folder of the bills.',
 });
-export type ModuleTemplate = z.infer<typeof ModuleTemplateSchema>;
 
 /** `iban:<normalised IBAN>` or `name:<folded name>`: the same form the matcher compares. */
 export const PayerKeySchema = z.string().refine(
@@ -550,7 +548,6 @@ export type Consumption = z.infer<typeof ConsumptionSchema>;
 
 /** What a document is: a bill, a TARI notice, or something no profile recognises. */
 export const DocumentKindSchema = z.enum(['bill', 'tari', 'unknown']);
-export type DocumentKind = z.infer<typeof DocumentKindSchema>;
 
 /**
  * The part of a PDF a record was read from, when the file holds more than one document: pages
@@ -747,7 +744,6 @@ export const MovementKindSchema = z.enum([
   'mutuo',
   'altro',
 ]);
-export type MovementKind = z.infer<typeof MovementKindSchema>;
 export const OutgoingKindSchema = MovementKindSchema.exclude(['escluso']);
 export type OutgoingKind = z.infer<typeof OutgoingKindSchema>;
 export const ExcludeReasonSchema = z.enum([
@@ -1620,7 +1616,6 @@ export const WorkspaceSettingsSchema = RecordBaseSchema.extend({
     path: ['id'],
   })
   .meta({ description: 'id is impostazioni; imuToleranceBp in basis points (100 = 1%).' });
-export type WorkspaceSettings = z.infer<typeof WorkspaceSettingsSchema>;
 
 // --- Closing of a settlement period (review of 18 Nov 2026, I2, R5) ----------------------------
 
@@ -1801,7 +1796,6 @@ export const LegalRateSchema = RecordBaseSchema.extend({
     path: ['id'],
   })
   .meta({ description: 'id is tasso-<year>; rateBp in basis points, 0 to 10000.' });
-export type LegalRate = z.infer<typeof LegalRateSchema>;
 
 // --- Address book (plan 14) --------------------------------------------------------------------
 
@@ -1850,7 +1844,6 @@ export const AVATAR_COLORS = [
   'ardesia',
   'laguna',
 ] as const;
-export type AvatarColor = (typeof AVATAR_COLORS)[number];
 /**
  * R566: the longest photo, as a data URL (a 256×256 JPEG is well under it); small, since each
  * change also goes into an operation of the journal.
