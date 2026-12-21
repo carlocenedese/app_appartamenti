@@ -6,6 +6,7 @@ import {
   createWorkspace,
   recordPath,
 } from '@bollette/core';
+import { DEMO_REVIEW } from '../src/demo-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -1423,6 +1424,24 @@ describe('«Da rivedere» while it loads, and when the movements fail (UI audit 
     ).toEqual(['Carico i documenti…']);
     expect(document.querySelector('.loading-robin')).toBeNull();
     expect(document.querySelector('nav.tabs [aria-current="page"]')?.textContent).toBe('Documenti');
+  });
+
+  it('the chip of the other tab is the count of its list once read, not the one of the dashboard (R606 F, review round 2)', async () => {
+    // The list shows what the dashboard does not count (here: three documents, none counted).
+    hoisted.reviewDocs = () => Promise.resolve(DEMO_REVIEW);
+    await at('/#/da-rivedere');
+    const chip = () =>
+      document.querySelector('nav.tabs a[data-tab="documenti"] .review-count')?.textContent;
+    await vi.waitFor(() => expect(chip()).toBe(String(DEMO_REVIEW.length)));
+    location.hash = '#/movimenti';
+    await vi.waitFor(() =>
+      expect(document.querySelector('nav.tabs [aria-current="page"]')?.textContent).toContain(
+        'Movimenti',
+      ),
+    );
+    expect(chip()).toBe(String(DEMO_REVIEW.length));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(chip()).toBe(String(DEMO_REVIEW.length));
   });
 
   it('says a movement list that cannot be read with «Riprova», as the other pages', async () => {

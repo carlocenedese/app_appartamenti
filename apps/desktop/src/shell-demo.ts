@@ -1140,15 +1140,20 @@ export async function showShellDemo(
   };
 
   // The two tabs of «Da rivedere» (Figma 03, 04), each with the chip of what waits in it (R606 F).
-  // The tab shown counts its own list once read (`own`, as the chip beside the title did); until
-  // then, and for the other tab, the count of the dashboard, read again with the data.
+  // Each tab counts its own list, as last read in this session (`listed`; `own` when the list of
+  // the tab shown has just been read): the chip says what the tab will show. Before a list has
+  // been read once, the count of the dashboard, which can differ (it skips a movement not booked
+  // that the list gives as «Da escludere», and what belongs to an apartment no longer there);
+  // while the data are read again, the dashboard of before (`lastReview`): no chip goes and comes.
+  const listed: { documenti?: number; movimenti?: number } = {};
+  let lastReview: { documents: number; movements: number } | undefined;
   const reviewTabs = (current: 'documenti' | 'movimenti', own?: number): HTMLElement => {
-    const dashboard = home.kind === 'ready' ? home.model.review : undefined;
-    const counts = {
-      documenti: dashboard?.documents ?? 0,
-      movimenti: dashboard?.movements ?? 0,
-    };
-    return reviewTabsOf(current, own === undefined ? counts : { ...counts, [current]: own });
+    if (own !== undefined) listed[current] = own;
+    if (home.kind === 'ready') lastReview = home.model.review;
+    return reviewTabsOf(current, {
+      documenti: listed.documenti ?? lastReview?.documents ?? 0,
+      movimenti: listed.movimenti ?? lastReview?.movements ?? 0,
+    });
   };
 
   // Plan 104: the group folders of this computer. The list is read fresh at each use and written
@@ -2586,7 +2591,6 @@ export async function showShellDemo(
   // again) keeps the list on screen and the view where it was, until the new list is read.
   let movementsShown: HTMLElement | undefined;
   let movementsScroll = 0;
-  let movementsCount = 0;
   const showMovements = (outlet: HTMLElement, movement?: string): void => {
     const mine = (movementsTurn += 1);
     const kept = movementsShown !== undefined;
@@ -2598,10 +2602,10 @@ export async function showShellDemo(
     const head = movementsHead(heading);
     // R606 (F): the chip of what waits is on the tab; while the list is read again, the count of
     // before.
-    const tabs = reviewTabs('movimenti', kept ? movementsCount : undefined);
+    const tabs = reviewTabs('movimenti');
     const counted = (rows: readonly unknown[]): void => {
-      movementsCount = rows.length;
-      setTabCount(tabs, 'movimenti', movementsCount);
+      listed.movimenti = rows.length;
+      setTabCount(tabs, 'movimenti', rows.length);
     };
     const slot = el('div', 'payables-slot');
     const names = el('div', 'names-fill');
