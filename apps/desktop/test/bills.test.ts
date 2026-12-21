@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Cents, ISODate, YearMonth } from '@bollette/core';
+import type { Cents, ISODate, TariDebit, YearMonth } from '@bollette/core';
 import { billTitle, debitText, renderBills } from '../src/bills';
 import { infoText } from './helpers/info';
 import type { BillRow, BillsList } from '../src/bills-data';
@@ -105,6 +105,143 @@ describe('words of a row', () => {
         row({ debitDates: [d('2025-01-05')], state: 'paid', byHand: { date: d('2025-01-05') } }),
       ),
     ).toBe('Pagata a mano il 05/01/2025');
+  });
+});
+
+/** The TARI of `list()` with the data of its note (R609): one notice for two apartments. */
+const withTari = (over: Partial<TariDebit> = {}): BillsList => {
+  const months = { from: ym('2026-09'), to: ym('2026-12') };
+  const tari: TariDebit = {
+    issueDate: d('2026-10-05'),
+    ...months,
+    total: c(18600),
+    date: d('2026-11-16'),
+    share: c(10104),
+    payer: { id: 'a1', name: 'Appartamento Uno' },
+    parts: [
+      {
+        apartmentId: 'a1',
+        apartmentName: 'Appartamento Uno',
+        ...months,
+        inNotice: c(10075),
+        share: c(10104),
+      },
+      {
+        apartmentId: 'a2',
+        apartmentName: 'Appartamento Due',
+        ...months,
+        inNotice: c(8471),
+        share: c(8496),
+      },
+    ],
+    ...over,
+  };
+  const all = list();
+  return { ...all, rows: all.rows.map((r) => (r.id === 'i1' ? { ...r, tari } : r)) };
+};
+const drawTari = (over: Partial<TariDebit> = {}): HTMLButtonElement => {
+  renderBills(outlet, { kind: 'ready', list: withTari(over), annual: true });
+  const info = outlet.querySelector<HTMLButtonElement>('button[aria-controls="tari-quota"]');
+  if (info === null) throw new Error('no «i»');
+  return info;
+};
+/** The detail open: its lines, its table by row, its last sentence (non-breaking spaces as spaces). */
+const detail = () => {
+  const plain = (n: Element | null) => n?.textContent?.replace(/\u00a0/g, ' ');
+  const panel = outlet.querySelector('#tari-quota');
+  return {
+    lines: [...(panel?.querySelectorAll('dl > *') ?? [])].map(plain),
+    table: [...(panel?.querySelectorAll('tr') ?? [])].map((tr) => [...tr.children].map(plain)),
+    owes: [...(panel?.querySelectorAll('p') ?? [])].map(plain),
+  };
+};
+
+describe('the note of a TARI notice (R609)', () => {
+  it('opens under the row: notice, months, debit, the split and who owes whom', () => {
+    const info = drawTari();
+    expect(outlet.querySelectorAll('button[aria-controls="tari-quota"]')).toHaveLength(1);
+    expect(info.getAttribute('aria-label')).toBe(
+      'Come è calcolata la quota: TARI · avviso 3/3 2026',
+    );
+    expect(info.getAttribute('aria-expanded')).toBe('false');
+    info.click();
+    expect(info.getAttribute('aria-expanded')).toBe('true');
+    expect(info.closest('tr')?.nextElementSibling?.querySelector('#tari-quota')).not.toBeNull();
+    const title = outlet.querySelector('#tari-quota h2');
+    expect(title?.textContent).toBe('Come è calcolata la quota');
+    expect(document.activeElement).toBe(title);
+    expect(detail()).toEqual({
+      lines: [
+        'Avviso',
+        'emesso il 05/10/2026',
+        'Mesi assegnati',
+        'settembre–dicembre 2026',
+        'Addebito',
+        '€ 186,00 il 16/11/2026, conto Appartamento Uno',
+      ],
+      table: [
+        ['Appartamento', "Nell'avviso", "Quota dell'addebito"],
+        ['Appartamento Uno', '€ 100,75', '€ 101,04'],
+        ['Appartamento Due', '€ 84,71', '€ 84,96'],
+      ],
+      owes: ['Appartamento Due deve € 84,96 a Appartamento Uno.'],
+    });
+  });
+
+  it('closes with the «i» or Esc, the focus back on the «i»', () => {
+    const info = drawTari();
+    info.click();
+    info.click();
+    expect(outlet.querySelector('#tari-quota')).toBeNull();
+    expect(info.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(info);
+    info.click();
+    outlet
+      .querySelector('#tari-quota')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(outlet.querySelector('#tari-quota')).toBeNull();
+    expect(info.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(info);
+  });
+
+  it('has only the lines for one apartment, and no line for an issue date not known', () => {
+    const [part] = withTari().rows[2]?.tari?.parts ?? [];
+    if (part === undefined) throw new Error('no part');
+    drawTari({ issueDate: undefined, parts: [part] }).click();
+    expect(detail()).toEqual({
+      lines: [
+        'Mesi assegnati',
+        'settembre–dicembre 2026',
+        'Addebito',
+        '€ 186,00 il 16/11/2026, conto Appartamento Uno',
+      ],
+      table: [],
+      owes: [],
+    });
+  });
+
+  it('names the months of each part when they differ, and adds up what one apartment owes', () => {
+    const [one, two] = withTari().rows[2]?.tari?.parts ?? [];
+    if (one === undefined || two === undefined) throw new Error('no parts');
+    drawTari({
+      parts: [
+        one,
+        { ...two, to: ym('2026-10'), share: c(4000) },
+        { ...two, from: ym('2026-11'), share: c(4496) },
+      ],
+    }).click();
+    expect(detail().table.map((r) => r[0])).toEqual([
+      'Appartamento',
+      'Appartamento Uno, settembre–dicembre 2026',
+      'Appartamento Due, settembre–ottobre 2026',
+      'Appartamento Due, novembre–dicembre 2026',
+    ]);
+    expect(detail().owes).toEqual(['Appartamento Due deve € 84,96 a Appartamento Uno.']);
+  });
+
+  it('has no «i» without the data of the note', () => {
+    renderBills(outlet, { kind: 'ready', list: list(), annual: true });
+    expect(outlet.querySelector('[aria-controls="tari-quota"]')).toBeNull();
   });
 });
 

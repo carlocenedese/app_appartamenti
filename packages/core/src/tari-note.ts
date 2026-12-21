@@ -3,10 +3,12 @@
  * is assigned to, which debit paid it and, for the common notice of Appartamento A and Appartamento B, how the
  * debit is split between the supplies and what one account owes the other. The text is Italian.
  */
-import type { BankTransaction } from './model';
+import { sharedGroupProblem } from './match';
+import type { Account, Apartment, BankTransaction, BillMatch, Instalment } from './model';
 import type { Cents } from './money';
 import { MONTH_NAMES } from './period';
 import type { ISODate, YearMonth } from './period';
+import { compareText } from './text';
 
 export { MONTH_NAMES };
 
@@ -93,4 +95,129 @@ export function tariNote(input: {
     }
   }
   return sentences.join(' ');
+}
+
+/** What is known of the debit of one TARI instalment (R609); the notice number is not stored. */
+export interface TariDebit {
+  issueDate?: ISODate;
+  /** The assigned months of this instalment. */
+  from: YearMonth;
+  to: YearMonth;
+  /** The whole debit, positive. */
+  total: Cents;
+  date: ISODate;
+  /** This instalment's share of the debit. */
+  share: Cents;
+  /** The apartment whose account paid. */
+  payer: { id: string; name: string };
+  /** Every instalment of the notice, those of the payer first. */
+  parts: {
+    apartmentId: string;
+    apartmentName: string;
+    from: YearMonth;
+    to: YearMonth;
+    /** Its part of the total written on the notice. */
+    inNotice: Cents;
+    share: Cents;
+  }[];
+}
+
+/**
+ * The debit of each TARI instalment by its id (R609), from the confirmed matches: nothing is
+ * computed again. An instalment is left out, never guessed, unless each one of its notice has one
+ * match, all on the same live movement, and the matches make up the whole debit. The payer is the
+ * apartment of the movement's account, as in `accountBalances`.
+ */
+export function tariDebits(input: {
+  /** Of every apartment: a shared notice has instalments of others. */
+  instalments: readonly Instalment[];
+  matches: readonly BillMatch[];
+  transactions: readonly BankTransaction[];
+  accounts: readonly Pick<Account, 'id' | 'apartmentId'>[];
+  apartments: readonly Pick<Apartment, 'id' | 'name'>[];
+}): Map<string, TariDebit> {
+  const names = new Map(input.apartments.map((a) => [a.id, a.name]));
+  const accounts = new Map(input.accounts.map((a) => [a.id, a.apartmentId]));
+  const transactions = new Map(
+    input.transactions.filter((t) => t.deleted !== true).map((t) => [t.id, t]),
+  );
+  const matches = new Map<string, BillMatch[]>();
+  for (const m of input.matches) {
+    if (m.deleted === true || !m.confirmed || m.by === 'assumed') continue;
+    if (m.itemType !== 'instalment' || m.part !== 'amount') continue;
+    matches.set(m.itemId, [...(matches.get(m.itemId) ?? []), m]);
+  }
+  const notices = new Map<string, Instalment[]>();
+  for (const i of input.instalments) {
+    if (i.deleted === true || i.kind !== 'tari') continue;
+    const key = i.shared === undefined ? `i\u0000${i.id}` : `g\u0000${i.shared.groupId}`;
+    notices.set(key, [...(notices.get(key) ?? []), i]);
+  }
+
+  const out = new Map<string, TariDebit>();
+  for (const notice of notices.values()) {
+    if (notice[0]?.shared !== undefined && sharedGroupProblem(notice) !== undefined) continue;
+    const paid = notice.flatMap((i) => matches.get(i.id) ?? []);
+    const tx = transactions.get(paid[0]?.transactionId ?? '');
+    if (
+      tx === undefined ||
+      tx.amount >= 0 ||
+      notice.some((i) => matches.get(i.id)?.length !== 1) ||
+      paid.some((m) => m.transactionId !== tx.id) ||
+      paid.reduce((sum, m) => sum + m.amount, 0) !== -tx.amount
+    ) {
+      continue;
+    }
+    const payerId =
+      (tx.accountId === undefined ? undefined : accounts.get(tx.accountId)) ?? tx.apartmentId;
+    const payerName = names.get(payerId);
+    if (payerName === undefined || notice.some((i) => !names.has(i.apartmentId))) continue;
+    const shareOf = (i: Instalment) => matches.get(i.id)?.[0]?.amount as Cents;
+    const parts = notice
+      .map((i) => ({
+        apartmentId: i.apartmentId,
+        apartmentName: names.get(i.apartmentId) as string,
+        from: i.coversFrom,
+        to: i.coversTo,
+        inNotice: i.shared?.weight ?? i.rata,
+        share: shareOf(i),
+      }))
+      .sort(
+        (a, b) =>
+          Number(b.apartmentId === payerId) - Number(a.apartmentId === payerId) ||
+          compareText(a.apartmentName, b.apartmentName) ||
+          compareText(a.apartmentId, b.apartmentId) ||
+          compareText(a.from, b.from),
+      );
+    for (const i of notice) {
+      out.set(i.id, {
+        ...(i.issueDate === undefined ? {} : { issueDate: i.issueDate }),
+        from: i.coversFrom,
+        to: i.coversTo,
+        total: -tx.amount as Cents,
+        date: tx.date,
+        share: shareOf(i),
+        payer: { id: payerId, name: payerName },
+        parts,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * The note of a TARI row in the tenants' Excel (R609): the notice, the assigned months, the debit
+ * and this apartment's share. The file goes to the tenants: no other apartment, no account, no
+ * debt between accounts.
+ */
+export function tariTenantNote(debit: TariDebit): string {
+  const issued = debit.issueDate === undefined ? '' : ` del ${noteDate(debit.issueDate)}`;
+  const share =
+    debit.parts.length === 1
+      ? ''
+      : ` per l'intero avviso; quota di questo appartamento per questi mesi ${noteEuro(debit.share)}`;
+  return (
+    `Avviso TARI${issued}, mesi assegnati ${monthRangeLabel(debit.from, debit.to)}. ` +
+    `Addebito ${noteEuro(debit.total)} il ${noteDate(debit.date)}${share}.`
+  );
 }

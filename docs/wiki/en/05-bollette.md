@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 9e52bdbef1f0b955 -->
+<!-- FONTE: 8f81770cee8f9055 -->
 
 # Bills
 
@@ -149,6 +149,18 @@ When a bill has the same type and the same start and end months as another, Robi
 A TARI notice for two apartments goes into the `Da_smistare` of one of the two. The utilities on the notice must be linked to the apartments (see [Apartments and utilities](02-appartamenti-e-utenze.md)). Robin creates an instalment for each apartment, with its share (more instalments if the notice is split into stretches of months). If the notice waits in «To review», choose the apartment and press «Confirm». The PDF of a TARI notice stays in `Da_smistare`.
 
 **Example.** A notice for January–April 2026 of € 186,00, with `UTENZA-A` at € 100,75 and `UTENZA-B` at € 85,25. It gives one instalment for Appartamento A and one for Appartamento B.
+
+### How the share is calculated
+
+When the debit of a TARI notice is in the bank statement, in «Bills» there is an «i» next to the name of the notice. Press it to open «How the share is calculated» under the row; press it again, or press Esc, to close it. It shows:
+
+- **Notice**: the issue date, if Robin read it;
+- **Months assigned**: the months the notice covers in the settlement;
+- **Debit**: the whole amount, the date and the account that paid.
+
+If the notice is for more than one apartment there is also a table, with each one's part on the notice and its share of the debit, and a line saying how much one apartment owes the other.
+
+There is no «i» if something is missing: the debit is not yet in the bank statement, the notice was confirmed by hand for a past year, it was paid with more than one debit, or the debit also pays other items. The number of the notice is not shown, because Robin does not keep it: you find it on the PDF.
 
 ## Undo a bill
 

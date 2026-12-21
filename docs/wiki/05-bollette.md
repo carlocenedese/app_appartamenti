@@ -149,6 +149,18 @@ Un avviso TARI per due appartamenti si mette nella `Da_smistare` di uno dei due.
 
 **Esempio.** Avviso di gennaio–aprile 2026 da 186,00 €, con `UTENZA-A` a 100,75 € e `UTENZA-B` a 85,25 €. Dà una rata per Appartamento A e una per Appartamento B.
 
+### Come è calcolata la quota
+
+Quando l'addebito di un avviso TARI è nell'estratto conto, in «Bollette» accanto al nome dell'avviso c'è una «i». Premila per aprire «Come è calcolata la quota» sotto la riga; premila di nuovo, o premi Esc, per chiuderla. Mostra:
+
+- **Avviso**: la data di emissione, se Robin l'ha letta;
+- **Mesi assegnati**: i mesi che l'avviso copre nel conguaglio;
+- **Addebito**: l'importo intero, la data e il conto che ha pagato.
+
+Se l'avviso è di più appartamenti c'è anche una tabella, con la parte di ognuno nell'avviso e la sua quota dell'addebito, e una riga che dice quanto un appartamento deve all'altro.
+
+La «i» non c'è se manca un dato: l'addebito non è ancora nell'estratto conto, l'avviso è confermato a mano per un anno passato, è pagato con più addebiti, oppure l'addebito paga anche altre voci. Il numero dell'avviso non compare, perché Robin non lo conserva: lo trovi sul PDF.
+
 ## Annullare una bolletta
 
 Quando serve: Robin ha registrato una bolletta sbagliata, o hai aggiunto per errore una bolletta a mano.

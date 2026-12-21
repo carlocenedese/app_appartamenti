@@ -48,6 +48,52 @@ describe('loadExcelInput', () => {
     expect(await snapshot(store)).toEqual(before);
   });
 
+  it('writes the note of the TARI on its row, without the other apartment (R609)', async () => {
+    // The fixture has no movements: with the debit of its shared notice the note appears.
+    const store = await fixtureStore({
+      transaction: [
+        {
+          id: 'tx-tari',
+          v: 1,
+          rev: 1,
+          apartmentId: 'apt-nord',
+          accountId: 'acc-nord',
+          date: '2026-11-16',
+          amount: -18000,
+          description: 'PAGOPA TARI',
+          statementHash: 'hash-st-1',
+        },
+      ],
+    });
+    const loaded = await loadExcelInput(store, QUERY);
+    if (loaded.status !== 'ok') throw new Error(loaded.reason);
+    const rows = buildConguaglioWorkbook(loaded.input).sheets[0]?.rows ?? [];
+    const row = rows.find((r) => r[0]?.value === 'TARI');
+    expect(row?.[11]).toEqual({
+      kind: 'text',
+      value:
+        'Avviso TARI, mesi assegnati ottobre 2026–settembre 2027. ' +
+        "Addebito 180,00 € il 16/11/2026 per l'intero avviso; " +
+        'quota di questo appartamento per questi mesi 100,00 €.',
+    });
+    // The share of the note is the amount of the row.
+    expect(row?.[7]).toEqual({ kind: 'euro', value: 10000 });
+    expect(row?.[11]?.value).not.toMatch(/Nord|Sud|deve/);
+    // Only that cell differs from the file without the movement.
+    const plain = buildConguaglioWorkbook(fixtureInput()).sheets;
+    const now = buildConguaglioWorkbook(loaded.input).sheets;
+    const changed = now.flatMap((sheet, k) =>
+      sheet.rows.flatMap((cells, r) =>
+        cells.flatMap((cell, c) =>
+          JSON.stringify(cell) === JSON.stringify(plain[k]?.rows[r]?.[c] ?? null)
+            ? []
+            : [[sheet.name, r, c]],
+        ),
+      ),
+    );
+    expect(changed).toEqual([['Bollette', rows.indexOf(row ?? []), 11]]);
+  });
+
   it('F9 a: a stay without end lasts until the end of the contract that links it', async () => {
     const records = fixtureRecords();
     const [first] = records.tenancy ?? [];

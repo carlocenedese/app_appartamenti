@@ -279,3 +279,7 @@
   flex-direction: column;
   gap: var(--spazio-8);
 }
+/* R609: the detail of a TARI notice, wide enough for its table. */
+.settle-panel.tari-detail {
+  max-width: 720px;
+}

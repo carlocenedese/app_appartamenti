@@ -129,6 +129,8 @@ Ogni scheda mostra il nome del file; la cartella in cui si trova è nella «i» 
 
 Dalla scheda «Conguaglio» il collegamento «Vai alla scheda Excel» porta qui, sullo stesso periodo. Il file riservato ai proprietari sta in `Riservato_proprietari` e non va mai agli inquilini.
 
+Nel foglio «Bollette» la colonna «Nota» della riga TARI dice i mesi assegnati, l'addebito e la quota di questo appartamento. Non nomina gli altri appartamenti né i debiti tra conti.
+
 Finché ci sono voci in attesa, la prima riga di ogni foglio dice «Conguaglio provvisorio: voci in attesa 2». A periodo chiuso dice «Conguaglio chiuso il 05/12/2026», seguito da invio e saldi. In fondo a ogni foglio c'è «Generato il» con la data di oggi.
 
 Il file per il commercialista, con le tasse dell'anno, è un'altra cosa: si crea dalla pagina «Tasse e stime» (vedi [Scadenze e tasse](09-tasse-e-scadenze.md)).

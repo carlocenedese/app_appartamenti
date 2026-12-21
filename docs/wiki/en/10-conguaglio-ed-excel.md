@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Settlement and documents -->
-<!-- FONTE: 3239a2d5cf3f9919 -->
+<!-- FONTE: e898b93256e73911 -->
 
 # Settlement and Excel
 
@@ -129,6 +129,8 @@ When: you want the file to send to the tenants or the one for the owners only.
 Each card shows the name of the file; the folder it is in is behind the «i» next to the name.
 
 From the «Settlement» tab, the «Go to the Excel tab» link leads here, on the same period. The file for the owners only is in `Riservato_proprietari` (owners only) and never goes to the tenants.
+
+In the «Bollette» sheet the «Nota» column of the TARI row gives the months assigned, the debit and the share of this apartment. It does not name the other apartments or what one account owes another.
 
 While there are items waiting, the first row of each sheet says «Conguaglio provvisorio: voci in attesa 2». When the period is closed it says «Conguaglio chiuso il 05/12/2026», followed by sending and balance payments. At the bottom of each sheet there is «Generato il» with today's date.
 

@@ -41,6 +41,19 @@ export const TEXT = texts<{
   markPaid: (title: string) => string;
   markHint: (state: string) => string;
   lockedMark: (bill: string, state: string) => string;
+  /** R609: the «i» of a TARI notice and its detail; `shareOf` names the button. */
+  share: string;
+  shareOf: (title: string) => string;
+  notice: string;
+  issuedOn: (date: string) => string;
+  months: string;
+  debitLine: (amount: string, date: string, account: string) => string;
+  apartment: string;
+  inNotice: string;
+  debitShare: string;
+  /** An apartment and the months of its part, when the parts have different ones. */
+  partOf: (apartment: string, months: string) => string;
+  owes: (debtor: string, amount: string, creditor: string) => string;
   bills: (n: number) => string;
   noneFiltered: string;
   type: string;
@@ -118,6 +131,17 @@ export const TEXT = texts<{
     markPaid: (title) => `Segna pagata: ${title}`,
     markHint: (state) => `${state} · Segna pagata`,
     lockedMark: (bill, state) => `${bill}: ${state}`,
+    share: 'Come è calcolata la quota',
+    shareOf: (title) => `Come è calcolata la quota: ${title}`,
+    notice: 'Avviso',
+    issuedOn: (date) => `emesso il ${date}`,
+    months: 'Mesi assegnati',
+    debitLine: (amount, date, account) => `${amount} il ${date}, conto ${account}`,
+    apartment: 'Appartamento',
+    inNotice: "Nell'avviso",
+    debitShare: "Quota dell'addebito",
+    partOf: (apartment, months) => `${apartment}, ${months}`,
+    owes: (debtor, amount, creditor) => `${debtor} deve ${amount} a ${creditor}.`,
     bills: (n) => `${String(n)} ${n === 1 ? 'bolletta' : 'bollette'}`,
     noneFiltered: 'Nessuna bolletta con questi filtri.',
     type: 'Tipologia',
@@ -201,6 +225,17 @@ export const TEXT = texts<{
     markPaid: (title) => `Mark as paid: ${title}`,
     markHint: (state) => `${state} · Mark as paid`,
     lockedMark: (bill, state) => `${bill}: ${state}`,
+    share: 'How the share is calculated',
+    shareOf: (title) => `How the share is calculated: ${title}`,
+    notice: 'Notice',
+    issuedOn: (date) => `issued on ${date}`,
+    months: 'Months assigned',
+    debitLine: (amount, date, account) => `${amount} on ${date}, account ${account}`,
+    apartment: 'Apartment',
+    inNotice: 'On the notice',
+    debitShare: 'Share of the debit',
+    partOf: (apartment, months) => `${apartment}, ${months}`,
+    owes: (debtor, amount, creditor) => `${debtor} owes ${amount} to ${creditor}.`,
     bills: (n) => `${String(n)} ${n === 1 ? 'bill' : 'bills'}`,
     noneFiltered: 'No bill with these filters.',
     type: 'Type',

@@ -340,6 +340,75 @@ describe('loadBillsData', () => {
     ]);
   });
 
+  it('gives a TARI instalment the data of its note once its debit is known (R609)', async () => {
+    put('apartment', {
+      id: 'a2',
+      name: 'Appartamento Due',
+      locatore: 'Locatore',
+      posti: 1,
+      annualitaStart: { month: 10, day: 1 },
+    });
+    const rate = (id: string, apartmentId: string, weight: number) =>
+      put('instalment', {
+        id,
+        apartmentId,
+        ...(apartmentId === 'a1' ? {} : { paidFromApartmentId: 'a1' }),
+        kind: 'tari',
+        esercizio: '2026',
+        rateIndex: 3,
+        rateCount: 3,
+        dueDate: '2026-11-16',
+        issueDate: '2026-10-05',
+        rata: weight,
+        quotaProprieta: 0,
+        conguaglioPrec: 0,
+        shared: { groupId: 'g1', groupTotal: 18600, weight },
+        coversFrom: '2026-09',
+        coversTo: '2026-12',
+      });
+    rate('i1', 'a1', 10075);
+    rate('i2', 'a2', 8471);
+    expect((await loaded()).rows[0]?.tari).toBeUndefined();
+    put('transaction', {
+      id: 'tx',
+      apartmentId: 'a1',
+      accountId: 'acc1',
+      date: '2026-11-16',
+      amount: -18600,
+      description: 'PAGOPA TARI',
+      statementHash: 'hash-s1',
+    });
+    for (const [id, amount] of [
+      ['i1', 10104],
+      ['i2', 8496],
+    ] as const) {
+      put('match', {
+        id: `m-${id}`,
+        itemType: 'instalment',
+        itemId: id,
+        transactionId: 'tx',
+        transactionDate: '2026-11-16',
+        amount,
+        part: 'amount',
+        confirmed: true,
+        by: 'auto',
+      });
+    }
+    const [row] = (await loaded()).rows;
+    // The row stays as it is: the part in the notice, which the note shows too.
+    expect(row).toMatchObject({ id: 'i1', amount: 10075, state: 'paid' });
+    expect(row?.tari).toMatchObject({
+      issueDate: '2026-10-05',
+      total: 18600,
+      date: '2026-11-16',
+      payer: { name: 'Appartamento Uno' },
+      parts: [
+        { apartmentName: 'Appartamento Uno', inNotice: 10075, share: 10104 },
+        { apartmentName: 'Appartamento Due', inNotice: 8471, share: 8496 },
+      ],
+    });
+  });
+
   it('says so for a folder with no group, an unknown apartment or period, records that do not read', async () => {
     expect(await loadBillsData(store, { apartmentId: 'a9', periodLabel: '2026-27' })).toEqual({
       status: 'missing',

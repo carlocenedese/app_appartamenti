@@ -33,7 +33,9 @@ import type {
   CostCategory,
   ISODate,
   Instalment,
+  ExcelInput,
   Store,
+  TariDebit,
   YearMonth,
 } from '@bollette/core';
 import type { FiledDocument } from './open-file';
@@ -80,6 +82,8 @@ export interface BillRow {
   locked?: string;
   /** R547: a bill counted as marked paid by hand (no debit matched to it), with its note. */
   byHand?: { date: ISODate; note?: string };
+  /** R609: how a TARI notice was split, once its debit is known. */
+  tari?: TariDebit;
 }
 
 export interface BillsList {
@@ -102,7 +106,10 @@ const sum = (rows: readonly BillRow[]) => ({
   count: rows.length,
 });
 
-export function billsList(input: ConguaglioInput, result: ConguaglioResult): BillsList {
+export function billsList(
+  input: ConguaglioInput & Pick<ExcelInput, 'tari'>,
+  result: ConguaglioResult,
+): BillsList {
   const { apartment, period } = input;
   const periodMonths = new Set(
     monthsInPeriod(`${period.from}-01` as ISODate, `${period.to}-01` as ISODate),
@@ -186,17 +193,21 @@ export function billsList(input: ConguaglioInput, result: ConguaglioResult): Bil
         : {}),
     };
   };
-  const instalmentRow = (i: Instalment): BillRow => ({
-    itemType: 'instalment',
-    id: i.id,
-    category: i.kind,
-    instalment: { index: i.rateIndex, count: i.rateCount, esercizio: i.esercizio },
-    from: i.coversFrom,
-    to: i.coversTo,
-    amount: expectedDebit(i),
-    dueDate: i.dueDate,
-    ...stateOf('instalment', i.id, expectedDebit(i)),
-  });
+  const instalmentRow = (i: Instalment): BillRow => {
+    const tari = input.tari?.get(i.id);
+    return {
+      itemType: 'instalment',
+      id: i.id,
+      category: i.kind,
+      instalment: { index: i.rateIndex, count: i.rateCount, esercizio: i.esercizio },
+      from: i.coversFrom,
+      to: i.coversTo,
+      amount: expectedDebit(i),
+      dueDate: i.dueDate,
+      ...stateOf('instalment', i.id, expectedDebit(i)),
+      ...(tari === undefined ? {} : { tari }),
+    };
+  };
   const rows = [
     ...own(input.bills).map(billRow),
     ...own(input.instalments).map(instalmentRow),

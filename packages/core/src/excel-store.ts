@@ -11,6 +11,7 @@ import { recoverableMovements } from './condominio';
 import { latestOperationByPath, readJournal, writesBlocked } from './journal';
 import { handMatches, planMatch } from './match-store';
 import {
+  AccountSchema,
   ApartmentSchema,
   BankTransactionSchema,
   MovementClassSchema,
@@ -33,6 +34,7 @@ import type { Cents } from './money';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
 import type { Store } from './store/store';
+import { tariDebits } from './tari-note';
 import { compareText } from './text';
 
 export type LoadExcelInputResult =
@@ -58,9 +60,8 @@ export async function loadExcelInput(
   if (await writesBlocked(store)) return refuse('inconsistent-store');
   const records = async <T extends { id: string }>(kind: string, schema: ZodType<T>) =>
     (await loadAll(store, kind, schema)).records;
-  const apartment = (await records('apartment', ApartmentSchema)).find(
-    (a) => a.id === query.apartmentId,
-  );
+  const apartments = await records('apartment', ApartmentSchema);
+  const apartment = apartments.find((a) => a.id === query.apartmentId);
   if (apartment === undefined) return refuse('unknown-apartment');
   const own = <T extends { apartmentId: string }>(list: T[]) =>
     list.filter((r) => r.apartmentId === apartment.id);
@@ -93,6 +94,11 @@ export async function loadExcelInput(
     closing?.inputs === undefined
       ? []
       : await excessMovedInto(store, payments, closing as typeof closing & { inputs: string[] });
+  const instalments = await records('instalment', InstalmentSchema);
+  const transactions = await records('transaction', BankTransactionSchema);
+  // Deleted accounts too, as `accountBalances`: the money did move.
+  const accounts = (await loadAll(store, 'account', AccountSchema, { includeDeleted: true }))
+    .records;
   const movedIds = new Set(moved.map((m) => m.paymentId));
   return {
     status: 'ok',
@@ -106,17 +112,18 @@ export async function loadExcelInput(
       tenancies:
         stayEndsOfClosing(closing) === 'raw' ? tenancies : withContractEnds(tenancies, contracts),
       bills: own(await records('bill', BillSchema)),
-      instalments: own(await records('instalment', InstalmentSchema)),
+      instalments: own(instalments),
       payments: payments.filter((p) => !movedIds.has(p.id)),
       ...(moved.length === 0 ? {} : { excessMoved: moved }),
       contracts,
       recoveries: own(await records('tenantRecovery', TenantRecoverySchema)),
       recoverableMovements: recoverableMovements({
         apartmentId: apartment.id,
-        transactions: await records('transaction', BankTransactionSchema),
+        transactions,
         classes: await records('movementClass', MovementClassSchema),
       }),
       matches: [...matches, ...hand],
+      tari: tariDebits({ instalments, matches, transactions, accounts, apartments }),
       unverified: (await planMatch(store)).run.unverified,
       freeDebits: await loadFreeDebits(store, matches),
       ...(closing === undefined ? {} : { closing }),
