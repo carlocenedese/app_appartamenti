@@ -12,11 +12,11 @@ Quando serve: vuoi sapere a colpo d'occhio se gli inquilini di un appartamento s
 2. Resta nella sezione **Affitti e pagamenti**.
 3. Per guardare un'altra annualità sceglila nel selettore **Annualità** in alto: ci sono tutte quelle dei contratti dell'appartamento, dal primo mese del primo contratto all'ultimo mese dell'ultimo (un 3+2 ne ha cinque). Robin apre su quella di oggi e ricorda la scelta finché resta aperto.
 
-Vedi l'annualità, il titolo **Gli inquilini sono in regola?**, quattro cifre (**Incassato da …**, **Atteso fino a …**, **Da ricevere**, **Caparre**) e una tabella con un inquilino per riga e un mese per colonna. Ogni mese ha un segno: **Incassato**, **Parziale**, **Non incassato**, **Da verificare** oppure **Non ancora dovuto**. La legenda è dietro la «i» dei titoli: quella della caparra accanto a **Caparra**, quella dei mesi accanto al titolo **Gli inquilini sono in regola?**. Si apre passando il mouse sul titolo della colonna, premendo la «i» oppure cliccando un segno della colonna. La caparra versata ha il segno verde vuoto; quando nella cartella dell'inquilino ci sono anche il modulo caparra e il modulo firmato, il segno è verde pieno (**Caparra versata, documenti a posto**).
+Vedi l'annualità, il titolo **Gli inquilini sono in regola?**, tre cifre (**Atteso fino a …**, **Da ricevere**, **Caparre**; quanto è incassato è nella riga **Totale** della tabella) e una tabella con un inquilino per riga e un mese per colonna. Ogni mese ha un segno: **Incassato**, **Parziale**, **Non incassato**, **Da verificare** oppure **Non ancora dovuto**. La legenda è dietro la «i» dei titoli: quella della caparra accanto a **Caparra**, quella dei mesi accanto al titolo **Gli inquilini sono in regola?**. Si apre passando il mouse sul titolo della colonna, premendo la «i» oppure cliccando un segno della colonna. La caparra versata ha il segno verde vuoto; quando nella cartella dell'inquilino ci sono anche il modulo caparra e il modulo firmato, il segno è verde pieno (**Caparra versata, documenti a posto**).
 
 In un'annualità passata **Atteso fino a …** arriva all'ultimo mese dell'annualità; in una futura non c'è ancora niente di atteso.
 
-Cosa succede dopo: un mese diventa **Incassato** quando Robin trova l'affitto nell'estratto conto (vedi [Riconciliazione](06-riconciliazione.md)). In fondo alla pagina **Registra un pagamento** serve per uno o più affitti che gli estratti conto non mostrano (qui tutti di questo inquilino): se il bonifico arriva con un estratto, confermalo invece in Da rivedere, perché registrarlo anche qui lo conterebbe due volte.
+Cosa succede dopo: un mese diventa **Incassato** quando Robin trova l'affitto nell'estratto conto (vedi [Riconciliazione](06-riconciliazione.md)). In alto, accanto all'annualità, **Registra un pagamento** serve per uno o più affitti che gli estratti conto non mostrano (qui tutti di questo inquilino): se il bonifico arriva con un estratto, confermalo invece in Da rivedere, perché registrarlo anche qui lo conterebbe due volte.
 
 ## L'elenco degli inquilini
 
@@ -77,7 +77,7 @@ Quando serve: un'altra persona prende il posto di un inquilino prima della fine 
 
 Cosa succede dopo: Robin chiude la presenza di chi esce e apre quella di chi entra, nello stesso contratto, in una sola operazione. Compare «Subentro registrato. Si annulla da Cronologia.». Se annulli, chi esce è di nuovo presente come prima, e anche la persona nuova scritta insieme al subentro viene tolta (una persona scelta dall'elenco resta). L'annullamento non si può fare se la persona nuova ha già dei pagamenti. Robin rifiuta il subentro se chi entra ha già un posto nello stesso periodo o se una spesa da recuperare è divisa anche con chi esce.
 
-Nell'elenco, la colonna **Caparra** di chi ha lasciato tutta la caparra a te dice **trattenuta**, con il segno «—» al posto dell'importo (vedi [Caparra e moduli Word](11-caparra-e-moduli.md)).
+Nell'elenco, la colonna **Caparra** di chi ha lasciato tutta la caparra a te ha il segno «—» al posto dell'importo (**Caparra trattenuta** nella legenda) (vedi [Caparra e moduli Word](11-caparra-e-moduli.md)).
 
 ## Quando cambiano i periodi di conguaglio
 
@@ -92,7 +92,7 @@ Quando serve: un inquilino non ha ancora pagato l'affitto di uno o più mesi.
 Il pulsante compare solo se Robin trova mesi non incassati per quell'inquilino.
 
 1. Apri la pagina dell'inquilino.
-2. In alto premi **Prepara messaggio**. Si apre il pannello **Sollecito · affitto di …**, con il testo già scritto.
+2. Nella scheda **Pagamenti**, sotto i mesi, premi **Prepara messaggio**. Si apre il pannello **Sollecito · affitto di …**, con il testo già scritto.
 3. Leggi il testo: per ogni mese c'è l'importo, e se i mesi sono più di uno c'è anche il totale.
 4. Premi **Copia il testo**: il pulsante diventa **Testo copiato**.
 5. Incolla il testo dove vuoi mandarlo. Poi premi **Chiudi** (o Esc).

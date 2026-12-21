@@ -133,9 +133,9 @@ describe('the Home in English', () => {
     });
     expect(outlet.querySelector('h2')?.textContent).toBe('Robin cannot find its folder');
     expect([...outlet.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+      'Try again',
       'Find the moved folder',
       'Choose another folder',
-      'Try again',
     ]);
     const first = render(
       { kind: 'ready', model: { rows: [], cards: [], reviewCount: 0 } },
@@ -147,9 +147,9 @@ describe('the Home in English', () => {
       },
     );
     expect(first.querySelector('.home-first-bills h2')?.textContent).toBe('This year’s bills');
-    expect(
-      [...first.querySelectorAll('.home-first-bills button')].map((b) => b.textContent),
-    ).toEqual(['Import for Flat One', 'Import for Flat Two']);
+    expect([...first.querySelectorAll('.home-first-bills .btn')].map((b) => b.textContent)).toEqual(
+      ['Import for Flat One', 'Import for Flat Two'],
+    );
     expect(first.querySelector('.home-apartments p')?.textContent).toBe(
       'There are no apartments yet. Go to apartments',
     );

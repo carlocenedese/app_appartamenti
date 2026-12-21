@@ -118,6 +118,24 @@ describe('«Impostazioni» (plan 55)', () => {
     expect(outlet.textContent).toContain('Dati inventati: nessuna cartella');
   });
 
+  it('puts the explanations of thresholds, remembered rules and tolerance in «i» (audit A2, A3)', () => {
+    draw();
+    const cardOf = (title: string) =>
+      [...outlet.querySelectorAll<HTMLElement>('.settings-cards > section')].find(
+        (c) => c.querySelector('h2')?.textContent === title,
+      ) ?? outlet;
+    expect(infoText(cardOf('Soglie dei consumi'), 'Informazioni su Soglie dei consumi')).toContain(
+      'Quanto una bolletta può scostarsi dalle precedenti',
+    );
+    expect(cardOf('Soglie dei consumi').querySelector(':scope > .setting-help')).toBeNull();
+    const rules = cardOf('Regole e controlli');
+    expect(infoText(rules, 'Informazioni su Regole e controlli')).toBe(
+      'Tolleranza dell’F24 dell’IMU: quanto un F24 può scostarsi dalla rata attesa (o dal totale dell’anno, se c’è solo quello) e valere lo stesso.',
+    );
+    expect(rules.querySelector('.setting-help')?.textContent).toBe('1,00% (valore di partenza)');
+    expect(rules.textContent?.split('quanto un F24')).toHaveLength(2);
+  });
+
   it('leaves the keyboard where it was when the data of the folder arrive', () => {
     const card = document.createElement('section');
     const inside = document.createElement('button');
@@ -433,6 +451,22 @@ describe('«Cartelle dei gruppi» (plan 104)', () => {
     expect(groupActions.forget).toHaveBeenCalledExactlyOnceWith('/Dropbox/Gruppo B');
     expect(actions.toast).toHaveBeenCalledWith('Fatto.');
     expect(actions.reload).toHaveBeenCalledWith('cartella');
+  });
+
+  it("«Togli dall'elenco» closes with Esc and with «×» (audit A12)", () => {
+    draw(withGroups());
+    const opener = rowOf('Gruppo B').querySelectorAll('button')[2];
+    opener?.click();
+    const panel = card().querySelector('.payables-slot') as HTMLElement;
+    panel
+      .querySelector('[role=dialog]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(panel.textContent).toBe('');
+    expect(document.activeElement).toBe(opener);
+    opener?.click();
+    panel.querySelector<HTMLButtonElement>('.settle-head button[aria-label="Chiudi"]')?.click();
+    expect(panel.textContent).toBe('');
+    expect(groupActions.forget).not.toHaveBeenCalled();
   });
 
   it('«Aggiungi cartella» leads to the first start', () => {

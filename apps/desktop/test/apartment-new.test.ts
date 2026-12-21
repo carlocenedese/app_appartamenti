@@ -374,7 +374,9 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     expect([...outlet.querySelectorAll('.new-steps .step-text')].map((s) => s.textContent)).toEqual(
       ['Appartamento', 'Conto', 'Contratto', 'Inquilini', 'Riepilogo'],
     );
-    expect(outlet.querySelector('.new-steps li')?.getAttribute('title')).toBe(
+    // The hint of a step is the hidden text that describes it, not a `title` (audit A6).
+    expect(outlet.querySelector('.new-steps li')?.getAttribute('title')).toBeNull();
+    expect(outlet.querySelector('#nuovo-passo-1')?.textContent).toBe(
       'Nome, camere e regole del conguaglio.',
     );
     expect([shown(), current()]).toEqual(['Appartamento', 'Appartamento']);

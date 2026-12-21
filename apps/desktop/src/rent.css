@@ -34,7 +34,7 @@
   background: var(--neutri-superficie);
 }
 .rent-box .figure {
-  /* 140 px, not the 160 of Figma: at 1024 px the four stay on one line, not three and one. */
+  /* 140 px, not the 160 of Figma: at 1024 px the figures stay on one line. */
   flex: 1 0 140px;
   display: flex;
   flex-direction: column;

@@ -420,6 +420,21 @@ describe('the takeover on the page (plan 56)', () => {
     );
   });
 
+  it('explains in the «i»: when it applies, and what Robin does (audit A16)', () => {
+    outlet.append(takeoverCard(options, actions));
+    const card = outlet.querySelector('.takeover') ?? outlet;
+    expect(card.querySelector(':scope > p.muted')).toBeNull();
+    expect(infoText(card, 'Informazioni su Subentro')).toBe(
+      'Quando un’altra persona prende il posto prima della fine del contratto.',
+    );
+    button('Registra un subentro').click();
+    const panel = outlet.querySelector<HTMLElement>('[role=dialog]') ?? outlet;
+    expect(panel.querySelector(':scope > .field-help')?.textContent).not.toContain('Robin chiude');
+    expect(infoText(panel, 'Informazioni su Registra un subentro')).toBe(
+      'Robin chiude la presenza di chi esce e apre quella di chi entra.',
+    );
+  });
+
   it('closes the panel and gives the keyboard back', () => {
     outlet.append(takeoverCard(options, actions));
     button('Registra un subentro').click();
@@ -447,6 +462,9 @@ describe('the takeover on the page (plan 56)', () => {
     await vi.waitFor(() => expect(outlet.textContent).toContain('Saldo, da bonificare€ 850,00'));
     expect(actions.statement).toHaveBeenCalledWith([{ label: 'Pulizia', amount: 5000 }]);
     expect(outlet.querySelector('.statement .negative')?.textContent).toBe('- € 50,00');
+    // Lighter than the actions: a link-like button (audit A15).
+    expect(button('Aggiungi una trattenuta').className).toBe('btn btn-secondary');
+    expect(button('Togli le trattenute aggiunte').className).toBe('btn-link');
     button('Togli le trattenute aggiunte').click();
     await vi.waitFor(() => expect(outlet.textContent).toContain('Saldo, da bonificare€ 900,00'));
     expect(() => button('Togli le trattenute aggiunte')).toThrow();
@@ -510,6 +528,11 @@ describe('the takeover on the page (plan 56)', () => {
     expect(outlet.textContent).toContain('2 spese da recuperare');
     expect(outlet.textContent).toContain('non stimati');
     expect(outlet.querySelector('li')?.textContent).toBe('Luce: novembre 2025');
+    // What is still to do stays in sight (review A2): no «i» for it.
+    expect(outlet.textContent).toContain(
+      'non stimati: la bolletta che arriva dopo si chiede a parte.',
+    );
+    expect(infoText(outlet, 'Informazioni su Conguaglio provvisorio')).toBeUndefined();
     expect(outlet.textContent).toContain('Da verificare, non nel saldo');
   });
 
@@ -521,8 +544,13 @@ describe('the takeover on the page (plan 56)', () => {
     const debt = { ...computed(), total: euro(-5000) } as DepositStatement;
     outlet.append(depositCard(debt, actions));
     button('Caparra trattenuta').click();
-    expect(outlet.textContent).toContain(
-      'Robin registra la caparra come restituita a € 0,00 e segna il conguaglio per la parte che copre. Si può annullare.',
+    // What «Registra» records and that it can be undone in sight, the rest in the «i» (review A2).
+    const keepPanel = outlet.querySelector<HTMLElement>('[role=dialog]') ?? outlet;
+    expect(keepPanel.querySelector(':scope > .field-help')?.textContent).toBe(
+      'Robin registra la caparra come restituita a € 0,00. Si può annullare.',
+    );
+    expect(infoText(keepPanel, 'Informazioni su Caparra trattenuta')).toBe(
+      'Segna anche il conguaglio per la parte che copre.',
     );
     expect(field('trattenuta-data').value).toBe('02/12/2026');
     type('trattenuta-data', '03/12/2026');

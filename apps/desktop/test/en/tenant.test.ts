@@ -38,7 +38,7 @@ describe('the page of a tenant in English', () => {
     );
     expect(text('.tenant-exit .figure-label')).toBe('At the exit, on 31/12/2026');
     expect(text('.tenant-exit')).toContain(
-      'to transfer to Anna V., according to the deposit statement as of today. Other deductions are added in the statement.',
+      'to transfer to Anna V., according to the deposit statement as of today.',
     );
     renderTenant(outlet, { kind: 'ready', page: page({ exitTotal: -1250 as Cents }) });
     expect(text('.tenant-exit')).toContain('to receive from Anna V., according to');
@@ -80,7 +80,7 @@ describe('the page of a tenant in English', () => {
     expect(text('#pannello-dati')).toContain(
       'DocumentAA0000000, issued by Comune on 02/01/2020, expires on 02/01/2030',
     );
-    expect(text('#pannello-dati')).toContain('They are changed with «Edit».');
+    expect(text('#pannello-dati')).not.toContain('They are changed');
   });
 
   it('the reminder stays Italian, marked so', () => {

@@ -12,6 +12,8 @@ import type { HomeCard, HomeModel, Level } from './home-model';
 import type { SignKind } from './signs';
 import { routeHash } from './shell';
 import { TEXT } from './home.text';
+import { infoTip, withInfo } from './info-tip';
+import { TEXT as INFO } from './info-tip.text';
 import { button, el } from './view-util';
 import { TEXT as FORMAT } from './view-util.text';
 
@@ -122,7 +124,8 @@ export function failure(state: Extract<HomeState, { kind: 'error' }>): HTMLEleme
   if (state.lastLoaded !== undefined) {
     message.append(el('p', 'muted page-error-last', TEXT.lastLoaded(localTime(state.lastLoaded))));
   }
-  box.append(robin, message);
+  // «Riprova» right under the message (audit A33).
+  box.append(robin, message, retry);
   const { onOtherFolder, onMovedFolder } = state;
   if (onMovedFolder !== undefined && state.reason === 'unreachable') {
     const moved = el('button', 'btn btn-secondary', TEXT.movedFolder);
@@ -136,7 +139,6 @@ export function failure(state: Extract<HomeState, { kind: 'error' }>): HTMLEleme
     other.addEventListener('click', onOtherFolder);
     box.append(other);
   }
-  box.append(retry);
   return box;
 }
 
@@ -145,9 +147,7 @@ function ready(model: HomeModel, avatarOf?: AvatarOf): HTMLElement[] {
   const rows = model.rows.filter((row) => row.icon !== 'review');
   const todo = el('section', 'home-todo');
   todo.append(el('h2', '', TEXT.todoTitle));
-  if (rows.length === 0) {
-    todo.append(el('p', 'muted', TEXT.nothingToDo));
-  } else {
+  if (rows.length > 0) {
     const list = el('ul', 'list');
     for (const row of rows.slice(0, MAX_ROWS)) {
       const a = el('a', 'list-row');
@@ -177,12 +177,19 @@ function ready(model: HomeModel, avatarOf?: AvatarOf): HTMLElement[] {
   const apartments = el('section', 'home-apartments');
   apartments.append(el('h2', 'visually-hidden', TEXT.apartments));
   if (model.rents !== undefined) {
-    // R518: the count of «Affitti» (every month up to today paid in full), as a link.
+    // R518: the count of «Affitti» (every month up to today paid in full), as a link; what it
+    // and the cash of the cards mean in the «i» beside it, for the keyboard too (audit A6). No
+    // «i» alone without the count (review A3): the cash is also in the «i» of «Appartamenti».
     const rents = el('p', 'home-rents');
     const link = el('a', '', model.rents.text);
     link.href = model.rents.href;
-    link.title = TEXT.rentsHint;
-    rents.append(link);
+    rents.append(
+      link,
+      infoTip(INFO.about(TEXT.apartments), 'home-cards-info', [
+        TEXT.rentsHint,
+        ...(model.cards.length === 0 ? [] : [CASH_HINT]),
+      ]),
+    );
     apartments.append(rents);
   }
   if (model.cards.length === 0) {
@@ -216,15 +223,14 @@ function ready(model: HomeModel, avatarOf?: AvatarOf): HTMLElement[] {
       label.append(mark, card.label);
       todoHint(label, card);
       const cash = el('span', 'card-cash', TEXT.cash);
-      cash.title = CASH_HINT;
       cash.append(cashAmount(card.cash));
       a.append(head, label, cash);
       cards.append(a);
     }
     apartments.append(cards);
   }
-  // Only «Da rivedere» waits: the button says it, no empty «Cose da fare».
-  return rows.length === 0 && model.reviewCount > 0 ? [apartments] : [todo, apartments];
+  // Nothing in the list: the header says it, no empty «Cose da fare» (R567, audit A21).
+  return rows.length === 0 ? [apartments] : [todo, apartments];
 }
 
 export const CASH_HINT = TEXT.cashHint;
@@ -305,6 +311,6 @@ function firstBillsBlock(apartments: readonly FirstBills[]): HTMLElement {
     go.className = 'btn btn-secondary';
     row.append(go);
   }
-  box.append(title, el('p', 'muted', TEXT.firstBillsText), row);
+  box.append(withInfo(title, 'prime-bollette-info', [TEXT.firstBillsText]), row);
   return box;
 }

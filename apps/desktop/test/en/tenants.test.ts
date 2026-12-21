@@ -83,7 +83,7 @@ describe('«Inquilini» in English', () => {
     expect(rows[1]?.textContent).toContain('expected, not paid');
     expect(rows[1]?.textContent).toContain('2 notes');
     expect(rows[2]?.textContent).toContain('1 note');
-    expect(rows[2]?.textContent).toContain('not set');
+    expect(rows[2]?.querySelector('[title="Deposit not set"]')).not.toBeNull();
     expect(rows[0]?.textContent).toContain('paid 22/09/2025');
     expect(label(rows[0]?.querySelector('.documents [role=img]'))).toBe(
       'Documents incomplete: the contract and the registration are missing',
