@@ -795,6 +795,20 @@ describe('renderNotifications', () => {
     });
   });
 
+  it('«Annulla» in the «⋯» of a row has the undo icon (R601)', () => {
+    renderNotifications(outlet, {
+      operations: [op({ undoable: true })],
+      onUndo: vi.fn(),
+      toast,
+      today: TODAY,
+    });
+    const items = [...outlet.querySelectorAll('.row-menu-item')];
+    expect(items.map((b) => [b.textContent, b.querySelector('.icon-undo') !== null])).toEqual([
+      ['Annulla', true],
+      ['Seleziona', false],
+    ]);
+  });
+
   it('says when there is nothing yet', () => {
     render([]);
     expect(outlet.textContent).toContain('Ancora nessuna modifica.');

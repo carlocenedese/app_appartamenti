@@ -53,6 +53,7 @@ import type { TauriStore } from './tauri-store';
 import type { Toast, ToastAction } from './toast';
 import { withInfo } from './info-tip';
 import { DATE_LOCALE, el, italian, list, robinBox } from './view-util';
+import type { IconKind } from './icon-action';
 import { JOURNAL, TEXT } from './notifications.text';
 import { rowMenu } from './row-menu';
 import { CATEGORIES } from './bills';
@@ -1740,7 +1741,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       mark.setAttribute('aria-hidden', 'true');
       row.append(mark, body);
       const name = screenDates(op.summary);
-      const items: [string, (opener: HTMLElement) => void][] = [];
+      const items: [string, (opener: HTMLElement) => void, IconKind?][] = [];
       if (op.undoable) {
         const box = el('input', 'log-check');
         box.type = 'checkbox';
@@ -1754,7 +1755,8 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
           boxes.set(op.id, box);
           row.prepend(box);
           items.push(
-            [TEXT.undoLabel, (button) => undo([op.id], () => button)],
+            // The icon of the same action elsewhere (R601).
+            [TEXT.undoLabel, (button) => undo([op.id], () => button), 'undo'],
             [
               TEXT.select,
               (button) => {
