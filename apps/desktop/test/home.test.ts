@@ -115,10 +115,10 @@ describe('renderHome', () => {
     );
   });
 
-  it('links «Rivedi» with the count to «Da rivedere»', () => {
+  it('links «Rivedi», without the count, to «Da rivedere» (choice 14)', () => {
     render({ kind: 'ready', model: model({ reviewCount: 5 }) });
     const review = outlet.querySelector('.page-head a.btn-primary') as HTMLAnchorElement;
-    expect(review.textContent).toBe('Rivedi (5)');
+    expect(review.textContent).toBe('Rivedi');
     expect(review.getAttribute('href')).toBe('#/da-rivedere');
   });
 
@@ -127,7 +127,7 @@ describe('renderHome', () => {
     render({ kind: 'ready', model: model({ reviewCount: 16, rows: [reviewRow, row(2)] }) });
     const review = outlet.querySelector('.page-head a.btn-primary') as HTMLAnchorElement;
     expect(review.querySelector('.icon-review')?.getAttribute('aria-hidden')).toBe('true');
-    expect(review.textContent).toBe('Rivedi (16)');
+    expect(review.textContent).toBe('Rivedi');
     const rows = [...outlet.querySelectorAll('ul.list > li > a.list-row')];
     expect(rows.map((r) => r.getAttribute('href'))).toEqual(['#/scadenze']);
     expect(outlet.textContent).toContain('Due cose da fare.');
@@ -140,12 +140,12 @@ describe('renderHome', () => {
       model: model({ reviewCount: 2, rows: [reviewRow, row(1), row(2), row(3), row(4)] }),
     });
     expect(outlet.querySelectorAll('ul.list > li')).toHaveLength(4);
-    expect(outlet.textContent).not.toContain("C'è un'altra cosa da fare");
+    expect(outlet.textContent).not.toContain("Un'altra cosa da fare");
     render({
       kind: 'ready',
       model: model({ reviewCount: 2, rows: [reviewRow, row(1), row(2), row(3), row(4), row(5)] }),
     });
-    expect(outlet.textContent).toContain("C'è un'altra cosa da fare");
+    expect(outlet.textContent).toContain("Un'altra cosa da fare");
   });
 
   it('leaves out «Cose da fare» when only «Da rivedere» waits (R567)', () => {
@@ -173,13 +173,11 @@ describe('renderHome', () => {
   it('shows four rows at most and says where the others are', () => {
     render({ kind: 'ready', model: model({ rows: [1, 2, 3, 4, 5].map((n) => row(n)) }) });
     expect(outlet.querySelectorAll('.list-row')).toHaveLength(4);
-    expect(text('.home-todo > .muted')).toBe(
-      "C'è un'altra cosa da fare: le trovi in «Da rivedere», in «Scadenze e pagamenti» e nelle schede degli appartamenti.",
-    );
+    expect(text('.home-todo > .muted')).toBe("Un'altra cosa da fare");
+    // A link to «Scadenze e pagamenti» (choice 28).
+    expect(outlet.querySelector('.home-todo > .muted a')?.getAttribute('href')).toBe('#/scadenze');
     render({ kind: 'ready', model: model({ rows: [1, 2, 3, 4, 5, 6].map((n) => row(n)) }) });
-    expect(text('.home-todo > .muted')).toBe(
-      'Ci sono altre 2 cose da fare: le trovi in «Da rivedere», in «Scadenze e pagamenti» e nelle schede degli appartamenti.',
-    );
+    expect(text('.home-todo > .muted')).toBe('Altre 2 cose da fare');
     expect(text('.page-head .muted')).toBe('Sei cose da fare.');
   });
 

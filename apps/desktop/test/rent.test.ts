@@ -69,7 +69,7 @@ describe('renderRent', () => {
   it('shows the box with the amounts up to today and the deposits', () => {
     renderRent(outlet, { kind: 'ready', grid: grid() });
     expect(text(outlet.querySelector('.period-chip'))).toBe('Annualità 2026-27');
-    expect(outlet.textContent).toContain('0 su 2 in regola');
+    expect(outlet.textContent).toContain('0/2 in regola');
     const figures = [...outlet.querySelectorAll('.rent-box .figure')].map(text);
     // What came in is in the table's total row only (audit A5).
     expect(figures).toEqual([

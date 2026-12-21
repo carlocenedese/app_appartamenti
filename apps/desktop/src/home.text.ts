@@ -26,7 +26,7 @@ export const TEXT = texts<{
   goToApartments: string;
   cash: string;
   cashHint: string;
-  review: (n: number) => string;
+  review: string;
   firstBills: string;
   importOther: string;
   importFor: (name: string) => string;
@@ -71,16 +71,14 @@ export const TEXT = texts<{
     movedFolder: 'Cerca la cartella spostata',
     otherFolder: "Scegli un'altra cartella",
     todoTitle: 'Cose da fare',
-    more: (n) =>
-      (n === 1 ? "C'è un'altra cosa da fare" : `Ci sono altre ${String(n)} cose da fare`) +
-      ': le trovi in «Da rivedere», in «Scadenze e pagamenti» e nelle schede degli appartamenti.',
+    more: (n) => (n === 1 ? "Un'altra cosa da fare" : `Altre ${String(n)} cose da fare`),
     apartments: 'Appartamenti',
     rentsHint: 'In regola: ogni mese fino a oggi pagato per intero.',
     noApartments: 'Non ci sono ancora appartamenti. ',
     goToApartments: 'Vai agli appartamenti',
     cash: 'Saldo di cassa ',
     cashHint: 'Saldo di cassa: entrate meno uscite riconciliate del conto, da sempre.',
-    review: (n) => `Rivedi (${String(n)})`,
+    review: 'Rivedi',
     firstBills: 'Le bollette dell’anno in corso',
     importOther: 'Importa da un’altra cartella',
     importFor: (name) => `Importa per ${name}`,
@@ -126,17 +124,14 @@ export const TEXT = texts<{
     movedFolder: 'Find the moved folder',
     otherFolder: 'Choose another folder',
     todoTitle: 'To do',
-    more: (n) =>
-      n === 1
-        ? 'There is one more thing to do: you will find it in «To review», in «Due dates and payments» and on the apartment cards.'
-        : `There are ${String(n)} more things to do: you will find them in «To review», in «Due dates and payments» and on the apartment cards.`,
+    more: (n) => (n === 1 ? 'One more thing to do' : `${String(n)} more things to do`),
     apartments: 'Apartments',
     rentsHint: 'Up to date: every month up to today paid in full.',
     noApartments: 'There are no apartments yet. ',
     goToApartments: 'Go to apartments',
     cash: 'Cash balance ',
     cashHint: 'Cash balance: income minus reconciled outgoings of the account, since the start.',
-    review: (n) => `Review (${String(n)})`,
+    review: 'Review',
     firstBills: 'This year’s bills',
     importOther: 'Import from another folder',
     importFor: (name) => `Import for ${name}`,

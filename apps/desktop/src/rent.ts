@@ -92,14 +92,15 @@ function monthHead(month: YearMonth): HTMLElement {
   return th;
 }
 
-/** The «i» of a legend, opened by the hover of `titles` too (R548). */
+/** The «i» of a legend, opened by the hover of `titles` too (R548); `lead`, a sentence first. */
 const legendTip = (
   label: string,
   id: string,
   states: readonly Signed[],
   side: 'left' | 'below',
   titles: readonly HTMLElement[],
-) => infoTip(label, id, legendItems(legendOf(states)), side, undefined, titles);
+  lead: readonly string[] = [],
+) => infoTip(label, id, [...lead, ...legendItems(legendOf(states))], side, undefined, titles);
 
 /** The grid, and the «i» of the legend of its months, for the title above it. */
 function table(grid: RentGrid): { node: HTMLElement; monthsLegend: HTMLElement } {
@@ -129,6 +130,8 @@ function table(grid: RentGrid): { node: HTMLElement; monthsLegend: HTMLElement }
     [...Object.values(MONTH_SIGNS), ['dash', NOT_DUE]],
     'below',
     monthHeads,
+    // What «in regola» means, beside the title that asks it (choice 15).
+    [TEXT.regularHint],
   );
   head.append(th(TEXT.tenant), deposits, ...monthHeads, th(TEXT.received, 'num'));
   const infoOf = (node: HTMLElement) =>

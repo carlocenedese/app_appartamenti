@@ -53,7 +53,7 @@ describe('the model of the Home in English', () => {
       'To review: 2 documents and 1 transaction',
     ]);
     expect(home.cards[1]?.todo?.at(-1)).toBe('To check: 1 to check');
-    expect(home.rents?.text).toBe('Rents: 3 of 4 up to date');
+    expect(home.rents?.text).toBe('Rents: 3/4 up to date');
     const one = homeModel({
       apartments,
       dashboard: { apartments: [board('a1', { 'documento-da-rivedere': 1 })], settlements: [] },
@@ -101,11 +101,9 @@ describe('the Home in English', () => {
     expect(outlet.querySelector('.page-head .muted')?.textContent).toBe(
       'Five things to do. Two are late.',
     );
-    expect(outlet.querySelector('.page-head .btn')?.textContent).toBe('Review (2)');
+    expect(outlet.querySelector('.page-head .btn')?.textContent).toBe('Review');
     expect(outlet.querySelector('.home-todo h2')?.textContent).toBe('To do');
-    expect(outlet.querySelector('.home-todo > p.muted')?.textContent).toBe(
-      'There is one more thing to do: you will find it in «To review», in «Due dates and payments» and on the apartment cards.',
-    );
+    expect(outlet.querySelector('.home-todo > p.muted')?.textContent).toBe('One more thing to do');
     expect(outlet.querySelector('.card-cash')?.textContent).toBe('Cash balance —');
     expect(ready(1, 1).querySelector('.page-head .muted')?.textContent).toBe(
       'One thing to do. It is late.',
@@ -113,11 +111,9 @@ describe('the Home in English', () => {
     expect(ready(3, 1).querySelector('.page-head .muted')?.textContent).toBe(
       'Three things to do. One is late.',
     );
-    expect(
-      ready(6, 0)
-        .querySelector('.home-todo > p.muted')
-        ?.textContent?.startsWith('There are 2 more things to do:'),
-    ).toBe(true);
+    expect(ready(6, 0).querySelector('.home-todo > p.muted')?.textContent).toBe(
+      '2 more things to do',
+    );
     expect(ready(0, 0).querySelector('.page-head .muted')?.textContent).toBe(
       'Nothing to do: all in order.',
     );

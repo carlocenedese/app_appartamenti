@@ -258,7 +258,7 @@ export const TEXT = texts<{
     summaryContract: (type, from, to, settlement) =>
       `${type}, da ${from} a ${to}, conguaglio ${SETTLEMENT_WORDS[settlement]}`,
     summaryTenants: (stays, beds) =>
-      stays === 0 ? 'Nessuno per ora' : `${String(stays)} su ${String(beds)} camere`,
+      stays === 0 ? 'Nessuno per ora' : `${String(stays)}/${String(beds)} camere`,
     apartment: 'Appartamento',
     account: 'Conto',
     contract: 'Contratto',
@@ -416,7 +416,7 @@ export const TEXT = texts<{
     summaryTenants: (stays, beds) =>
       stays === 0
         ? 'Nobody for now'
-        : `${String(stays)} of ${String(beds)} ${beds === 1 ? 'room' : 'rooms'}`,
+        : `${String(stays)}/${String(beds)} ${beds === 1 ? 'room' : 'rooms'}`,
     apartment: 'Apartment',
     account: 'Account',
     contract: 'Contract',

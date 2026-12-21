@@ -474,7 +474,7 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     expect(outlet.querySelector('.new-summary')?.textContent).toContain(
       'Casa nuova, 2 posti letto',
     );
-    expect(outlet.querySelector('.new-summary')?.textContent).toContain('2 su 2 camere');
+    expect(outlet.querySelector('.new-summary')?.textContent).toContain('2/2 camere');
     expect(actions.create).not.toHaveBeenCalled();
     button('Salva').click();
     expect(actions.create).toHaveBeenCalledWith({
