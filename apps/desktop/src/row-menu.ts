@@ -1,6 +1,7 @@
 /** The «⋯» of a row, shared by «Scadenze e pagamenti» and «Cronologia» (R560). */
 import { el } from './view-util';
 import { TEXT } from './row-menu.text';
+import { iconAction, iconGlyph, type IconKind } from './icon-action';
 
 /**
  * The «⋯» of a row: a button and its list. The list is placed when it opens (fixed, as the
@@ -9,14 +10,17 @@ import { TEXT } from './row-menu.text';
  */
 export function rowMenu(
   name: string,
-  items: readonly (readonly [string, (opener: HTMLElement) => void])[],
+  items: readonly (readonly [string, (opener: HTMLElement) => void, IconKind?])[],
 ): HTMLElement {
-  const host = el('span', 'row-menu');
-  const button = el('button', 'icon-button row-menu-button', '⋯');
-  button.type = 'button';
-  button.setAttribute('aria-label', TEXT.actionsOf(name));
-  // An icon alone: its name also for who points at it (REGOLE «Pulsante icona»).
-  button.title = TEXT.actions;
+  // The icon action «more» (R601): its word in the house tooltip, not in `title`; its host holds
+  // the list too.
+  const host = iconAction('more', TEXT.actionsOf(name), () => {
+    if (menu.hidden) open();
+    else close();
+  });
+  host.classList.add('row-menu');
+  const button = host.querySelector('button') ?? el('button');
+  button.classList.add('row-menu-button');
   button.setAttribute('aria-haspopup', 'menu');
   button.setAttribute('aria-expanded', 'false');
   const menu = el('div', 'row-menu-list');
@@ -26,6 +30,7 @@ export function rowMenu(
   const close = (): void => {
     if (menu.hidden) return;
     menu.hidden = true;
+    host.classList.remove('row-menu-open');
     button.setAttribute('aria-expanded', 'false');
     window.removeEventListener('scroll', close, true);
     window.removeEventListener('resize', close);
@@ -42,16 +47,15 @@ export function rowMenu(
     menu.style.bottom = below ? '' : `${String(height - at.top + 4)}px`;
     menu.style.right = `${String(document.documentElement.clientWidth - at.right)}px`;
     button.setAttribute('aria-expanded', 'true');
+    host.classList.add('row-menu-open');
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
     [...menu.querySelectorAll('button')].at(last ? -1 : 0)?.focus();
   };
-  button.addEventListener('click', () => {
-    if (menu.hidden) open();
-    else close();
-  });
-  for (const [label, run] of items) {
+  for (const [label, run, kind] of items) {
     const item = el('button', 'row-menu-item', label);
+    // The icon of the same action outside the menu (R601).
+    if (kind !== undefined) item.prepend(iconGlyph(kind));
     item.type = 'button';
     item.setAttribute('role', 'menuitem');
     // Reached with the arrows, as a menu is: Tab leaves it.
@@ -85,6 +89,6 @@ export function rowMenu(
   host.addEventListener('focusout', (event) => {
     if (!host.contains(event.relatedTarget as Node | null)) close();
   });
-  host.append(button, menu);
+  host.append(menu);
   return host;
 }

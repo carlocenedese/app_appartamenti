@@ -1,0 +1,112 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ICON_KINDS, iconAction } from '../src/icon-action';
+import { rowMenu } from '../src/row-menu';
+import shellCss from '../src/shell.css?raw';
+import payablesCss from '../src/payables.css?raw';
+
+/** The shared icon action (R601): «icone chiare con hover esplicativo». */
+describe('iconAction', () => {
+  it('is a real button named by its label, with the house tooltip and no `title`', () => {
+    const run = vi.fn();
+    const node = iconAction('edit', 'Modifica: tasso del 2026', run);
+    document.body.replaceChildren(node);
+    const button = node.querySelector('button');
+    expect(button?.getAttribute('type')).toBe('button');
+    expect(button?.getAttribute('aria-label')).toBe('Modifica: tasso del 2026');
+    expect(button?.hasAttribute('title')).toBe(false);
+    expect(button?.classList.contains('icon-action')).toBe(true);
+    expect(button?.querySelector('.icon-pencil')?.getAttribute('aria-hidden')).toBe('true');
+    // The tooltip of «i»: shown on hover and on focus, named by its role.
+    const tip = node.querySelector('[role=tooltip]');
+    expect(tip?.textContent).toBe('Modifica');
+    button?.dispatchEvent(new FocusEvent('focus'));
+    expect(node.classList.contains('legend-open')).toBe(true);
+    button?.click();
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it('has one icon and one tooltip per action, each tooltip unique', () => {
+    const shown = ICON_KINDS.map((kind) => {
+      const node = iconAction(kind, kind, () => undefined);
+      const glyph = node.querySelector('button > *');
+      return [
+        kind,
+        glyph?.className,
+        glyph?.textContent,
+        node.querySelector('[role=tooltip]')?.textContent,
+      ];
+    });
+    expect(shown).toEqual([
+      ['edit', 'icon icon-pencil', '', 'Modifica'],
+      ['remove', 'icon icon-trash', '', 'Togli'],
+      ['pdf', 'icon icon-file-pdf', '', 'Apri il PDF'],
+      ['folder', 'icon icon-folder', '', 'Apri la cartella'],
+      ['undo', 'icon icon-undo', '', 'Annulla'],
+      ['markPaid', 'icon icon-euro', '', 'Segna pagata'],
+      ['download', 'icon icon-download', '', 'Esporta'],
+      ['add', 'icon icon-plus', '', 'Aggiungi'],
+      ['close', 'icon-glyph', '×', 'Chiudi'],
+      ['more', 'icon-glyph', '⋯', 'Altre azioni'],
+    ]);
+  });
+
+  it('gives every tooltip its own id', () => {
+    const a = iconAction('edit', 'a', () => undefined);
+    const b = iconAction('edit', 'b', () => undefined);
+    const id = (n: HTMLElement) => n.querySelector('[role=tooltip]')?.id;
+    expect(id(a)).not.toBe(id(b));
+  });
+
+  it('has a 32 px target and 8 px between two side by side', () => {
+    expect(shellCss).toMatch(
+      /\.shell \.icon-action \{[^}]*width: var\(--bersaglio-riga\);[^}]*height: var\(--bersaglio-riga\);/,
+    );
+    expect(shellCss).toMatch(
+      /\.icon-action-host \+ :is\(\.icon-action-host, \.row-menu\)[^{]*\{[^}]*margin-left: var\(--spazio-8\);/,
+    );
+  });
+});
+
+describe('row actions (M9)', () => {
+  it('get the 32 px target only in a cell or a row of actions, not inside prose', () => {
+    const rule = /\.shell \.row-action \{[^}]*\}/.exec(payablesCss)?.[0] ?? '';
+    expect(rule).not.toContain('min-height');
+    expect(payablesCss).toMatch(
+      /\.shell :is\(td, \.deposit-actions\) > \.row-action \{\s*min-height: var\(--bersaglio-riga\);/,
+    );
+  });
+});
+
+describe('rowMenu with the icon action (R601)', () => {
+  it('«⋯» is the icon action «more»: house tooltip, no `title`', () => {
+    const node = rowMenu('tasso del 2026', [['Togli', () => undefined]]);
+    const button = node.querySelector<HTMLButtonElement>('.row-menu-button');
+    expect(button?.getAttribute('aria-label')).toBe('Azioni: tasso del 2026');
+    expect(button?.hasAttribute('title')).toBe(false);
+    expect(button?.textContent).toBe('⋯');
+    expect(node.querySelector('[role=tooltip]')?.textContent).toBe('Altre azioni');
+  });
+
+  it('an item may carry the icon of its action', () => {
+    const node = rowMenu('x', [
+      ['Modifica', () => undefined],
+      ['Togli', () => undefined, 'remove'],
+    ]);
+    const items = [...node.querySelectorAll('[role=menuitem]')];
+    expect(items.map((i) => [i.textContent, i.querySelector('.icon')?.className])).toEqual([
+      ['Modifica', undefined],
+      ['Togli', 'icon icon-trash'],
+    ]);
+    expect(items[1]?.querySelector('.icon')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('hides the tooltip while the list is open', () => {
+    expect(shellCss).toMatch(/\.row-menu\.row-menu-open \.legend \{\s*display: none;/);
+    const node = rowMenu('x', [['Togli', () => undefined]]);
+    document.body.replaceChildren(node);
+    node.querySelector<HTMLButtonElement>('.row-menu-button')?.click();
+    expect(node.classList.contains('row-menu-open')).toBe(true);
+    node.querySelector<HTMLButtonElement>('.row-menu-button')?.click();
+    expect(node.classList.contains('row-menu-open')).toBe(false);
+  });
+});

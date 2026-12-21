@@ -238,7 +238,7 @@ describe('renderPayables', () => {
         '',
         // What the sign asks for is in the cell; the rest in the menu (plan 44).
         'Segna pagata',
-        '⋯Modifica',
+        '⋯Altre azioniModifica',
       ],
       [
         'IMU · rata 2/2 2026Via dei Tigli 4 e Corte degli Olmi 2 · a nome di Elena',
@@ -246,7 +246,7 @@ describe('renderPayables', () => {
         '€ 800,00',
         '',
         '—',
-        '⋯Modifica l’IMU',
+        '⋯Altre azioniModifica l’IMU',
       ],
       [
         'Condominio · rata 2/3 2026-27Via dei Tigli 4 · a nome di Elena',
@@ -262,7 +262,7 @@ describe('renderPayables', () => {
         '—',
         '',
         'Inserisci importo',
-        '⋯Segna pagataModificaRipeti',
+        '⋯Altre azioniSegna pagataModificaRipeti',
       ],
     ]);
     expect(
@@ -846,7 +846,9 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(outlet.querySelector('.payable-panel')).toBeNull();
     expect(document.activeElement).toBe(add());
     opener?.click();
-    outlet.querySelector<HTMLButtonElement>('.payable-panel .review-actions .btn-secondary')?.click();
+    outlet
+      .querySelector<HTMLButtonElement>('.payable-panel .review-actions .btn-secondary')
+      ?.click();
     expect(document.activeElement).toBe(opener);
     // The row that opened the panel is gone with the filter: the title of the page takes over.
     opener?.click();

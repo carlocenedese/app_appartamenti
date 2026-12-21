@@ -143,6 +143,25 @@ body:has(.shell) {
 .icon-chevron-down {
   --icon: url('./assets/chevron-down.svg');
 }
+/* The icons of `iconAction` (R601): trash, undo, download and plus drawn in the stroke of the others. */
+.icon-trash {
+  --icon: url('./assets/trash.svg');
+}
+.icon-undo {
+  --icon: url('./assets/undo.svg');
+}
+.icon-download {
+  --icon: url('./assets/download.svg');
+}
+.icon-plus {
+  --icon: url('./assets/plus.svg');
+}
+.icon-euro {
+  --icon: url('./assets/euro.svg');
+}
+.icon-folder {
+  --icon: url('./assets/folder.svg');
+}
 .icon-chevron-right {
   --icon: url('./assets/chevron-right.svg');
 }
@@ -1059,6 +1078,40 @@ body:has(.shell) {
 .shell .setup-strip-actions [hidden] {
   display: none;
 }
+/* An icon action (icon-action.ts, R601): a 32 px round target, its word in the house tooltip. */
+.legend-host.icon-action-host {
+  margin-left: 0;
+}
+.icon-action-host + :is(.icon-action-host, .row-menu),
+.row-menu + .icon-action-host {
+  margin-left: var(--spazio-8);
+}
+.shell .icon-action {
+  display: inline-grid;
+  place-items: center;
+  width: var(--bersaglio-riga);
+  height: var(--bersaglio-riga);
+  padding: 0;
+  border: 0;
+  border-radius: var(--raggio-tondo);
+  background: transparent;
+  color: var(--testo-collegamento);
+  font: inherit;
+  font-size: calc(20px * var(--scala-testo));
+  line-height: 1;
+  cursor: pointer;
+}
+.shell .icon-action:hover {
+  background: var(--neutri-incavo);
+}
+.shell .icon-action:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+/* The tooltip of «⋯» would cover its open list. */
+.row-menu.row-menu-open .legend {
+  display: none;
+}
 /* The list of «⋯»: placed by `rowMenu` when it opens; fixed, so the box of the table does not
    cut it. */
 .row-menu-list {
@@ -1077,6 +1130,9 @@ body:has(.shell) {
   display: none;
 }
 .shell .row-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-8);
   min-height: var(--bersaglio-riga);
   padding: 0 var(--spazio-12);
   border: 0;

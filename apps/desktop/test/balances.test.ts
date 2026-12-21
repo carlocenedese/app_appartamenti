@@ -435,7 +435,9 @@ describe('«Registra restituzione» (plan 46)', () => {
     opener()?.click();
     opener()?.click();
     expect(outlet.querySelectorAll('.payable-panel')).toHaveLength(1);
-    outlet.querySelector<HTMLButtonElement>('.payable-panel .review-actions .btn-secondary')?.click();
+    outlet
+      .querySelector<HTMLButtonElement>('.payable-panel .review-actions .btn-secondary')
+      ?.click();
     expect(outlet.querySelector('.payable-panel')).toBeNull();
   });
 });
