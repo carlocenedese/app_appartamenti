@@ -18,7 +18,7 @@ import { DEPOSIT_PAPERS, DEPOSIT_SIGNS } from './rent';
 import { pageToDo } from './tenants-data';
 import type { DepositLine, DocumentGap, Situation, TenantLine, TenantsView } from './tenants-data';
 import { tabInfo } from './info-tip';
-import { button, day, el, monthOnly } from './view-util';
+import { button, day, el, monthOnly, robinBox } from './view-util';
 import { TEXT } from './tenants.text';
 
 export type TenantsState =
@@ -352,7 +352,7 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
   }
   parts.push(
     view.rows.length === 0
-      ? el('p', 'muted', TEXT.none(period))
+      ? robinBox('sleep', el('p', 'muted', TEXT.none(period)))
       : table(view, period, state.apartmentId),
   );
   outlet.replaceChildren(...parts);

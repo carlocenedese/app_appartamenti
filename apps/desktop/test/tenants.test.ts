@@ -286,6 +286,7 @@ describe('renderTenants', () => {
     });
     expect(outlet.querySelector('.banner')).toBeNull();
     expect(texts('p.muted')).toEqual(['Nessun inquilino nel periodo Annualità 2026-27.']);
+    expect(outlet.querySelector('.empty-state .robin-sleep')).not.toBeNull();
   });
 
   it('names the region by its period and says each dash on hover (testing of 2 December)', () => {

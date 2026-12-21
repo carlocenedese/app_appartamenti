@@ -17,7 +17,7 @@ import { partLabel } from './period-title';
 import type { ApartmentFacts } from './home-data';
 import type { HomeCard, Level } from './home-model';
 import { TEXT } from './apartments.text';
-import { el, monthName, monthOnly } from './view-util';
+import { el, monthName, monthOnly, robinBox } from './view-util';
 
 export type ApartmentsView = 'card' | 'tabella';
 
@@ -327,7 +327,7 @@ export function renderApartments(outlet: HTMLElement, input: ApartmentsInput): v
     head.append(open);
   }
   if (cards.length === 0) {
-    outlet.replaceChildren(head, slot, el('p', 'muted', TEXT.none));
+    outlet.replaceChildren(head, slot, robinBox('sleep', el('p', 'muted', TEXT.none)));
     return;
   }
 

@@ -216,6 +216,8 @@ describe('renderApartments', () => {
   it('says so when the group has no apartments', () => {
     render({ state: { kind: 'ready', model: { ...model(), cards: [] } }, facts: [] });
     expect(outlet.textContent).toContain('Non ci sono ancora appartamenti nel gruppo.');
+    // An empty page has Robin (audit A23).
+    expect(outlet.querySelector('.empty-state .robin-sleep')).not.toBeNull();
     expect(outlet.querySelector('fieldset')).toBeNull();
   });
 
