@@ -10,6 +10,7 @@ import {
   hashBytes,
   holdsFile,
   importBill,
+  InstalmentSchema,
   isoDate,
   loadAll,
   loadDashboard,
@@ -440,14 +441,30 @@ describe('importBill of a TARI notice', () => {
         identifiers: [],
       }),
     );
+    // It waits in «Da rivedere» first: the document kept there only points to the PDF, read again.
+    const waiting = await importBill(store, { ...input, mode: 'auto' }, 'u', clock, ids('p'));
+    expect(waiting.status).toBe('da-rivedere');
+    expect(await pendingDocuments(store)).toHaveLength(1);
     const result = await importBill(store, input, 'u', clock, ids('t'));
+    expect(await pendingDocuments(store)).toEqual([]);
     expect(result.status === 'confermata' && result.ids).toHaveLength(2);
+    // R609: the number and the declared period are on the disk, for each apartment.
+    const saved = (await loadAll(store, 'instalment', InstalmentSchema)).records;
+    expect(saved.map((i) => [i.noticeNumber, i.declaredPeriod])).toEqual(
+      Array(2).fill(['2026/1/00001', { start: '2026-01-01', end: '2026-04-30' }]),
+    );
     expect(await store.readJson(recordPath('supplierProfile', 'prof-tari'))).toMatchObject({
       status: 'confermato',
       rev: 2,
     });
     const undone = await undoBillImport(store, tari.fileHash, 'u', clock, ids('u'));
-    expect(undone).toMatchObject({ status: 'undone', records: 2 });
+    // The two instalments, and the document that waits again.
+    expect(undone).toMatchObject({ status: 'undone', records: 3 });
+    const gone = (await loadAll(store, 'instalment', InstalmentSchema, { includeDeleted: true }))
+      .records;
+    expect(gone.map((i) => [i.deleted, i.noticeNumber])).toEqual(
+      Array(2).fill([true, '2026/1/00001']),
+    );
   });
 
   it('refuses the undo while a live recovery uses an instalment', async () => {

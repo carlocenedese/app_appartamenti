@@ -8,7 +8,7 @@
  * each row (plan 37).
  */
 import { formatEuro } from '@bollette/core';
-import type { CostCategory } from '@bollette/core';
+import type { Cents, CostCategory, TariDebit } from '@bollette/core';
 import { legendHeader } from './apartments';
 import { periodName, shownLabel } from './period-title';
 import { failure, placeholder } from './home';
@@ -210,6 +210,75 @@ export function crossingText(row: BillRow): string | undefined {
     : TEXT.crossingIn(formatEuro(crossing.inPeriod));
 }
 
+const TARI_DETAIL = 'tari-quota';
+
+/**
+ * R609: how a TARI notice was split, under its row. A notice registered before format 21 has no
+ * number. An amount never breaks across lines.
+ */
+function tariDetail(tari: TariDebit, onClose: () => void): HTMLElement {
+  const euro = (amount: Cents): string => formatEuro(amount).replace(/([-€]) /g, '$1\u00a0');
+  const panel = el('section', 'card settle-panel tari-detail');
+  panel.id = TARI_DETAIL;
+  const title = el('h2', '', TEXT.share);
+  title.id = `${TARI_DETAIL}-titolo`;
+  title.tabIndex = -1;
+  panel.setAttribute('aria-labelledby', title.id);
+  panel.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') onClose();
+  });
+  const lines = el('dl', 'new-summary');
+  const line = (label: string, value: string): void =>
+    lines.append(el('dt', '', label), el('dd', '', value));
+  const issued = tari.issueDate === undefined ? undefined : day(tari.issueDate);
+  if (tari.number !== undefined) {
+    line(TEXT.notice, issued === undefined ? tari.number : TEXT.noticeOf(tari.number, issued));
+  } else if (issued !== undefined) line(TEXT.notice, TEXT.issuedOn(issued));
+  line(TEXT.months, monthRange(tari.from, tari.to));
+  line(TEXT.debitHead, TEXT.debitLine(euro(tari.total), day(tari.date), tari.payer.name));
+  panel.append(title, lines);
+  const { parts, payer, debts } = tari;
+  if (parts.length > 1) panel.append(tariTable(parts, euro));
+  for (const { apartmentName, amount, commission } of debts) {
+    const fee = commission === 0 ? undefined : euro(commission);
+    panel.append(el('p', '', TEXT.owes(apartmentName, euro(amount), payer.name, fee)));
+  }
+  return panel;
+}
+
+/** The apartments of a shared notice: the part on the notice and the share of the debit. */
+function tariTable(parts: TariDebit['parts'], euro: (amount: Cents) => string): HTMLElement {
+  const head = el('tr');
+  for (const [label, className] of [
+    [TEXT.apartment, ''],
+    [TEXT.inNotice, 'num'],
+    [TEXT.debitShare, 'num'],
+  ] as const) {
+    const cell = el('th', className, label);
+    cell.scope = 'col';
+    head.append(cell);
+  }
+  const sameMonths = parts.every((p) => p.from === parts[0]?.from && p.to === parts[0].to);
+  const body = el('tbody');
+  for (const p of parts) {
+    const name = sameMonths
+      ? p.apartmentName
+      : TEXT.partOf(p.apartmentName, monthRange(p.from, p.to));
+    const tr = el('tr');
+    tr.append(
+      el('td', '', name),
+      el('td', 'num', euro(p.inNotice)),
+      el('td', 'num', euro(p.share)),
+    );
+    body.append(tr);
+  }
+  const thead = el('thead');
+  thead.append(head);
+  const table = el('table', 'table');
+  table.append(thead, body);
+  return table;
+}
+
 function rowOf(
   row: BillRow,
   openDocument?: OpenDocument,
@@ -258,6 +327,25 @@ function rowOf(
     const node = pick.querySelector('button');
     if (locked !== undefined && node !== null) lockInPlace(node, locked);
     title.append(pick);
+  }
+  const { tari } = row;
+  if (tari !== undefined && open !== undefined) {
+    const host = tipAction(
+      el('span', 'icon icon-info'),
+      TEXT.shareOf(billTitle(row)),
+      TEXT.share,
+      () => {
+        if (info !== null) open((onClose) => tariDetail(tari, onClose), info);
+      },
+    );
+    const info = host.querySelector('button');
+    info?.setAttribute('aria-expanded', 'false');
+    info?.setAttribute('aria-controls', TARI_DETAIL);
+    // Esc closes the detail from the «i» too; the first one closes its tooltip (info-tip.ts).
+    host.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && info?.getAttribute('aria-expanded') === 'true') info.click();
+    });
+    title.append(host);
   }
   const detail = el('span', 'list-detail', monthRange(row.from, row.to));
   const crossing = crossingText(row);
@@ -336,11 +424,25 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   const table = el('table', 'table bills-table');
   const wrap = el('div', 'table-wrap');
   // Choice 11 (R603): one panel at a time, right under the row that opened it.
+  const shut = (): void => {
+    closeUnderRow(body);
+    for (const node of body.querySelectorAll('[aria-expanded="true"]')) {
+      node.setAttribute('aria-expanded', 'false');
+    }
+  };
   const open: OpenPanel = (make, opener) => {
+    // An «i» with its detail open closes it (R609).
+    const again = opener.getAttribute('aria-expanded') === 'true';
+    shut();
+    if (again) {
+      opener.focus();
+      return;
+    }
     const panel = make(() => {
-      closeUnderRow(body);
+      shut();
       opener.focus();
     });
+    if (opener.hasAttribute('aria-expanded')) opener.setAttribute('aria-expanded', 'true');
     panel.classList.add('bill-paid-panel');
     underRow(opener, panel);
     panel.querySelector<HTMLElement>('h2')?.focus();

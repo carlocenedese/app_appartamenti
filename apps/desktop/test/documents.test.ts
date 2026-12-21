@@ -15,7 +15,7 @@ const ROOT = '/Dropbox/Appartamenti';
 // The SHA-256 of what `pnpm excel` and `pnpm moduli` write for the same records (plan 26).
 const TODAY = '2026-11-20';
 const CONGUAGLIO = '4e70f789cf3a55d0fed7777c9115c5fd2d663ec7ac0e12286e645b0d6419a8c6';
-const OWNERS = '4cd33686a76ed4031f41422101ab07dab52282cb0deb75be24a44f913ab564cf';
+const OWNERS = '22c6636a8cb95b8fd2c7b675fb6f809bd58c4736d174c5e9c3b4e0905d843e6b';
 const TAX = 'c089f4afe125419c3a6a7a70e6e536d1137d2014e06aacbcbbc25469e9ca4d3d';
 const MODULE = '87139f3bb07240ef18d1b88a3eb72aa4f3d50a76f86e1443f5d2ee84e0ce126b';
 
@@ -202,7 +202,7 @@ describe('the Excel files from the app (plan 26)', () => {
     expect(await hashBytes(file(path) as Uint8Array)).toBe(CONGUAGLIO);
 
     const owners = await writeConguaglioExcel(store, { ...query, owners: true });
-    expect(owners).toMatchObject({ status: 'written', sheets: 1, items: 1, pending: 0 });
+    expect(owners).toMatchObject({ status: 'written', sheets: 2, items: 1, pending: 0 });
     expect(
       await hashBytes(file(owners.status === 'written' ? owners.path : '') as Uint8Array),
     ).toBe(OWNERS);

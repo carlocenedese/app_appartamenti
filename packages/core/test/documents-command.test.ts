@@ -61,9 +61,9 @@ describe('the Excel commands (plan 26)', () => {
     });
     const owners = (await conguaglioExcelCommand(store, { ...query, owners: true })).build();
     expect(sha(owners.bytes)).toBe(
-      '4cd33686a76ed4031f41422101ab07dab52282cb0deb75be24a44f913ab564cf',
+      '22c6636a8cb95b8fd2c7b675fb6f809bd58c4736d174c5e9c3b4e0905d843e6b',
     );
-    expect(owners.body).toMatchObject({ sheets: 1, items: 1, pending: 0 });
+    expect(owners.body).toMatchObject({ sheets: 2, items: 1, pending: 0 });
     const tax = await taxExcelCommand(store, { year: '2026', today: '2026-11-20' });
     expect(sha(tax.build().bytes)).toBe(
       'c089f4afe125419c3a6a7a70e6e536d1137d2014e06aacbcbbc25469e9ca4d3d',

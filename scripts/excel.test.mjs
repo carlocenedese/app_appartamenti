@@ -222,7 +222,7 @@ describe('pnpm excel', () => {
       status: 'written',
       apartmentId: 'apt-nord',
       period: '2026-27',
-      sheets: 1,
+      sheets: 2,
       items: 1,
       pending: 0,
     });

@@ -2,7 +2,8 @@
  * The Excel reserved to the owners of one apartment and one period (plan 5b, section 12, R8): every
  * live condominium instalment, ordinary or extraordinary, paid or not, with rata, last year's
  * settlement, owner share, expected and debited amount, debit dates and payment status in separate
- * columns. Never shared with the tenants: nothing about them goes in. Values only. Pure.
+ * columns; then the sheet «TARI» (R609), one row per notice with its note. Never shared with the
+ * tenants: nothing about them goes in. Values only. Pure.
  */
 import { instalmentStatus } from './condominio';
 import type { FreeDebit } from './condominio';
@@ -12,13 +13,15 @@ import { expectedDebit } from './match';
 import { apartmentFolder } from './accounts';
 import type { Apartment, Instalment, PeriodClose, TenantRecovery } from './model';
 import { PERIOD_WORD, closingFlags, settlementStateText } from './excel';
+import type { ExcelInput } from './excel';
 import { safeWord } from './proposal';
 import { cents } from './money';
 import type { Cents } from './money';
 import { esercizioRange, isoDate, lastDayOfMonth, monthsInPeriod } from './period';
 import type { ISODate, YearMonth } from './period';
+import { tariNote, tariNotice } from './tari-note';
 import { compareText } from './text';
-import type { XlsxCell, XlsxWorkbook } from './xlsx-write';
+import type { XlsxCell, XlsxSheet, XlsxWorkbook } from './xlsx-write';
 
 /** `instalmentStatus` without a date (plan 8, R195): the file has no clock. */
 export type OwnersStatus =
@@ -51,6 +54,7 @@ export interface OwnersItem {
 }
 
 export const OWNERS_SHEET = 'Condominio';
+export const OWNERS_TARI_SHEET = 'TARI';
 
 /** The headers of the sheet, in one place. */
 export const OWNERS_HEADERS = [
@@ -187,9 +191,107 @@ const date = (value: ISODate): XlsxCell => ({ kind: 'date', value });
 const dayMonthYear = (day: ISODate): string =>
   `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
 
-/** The owners' file (plan 5b): the sheet `OWNERS_SHEET`, then the row «Totale» (section 19). */
+/**
+ * The sheet «TARI» (R609): one row for each notice with an instalment of this apartment whose
+ * months touch the period, as in «Condominio», and whose debit is certain (`tariDebits`), then the
+ * row «Totale». Two columns for each apartment of these notices, this one first. As «Condominio»,
+ * the sheet is there without rows too.
+ */
+function tariSheet(
+  { apartment, period, instalments, tari }: ConguaglioInput & Pick<ExcelInput, 'tari'>,
+  state: XlsxCell[],
+): XlsxSheet {
+  const seen = new Set<string>();
+  const notices = instalments
+    .filter(
+      (i) =>
+        i.deleted !== true &&
+        i.apartmentId === apartment.id &&
+        i.kind === 'tari' &&
+        i.coversFrom <= period.to &&
+        i.coversTo >= period.from,
+    )
+    .sort((a, b) => compareText(a.coversFrom, b.coversFrom) || compareText(a.id, b.id))
+    .flatMap((instalment) => {
+      const debit = tari?.get(instalment.id);
+      const key = instalment.shared?.groupId ?? instalment.id;
+      if (debit === undefined || seen.has(key)) return [];
+      seen.add(key);
+      return [{ instalment, debit, ...tariNotice(debit) }];
+    });
+  const names = new Map(notices.flatMap((n) => n.apartments.map((a) => [a.id, a.name] as const)));
+  const columns = [...names].sort(
+    ([a, nameA], [b, nameB]) =>
+      Number(b === apartment.id) - Number(a === apartment.id) ||
+      compareText(nameA, nameB) ||
+      compareText(a, b),
+  );
+  const partOf = (notice: (typeof notices)[number], id: string) =>
+    notice.apartments.find((a) => a.id === id);
+  const sum = (pick: (notice: (typeof notices)[number]) => number | undefined) =>
+    euro(total(notices.map((n) => pick(n) ?? 0)));
+  const day = (value: ISODate | undefined) => (value === undefined ? null : date(value));
+  const rows = notices.map((n): (XlsxCell | null)[] => [
+    text(n.instalment.esercizio),
+    text(`Rata ${String(n.instalment.rateIndex)} di ${String(n.instalment.rateCount)}`),
+    text(n.debit.number ?? ''),
+    day(n.debit.issueDate),
+    day(n.debit.period?.start),
+    day(n.debit.period?.end),
+    date(isoDate(`${n.from}-01`)),
+    date(lastDayOfMonth(n.to)),
+    euro(n.debit.total),
+    euro(n.debit.commission),
+    date(n.debit.date),
+    text(n.debit.payer.name),
+    ...columns.flatMap(([id]) => [euro(partOf(n, id)?.inNotice), euro(partOf(n, id)?.share)]),
+    text(tariNote(n.debit)),
+  ]);
+  return {
+    name: OWNERS_TARI_SHEET,
+    rows: [
+      state,
+      [
+        'Esercizio',
+        'Rata',
+        'Avviso',
+        'Data avviso',
+        'Periodo dal',
+        'Periodo al',
+        'Mesi dal',
+        'Mesi al',
+        'Addebito',
+        'Commissione',
+        'Data addebito',
+        'Pagato dal conto di',
+        ...columns.flatMap(([, name]) => [`${name}: nell'avviso`, `${name}: quota dell'addebito`]),
+        'Nota',
+      ].map(text),
+      ...rows,
+      [
+        text('Totale'),
+        ...Array<null>(7).fill(null),
+        sum((n) => n.debit.total),
+        sum((n) => n.debit.commission),
+        ...(columns.length === 0 ? [] : [null, null]),
+        ...columns.flatMap(([id]) => [
+          sum((n) => partOf(n, id)?.inNotice),
+          sum((n) => partOf(n, id)?.share),
+        ]),
+      ],
+    ],
+    header: 1,
+    totals: [rows.length + 2],
+  };
+}
+
+/**
+ * The owners' file (plan 5b): the sheet `OWNERS_SHEET`, then the row «Totale» (section 19); then
+ * the sheet `OWNERS_TARI_SHEET` (R609).
+ */
 export function buildOwnersWorkbook(
-  input: ConguaglioInput & { freeDebits?: FreeDebit[]; closing?: PeriodClose },
+  input: ConguaglioInput &
+    Pick<ExcelInput, 'tari'> & { freeDebits?: FreeDebit[]; closing?: PeriodClose },
   generatedOn?: ISODate,
 ): XlsxWorkbook {
   const items = ownersItems(input);
@@ -276,6 +378,7 @@ export function buildOwnersWorkbook(
         header: 1,
         totals: [totalRow + 2],
       },
+      tariSheet(input, provisional),
     ],
   };
 }
