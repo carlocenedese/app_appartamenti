@@ -1360,7 +1360,10 @@ function filterMenu(
   const close = el('button', 'icon-button log-filter-close', '×');
   close.type = 'button';
   close.setAttribute('aria-label', TEXT.close);
-  panel.append(close, logFilters(filter, (next) => onFilter(next, true), choices));
+  panel.append(
+    close,
+    logFilters(filter, (next) => onFilter(next, true), choices),
+  );
   const outside = (event: Event): void => {
     // Drawn again meanwhile: this panel is gone.
     if (!host.isConnected) document.removeEventListener('mousedown', outside, true);

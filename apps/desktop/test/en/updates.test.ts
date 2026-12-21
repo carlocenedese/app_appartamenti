@@ -28,9 +28,7 @@ describe('«Aggiornamenti» in English', () => {
     expect(root.querySelector('label')?.textContent).toBe('Check at start');
     [...root.querySelectorAll('button')].find((b) => b.textContent === 'Check now')?.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(root.querySelector('.updates-status')?.textContent).toBe(
-      'Version 0.2.0 is available.',
-    );
+    expect(root.querySelector('.updates-status')?.textContent).toBe('Version 0.2.0 is available.');
     expect([...root.querySelectorAll('button')].map((b) => b.textContent)).toContain(
       'Install and restart',
     );
