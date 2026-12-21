@@ -73,7 +73,7 @@ Cosa succede dopo: il passo diventa «Inviato il …» e il messaggio dice «Con
 
 Quando serve: un inquilino ha pagato quello che doveva (tutto o una parte), o hai restituito quello che gli spettava (tutto o a rate).
 
-1. Nel periodo chiuso premi «Segna un saldo». Oppure apri la riga dell'inquilino nella tabella e premi l'icona €: il pannello si apre già su di lui.
+1. Nel periodo chiuso premi «Segna un saldo». Oppure apri la riga dell'inquilino nella tabella e premi l'icona €: il pannello si apre sotto la riga, già su di lui.
 2. Scegli l'«Inquilino». L'elenco dice quanto resta da saldare o da restituire e, se c'è già un saldo in parte, anche quanto è «segnati».
 3. In «Importo» Robin scrive tutto quello che resta, e sotto dice «Resta da segnare € 550,00». Per un saldo in parte scrivi l'importo ricevuto o restituito.
 4. Scrivi la «Data» (gg/mm/aaaa, non dopo oggi).

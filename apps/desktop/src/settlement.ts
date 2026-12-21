@@ -455,8 +455,8 @@ function box(view: SettlementView, annual: boolean): HTMLElement {
   return section;
 }
 
-/** Opens «Segna un saldo» on a tenant, from `opener` (choice 30). */
-type OnSettle = (row: TenantRow, opener: HTMLElement) => void;
+/** Opens «Segna un saldo» on a tenant, from `opener`, under the row `after` (choices 30, 11). */
+type OnSettle = (row: TenantRow, opener: HTMLElement, after: HTMLElement) => void;
 
 function tenantsTable(
   view: SettlementView,
@@ -544,8 +544,8 @@ function tenantsTable(
     const settle = row.settle === undefined ? undefined : onSettle;
     if (settle !== undefined) {
       const box = el('div', 'settlement-detail-actions');
-      const host = iconAction('markPaid', TEXT.markSettledOf(row.name), () =>
-        settle(row, host.querySelector('button') ?? host),
+      const host = iconAction('markSettled', TEXT.markSettledOf(row.name), () =>
+        settle(row, host.querySelector('button') ?? host, detail),
       );
       box.append(host);
       td.append(box);
@@ -812,27 +812,53 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
     excel,
   );
   const slot = el('div');
-  const openSettle = (opener: HTMLElement, tenantId?: string): void => {
-    const shown = slot.querySelector<HTMLElement>('.settle-panel');
-    if (shown !== null) {
+  // One panel at a time: above the table from the top button, under its row from a row's €
+  // (choice 11's rule, R604); the keyboard goes back to the one that asked last.
+  let shown: HTMLElement | undefined;
+  let panelRow: HTMLElement | undefined;
+  let returnTo: HTMLElement | undefined;
+  const clear = (): void => {
+    panelRow?.remove();
+    panelRow = undefined;
+    slot.replaceChildren();
+  };
+  const place = (panel: HTMLElement, after?: HTMLElement): void => {
+    clear();
+    if (after === undefined) {
+      slot.append(panel);
+      return;
+    }
+    panelRow = el('tr', 'settlement-panel-row');
+    const td = el('td');
+    td.colSpan = 6;
+    td.append(panel);
+    panelRow.append(td);
+    after.after(panelRow);
+  };
+  const openSettle = (opener: HTMLElement, tenantId?: string, after?: HTMLElement): void => {
+    returnTo = opener;
+    if (shown !== undefined) {
       // Open already: keep what was chosen, unless a row asks for its tenant.
       const who = shown.querySelector<HTMLSelectElement>('#saldo-inquilino');
       if (tenantId !== undefined && who !== null && who.value !== tenantId) {
         who.value = tenantId;
         who.dispatchEvent(new Event('change'));
       }
+      place(shown, after);
       shown.querySelector<HTMLElement>('h2')?.focus();
       return;
     }
     const panel = settlePanel(
       state,
       () => {
-        slot.replaceChildren();
-        opener.focus();
+        clear();
+        shown = undefined;
+        returnTo?.focus();
       },
       tenantId,
     );
-    slot.replaceChildren(panel);
+    shown = panel;
+    place(panel, after);
     panel.querySelector<HTMLElement>('h2')?.focus();
   };
   const settling = view.rows.some((r) => r.settle !== undefined);
@@ -855,7 +881,7 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
       ...tenantsTable(
         view,
         bills,
-        settling ? (row, opener) => openSettle(opener, row.tenantId) : undefined,
+        settling ? (row, opener, after) => openSettle(opener, row.tenantId, after) : undefined,
       ),
     );
   }

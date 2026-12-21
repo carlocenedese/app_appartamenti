@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Settlement and documents -->
-<!-- FONTE: fc4c96b4ed744b29 -->
+<!-- FONTE: 3239a2d5cf3f9919 -->
 
 # Settlement and Excel
 
@@ -74,7 +74,7 @@ What happens next: the step becomes «Sent on …» and the message says «Settl
 
 When: a tenant has paid what they owed (all or part of it), or you have refunded what was due to them (all at once or in instalments).
 
-1. In the closed period press «Record a balance payment». Or open the tenant's row in the table and press the € icon: the panel opens already on that tenant.
+1. In the closed period press «Record a balance payment». Or open the tenant's row in the table and press the € icon: the panel opens under the row, already on that tenant.
 2. Choose the «Tenant». The list says how much is still to be paid or refunded and, if there is already a partial balance payment, also how much is «recorded».
 3. In «Amount» Robin writes everything that is left, and below it says «Left to record € 550,00». For a partial balance payment write the amount received or refunded.
 4. Write the «Date» (dd/mm/yyyy, not after today).

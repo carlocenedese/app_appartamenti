@@ -243,7 +243,14 @@ describe('renderSettlement', () => {
       'Segna saldato: Marco T.',
       'Segna saldato: Luca B.',
     ]);
+    // Its tooltip says what it does, not the word of a bill (kind `markSettled`).
+    expect(marks[0]?.parentElement?.querySelector('[role=tooltip]')?.textContent).toBe(
+      'Segna saldato',
+    );
     marks[1]?.click();
+    // Choice 11's rule: under the row it came from, not above the table.
+    const under = () => outlet.querySelector('.settle-panel')?.closest('tr');
+    expect(under()?.previousElementSibling?.id).toBe('dettaglio-t4');
     const who = outlet.querySelector<HTMLSelectElement>('#saldo-inquilino');
     expect(who?.value).toBe('t4');
     // The amount is the one of the tenant chosen, not of the first.
@@ -253,6 +260,13 @@ describe('renderSettlement', () => {
     marks[0]?.click();
     expect(who?.value).toBe('t1');
     expect(outlet.querySelector<HTMLInputElement>('#saldo-importo')?.value).toBe('€ 58,60');
+    // The same panel moves under that row; one panel at a time.
+    expect(under()?.previousElementSibling?.id).toBe('dettaglio-t1');
+    expect(outlet.querySelectorAll('.settle-panel')).toHaveLength(1);
+    // Closing gives the keyboard back to the € that asked last.
+    button('Annulla').click();
+    expect(document.activeElement).toBe(marks[0]);
+    expect(outlet.querySelector('.settlement-panel-row')).toBeNull();
     marks[1]?.click();
     button('Segna saldato').click();
     await flush();
@@ -260,6 +274,8 @@ describe('renderSettlement', () => {
     // The bar path with the same tenant chosen gives the same arguments.
     draw({ rows });
     button('Segna un saldo').click();
+    // From the top button: above the table, as before.
+    expect(outlet.querySelector('.settle-panel')?.closest('table')).toBeNull();
     const select = outlet.querySelector<HTMLSelectElement>('#saldo-inquilino');
     if (select === null) throw new Error('no select');
     select.value = 't4';
