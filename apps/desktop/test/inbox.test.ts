@@ -1066,6 +1066,32 @@ describe('R610: what is left in Da_smistare', () => {
     expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
   });
 
+  it('never trashes a PDF whose registration was undone, its copy still filed', async () => {
+    const op = await putBack();
+    // The undo could not bring the PDF back: every check of the backend would pass.
+    const stuck = Object.assign(Object.create(store) as TauriStore, {
+      moveFiled: () => Promise.reject(new Error('EBUSY')),
+    });
+    expect(await undoAutomatic(stuck, op, who)).toBe('undone-not-moved');
+    expect(underBollette()).toHaveLength(1);
+    readings.set(
+      `${INBOX}/copia.pdf`,
+      reading(await hashBytes(new TextEncoder().encode(text)), 'copia.pdf'),
+    );
+    const trash = vi.spyOn(store, 'trashFiled');
+    expect(await run()).toMatchObject({ registered: [], waiting: 1, trashed: 0, filed: 0 });
+    expect(await run()).toMatchObject({ trashed: 0, filed: 0 });
+    expect(trash).not.toHaveBeenCalled();
+    untouched();
+  });
+
+  it('writes nothing in the data or in the journal when it trashes one', async () => {
+    await putBack();
+    const before = (await readJournal(store)).operations.length;
+    expect((await run()).trashed).toBe(1);
+    expect((await readJournal(store)).operations).toHaveLength(before);
+  });
+
   it('files it again when the filed copy is missing', async () => {
     await putBack();
     const [filed] = underBollette();

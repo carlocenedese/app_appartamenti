@@ -34,7 +34,7 @@ tauri-plugin-opener = "=2.7.3"
 # Apache-2.0, the version already in Cargo.lock (no new crate).
 sha2 = "=0.11.3"
 # Whether two paths are one file (hard links too), before `trash_pdf` puts one in the trash (R610);
-# Unlicense OR MIT, the version already in Cargo.lock.
+# Unlicense/MIT, the version already in Cargo.lock.
 same-file = "=1.0.6"
 # Needed by the code `tauri::generate_context!` writes for the `plugins` section of tauri.conf.json.
 serde_json = "=1.0.157"
