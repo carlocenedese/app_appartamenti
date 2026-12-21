@@ -25,6 +25,8 @@ export const TEXT = texts<{
   waiting: (count: number) => string;
   movementsInfo: string;
   movementsWaiting: (count: number) => string;
+  /** The name of a tab with something waiting (R606 F): its word and how many. */
+  tabWaiting: (word: string, count: number) => string;
   nothing: string;
   nothingHelp: string;
   sure: string;
@@ -98,6 +100,7 @@ export const TEXT = texts<{
       count === 1
         ? 'Un movimento aspetta la tua conferma: finché non lo confermi, non entra nei dati.'
         : `${String(count)} movimenti aspettano la tua conferma: finché non li confermi, non entrano nei dati.`,
+    tabWaiting: (word, count) => `${word}, ${String(count)} da rivedere`,
     nothing: 'Niente da rivedere',
     nothingHelp:
       'Le bollette nuove arrivano dalla cartella Da_smistare di ogni appartamento: Robin le legge quando si apre.',
@@ -206,6 +209,7 @@ export const TEXT = texts<{
       count === 1
         ? 'One transaction is waiting for your confirmation: until you confirm it, it does not go into the data.'
         : `${String(count)} transactions are waiting for your confirmation: until you confirm them, they do not go into the data.`,
+    tabWaiting: (word, count) => `${word}, ${String(count)} to review`,
     nothing: 'Nothing to review',
     nothingHelp:
       'New bills come from the Da_smistare folder of each apartment: Robin reads them when it opens.',

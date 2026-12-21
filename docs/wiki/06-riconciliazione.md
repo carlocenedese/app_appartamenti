@@ -16,7 +16,7 @@ Quello che Robin fa da solo si annulla (vedi sotto). Quello che non è sicuro as
 
 Quando serve: hai importato un estratto (vedi [Conti ed estratti conto](04-conti-ed-estratti.md)) e vuoi sapere che cosa aspetta.
 
-1. Nel menu a sinistra apri «Da rivedere» e poi la scheda «Movimenti». Accanto al titolo un numero dice quanti movimenti aspettano la tua conferma: finché non li confermi, non entrano nei dati.
+1. Nel menu a sinistra apri «Da rivedere» e poi la scheda «Movimenti». Accanto alla parola «Movimenti» un numero dice quanti movimenti aspettano la tua conferma: finché non li confermi, non entrano nei dati.
 2. Leggi l'elenco. Le colonne sono «Data», «Movimento», «Importo» e «Proposta di Robin». Sotto il nome c'è il conto («Conto Appartamento A»).
 
 Ogni riga ha un segno di stato nella colonna «Proposta di Robin» (le parole dei segni sono nella legenda, la «i» del titolo della colonna), e di solito un'azione scritta come un collegamento; se ce n'è una seconda, è nel menu «⋯» della riga:

@@ -205,7 +205,8 @@ import type { RentData } from './rent-data';
 import {
   movementsHead,
   renderReview,
-  setMovementsCount,
+  reviewTabs as reviewTabsOf,
+  setTabCount,
   setRescanBusy,
   setRescanEmpty,
   warningStrip,
@@ -1138,20 +1139,16 @@ export async function showShellDemo(
     return main;
   };
 
-  // The two tabs of «Da rivedere» (Figma 03, 04), with the counts of the dashboard.
-  const reviewTabs = (current: 'documenti' | 'movimenti'): HTMLElement => {
-    const nav = el('nav', 'tabs');
-    nav.setAttribute('aria-label', pageTitle('da-rivedere'));
-    for (const [id, label, hash] of [
-      ['documenti', TEXT.documents, '#/da-rivedere'],
-      ['movimenti', TEXT.movements, '#/movimenti'],
-    ] as const) {
-      const a = el('a', '', label);
-      a.href = hash;
-      if (id === current) a.setAttribute('aria-current', 'page');
-      nav.append(a);
-    }
-    return nav;
+  // The two tabs of «Da rivedere» (Figma 03, 04), each with the chip of what waits in it (R606 F).
+  // The tab shown counts its own list once read (`own`, as the chip beside the title did); until
+  // then, and for the other tab, the count of the dashboard, read again with the data.
+  const reviewTabs = (current: 'documenti' | 'movimenti', own?: number): HTMLElement => {
+    const dashboard = home.kind === 'ready' ? home.model.review : undefined;
+    const counts = {
+      documenti: dashboard?.documents ?? 0,
+      movimenti: dashboard?.movements ?? 0,
+    };
+    return reviewTabsOf(current, own === undefined ? counts : { ...counts, [current]: own });
   };
 
   // Plan 104: the group folders of this computer. The list is read fresh at each use and written
@@ -2599,11 +2596,12 @@ export async function showShellDemo(
     heading.tabIndex = -1;
     // The same height as the head of «Documenti»: the tabs do not jump from one to the other.
     const head = movementsHead(heading);
-    // R573: the chip of what waits; while the list is read again, the count of before.
-    setMovementsCount(head, kept ? movementsCount : 0);
+    // R606 (F): the chip of what waits is on the tab; while the list is read again, the count of
+    // before.
+    const tabs = reviewTabs('movimenti', kept ? movementsCount : undefined);
     const counted = (rows: readonly unknown[]): void => {
       movementsCount = rows.length;
-      setMovementsCount(head, movementsCount);
+      setTabCount(tabs, 'movimenti', movementsCount);
     };
     const slot = el('div', 'payables-slot');
     const names = el('div', 'names-fill');
@@ -2708,15 +2706,7 @@ export async function showShellDemo(
         );
       });
     }
-    outlet.replaceChildren(
-      head,
-      ...warningsShown(),
-      names,
-      slot,
-      excluded,
-      reviewTabs('movimenti'),
-      content,
-    );
+    outlet.replaceChildren(head, ...warningsShown(), names, slot, excluded, tabs, content);
     if (!kept) content.append(...skeleton('table', TEXT.loadingMovements));
     // The old list cannot be used while the new one is read: its rows may be confirmed already.
     content.inert = kept;
@@ -2838,7 +2828,9 @@ export async function showShellDemo(
             },
           });
           // The tabs under the heading of the page (Figma 03).
-          outlet.querySelector('.page-head')?.after(...warningsShown(), reviewTabs('documenti'));
+          outlet
+            .querySelector('.page-head')
+            ?.after(...warningsShown(), reviewTabs('documenti', docs.length));
         };
         draw(Math.min(reviewIndex, Math.max(docs.length - 1, 0)), afterAction);
         checkInbox();

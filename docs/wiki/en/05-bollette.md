@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: eb53baa33e4257f9 -->
+<!-- FONTE: 9e52bdbef1f0b955 -->
 
 # Bills
 
@@ -53,7 +53,7 @@ What happens next: Robin reads the `Da_smistare` folders of all the apartments a
 
 When: Robin is not sure of what it read, and the item waits for your confirmation. Until you confirm it, it does not go into the data.
 
-1. In the menu on the left open «To review». The «Documents» tab is the first. Next to the title a number says how many items are waiting: moving the mouse over it you read the sentence, for example «One item is waiting for your confirmation: until you confirm it, it does not go into the data.»
+1. In the menu on the left open «To review». The «Documents» tab is the first. Next to the word «Documents» a number says how many items are waiting (if transactions are waiting too, «Transactions» has its own): moving the mouse over it you read the sentence, for example «One item is waiting for your confirmation: until you confirm it, it does not go into the data.»
 2. On the left you see the PDF. Above it there is «1/3», between the round arrows ‹ (previous) and › (next), and next to it the document type and the apartment. With the «Previous page», «Next page», «Zoom out» and «Zoom in» buttons you look at the whole bill; when you choose a field, the PDF highlights where Robin read it. If you changed page or zoom with these buttons, while you fill in the fields the PDF stays where you left it (the point read is highlighted only if it is on the page you are looking at); it starts from the beginning when you move to another document. The PDF box is as tall as the window: even zoomed in, the buttons stay at the top and only the page scrolls. In the app, the file name above the PDF is a link: it opens it with the computer's PDF reader.
 3. On the right, at the top of the box, a yellow row says why the document is waiting; the fields not read are in a single row («2 fields not read: number and due date»). If there are more than three reasons you see one: «Why it needs confirming» opens the others. The row of the consumption alarm ends with «Consumption thresholds», which leads to «Settings». Then the fields: first those under «To check», then those under «Read with certainty». The fields, in this order, are «Type», «Supplier», «Invoice number», «Issue date», «Start of the period», «End of the period», «Amount», «Due date». They go in pairs: «Invoice number» with «Issue date», «Start of the period» with «End of the period», «Amount» with «Due date»; «Type» and «Supplier», and a field left alone in its group, take the whole row. Dates are written `dd/mm/yyyy`, amounts like `€ 46,20`.
 4. Correct what is wrong. Choose the «Apartment» (usually the one of the `Da_smistare` folder the PDF was in).

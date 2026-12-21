@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 78148165eb3cae93 -->
+<!-- FONTE: e55d90397bdec5a5 -->
 
 # Reconciliation
 
@@ -17,7 +17,7 @@ What Robin does by itself can be undone (see below). What is not certain waits f
 
 When: you have imported a bank statement (see [Accounts and bank statements](04-conti-ed-estratti.md)) and want to know what is waiting.
 
-1. In the menu on the left open «To review» and then the «Transactions» tab. Next to the title a number says how many transactions are waiting for your confirmation: until you confirm them, they do not go into the data.
+1. In the menu on the left open «To review» and then the «Transactions» tab. Next to the word «Transactions» a number says how many transactions are waiting for your confirmation: until you confirm them, they do not go into the data.
 2. Read the list. The columns are «Date», «Transaction», «Amount» and «Robin’s proposal». Under the name there is the account («Appartamento A account»).
 
 Each row has a status sign in the «Robin’s proposal» column (the words of the signs are in the legend, the «i» of the column heading), and usually an action written as a link; if there is a second one, it is in the «⋯» menu of the row:
