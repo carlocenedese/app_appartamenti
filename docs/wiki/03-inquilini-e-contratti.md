@@ -12,7 +12,7 @@ Quando serve: vuoi sapere a colpo d'occhio se gli inquilini di un appartamento s
 2. Resta nella sezione **Affitti e pagamenti**.
 3. Per guardare un'altra annualità sceglila nel selettore **Annualità** in alto: ci sono tutte quelle dei contratti dell'appartamento, dal primo mese del primo contratto all'ultimo mese dell'ultimo (un 3+2 ne ha cinque). Robin apre su quella di oggi e ricorda la scelta finché resta aperto.
 
-Vedi l'annualità, il titolo **Gli inquilini sono in regola?**, tre cifre (**Atteso fino a …**, **Da ricevere**, **Caparre**; quanto è incassato è nella riga **Totale** della tabella) e una tabella con un inquilino per riga e un mese per colonna. Ogni mese ha un segno: **Incassato**, **Parziale**, **Non incassato**, **Da verificare** oppure **Non ancora dovuto**. La legenda è dietro la «i» dei titoli: quella della caparra accanto a **Caparra**, quella dei mesi accanto al titolo **Gli inquilini sono in regola?**. Si apre passando il mouse sul titolo della colonna, premendo la «i» oppure cliccando un segno della colonna. La caparra versata ha il segno verde vuoto; quando nella cartella dell'inquilino ci sono anche il modulo caparra e il modulo firmato, il segno è verde pieno (**Caparra versata, documenti a posto**).
+Vedi l'annualità, il titolo **Gli inquilini sono in regola?**, tre cifre (**Atteso fino a …**, **Da ricevere**, **Caparre**; quanto è incassato è nella riga **Totale** della tabella) e una tabella con un inquilino per riga e un mese per colonna. Ogni mese ha un segno: **Incassato**, **Parziale**, **Non incassato**, **Da verificare** oppure **Non ancora dovuto**. La legenda è dietro la «i» dei titoli: quella della caparra accanto a **Caparra**, quella dei mesi accanto al titolo **Gli inquilini sono in regola?**, che dice anche cosa vuol dire in regola: ogni mese fino a oggi pagato per intero. Sotto il titolo c'è il conto, per esempio «3/5 in regola». La legenda si apre passando il mouse sul titolo della colonna, premendo la «i» oppure cliccando un segno della colonna. La caparra versata ha il segno verde vuoto; quando nella cartella dell'inquilino ci sono anche il modulo caparra e il modulo firmato, il segno è verde pieno (**Caparra versata, documenti a posto**).
 
 In un'annualità passata **Atteso fino a …** arriva all'ultimo mese dell'annualità; in una futura non c'è ancora niente di atteso.
 
@@ -37,7 +37,7 @@ Cosa succede dopo: premi il nome o la freccia in fondo alla riga per aprire la p
 
 Quando serve: una persona entra in una camera dell'appartamento, per esempio dopo il primo avvio o perché hai lasciato una camera vuota.
 
-1. Apri l'appartamento, premi **Inquilini** e poi **Aggiungi inquilino**. Si apre il pannello **Aggiungi inquilino**.
+1. Apri l'appartamento, premi **Inquilini** e poi **Aggiungi inquilino**. Si apre il pannello **Aggiungi inquilino**. A destra di **Aggiungi inquilino** c'è **Nuovo contratto**, per il contratto che viene dopo la scadenza (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)).
 2. Scegli la **Camera**.
 3. Scegli l'**Inquilino**: una persona già nel gruppo oppure **Una persona nuova…**. Per una persona nuova scrivi il **Nome dell'inquilino**.
 4. Scrivi il **Primo mese** e, se lo sai, l'**Ultimo mese** (vuoto: resta fino alla fine del contratto). I mesi si scrivono come `10/2026`: il mese deve stare dentro un contratto.
@@ -55,7 +55,7 @@ Cosa succede dopo: la persona compare nell'elenco, e un messaggio dice per esemp
 Quando serve: hai sbagliato un nome o un importo, oppure vuoi dire quando finisce la presenza.
 
 1. Apri la pagina dell'inquilino.
-2. In alto, a destra del nome, premi **Modifica**. Si apre il pannello **Modifica** con il nome dell'inquilino.
+2. In alto, a destra del nome, premi la matita **Modifica** (la parola compare al passaggio del mouse). Si apre il pannello **Modifica** con il nome dell'inquilino.
 3. Cambia quello che serve. **Inquilino**: **Nome**, **Camera**, **Primo mese** e **Ultimo mese**. **Affitto**: **Affitto al mese**, **Forfait spese al mese** e **Caparra attesa**. **Dati personali**: codice fiscale, luogo e data di nascita, residenza, documento (tutti facoltativi).
 4. Premi **Salva le modifiche**.
 
@@ -83,7 +83,7 @@ Nell'elenco, la colonna **Caparra** di chi ha lasciato tutta la caparra a te ha 
 
 Al cambio di contratto l'annualità resta una sola se gli inquilini sono gli stessi, altrimenti si divide (per esempio «2026-27, fino a marzo» e «2026-27, da aprile»). Così **Aggiungi inquilino**, **Modifica**, **Registra un subentro** e **Nuovo contratto** (con **Chi resta**) possono dividere o riunire un periodo. Quando succede e una spesa da recuperare è nel periodo che cambia, al primo salvataggio il pannello mostra cosa dipende dai periodi di prima, come in **Modifica** dell'appartamento (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)): scegli il periodo nuovo della spesa e salva di nuovo. Spesa e presenza si salvano insieme e si annullano con un solo **Annulla**. Un conguaglio chiuso, anche riaperto, tiene il suo periodo: in quel caso la modifica non si può fare, salvo quando una delle parti ha proprio i suoi mesi (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md)). Allora la chiusura passa alla parte, il pannello lo dice («La chiusura di … diventa …: stessi mesi.»), e le sue spese da recuperare la seguono senza scelta («segue la chiusura in …»).
 
-La pagina di chi esce mostra anche **All'uscita, il …** con il totale tra caparra e conguagli, e **Vedi il prospetto**, che porta al prospetto della caparra (vedi [Caparra e moduli Word](11-caparra-e-moduli.md)).
+La pagina di chi esce mostra anche **All'uscita, il …**, che dice se il saldo è da ricevere o da bonificare, e **Vedi il prospetto**, che porta al prospetto della caparra, dove c'è la cifra (vedi [Caparra e moduli Word](11-caparra-e-moduli.md)).
 
 ## Preparare un sollecito
 
@@ -94,7 +94,7 @@ Il pulsante compare solo se Robin trova mesi non incassati per quell'inquilino.
 1. Apri la pagina dell'inquilino.
 2. Nella scheda **Pagamenti**, sotto i mesi, premi **Prepara messaggio**. Si apre il pannello **Sollecito · affitto di …**, con il testo già scritto.
 3. Leggi il testo: per ogni mese c'è l'importo, e se i mesi sono più di uno c'è anche il totale.
-4. Premi **Copia il testo**: il pulsante diventa **Testo copiato**.
+4. Premi **Copia il testo**: compare il messaggio «Testo copiato.».
 5. Incolla il testo dove vuoi mandarlo. Poi premi **Chiudi** (o Esc).
 
 Cosa succede dopo: Robin non invia niente: prepara solo il testo, l'invio lo fai tu. Un mese pagato solo in parte non è nel messaggio.
@@ -105,7 +105,7 @@ Prima di mandare un sollecito controlla se sotto il nome compare un avviso come 
 
 Quando serve: vuoi vedere tutto di una persona in un appartamento.
 
-Dall'elenco degli inquilini premi un nome. In alto vedi il nome, la situazione, il periodo («da ottobre 2025»), l'affitto con il forfait e il pulsante **Modifica**. Se c'è qualcosa da sistemare compare **Pagina da completare**: manca una firma, manca un documento, c'è un file da sistemare nella cartella oppure la caparra non è stata impostata. Sotto ci sono quattro schede. Si cambiano con un clic oppure con le frecce destra e sinistra, e Robin ricorda quale avevi aperto.
+Dall'elenco degli inquilini premi un nome. In alto vedi il nome, la situazione, il periodo («da ottobre 2025»), l'affitto con il forfait e la matita **Modifica**. Se c'è qualcosa da sistemare compare **Pagina da completare**: manca una firma, manca un documento, c'è un file da sistemare nella cartella oppure la caparra non è stata impostata. Sotto ci sono quattro schede. Si cambiano con un clic oppure con le frecce destra e sinistra, e Robin ricorda quale avevi aperto.
 
 | Scheda        | Cosa c'è                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

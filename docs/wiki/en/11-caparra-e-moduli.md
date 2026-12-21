@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Settlement and documents -->
-<!-- FONTE: 55905539510fec3d -->
+<!-- FONTE: d2a3e3f46adaa39f -->
 
 # Deposit and Word forms
 
@@ -14,10 +14,10 @@ A tenant's deposit is recorded in two ways: by confirming the bank transfer in �
 When: a tenant is leaving and you want to know how much to give back or how much to ask for.
 
 1. Open «Apartments», choose the apartment, then «Tenants» and the page of the tenant who is leaving.
-2. If the exit is known, at the top there is the «At the exit, on 30/09/2026» box with the figure and the phrase «to receive from…» or «to transfer to…». Press «See the statement».
+2. If the exit is known, at the top there is the «At the exit, on 30/09/2026» box, which says whether the balance is to receive or to transfer; the figure is in the statement. Press «See the statement».
 3. In the «Payments» tab read the «Deposit statement», row by row, with the «Balance, to transfer» or «Balance, to receive» at the bottom.
 4. To take from the sum an expense that is not in the data (for example a final cleaning) press «Add a deduction». Write the «Item» and the «Amount» and press «Add».
-5. With «Remove the deductions added» you go back to the starting calculation.
+5. With the «Remove the deductions added» trash can (on hover it says «Remove») you go back to the starting calculation.
 
 Example: deposit paid € 300,00, «Final cleaning» € 60,00: the statement recalculates the balance. A deduction you add is not saved: it is only for this statement.
 

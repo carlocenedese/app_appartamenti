@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: First steps -->
-<!-- FONTE: bab5d9e04857d71b -->
+<!-- FONTE: 9c851f45481a0308 -->
 
 # Apartments and utilities
 
@@ -39,14 +39,14 @@ At each **Next** Robin checks the step: if something is wrong, it writes it unde
 
 What happens next: a message appears with the apartment's name. Robin creates three folders in its folder, `Bollette`, `Contratti` and `Da_smistare`, only if they are missing, and never removes anything. If a folder cannot be created, the message names it: create it yourself. The message has the **Undo** button, which removes the apartment just added (its folders stay). It can also be undone from History, as long as nothing new has used what you created (see [Undo and repair](13-annullare-e-riparare.md)).
 
-Example: you add «Appartamento A» with 2 beds, rooms «Camera 1» and «Camera 2», settlement **Every year**, lease year from October, contract **4+4** from `10/2025` to `09/2033`. In the **Tenants** step you put «Inquilino Uno» in Camera 1 and leave Camera 2 with nobody. The summary will say «1 of 2 rooms».
+Example: you add «Appartamento A» with 2 beds, rooms «Camera 1» and «Camera 2», settlement **Every year**, lease year from October, contract **4+4** from `10/2025` to `09/2033`. In the **Tenants** step you put «Inquilino Uno» in Camera 1 and leave Camera 2 with nobody. The summary will say «1/2 rooms».
 
 ## Correct an apartment
 
 When: you got something wrong, or the contract or a rule has changed.
 
 1. Open the apartment from **Apartments**.
-2. At the top, next to the name, press **Edit**. The **Edit apartment** panel opens.
+2. At the top, next to the name, press the **Edit** pencil (the word shows when you hover over it). The **Edit apartment** panel opens.
 3. Change what you need. The panel has six parts. **Apartment**: **Address**, **Foglio**, **Particella**, **Subalterno** and **Beds**. **Landlord**. **Contract**: **Contract type**, **First month of the contract** and **Last month of the contract**. **Rules**: **Settlement period**, **The lease year starts in**, **The financial year of the building fees starts in** and **Building fees difference charged to**. **Rooms**: the name of each room. **Utility codes**: the POD and PDR codes Robin has learned (see below).
 4. Press **Save changes**.
 
@@ -63,7 +63,7 @@ What happens next: «Changes saved. They can be undone from History.» appears. 
 When: the contract has ended and you make another one, even of a different type (for example a 4+4 after a 3+2).
 
 1. Open the apartment from **Apartments**.
-2. At the top, next to the name, press **New contract**. The **New contract** panel opens, with the apartment's name.
+2. Open the **Tenants** section and press **New contract**, right of **Add tenant**. The **New contract** panel opens, with the apartment's name.
 3. Choose the **Contract type** (1+1, 3+2, 4+4 or Other).
 4. Check the **First month of the contract**: Robin suggests the month after the end of the last contract.
 5. Write the **Last month of the contract**.
@@ -90,9 +90,9 @@ The codes are not written: Robin learns them. When you confirm a bill in «To re
 
 To see or remove them:
 
-1. Open the apartment from **Apartments** and press **Edit**.
+1. Open the apartment from **Apartments** and press the **Edit** pencil.
 2. At the bottom of the panel, under **Utility codes**, there is one code per row. If there are none, Robin says so.
-3. Press **Remove** next to the code that no longer applies (for example after a change of meter), then **Save changes**.
+3. Press the **Remove** trash can next to the code that no longer applies (for example after a change of meter), then **Save changes**.
 
 What happens next: «Changes saved. They can be undone from History.» appears, with **Undo**. A code of a utility linked to the apartment (like a shared TARI) cannot be removed: Robin names it, for example «The code IT001E00000000 belongs to a utility linked to the apartment: it stays while the utility uses it.», and the code goes back into the list. If the folder is read-only, the change is not saved. An «Edit apartment» made earlier is undone from History only together with the changes of codes that came after it on the same apartment (codes learned or removed).
 

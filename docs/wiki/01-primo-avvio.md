@@ -26,7 +26,7 @@ Quando serve: lo fa una persona sola, la prima volta, scegliendo **Inizia da zer
 4. Accanto a **Cartella del gruppo** premi **Scegli** e scegli la cartella vuota.
 5. Premi **Avanti**.
 
-I campi con l'asterisco sono obbligatori. Se ne lasci uno vuoto, Robin lo segnala e non va avanti.
+La «i» accanto al titolo dice cos'è il gruppo; anche «Apri una cartella di Robin» e «Chi sei?» hanno la loro. I campi con l'asterisco sono obbligatori. Se ne lasci uno vuoto, Robin lo segnala e non va avanti.
 
 Cosa succede dopo: Robin crea la sottocartella `_app` dentro la cartella che hai scelto, e solo quella. Poi apre Robin e compare la striscia dei primi passi (vedi sotto). Se la creazione si interrompe, riprova con la stessa cartella: il lavoro già fatto non si perde.
 
@@ -94,14 +94,14 @@ Quando serve: hai appena creato un gruppo con **Inizia da zero**. In cima a ogni
 
 La striscia non ha schermate sue: ti porta alle schermate che ci sono già. Ogni passo si chiude da solo quando la cosa esiste.
 
-| Passo                   | Cosa fare                                                                                                                                               | Dove porta il pulsante  |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| 2 di 5 · Appartamento   | Aggiungi il primo appartamento (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)).                                                             | **Vai ad Appartamenti** |
-| 3 di 5 · Inquilini      | Aggiungi chi abita nell'appartamento (vedi [Inquilini e contratti](03-inquilini-e-contratti.md)).                                                       | **Vai agli inquilini**  |
-| 4 di 5 · Estratto conto | Importa l'estratto conto della banca (vedi [Conti ed estratti](04-conti-ed-estratti.md)).                                                               | **Vai ai movimenti**    |
-| 5 di 5 · Bollette       | Importa le bollette dell'anno in corso dalla Home, oppure metti i PDF nella cartella `Da_smistare` dell'appartamento (vedi [Bollette](05-bollette.md)). | **Vai alla Home**       |
+| Passo                   | Cosa fare                                                                                                                                               | Dove porta il pulsante                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| 2 di 5 · Appartamento   | Aggiungi il primo appartamento (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)).                                                             | **Vai ad Appartamenti**                     |
+| 3 di 5 · Inquilini      | Aggiungi chi abita nell'appartamento (vedi [Inquilini e contratti](03-inquilini-e-contratti.md)).                                                       | **Vai agli inquilini**                      |
+| 4 di 5 · Estratto conto | Importa l'estratto conto della banca (vedi [Conti ed estratti](04-conti-ed-estratti.md)).                                                               | **Vai ai movimenti**                        |
+| 5 di 5 · Bollette       | Importa le bollette dell'anno in corso dalla Home, oppure metti i PDF nella cartella `Da_smistare` dell'appartamento (vedi [Bollette](05-bollette.md)). | **Vai alla Home** o **Importa le bollette** |
 
-1. Premi il pulsante della striscia per andare alla pagina del passo. Se sei già sulla pagina giusta, il pulsante non compare.
+1. Premi il pulsante della striscia per andare alla pagina del passo. Se sei già sulla pagina giusta, il pulsante non compare. Al passo 5, se un solo appartamento aspetta le sue bollette, il pulsante è **Importa le bollette** e fa subito quello che fa «Importa da un’altra cartella» nella Home; con più appartamenti, sulla Home il pulsante non c'è: scegli l'appartamento nel riquadro «Le bollette dell’anno in corso» (vedi [Home, ricerca e storico](15-home-ricerca-storico.md)).
 2. Fai la cosa che la striscia ti chiede.
 3. Quando la cosa è fatta, la striscia passa da sola al passo dopo.
 

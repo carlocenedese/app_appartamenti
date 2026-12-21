@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Tools -->
-<!-- FONTE: de92f29cadefeec3 -->
+<!-- FONTE: ba1780fff74e1552 -->
 
 # Home, Search, Past periods and Settings
 
@@ -9,7 +9,7 @@ These are the pages you use every day to find your way: the Home says what there
 
 It is the first page when you open Robin. It also opens with «Home» in the sidebar.
 
-At the top you find the date, a greeting with your name («Good morning, user1.»; in the afternoon «Good afternoon», in the evening «Good evening») and a sentence that sums up the day: «Nothing to do: all in order.» or, for example, «Three things to do. One is late.». If there are documents or transactions to look at, the «Review (3)» button appears at the top right, with the icon of «To review»: it takes you there (see [Reconciliation](06-riconciliazione.md)). When there is nothing to review the button is not there. The items to review are only in the button, not also in the list below, and they count in the sentence that sums up the day.
+At the top you find the date, a greeting with your name («Good morning, user1.»; in the afternoon «Good afternoon», in the evening «Good evening») and a sentence that sums up the day: «Nothing to do: all in order.» or, for example, «Three things to do. One is late.». If there are documents or transactions to look at, the «Review» button appears at the top right, with the icon of «To review»: it takes you there. How many items there are is said by the number beside «To review» in the bar on the left (see [Reconciliation](06-riconciliazione.md)). When there is nothing to review the button is not there. The items to review are only in the button, not also in the list below, and they count in the sentence that sums up the day.
 
 ### To do
 
@@ -24,11 +24,11 @@ The «To do» list is not there when there is nothing to do or only something to
 | Taxes and estimates for Appartamento A   | «Open taxes»          |
 | Consumption for Appartamento A           | «Open bills»          |
 
-A thing is «late» only when its date has passed; the rest is «to do». If there are more than four rows, below you find «There are 2 more things to do» and where to look for them: in «To review», in «Due dates and payments» and on the apartment cards.
+A thing is «late» only when its date has passed; the rest is «to do». If there are more than four rows, below you find «2 more things to do», a link to «Due dates and payments»; you also find them on the cards of their apartments.
 
 ### The apartments
 
-Under «To do» there is a card for each apartment, with «All in order», or the number of things to do («2 things to do», «Late · 2 things to do»). If you hold the pointer over this text, Robin tells you which they are, one per row, for example «Due dates: 1 late» and «To review: 2 documents». The same applies to the cards and the table of the «Apartments» page. Each card also has the «Cash balance» (see [Apartments and utilities](02-appartamenti-e-utenze.md)). The whole card is a link: press it to open the apartment. Above the cards, if there are rents, you find «Rents: 3 of 4 up to date»: it is a link: with a single apartment it takes you to its «Rents and payments» section, otherwise to the «Apartments» page. The «i» above the cards explains what up to date means and the «Cash balance».
+Under «To do» there is a card for each apartment, with «All in order», or the number of things to do («2 things to do», «Late · 2 things to do»). If you hold the pointer over this text, Robin tells you which they are, one per row, for example «Due dates: 1 late» and «To review: 2 documents». The same applies to the cards and the table of the «Apartments» page. Each card also has the «Cash balance» (see [Apartments and utilities](02-appartamenti-e-utenze.md)). The whole card is a link: press it to open the apartment. Above the cards, if there are rents, you find «Rents: 3/4 up to date»: it is a link: with a single apartment it takes you to its «Rents and payments» section, otherwise to the «Apartments» page. The «i» above the cards explains what up to date means and the «Cash balance».
 
 ### This year's bills
 
@@ -44,7 +44,7 @@ If the folder cannot be reached, the Home says «Robin cannot find its folder»:
 
 On the left the bar has, in order: «Home», «To review» (with the number of items), «Apartments», «History», and in the «Bank and taxes» group «Due dates and payments», «Balance between accounts» and «Taxes and estimates». At the bottom there is «Guide», and below it the row with your image and your name, which opens «Settings».
 
-At the top, the «Apartment» selector takes you to an apartment or to «All apartments». If you are already inside an apartment, you stay in the same section (for example «Settlement»). If you are on another page (Home, «Due dates and payments», «Taxes and estimates» and so on), choosing an apartment opens its «Rents and payments». In «History» the selector is not there: there the log has its own «Apartment» filter. The lease year, instead, is chosen in the «Period» selector of each section; in «Rents and payments» in the «Lease year» selector.
+On the pages of an apartment, at the top, the «Apartment» selector takes you to another apartment, staying in the same section (for example «Settlement»), or to «All apartments». On the other pages the selector is not there: apartments open from «Apartments», or by pressing at the top left the symbol with «Robin» and the number of apartments, which takes you there. In «History» the log has its own «Apartment» filter. The lease year, instead, is chosen in the «Period» selector of each section; in «Rents and payments» in the «Lease year» selector.
 
 If this computer knows two or more groups (see «Group folders» in Settings), under the logo there is the «Group» selector with the name of the open group. Choosing another one is like pressing «Open»: Robin checks the folder and, if it is fine, reopens on that group. If it is not, a message says why and the open group stays the same. With the bar showing icons only or hidden, the selector is not visible: use Settings.
 
