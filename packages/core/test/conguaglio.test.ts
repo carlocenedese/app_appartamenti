@@ -10,7 +10,6 @@ import {
   allocateBillToMonths,
   allocateInstalment,
   annualitaRange,
-  billsForAnnualita,
   calcConguaglio,
   calcConguaglioSupplementare,
   canClosePeriod,
@@ -251,11 +250,14 @@ describe('Step 2: review focus', () => {
   const APT_A_START = { month: 10, day: 1 };
 
   it('puts September in 2025-26 and October in 2026-27 (Review Focus 1)', () => {
-    const before = billsForAnnualita([settembreOttobre], annualitaRange('2025-26', APT_A_START));
-    const after = billsForAnnualita([settembreOttobre], annualitaRange('2026-27', APT_A_START));
+    const shares = allocateBillToMonths(settembreOttobre);
+    const inYear = (label: string): typeof shares => {
+      const { from, to } = annualitaRange(label, APT_A_START);
+      return shares.filter(({ month }) => `${month}-01` >= from && `${month}-01` <= to);
+    };
     // 30 and 31 days of 61 (B2).
-    expect(before).toEqual([{ month: '2026-09', amount: 9837, bill: settembreOttobre }]);
-    expect(after).toEqual([{ month: '2026-10', amount: 10163, bill: settembreOttobre }]);
+    expect(inYear('2025-26')).toEqual([{ month: '2026-09', amount: 9837 }]);
+    expect(inYear('2026-27')).toEqual([{ month: '2026-10', amount: 10163 }]);
   });
 
   it('sends a month without tenants to unassigned, without NaN (Review Focus 2)', () => {

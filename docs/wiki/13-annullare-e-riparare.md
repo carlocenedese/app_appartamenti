@@ -2,7 +2,7 @@
 
 # Annullare e riparare
 
-Robin non cancella mai nulla dal disco. Ogni cosa che scrive resta nel registro delle modifiche e quasi tutto si può annullare. Anche l'annullo è una modifica. Se la cartella ha un problema, Robin lo dice in cima alla schermata e ti dà il pulsante per sistemarlo.
+Robin non cancella mai nulla dal disco: al massimo sposta nel Cestino del computer un PDF rimasto in `Da_smistare` che è già archiviato identico in `Bollette` (vedi [Bollette](05-bollette.md)). Ogni cosa che scrive resta nel registro delle modifiche e quasi tutto si può annullare. Anche l'annullo è una modifica. Se la cartella ha un problema, Robin lo dice in cima alla schermata e ti dà il pulsante per sistemarlo.
 
 ## Annullare subito, dal messaggio
 
@@ -30,7 +30,7 @@ Cosa succede dopo: un messaggio dice che cosa è tornato com'era. Per esempio:
 - un'importazione: «Annullato: l’estratto e i suoi movimenti non ci sono più.»;
 - un appartamento: «Annullato: l’appartamento non c’è più. Le sue cartelle restano, Robin non toglie mai niente: toglile tu se non servono.»
 
-Robin non toglie mai i file. Dopo un annullo i file creati (copie di PDF, un estratto copiato in `Riservato_proprietari`, le cartelle di un appartamento) restano dove sono: toglili tu se non servono.
+Un annullo non toglie mai i file. Dopo un annullo i file creati (copie di PDF, un estratto copiato in `Riservato_proprietari`, le cartelle di un appartamento) restano dove sono: toglili tu se non servono.
 
 Un solo «Annulla» basta per una classificazione con «Ricorda»: toglie la classificazione e anche le uscite che Robin aveva classificato da solo con quella regola, che tornano da classificare (vedi [Uscite e giroconti](07-uscite-e-giroconti.md)). Se una di quelle uscite paga già una voce di «Scadenze e pagamenti», è la spesa di un recupero o è assegnata a una tassa, Robin rifiuta: togli prima quel collegamento. Se una di quelle uscite l'hai cambiata dopo (per esempio con «Cambia appartamento»), Robin rifiuta e lo dice: annulla prima quella modifica da Cronologia, poi riprova.
 

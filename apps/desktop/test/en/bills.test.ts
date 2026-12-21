@@ -3,7 +3,7 @@ import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import { billTitle, debitText, renderBills } from '../../src/bills';
 import type { BillRow, BillsList } from '../../src/bills-data';
 import { samePeriodWarning } from '../../src/bill-add-data';
-import { inboxMessage, inboxWarnings } from '../../src/inbox';
+import { inboxLeft, inboxMessage, inboxWarnings } from '../../src/inbox';
 import { importMessage, templatesMessage } from '../../src/import-pdfs-data';
 import { missingText, pastImportText } from '../../src/past-import-data';
 import { suggestionsFor } from '../../src/folder-files-data';
@@ -205,6 +205,9 @@ describe('messages of the bills in English', () => {
       status: 'read' as const,
       registered: [one, { ...one, filedTo: 'a/b.pdf', samePeriod: undefined }],
       waiting: 0,
+      trashed: 0,
+      filed: 0,
+      emptyFiles: [],
       skipped: [],
     };
     expect(inboxMessage(read)).toBe(
@@ -224,9 +227,37 @@ describe('messages of the bills in English', () => {
           { apartmentName: 'Flat One', what: 'TARI notice', operationId: 'o', filedTo: 'a/b.pdf' },
         ],
         waiting: 0,
+        trashed: 0,
+        filed: 0,
+        emptyFiles: [],
         skipped: [],
       }),
     ).toBe('Robin recorded one bill by itself and moved its PDF: you will find it in History.');
+  });
+
+  it('says what waits for the Trash (R610)', () => {
+    const left = (n: number) =>
+      inboxLeft({
+        status: 'read',
+        registered: [],
+        waiting: 0,
+        trashed: 0,
+        filed: 0,
+        emptyFiles: [],
+        skipped: Array.from({ length: n }, () => ({
+          file: 'a.pdf',
+          apartmentName: 'Flat One',
+          why: 'later' as const,
+        })),
+      });
+    expect(left(1)).toEqual([
+      '1 PDF already recorded: Robin moves it to the Trash at the next reading, after 10 minutes. a.pdf (Flat One).',
+    ]);
+    expect(left(28)).toMatchObject([
+      {
+        text: '28 PDFs already recorded: Robin moves them to the Trash at the next reading, after 10 minutes.',
+      },
+    ]);
   });
 
   it('counts the files imported', () => {

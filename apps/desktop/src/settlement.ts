@@ -28,7 +28,7 @@ import type {
 } from './settlement-data';
 import { tabInfo, withInfo } from './info-tip';
 import { iconAction } from './icon-action';
-import { day, el, italian } from './view-util';
+import { day, el, italian, money, th } from './view-util';
 import { TEXT } from './settlement.text';
 
 export interface SettlementActions {
@@ -86,9 +86,6 @@ export const STATES: Record<TenantState, Signed> = {
   'da-restituire': ['refund', TEXT.states['da-restituire']],
   deposit: ['soon', TEXT.states.deposit],
 };
-
-const money = (amount: Cents, className = 'amount'): HTMLElement =>
-  el('span', amount < 0 ? `${className} negative` : className, formatEuro(amount));
 
 export { periodName };
 
@@ -463,11 +460,6 @@ function tenantsTable(
   const title = el('h2', '', TEXT.tenants);
   title.id = 'conguaglio-inquilini';
   head.append(title, el('span', 'muted', TEXT.presence(view.rows.length, months)));
-  const th = (label: string, className = ''): HTMLElement => {
-    const cell = el('th', className, label);
-    cell.scope = 'col';
-    return cell;
-  };
   const headRow = el('tr');
   const open = el('th');
   open.scope = 'col';

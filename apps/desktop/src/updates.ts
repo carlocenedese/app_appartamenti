@@ -5,7 +5,7 @@
  * the installed version and the state in one line, «Controlla ora» beside it, the switch below.
  */
 import { TEXT } from './updates.text';
-import { loadMachineSettings, saveMachineSettings } from './machine-settings';
+import { updateMachineSettings } from './machine-settings';
 import type { SettingsBackend } from './machine-settings';
 import { withInfo } from './info-tip';
 import { button, el } from './view-util';
@@ -253,11 +253,7 @@ export async function renderUpdatesPanel(
       const on = toggle.checked;
       busy(true);
       try {
-        // Read again and merge: the first start writes the same file.
-        await saveMachineSettings(settings, {
-          ...(await loadMachineSettings(settings)),
-          checkUpdates: on,
-        });
+        await updateMachineSettings(settings, { checkUpdates: on });
       } catch {
         toggle.checked = !on;
         busy(false);

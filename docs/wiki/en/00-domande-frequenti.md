@@ -1,4 +1,4 @@
-<!-- FONTE: 2475a53e7151919b -->
+<!-- FONTE: 94dbbdba9d577313 -->
 
 # Frequently asked questions
 
@@ -54,7 +54,7 @@ No. If the bank transfer is between the same accounts, in the same direction, fo
 
 ### How do I undo something I did by mistake?
 
-Right after the action press «Undo» in the message at the bottom. Later, open «History», press «⋯» on the right of the row you want and choose «Undo»: it also works for what Robin did by itself. Robin never deletes anything from the disk. See [Undo and repair](13-annullare-e-riparare.md).
+Right after the action press «Undo» in the message at the bottom. Later, open «History», press «⋯» on the right of the row you want and choose «Undo»: it also works for what Robin did by itself. Robin never deletes anything from the disk (a PDF already filed and left in `Da_smistare` goes to the Trash, from where you can take it back). See [Undo and repair](13-annullare-e-riparare.md).
 
 ### Why does Robin refuse to undo?
 

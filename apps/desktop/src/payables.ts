@@ -25,7 +25,7 @@ import type { ActionOutcome } from './settlement-data';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import { infoTip, withInfo } from './info-tip';
-import { day, el, list, robinBox } from './view-util';
+import { day, el, list, robinBox, th } from './view-util';
 import { rowMenu } from './row-menu';
 import { iconAction } from './icon-action';
 import type { IconKind } from './icon-action';
@@ -1230,11 +1230,6 @@ function listOf(
     shown,
   );
 
-  const th = (label: string, className = ''): HTMLElement => {
-    const cell = el('th', className, label);
-    cell.scope = 'col';
-    return cell;
-  };
   const more = th('', 'more');
   more.append(el('span', 'visually-hidden', TEXT.actions));
   const head = el('tr');

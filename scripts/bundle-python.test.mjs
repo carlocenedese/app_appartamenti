@@ -21,6 +21,7 @@ import {
   keepOneLauncher,
   main,
   pickRuntime,
+  removeBuildOnly,
   removeTkinter,
   TKINTER_PATHS,
   tkinterPaths,
@@ -312,6 +313,23 @@ describe('removeTkinter', () => {
     expect(readdirSync(join(root, 'lib', 'python3.13', 'lib-dynload'))).toEqual([
       '_ssl.cpython-313-darwin.so',
     ]);
+  });
+
+  it('removes the shared library and the headers of the macOS interpreter, which nothing loads', () => {
+    makeTree(root, [
+      'bin/python3',
+      'include/python3.13/Python.h',
+      'lib/libpython3.13.dylib',
+      'lib/python3.13/json/__init__.py',
+    ]);
+    expect(removeBuildOnly(root, 'win32')).toEqual([]);
+    expect(removeBuildOnly(root, 'linux')).toEqual([]);
+    expect(removeBuildOnly(root, 'darwin')).toEqual([
+      join(root, 'include'),
+      join(root, 'lib', 'libpython3.13.dylib'),
+    ]);
+    expect(readdirSync(root).sort()).toEqual(['bin', 'lib']);
+    expect(readdirSync(join(root, 'lib'))).toEqual(['python3.13']);
   });
 
   it('does nothing on a folder without Tcl/Tk', () => {

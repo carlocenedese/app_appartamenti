@@ -62,6 +62,14 @@ const MachineSettingsSchema = z.looseObject({
     )
     .optional()
     .catch(undefined),
+  /**
+   * R610: what stayed in Da_smistare at the last reading (inbox.ts): a hash of the place and of
+   * the file, never a name, with when this computer first saw it and why it stayed.
+   */
+  leftovers: z
+    .record(z.string(), z.object({ at: z.string(), why: z.string() }))
+    .optional()
+    .catch(undefined),
   /** Ids fixed by «Crea gruppo» before writing, reused by a retry on the same folder. */
   pendingWorkspace: z
     .looseObject({
@@ -119,8 +127,21 @@ export const tauriSettingsBackend: SettingsBackend = {
   },
 };
 
+/** The last write of each file: one at a time, and no reading of a file half written (R610). */
+const writing = new WeakMap<SettingsBackend, Promise<void>>();
+
+function inTurn(backend: SettingsBackend, write: () => Promise<void>): Promise<void> {
+  const mine = (writing.get(backend) ?? Promise.resolve()).then(write);
+  writing.set(
+    backend,
+    mine.catch(() => undefined),
+  );
+  return mine;
+}
+
 /** The saved settings; `{}` when the file is missing, unreadable, not JSON or of another shape. */
 export async function loadMachineSettings(backend: SettingsBackend): Promise<MachineSettings> {
+  await writing.get(backend);
   try {
     const parsed = MachineSettingsSchema.safeParse(JSON.parse(await backend.readText()));
     return parsed.success ? parsed.data : {};
@@ -129,26 +150,31 @@ export async function loadMachineSettings(backend: SettingsBackend): Promise<Mac
   }
 }
 
+const textOf = (settings: MachineSettings): string => `${JSON.stringify(settings, null, 2)}\n`;
+
 /** Replaces the saved settings; settings of the wrong shape throw before anything is written. */
 export async function saveMachineSettings(
   backend: SettingsBackend,
   settings: MachineSettings,
 ): Promise<void> {
   const valid = MachineSettingsSchema.parse(settings);
-  await backend.writeText(`${JSON.stringify(valid, null, 2)}\n`);
+  await inTurn(backend, () => backend.writeText(textOf(valid)));
 }
 
 /**
  * Changes some settings and keeps the others. A file that is there but does not read (no access,
  * not JSON, another shape) is left alone and the call throws: writing over it would forget the
- * folder and «who am I».
+ * folder and «who am I». `patch` may be made from the settings as saved.
  */
 export async function updateMachineSettings(
   backend: SettingsBackend,
-  patch: MachineSettings,
+  patch: MachineSettings | ((saved: MachineSettings) => MachineSettings),
 ): Promise<void> {
-  const saved = (await backend.exists())
-    ? MachineSettingsSchema.parse(JSON.parse(await backend.readText()))
-    : {};
-  await saveMachineSettings(backend, { ...saved, ...patch });
+  await inTurn(backend, async () => {
+    const saved = (await backend.exists())
+      ? MachineSettingsSchema.parse(JSON.parse(await backend.readText()))
+      : {};
+    const changes = typeof patch === 'function' ? patch(saved) : patch;
+    await backend.writeText(textOf(MachineSettingsSchema.parse({ ...saved, ...changes })));
+  });
 }

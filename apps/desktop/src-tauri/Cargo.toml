@@ -33,8 +33,21 @@ tauri-plugin-opener = "=2.7.3"
 # The SHA-256 of a PDF moved by `move_pdf` (plan 80), as the core's `hashBytes`; MIT OR
 # Apache-2.0, the version already in Cargo.lock (no new crate).
 sha2 = "=0.11.3"
+# Whether two paths are one file (hard links too), before `trash_pdf` puts one in the trash (R610);
+# Unlicense/MIT, the version already in Cargo.lock.
+same-file = "=1.0.6"
 # Needed by the code `tauri::generate_context!` writes for the `plugins` section of tauri.conf.json.
 serde_json = "=1.0.157"
+
+# The system trash of `trash_pdf` (R610), called directly: the versions already in Cargo.lock, no new
+# crate. objc2-foundation is MIT, windows and windows-core are MIT OR Apache-2.0.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = ["Win32_System_Com", "Win32_UI_Shell"] }
+# `#[implement]` of the windows crate writes `::windows_core`.
+windows-core = "=0.62.2"
 
 [profile.release]
 codegen-units = 1

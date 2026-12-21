@@ -52,7 +52,7 @@ No. Se il bonifico è tra gli stessi conti, nello stesso verso, dello stesso imp
 
 ### Come annullo qualcosa che ho fatto per errore?
 
-Subito dopo l'azione premi «Annulla» nel messaggio in basso. Più tardi apri «Cronologia», premi «⋯» a destra della riga giusta e scegli «Annulla»: vale anche per ciò che Robin ha fatto da solo. Robin non cancella mai niente dal disco. Vedi [Annullare e riparare](13-annullare-e-riparare.md).
+Subito dopo l'azione premi «Annulla» nel messaggio in basso. Più tardi apri «Cronologia», premi «⋯» a destra della riga giusta e scegli «Annulla»: vale anche per ciò che Robin ha fatto da solo. Robin non cancella mai niente dal disco (un PDF già archiviato e lasciato in `Da_smistare` va nel Cestino, da dove si riprende). Vedi [Annullare e riparare](13-annullare-e-riparare.md).
 
 ### Perché Robin rifiuta di annullare?
 

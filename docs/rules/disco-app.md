@@ -70,6 +70,33 @@ avvengono in un comando solo; resta la finestra di pochi microsecondi tra la let
 (un file scambiato all'origine si sposterebbe, qualcosa scritto nel file vuoto prenotato verrebbe
 sostituito).
 
+Mettere nel Cestino un PDF rimasto in `Da_smistare` (R610): il comando proprio `trash_pdf`
+(`trash_pdf.rs`) riceve il PDF, la copia archiviata e l'impronta, e nello stesso comando, subito
+prima, controlla: nessuno dei due è un link; tutti e due sono `.pdf` che ci sono, dentro l'ambito
+dopo aver risolto i link; il primo è in `<gruppo>/<appartamento>/Da_smistare/`, la copia in
+`<gruppo>/<appartamento>/Bollette/…` dello stesso gruppo, mai in `_app` o `Riservato_proprietari`;
+non sono lo stesso file (nemmeno un hard link, `same-file`); la copia non è vuota e ha
+quell'impronta; il PDF ha quell'impronta. A ogni dubbio o errore il file resta. Il Cestino: su macOS
+`NSFileManager trashItemAtURL` (niente Finder, quindi nessun permesso da chiedere; senza Cestino sul
+disco dà errore), su Windows `IFileOperation`, fermato in `PreDeleteItem` quando Windows non
+metterebbe il file nel Cestino (per esempio un disco di rete). L'app non chiede mai una cancellazione definitiva.
+Nessun pacchetto nuovo: `same-file` `=1.0.6`, `objc2-foundation` `=0.3.2`, `windows` e
+`windows-core` `=0.62.2` erano già nel `Cargo.lock`. Nessun permesso nuovo. Resta la finestra di
+pochi microsecondi tra la lettura e il Cestino, da cui il file si riprende.
+Mai alla prima lettura: l'app chiama il comando solo 10 minuti o più dopo che questo computer ha
+visto quel file in quel posto (`leftovers` in `machine-settings.json`: impronte, mai nomi; se manca
+o non si legge, il file conta come mai visto), e mai durante un annullo. I 10 minuti lasciano
+arrivare tutto l'annullo fatto su un altro computer. Resta un caso: un computer rimasto più a lungo
+senza sincronizzare può mettere nel Cestino la copia di `Da_smistare` mentre l'altro ha tolto quella
+di `Bollette`. Un altro, ancora più raro: l'attesa vale per il posto e il contenuto, non per quel
+file. Se il computer B ha visto il PDF rimasto, A lo mette nel Cestino e poi annulla la bolletta, e B
+non ha fatto letture in mezzo, il PDF tornato con lo stesso nome può andare subito nel Cestino su B.
+In tutti e due i casi il file è nel Cestino di quel computer, da dove si riprende.
+Su Windows Microsoft documenta che un errore di `PreDeleteItem` annulla la cancellazione
+(`IFileOperationProgressSink::PreDeleteItem`) e che il segno 0x80 vuol dire «Recycle on file delete,
+if possible» (`TRANSFER_SOURCE_FLAGS`); non dice se Windows lo toglie per un file troppo grande, un
+disco senza Cestino o un Cestino spento. Da provare lì prima di una versione.
+
 ## Permessi
 
 `apps/desktop/src-tauri/capabilities/default.json`:

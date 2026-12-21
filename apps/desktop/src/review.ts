@@ -5,6 +5,7 @@
  * The view formats and collects; reading, saving and moving are in review-data.ts.
  */
 import type { BillCorrections } from '@bollette/core';
+import type { Warning } from './inbox';
 import type { PdfRenderer } from './pdf-view';
 import type { ConfirmResult, ReviewDoc, TrustedResult } from './review-data';
 import {
@@ -134,8 +135,8 @@ const RESCAN_EMPTY = TEXT.rescanEmpty;
 
 /**
  * R583: off (`aria-disabled`, still reachable by the keyboard), saying why in its tooltip and its
- * description, while the folder is read-only or no Da_smistare holds a PDF; the shell checks the
- * second again when Robin comes back in front.
+ * description, while the folder is read-only or no Da_smistare holds something to read or list
+ * (R610); the shell checks the second again when Robin comes back in front.
  */
 export function setRescanEmpty(root: ParentNode, empty: boolean | undefined): void {
   const button = root.querySelector<HTMLButtonElement>('.rescan-button');
@@ -215,13 +216,24 @@ export function movementsHead(title: HTMLElement): HTMLElement {
 
 /**
  * Choice 3 (R603): the warnings of a reading of Da_smistare, an import or a confirmation, at the
- * top of «Da rivedere» (both tabs) until closed; the shell keeps them for the session only.
+ * top of «Da rivedere» (both tabs) until closed; the shell keeps them for the session only. The
+ * many files of a line are behind a native disclosure (R610).
  */
-export function warningStrip(lines: readonly string[], onClose: () => void): HTMLElement {
+export function warningStrip(lines: readonly Warning[], onClose: () => void): HTMLElement {
   const strip = el('section', 'banner banner-attention review-strip');
   strip.setAttribute('aria-label', TEXT.warnings);
   const text = el('div', 'banner-text');
-  for (const line of lines) text.append(el('p', 'banner-detail', line));
+  for (const line of lines) {
+    if (typeof line === 'string') {
+      text.append(el('p', 'banner-detail', line));
+      continue;
+    }
+    const files = el('details', 'banner-files');
+    const names = el('ul');
+    for (const file of line.files) names.append(el('li', '', file));
+    files.append(el('summary', '', TEXT.showFiles), names);
+    text.append(el('p', 'banner-detail', line.text), files);
+  }
   strip.append(text, iconAction('close', TEXT.closeWarnings, onClose));
   return strip;
 }
@@ -815,8 +827,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         (result) => {
           if (result.status === 'saved') {
             drafts.delete(doc.pendingId);
-            // A TARI notice makes no bill, so its PDF is never moved (review-data): nothing to say.
-            const done = TEXT.saved(tari, result.apartmentName, result.moved || tari);
+            const done = TEXT.saved(tari, result.apartmentName, result.moved);
             // Plan 87: a bill of the same type and period, said and never a block; in the strip
             // of the page when there is one (choice 3, R603).
             const { onWarn } = input;

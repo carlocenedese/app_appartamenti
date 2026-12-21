@@ -594,7 +594,7 @@ describe('renderReview', () => {
     input.onConfirm.mockResolvedValueOnce({
       status: 'saved',
       apartmentName: 'Appartamento Uno',
-      moved: false,
+      moved: true,
     });
     button("Conferma l'avviso").click();
     await flush();
@@ -602,7 +602,7 @@ describe('renderReview', () => {
       apartmentId: 'a1',
       corrections: {},
     });
-    // Its PDF is never moved: no word of Da_smistare.
+    // Its PDF is filed (R396, R610): no word of Da_smistare.
     expect(input.toast).toHaveBeenCalledWith('Avviso TARI salvato in Appartamento Uno.');
   });
 
@@ -1043,6 +1043,16 @@ describe('wave 2 of the UI review (R603)', () => {
     expect(close?.getAttribute('aria-label')).toBe('Chiudi gli avvisi');
     close?.click();
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('R610: the many files of a warning are behind a disclosure', () => {
+    const files = ['a (Uno)', 'b (Uno)', 'c (Uno)', 'd (Due)'];
+    const strip = warningStrip(['Altro avviso.', { text: '4 file.', files }], vi.fn());
+    const details = strip.querySelector('details');
+    expect(details?.open).toBe(false);
+    expect(details?.previousElementSibling?.textContent).toBe('4 file.');
+    expect(details?.querySelector('summary')?.textContent).toBe('Mostra i file');
+    expect([...strip.querySelectorAll('li')].map((li) => li.textContent)).toEqual(files);
   });
 
   it('C-L10: the consumption alarm ends with a link to «Soglie dei consumi»', () => {

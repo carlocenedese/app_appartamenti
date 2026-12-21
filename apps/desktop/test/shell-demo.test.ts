@@ -33,6 +33,9 @@ const hoisted = vi.hoisted(() => ({
   pdfs: null as unknown,
   /** How many times the PDF dialog opened. */
   picks: 0,
+  /** What «Cronologia» was last drawn with, and the undo in place of the real one. */
+  notifications: undefined as { onUndo: (id: string) => Promise<unknown> } | undefined,
+  undo: undefined as (() => Promise<unknown>) | undefined,
   /** What the dashboard counts in «Da rivedere», when a test decides it. */
   review: undefined as { documents: number; movements: number } | undefined,
 }));
@@ -115,6 +118,19 @@ vi.mock('../src/inbox', async (importOriginal) => {
       hoisted.inbox === undefined ? real.readInbox(input) : hoisted.inbox(),
   };
 });
+vi.mock('../src/notifications', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/notifications')>();
+  return {
+    ...real,
+    undoAutomatic: (...args: Parameters<typeof real.undoAutomatic>) =>
+      hoisted.undo === undefined ? real.undoAutomatic(...args) : hoisted.undo(),
+    renderNotifications: (...args: Parameters<typeof real.renderNotifications>) => {
+      // Not the frame of an earlier test, which hears the change of page too.
+      if (args[0].isConnected) hoisted.notifications = args[1];
+      real.renderNotifications(...args);
+    },
+  };
+});
 vi.mock('../src/home-data', async (importOriginal) => {
   const real = await importOriginal<typeof import('../src/home-data')>();
   return {
@@ -162,6 +178,8 @@ beforeEach(async () => {
   hoisted.saved = undefined;
   hoisted.check = vi.fn(() => Promise.resolve(null));
   hoisted.inbox = undefined;
+  hoisted.notifications = undefined;
+  hoisted.undo = undefined;
   hoisted.homeFails = false;
   hoisted.reviewDocs = undefined;
   hoisted.review = undefined;
@@ -391,7 +409,16 @@ describe('showShellDemo: «Nuovo contratto» (choice 5, R602)', () => {
     let release = (): void => undefined;
     hoisted.inbox = () =>
       new Promise((resolve) => {
-        release = () => resolve({ status: 'read', registered: [], waiting: 1, skipped: [] });
+        release = () =>
+          resolve({
+            status: 'read',
+            registered: [],
+            waiting: 1,
+            trashed: 0,
+            filed: 0,
+            emptyFiles: [],
+            skipped: [],
+          });
       });
     history.replaceState(null, '', '/?prova#/appartamenti/demo-1/inquilini');
     await showShellDemo(true);
@@ -450,7 +477,16 @@ describe('showShellDemo: «Nuovo contratto» (choice 5, R602)', () => {
     let release = (): void => undefined;
     hoisted.inbox = () =>
       new Promise((resolve) => {
-        release = () => resolve({ status: 'read', registered: [], waiting: 1, skipped: [] });
+        release = () =>
+          resolve({
+            status: 'read',
+            registered: [],
+            waiting: 1,
+            trashed: 0,
+            filed: 0,
+            emptyFiles: [],
+            skipped: [],
+          });
       });
     history.replaceState(null, '', '/?prova#/appartamenti/demo-1/inquilini');
     await showShellDemo(true);
@@ -618,7 +654,16 @@ describe('showShellDemo: the steps of «Inizia da zero»', () => {
   function holdInbox(): { release: () => void } {
     let release = (): void => undefined;
     const held = new Promise<unknown>((resolve) => {
-      release = () => resolve({ status: 'read', registered: [], waiting: 1, skipped: [] });
+      release = () =>
+        resolve({
+          status: 'read',
+          registered: [],
+          waiting: 1,
+          trashed: 0,
+          filed: 0,
+          emptyFiles: [],
+          skipped: [],
+        });
     });
     hoisted.inbox = () => held;
     return { release: () => release() };
@@ -1213,7 +1258,15 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
   const INBOX = `${ROOT}/${apartmentFolder('Bilocale')}/Da_smistare`;
   const rescan = () => document.querySelector<HTMLButtonElement>('.rescan-button');
   const toastText = () => document.querySelector('.toast-region')?.textContent ?? '';
-  const read = (waiting: number) => ({ status: 'read', registered: [], waiting, skipped: [] });
+  const read = (waiting: number) => ({
+    status: 'read',
+    registered: [],
+    waiting,
+    trashed: 0,
+    filed: 0,
+    emptyFiles: [],
+    skipped: [],
+  });
   const off = () => rescan()?.getAttribute('aria-disabled') === 'true';
   const tip = () => rescan()?.parentElement?.querySelector('[role="tooltip"]')?.textContent;
   async function open(): Promise<void> {
@@ -1340,6 +1393,34 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     expect(strip()).toBeNull();
   });
 
+  it('says what went to the trash, and lists what stays until a reading no longer finds it (R610)', async () => {
+    fs.put(`${INBOX}/note.txt`, 'x');
+    const inbox = vi.fn(() => Promise.resolve<unknown>(read(0)));
+    hoisted.inbox = inbox;
+    await open();
+    // Not a PDF, but a file the reading lists: there is something to check.
+    await vi.waitFor(() => expect(off()).toBe(false));
+    const strip = () => document.querySelector('.review-strip');
+    const left = (file: string) => [{ file, apartmentName: 'Uno', why: 'other' }];
+    const press = async (result: unknown) => {
+      await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+      document.querySelector('.toast-region')?.replaceChildren();
+      inbox.mockImplementationOnce(() => Promise.resolve(result));
+      rescan()?.click();
+      await vi.waitFor(() => expect(toastText()).toContain('Nessun documento nuovo.'));
+    };
+    await press({ ...read(0), trashed: 28, skipped: left('note.txt') });
+    expect(toastText()).toContain('28 PDF già registrati, spostati nel Cestino.');
+    expect(toastText()).toContain('C’è 1 avviso in «Da rivedere».');
+    expect(strip()?.textContent).toContain('note.txt (Uno)');
+    await press({ ...read(0), skipped: left('altro.txt') });
+    expect(strip()?.textContent).toContain('altro.txt (Uno)');
+    expect(strip()?.textContent).not.toContain('note.txt');
+    await press(read(0));
+    expect(toastText()).not.toContain('avviso');
+    expect(strip()).toBeNull();
+  });
+
   it('keeps the strip across tabs and pages until it is closed, and writes nothing (choice 3)', async () => {
     fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
     const inbox = vi.fn(() => Promise.resolve<unknown>(read(0)));
@@ -1381,6 +1462,85 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     // Five pages drawn: about 1 s here, over the 5 s limit on a loaded Linux runner.
   }, 20_000);
 
+  it('never undoes during a reading, nor reads during an undo (R610)', async () => {
+    fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
+    const steps: string[] = [];
+    let release = (): void => undefined;
+    const held = (name: string, result: unknown) => () => {
+      steps.push(`${name} starts`);
+      return new Promise<unknown>((resolve) => {
+        release = () => {
+          steps.push(`${name} ends`);
+          resolve(result);
+        };
+      });
+    };
+    hoisted.inbox = held('reading', read(0));
+    hoisted.undo = held('undo', 'refused');
+    await open();
+    await vi.waitFor(() => expect(steps).toEqual(['reading starts']));
+    location.hash = '#/cronologia';
+    await vi.waitFor(() => expect(hoisted.notifications).toBeDefined());
+    const undone = hoisted.notifications?.onUndo('op-apt');
+    await vi.waitFor(() => expect(toastText()).toContain('annulla appena ha finito'));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(steps).toEqual(['reading starts']);
+    release();
+    await vi.waitFor(() => expect(steps).toHaveLength(3));
+    // The other way: the button of «Da rivedere» during the undo.
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(off()).toBe(false));
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    rescan()?.click();
+    await new Promise((done) => setTimeout(done, 20));
+    expect(steps).toHaveLength(3);
+    release();
+    await undone;
+    await vi.waitFor(() => expect(steps).toHaveLength(5));
+    release();
+    expect(steps).toEqual([
+      'reading starts',
+      'reading ends',
+      'undo starts',
+      'undo ends',
+      'reading starts',
+      'reading ends',
+    ]);
+  });
+
+  it('turns the button off after a reading at start that only emptied Da_smistare (R610)', async () => {
+    fs.put(`${INBOX}/copia.pdf`, new TextEncoder().encode('%PDF copia'));
+    let release = (): void => undefined;
+    hoisted.inbox = () =>
+      new Promise<unknown>((resolve) => {
+        release = () => {
+          fs.files.delete(`${INBOX}/copia.pdf`);
+          resolve({ ...read(0), trashed: 1 });
+        };
+      });
+    await open();
+    await vi.waitFor(() => expect(off()).toBe(false));
+    await new Promise((done) => setTimeout(done, 20));
+    release();
+    await vi.waitFor(() => expect(off()).toBe(true));
+  });
+
+  it('keeps on this computer what stays in Da_smistare, and points to it once (R610)', async () => {
+    fs.put(`${INBOX}/note.txt`, 'x');
+    await open();
+    await vi.waitFor(() => expect(toastText()).toContain('C’è 1 avviso in «Da rivedere».'));
+    const saved = JSON.parse(hoisted.saved ?? '{}') as { folder: string; leftovers: object };
+    expect(saved.folder).toBe(ROOT);
+    expect(Object.values(saved.leftovers)).toMatchObject([{ why: 'other' }]);
+    expect(hoisted.saved).not.toContain('note.txt');
+    document.querySelector('.toast-region')?.replaceChildren();
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    rescan()?.click();
+    await vi.waitFor(() => expect(toastText()).toContain('Nessun documento nuovo.'));
+    expect(toastText()).not.toContain('avviso');
+    expect(document.querySelector('.review-strip')?.textContent).toContain('note.txt (Bilocale)');
+  });
+
   it('is busy during the reading at start, and stops with it', async () => {
     fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
     let release = (): void => undefined;
@@ -1403,12 +1563,36 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
 describe('the message of a reading of Da_smistare', () => {
   it('says how many are new, and nothing of it when a reading stopped with none', async () => {
     const { scanSaid } = await import('../src/shell-demo');
-    const read = { status: 'read', registered: [], waiting: 2, skipped: [] } as never;
+    const read = {
+      status: 'read',
+      registered: [],
+      waiting: 2,
+      trashed: 0,
+      filed: 0,
+      emptyFiles: [],
+      skipped: [],
+    } as never;
     expect(scanSaid(read)).toContain('2 documenti nuovi.');
-    const none = { status: 'read', registered: [], waiting: 0, skipped: [] } as never;
+    const none = {
+      status: 'read',
+      registered: [],
+      waiting: 0,
+      trashed: 0,
+      filed: 0,
+      emptyFiles: [],
+      skipped: [],
+    } as never;
     expect(scanSaid(none)).toContain('Nessun documento nuovo.');
     // A reading that stopped does not know whether something is new: no count.
-    const stopped = { status: 'refused', registered: [], waiting: 0, skipped: [] } as never;
+    const stopped = {
+      status: 'refused',
+      registered: [],
+      waiting: 0,
+      trashed: 0,
+      filed: 0,
+      emptyFiles: [],
+      skipped: [],
+    } as never;
     expect(scanSaid(stopped)).not.toContain('Nessun documento nuovo.');
   });
 });
@@ -1419,7 +1603,15 @@ describe('«Da rivedere» while it loads, and when the movements fail (UI audit 
     hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
     hoisted.tauri = true;
     hoisted.inbox = () =>
-      Promise.resolve({ status: 'read', registered: [], waiting: 0, skipped: [] });
+      Promise.resolve({
+        status: 'read',
+        registered: [],
+        waiting: 0,
+        trashed: 0,
+        filed: 0,
+        emptyFiles: [],
+        skipped: [],
+      });
     history.replaceState(null, '', hash);
     await showShellDemo(false);
   }
@@ -1467,7 +1659,16 @@ describe('«Da rivedere» while it loads, and when the movements fail (UI audit 
     // The reading of Da_smistare at start, which this test ends later.
     hoisted.inbox = () =>
       new Promise((resolve) => {
-        found = () => resolve({ status: 'read', registered: [], waiting: 1, skipped: [] });
+        found = () =>
+          resolve({
+            status: 'read',
+            registered: [],
+            waiting: 1,
+            trashed: 0,
+            filed: 0,
+            emptyFiles: [],
+            skipped: [],
+          });
       });
     history.replaceState(null, '', '/#/movimenti');
     await showShellDemo(false);

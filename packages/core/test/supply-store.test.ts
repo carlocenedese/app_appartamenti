@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ExtractionResultSchema,
-  addSupplyNote,
   InstalmentSchema,
-  StaleWriteError,
   SupplySchema,
   TenancySchema,
   commitChange,
@@ -19,7 +17,6 @@ import {
   undoBlockedBy,
   yearMonth,
   saveSupply,
-  updateSupply,
 } from '../src/index';
 import type { SupplyDraft } from '../src/index';
 import { MemoryStore } from './helpers/memory-store';
@@ -100,83 +97,6 @@ describe('linkSupply duplicate label', () => {
     const first = await linkSupply(store, draft(), 'p1', clock, ids('a'));
     await removeSupply(store, first, 'p1', clock, ids('r'));
     await expect(linkSupply(store, draft(), 'p1', clock, ids('b'))).resolves.toBeDefined();
-  });
-});
-
-describe('addSupplyNote', () => {
-  it('writes one supply.note operation with a trimmed private note', async () => {
-    const store = new MemoryStore();
-    const supply = await linkSupply(store, draft(), 'p1', clock, ids('a'));
-    const note = await addSupplyNote(
-      store,
-      supply,
-      '  Contatore in cortile ',
-      'p1',
-      clock,
-      ids('n'),
-    );
-    expect(note).toMatchObject({
-      targetType: 'supply',
-      targetId: supply.id,
-      text: 'Contatore in cortile',
-      profileId: 'p1',
-      visibleToTenants: false,
-    });
-    const ops = (await readJournal(store)).operations;
-    expect(ops.map((o) => o.kind).sort()).toEqual(['supply.link', 'supply.note']);
-    expect(await notesFor(store, 'supply', supply.id)).toHaveLength(1);
-  });
-
-  it('refuses an empty or too long text before writing anything', async () => {
-    const store = new MemoryStore();
-    const supply = await linkSupply(store, draft(), 'p1', clock, ids('a'));
-    for (const text of ['', '   ', 'x'.repeat(2001)]) {
-      await expect(addSupplyNote(store, supply, text, 'p1', clock, ids('n'))).rejects.toThrow(
-        RangeError,
-      );
-    }
-    expect(await files(store)).toHaveLength(1);
-    expect(await notesFor(store, 'supply', supply.id)).toEqual([]);
-  });
-});
-
-describe('updateSupply', () => {
-  it('replaces label and apartments in one operation', async () => {
-    const store = new MemoryStore();
-    const supply = await linkSupply(store, draft(), 'p1', clock, ids('a'));
-    const next = await updateSupply(
-      store,
-      supply,
-      draft({ label: 'Appartamento A bis', rows: [{ apartmentId: 'apt-b', basisPoints: 10000 }] }),
-      'p1',
-      clock,
-      ids('b'),
-    );
-    expect(next).toMatchObject({ id: supply.id, label: 'Appartamento A bis', rev: 2 });
-    expect(next.apartments).toEqual([{ apartmentId: 'apt-b', weight: 10000 }]);
-    const ops = (await readJournal(store)).operations;
-    expect(ops.map((o) => o.kind).sort()).toEqual(['supply.link', 'supply.update']);
-  });
-
-  it('refuses a bad sum and leaves the record as it was', async () => {
-    const store = new MemoryStore();
-    const supply = await linkSupply(store, draft(), 'p1', clock, ids('a'));
-    const before = store.getRaw(recordPath('supply', supply.id));
-    const bad = draft({ rows: [{ apartmentId: 'apt-b', basisPoints: 9000 }] });
-    await expect(updateSupply(store, supply, bad, 'p1', clock, ids('b'))).rejects.toThrow();
-    expect(store.getRaw(recordPath('supply', supply.id))).toBe(before);
-    expect(await files(store)).toHaveLength(1);
-  });
-
-  it('gives StaleWriteError to the second of two concurrent updates', async () => {
-    const store = new MemoryStore();
-    const supply = await linkSupply(store, draft(), 'p1', clock, ids('a'));
-    const one = draft({ label: 'Uno' });
-    await updateSupply(store, supply, one, 'p1', clock, ids('b'));
-    await expect(
-      updateSupply(store, supply, draft({ label: 'Due' }), 'p2', clock, ids('c')),
-    ).rejects.toBeInstanceOf(StaleWriteError);
-    expect(await files(store)).toHaveLength(2);
   });
 });
 

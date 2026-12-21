@@ -5,7 +5,7 @@
  */
 import { commitChange, readJournal, writesBlocked } from './journal';
 import { ApartmentSchema, NoteSchema, SupplySchema } from './model';
-import type { Note, Supply } from './model';
+import type { Supply } from './model';
 import { parseOrThrow } from './parse';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
@@ -223,30 +223,6 @@ export async function saveSupply(
   return { status: 'saved', operationId: operation?.id ?? '', supplyId: supply.id };
 }
 
-/** Replaces label and apartments with the draft's, one `supply.update`; `StaleWriteError` if changed. */
-export async function updateSupply(
-  store: Store,
-  supply: Supply,
-  draft: SupplyDraft,
-  profileId: string,
-  clock: () => string,
-  newId: () => string,
-): Promise<Supply> {
-  const after = parseOrThrow(SupplySchema, { ...supply, ...checkedDraft(draft) }, 'supply');
-  const operation = await commitChange(
-    store,
-    {
-      profileId,
-      kind: 'supply.update',
-      summary: `Modificata l'utenza ${after.label}`,
-      changes: [{ path: recordPath('supply', supply.id), before: supply, after }],
-    },
-    clock,
-    newId,
-  );
-  return parseOrThrow(SupplySchema, operation.changes[0]?.after, 'supply');
-}
-
 /** Marks the supply `deleted: true` (never removed from the disk), one `supply.remove`. */
 export async function removeSupply(
   store: Store,
@@ -272,46 +248,4 @@ export async function removeSupply(
 /** The supplies that are not deleted; broken files are left out, as with `loadAll`. */
 export async function liveSupplies(store: Store): Promise<Supply[]> {
   return (await loadAll(store, 'supply', SupplySchema)).records;
-}
-
-/** Writes a private note on a supply, one `supply.note`; refuses an empty or over-long text first. */
-export async function addSupplyNote(
-  store: Store,
-  supply: Supply,
-  text: string,
-  profileId: string,
-  clock: () => string,
-  newId: () => string,
-): Promise<Note> {
-  const trimmed = text.trim();
-  if (trimmed === '') throw new RangeError('La nota è vuota.');
-  if (trimmed.length > 2000) throw new RangeError('La nota supera i 2000 caratteri.');
-  const at = clock();
-  const note = parseOrThrow(
-    NoteSchema,
-    {
-      id: newId(),
-      v: 1,
-      rev: 1,
-      targetType: 'supply',
-      targetId: supply.id,
-      text: trimmed,
-      profileId,
-      at,
-      visibleToTenants: false,
-    },
-    'note',
-  );
-  await commitChange(
-    store,
-    {
-      profileId,
-      kind: 'supply.note',
-      summary: `Nota sull'utenza ${supply.label}`,
-      changes: [{ path: recordPath('note', note.id), before: undefined, after: note }],
-    },
-    () => at,
-    newId,
-  );
-  return note;
 }

@@ -42,6 +42,8 @@ checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 name = "app-bollette"
 version = "0.1.11"
 dependencies = [
+ "objc2-foundation",
+ "same-file",
  "serde_json",
  "sha2",
  "tauri",
@@ -52,6 +54,8 @@ dependencies = [
  "tauri-plugin-persisted-scope",
  "tauri-plugin-process",
  "tauri-plugin-updater",
+ "windows",
+ "windows-core",
 ]
 
 [[package]]

@@ -19,7 +19,7 @@ import { registerButton } from './payment-panel';
 import { shownLabel } from './period-title';
 import { select } from './bills';
 import type { PaymentsInput } from './payment-panel';
-import { el, monthName, monthOnly, robinBox } from './view-util';
+import { el, monthName, monthOnly, robinBox, th } from './view-util';
 import { TEXT } from './rent.text';
 
 export type RentState =
@@ -105,11 +105,6 @@ const legendTip = (
 /** The grid, and the «i» of the legend of its months, for the title above it. */
 function table(grid: RentGrid): { node: HTMLElement; monthsLegend: HTMLElement } {
   const head = el('tr');
-  const th = (label: string, className = ''): HTMLElement => {
-    const cell = el('th', className, label);
-    cell.scope = 'col';
-    return cell;
-  };
   // R548 (user1, 16 Dec 2026): the legends on the titles, not in view under the table. The «i»
   // of the months goes beside the title of the table: in a month header of 34 px it does not fit,
   // and twelve would crowd the row; the hover of any month title opens it.

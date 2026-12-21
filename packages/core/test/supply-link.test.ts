@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SupplySchema } from '../src/model';
-import {
-  draftFromSupply,
-  draftProblem,
-  draftToSupply,
-  draftTotal,
-  newDraft,
-} from '../src/supply-link';
+import { draftProblem, draftTotal, newDraft } from '../src/supply-link';
 
 const row = (apartmentId: string, basisPoints: number) => ({ apartmentId, basisPoints });
 const draft = (rows: { apartmentId: string; basisPoints: number }[], note = '') => ({
@@ -14,7 +7,6 @@ const draft = (rows: { apartmentId: string; basisPoints: number }[], note = '') 
   rows,
   note,
 });
-const ids = { newId: () => 's1' };
 
 describe('newDraft', () => {
   it('one suggestion gives one row at 100%', () => {
@@ -28,20 +20,6 @@ describe('newDraft', () => {
   });
   it('no suggestion gives one empty row', () => {
     expect(newDraft('UT-1', []).rows).toEqual([row('', 0)]);
-  });
-});
-
-describe('draftFromSupply', () => {
-  it('turns a supply into a draft with weights as basis points and no note', () => {
-    expect(
-      draftFromSupply({
-        label: 'UT-1',
-        apartments: [
-          { apartmentId: 'a1', weight: 6000 },
-          { apartmentId: 'a2', weight: 4000 },
-        ],
-      }),
-    ).toEqual({ label: 'UT-1', rows: [row('a1', 6000), row('a2', 4000)], note: '' });
   });
 });
 
@@ -73,29 +51,5 @@ describe('draftProblem', () => {
     expect(draftProblem(draft([row('a', 10000)]))).toBeUndefined();
     expect(draftProblem(draft([row('a', 3333), row('b', 6667)]))).toBeUndefined();
     expect(draftTotal(draft([row('a', 3333), row('b', 6667)]))).toBe(10000);
-  });
-});
-
-describe('draftToSupply', () => {
-  it('builds a valid supply, the note is not part of it', () => {
-    const supply = draftToSupply(draft([row('a', 3333), row('b', 6667)], 'nota'), ids);
-    expect(supply).toEqual({
-      id: 's1',
-      label: 'UT-1',
-      apartments: [
-        { apartmentId: 'a', weight: 3333 },
-        { apartmentId: 'b', weight: 6667 },
-      ],
-    });
-    expect(SupplySchema.safeParse({ ...supply, v: 1, rev: 1 }).success).toBe(true);
-  });
-  it('an empty note changes nothing', () => {
-    expect(draftToSupply(draft([row('a', 10000)], ''), ids)).toEqual(
-      draftToSupply(draft([row('a', 10000)], 'x'), ids),
-    );
-  });
-  it('throws RangeError on a problem', () => {
-    expect(() => draftToSupply(draft([row('a', 9999)]), ids)).toThrow(RangeError);
-    expect(() => draftToSupply(draft([row('a', 5000), row('a', 5000)]), ids)).toThrow(RangeError);
   });
 });

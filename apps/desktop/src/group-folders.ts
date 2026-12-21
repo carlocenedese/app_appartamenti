@@ -5,7 +5,7 @@
  */
 import { findWorkspace, liveUsers } from '@bollette/core';
 import type { Store } from '@bollette/core';
-import { loadMachineSettings, moved, sameFolder, updateMachineSettings } from './machine-settings';
+import { moved, sameFolder, updateMachineSettings } from './machine-settings';
 import { TEXT } from './group-folders.text';
 import { isTooBroadFolder } from './tauri-store';
 import type { KnownGroup, MachineSettings, SettingsBackend } from './machine-settings';
@@ -39,14 +39,16 @@ export async function recordOpenGroup(
     const workspace = await findWorkspace(ready.store);
     if (workspace === undefined) return;
     const userName = (await liveUsers(ready.store)).find((u) => u.id === ready.userId)?.name;
-    const next = rememberGroup(await loadMachineSettings(backend), {
+    const entry: KnownGroup = {
       folder: ready.folder,
       workspaceId: workspace.workspaceId,
       name: workspace.name,
       userId: ready.userId,
       ...(userName === undefined || userName === '' ? {} : { userName }),
-    });
-    await updateMachineSettings(backend, { groups: next.groups });
+    };
+    await updateMachineSettings(backend, (saved) => ({
+      groups: rememberGroup(saved, entry).groups,
+    }));
   } catch {
     // The list is a convenience: the group opens anyway.
   }

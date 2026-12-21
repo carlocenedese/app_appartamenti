@@ -37,7 +37,7 @@ import {
   TenancySchema,
   TenantRecoverySchema,
 } from './model';
-import type { Apartment, Bill, PendingDocument } from './model';
+import type { Apartment, Bill, Instalment, PendingDocument } from './model';
 import { apartmentFolder } from './accounts';
 import { parseOrThrow } from './parse';
 import { proposalFromExtraction, tariNoticePath } from './proposal';
@@ -122,6 +122,61 @@ export function billPdf(
     ...billFileMove(apartment, bill.filePath, bill.originalName, bill),
     fileHash: bill.fileHash,
   };
+}
+
+/**
+ * The PDF filed for the first of the bills and TARI instalments `mine` accepts that has a path
+ * (R315, R396: one PDF for a notice, in the apartment it was registered from, and none for the
+ * instalments of the others). `undefined` when nothing is filed: no PDF, or one document of a file
+ * with several. `pdf` is absent when the apartment is gone; `owners`: filed in a folder of the
+ * owners (before plan 94), never read or moved by itself.
+ */
+export async function registeredPdf(
+  store: Store,
+  mine: (record: Bill | Instalment) => boolean,
+  options: { includeDeleted?: boolean } = {},
+): Promise<{ pdf?: ReturnType<typeof billPdf>; owners: boolean } | undefined> {
+  const records = [
+    ...(await loadAll(store, 'bill', BillSchema, options)).records,
+    ...(await loadAll(store, 'instalment', InstalmentSchema, options)).records,
+  ].filter(mine);
+  const record = records.find((r) => r.filePath !== undefined);
+  if (record === undefined || records.some((r) => r.fileDocument !== undefined)) return undefined;
+  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+    (a) => a.id === record.apartmentId,
+  );
+  if (apartment === undefined) return { pdf: undefined, owners: false };
+  const owners = 'folder' in record && record.folder !== undefined;
+  const filePath = 'kind' in record ? await noticeFilePath(store, apartment, record) : undefined;
+  return {
+    pdf: billPdf(apartment, filePath === undefined ? record : { ...record, filePath }),
+    owners,
+  };
+}
+
+/**
+ * R610: where the PDF of a TARI notice is, or would go. Two notices registered before R610 may
+ * have the same `filePath`: the second is under the next free name, `<name> (n).pdf`, without
+ * a change of its record, which would stop the undo of its registration.
+ */
+async function noticeFilePath(
+  store: Store,
+  apartment: Apartment,
+  notice: Instalment,
+): Promise<string | undefined> {
+  const { filePath, fileHash } = notice;
+  if (filePath === undefined || fileHash === undefined) return filePath;
+  const { filed } = billFileMove(apartment, filePath);
+  if (await holdsFile(store, filed, fileHash)) return filePath;
+  // Under a later name even when the first is free again (the other notice was undone).
+  const dir = filed.slice(0, filed.lastIndexOf('/'));
+  const stem = filed.slice(dir.length + 1).replace(/\.pdf$/iu, '');
+  for (const name of await store.list(dir)) {
+    if (name.startsWith(`${stem} (`) && (await holdsFile(store, `${dir}/${name}`, fileHash))) {
+      return `${filePath.slice(0, filePath.lastIndexOf('/') + 1)}${name}`;
+    }
+  }
+  return freeFilePath(store, apartment, { filePath }, fileHash);
 }
 
 /**
@@ -275,7 +330,7 @@ async function registeredFrom(store: Store, fileHash: string) {
  *   the supplier is simply not trusted this time. For a bill, a third operation `apartment.codes`
  *   adds the codes read to the apartment (`learnSupplyCodes`, R571), in the same way.
  *
- * A whole-file bill never names a path another file holds (`freeFilePath`, R502).
+ * A whole-file bill or TARI notice never names a path another file holds (`freeFilePath`, R502).
  *
  * Undo with `undoBillImport`.
  */
@@ -385,10 +440,14 @@ export async function importBill(
   const original = OriginalFileNameSchema.safeParse(result.fileName.normalize('NFC'));
   const named = original.success ? { originalName: original.data } : {};
   // One path per notice, from all the months of this apartment's instalments (R369, round 3).
-  const noticePath =
+  const proposedPath =
     proposal.kind === 'tari'
       ? tariNoticePath(proposal.instalments.filter((i) => i.apartmentId === apartmentId))
       : undefined;
+  const noticePath =
+    proposedPath === undefined || fileDocumentOf(asRead) !== undefined
+      ? proposedPath
+      : await freeFilePath(store, apartment, { filePath: proposedPath }, result.fileHash);
   const fileName = proposal.kind === 'bill' ? proposal.bill.filePath?.split('/').pop() : undefined;
   if (input.filing !== undefined && proposal.kind === 'bill' && !fileName) {
     throw new RangeError('A filed bill needs a file name');

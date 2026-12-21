@@ -27,7 +27,7 @@ import type { Signed } from './signs';
 import { withInfo } from './info-tip';
 import { AGAIN } from './payables-data';
 import { rowMenu } from './row-menu';
-import { day, el, monthName } from './view-util';
+import { day, el, monthName, th } from './view-util';
 import { TEXT } from './condo.text';
 import { TEXT as PAY } from './payables.text';
 
@@ -104,11 +104,6 @@ function box(view: CondoView): HTMLElement {
 }
 
 function ratesTable(view: CondoView): HTMLElement {
-  const th = (label: string, className = ''): HTMLElement => {
-    const cell = el('th', className, label);
-    cell.scope = 'col';
-    return cell;
-  };
   // A column with every row empty («—») is not shown (16 Dec 2026).
   const owner = view.rates.some((r) => r.owner !== 0);
   const previous = view.rates.some((r) => r.previous !== 0);

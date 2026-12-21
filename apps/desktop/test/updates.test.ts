@@ -284,6 +284,17 @@ describe('renderUpdatesPanel', () => {
     expect(status()).toBe('Non è stato possibile salvare.');
   });
 
+  it('never saves the switch over a file that does not read: the group folder is in it (R610)', async () => {
+    await renderUpdatesPanel(root, { settings, updater: fakeUpdater(null) });
+    saved = '{"folder":"/Dropbox/Gru';
+    toggle().checked = false;
+    toggle().dispatchEvent(new Event('change'));
+    await flush();
+    expect(saved).toBe('{"folder":"/Dropbox/Gru');
+    expect(toggle().checked).toBe(true);
+    expect(status()).toBe('Non è stato possibile salvare.');
+  });
+
   it('saves the switch without losing the other machine settings', async () => {
     save({ folder: '/Dropbox/Gruppo', userId: 'u-1' });
     const updater = fakeUpdater({ version: '0.2.0', currentVersion: '0.1.0' });

@@ -4,6 +4,7 @@ import {
   moved,
   sameFolder,
   saveMachineSettings,
+  updateMachineSettings,
 } from '../src/machine-settings';
 import type { SettingsBackend } from '../src/machine-settings';
 
@@ -144,5 +145,51 @@ describe('machine settings', () => {
     expect(moved(here, '/Dropbox/Citta\u0300')).toBe(here);
     expect(moved(here, '/Dropbox/Altra')).toEqual({ folder: '/Dropbox/Altra' });
     expect(moved({}, '/Dropbox/Altra')).toEqual({ folder: '/Dropbox/Altra' });
+  });
+});
+
+describe('updateMachineSettings', () => {
+  /** A file half written while it is being saved, as the real one (in place, not atomic). */
+  const slow = (text: string) => {
+    const b = memoryBackend(text);
+    b.writeText = async (next) => {
+      b.text = next.slice(0, 5);
+      await new Promise((done) => setTimeout(done, 2));
+      b.text = next;
+    };
+    return b;
+  };
+
+  it('writes one at a time: choices made in the same instant are all kept (R610)', async () => {
+    const backend = slow('{"folder":"/Dropbox/Gruppo"}');
+    const writes = [
+      updateMachineSettings(backend, { leftovers: {} }),
+      updateMachineSettings(backend, { theme: 'dark' }),
+      updateMachineSettings(backend, { checkUpdates: false }),
+      updateMachineSettings(backend, { language: 'en' }),
+    ];
+    // Read in the middle of a write: never as a file that does not read.
+    await new Promise((done) => setTimeout(done, 1));
+    expect((await loadMachineSettings(backend)).folder).toBe('/Dropbox/Gruppo');
+    await Promise.all(writes);
+    expect(await loadMachineSettings(backend)).toEqual({
+      folder: '/Dropbox/Gruppo',
+      leftovers: {},
+      theme: 'dark',
+      checkUpdates: false,
+      language: 'en',
+    });
+  });
+
+  it('never writes over a file that does not read, and goes on after a failure', async () => {
+    const backend = memoryBackend('{"folder": "/Dropbox/Gru');
+    await expect(updateMachineSettings(backend, { theme: 'dark' })).rejects.toThrow();
+    expect(backend.text).toBe('{"folder": "/Dropbox/Gru');
+    backend.text = '{"folder":"/Dropbox/Gruppo"}';
+    await updateMachineSettings(backend, { theme: 'dark' });
+    expect(await loadMachineSettings(backend)).toEqual({
+      folder: '/Dropbox/Gruppo',
+      theme: 'dark',
+    });
   });
 });

@@ -561,3 +561,40 @@ describe('TauriStore: moveFiled (plan 80, R502)', () => {
     expect(await store.moveFiled('In/a.pdf', 'Nuova/d.pdf', hash)).toBe('missing');
   });
 });
+
+describe('TauriStore: trashFiled (R610)', () => {
+  it('trashes only the PDF of the hash, with the same PDF filed, from a Da_smistare', async () => {
+    const fs = new MemoryFs();
+    fs.dirs.add('/r');
+    const store = new TauriStore('/r', fs);
+    const pdf = new TextEncoder().encode('%PDF uno');
+    const hash = await hashBytes(pdf);
+    const [left, filed] = ['Casa/Da_smistare/a.pdf', 'Casa/Bollette/Gas/a.pdf'];
+    for (const path of [left, filed, 'Casa/Contratti/a.pdf', 'Casa/Riservato_proprietari/a.pdf']) {
+      fs.put(`/r/${path}`, pdf);
+    }
+    fs.put('/r/Casa/Da_smistare/altro.pdf', '%PDF due');
+    fs.put('/r/Casa/Bollette/altro.pdf', '%PDF due');
+    fs.put('/r/Casa/Bollette/vuoto.pdf', '');
+    const { size } = fs.files;
+    expect(await store.trashFiled(left, 'Casa/Bollette/manca.pdf', hash)).toBe('no-copy');
+    expect(await store.trashFiled(left, 'Casa/Bollette/altro.pdf', hash)).toBe('no-copy');
+    expect(await store.trashFiled(left, 'Casa/Bollette/vuoto.pdf', hash)).toBe('no-copy');
+    expect(await store.trashFiled('Casa/Da_smistare/altro.pdf', filed, hash)).toBe('not-the-file');
+    expect(await store.trashFiled('Casa/Da_smistare/manca.pdf', filed, hash)).toBe('missing');
+    for (const [from, kept] of [
+      ['Casa/Contratti/a.pdf', filed],
+      ['Casa/Riservato_proprietari/a.pdf', filed],
+      [filed, filed],
+      [left, left],
+      [left, 'Casa/Contratti/a.pdf'],
+    ] as const) {
+      await expect(store.trashFiled(from, kept, hash)).rejects.toThrow();
+    }
+    expect([fs.trash.size, fs.files.size]).toEqual([0, size]);
+    expect(await store.trashFiled(left, filed, hash)).toBe('trashed');
+    expect(fs.files.has(`/r/${left}`)).toBe(false);
+    expect(fs.trash.get(`/r/${left}`)).toEqual(pdf);
+    expect(fs.files.get(`/r/${filed}`)).toEqual(pdf);
+  });
+});

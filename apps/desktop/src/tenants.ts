@@ -18,7 +18,7 @@ import { DEPOSIT_PAPERS, DEPOSIT_SIGNS } from './rent';
 import { pageToDo } from './tenants-data';
 import type { DepositLine, DocumentGap, Situation, TenantLine, TenantsView } from './tenants-data';
 import { tabInfo } from './info-tip';
-import { button, day, el, monthOnly, robinBox } from './view-util';
+import { button, day, el, monthOnly, robinBox, th } from './view-util';
 import { TEXT } from './tenants.text';
 
 export type TenantsState =
@@ -233,11 +233,6 @@ function registrationCard(box: RegistrationBox): HTMLElement {
 }
 
 function table(view: TenantsView, period: string, apartmentId: string): HTMLElement {
-  const th = (label: string, className = ''): HTMLElement => {
-    const cell = el('th', className, label);
-    cell.scope = 'col';
-    return cell;
-  };
   const head = el('tr');
   const open = el('th');
   open.scope = 'col';

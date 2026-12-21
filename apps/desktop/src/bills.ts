@@ -25,7 +25,7 @@ import {
   lockInPlace,
 } from './closed-note';
 import { tabInfo } from './info-tip';
-import { button, day, el, monthName, monthOnly, monthRange, robinBox } from './view-util';
+import { button, day, el, monthName, monthOnly, monthRange, robinBox, th } from './view-util';
 import { iconAction, tipAction } from './icon-action';
 import { rowMenu } from './row-menu';
 import { closeUnderRow, underRow } from './payables';
@@ -501,11 +501,6 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   );
 
   const head = el('tr');
-  const th = (label: string, className = ''): HTMLElement => {
-    const cell = el('th', className, label);
-    cell.scope = 'col';
-    return cell;
-  };
   // One entry per colour, its states told together.
   const words = new Map<Tone, string[]>();
   for (const [tone, word] of [...Object.values(STATES), ['none', CREDIT_NOTE] as const]) {
