@@ -19,7 +19,7 @@ import { registerButton } from './payment-panel';
 import { shownLabel } from './period-title';
 import { select } from './bills';
 import type { PaymentsInput } from './payment-panel';
-import { el, monthName, monthOnly } from './view-util';
+import { el, monthName, monthOnly, robinBox } from './view-util';
 import { TEXT } from './rent.text';
 
 export type RentState =
@@ -73,11 +73,8 @@ function box(grid: RentGrid): HTMLElement {
   const upTo = grid.current < last ? grid.current : last;
   const section = el('section', 'rent-box');
   section.setAttribute('aria-label', TEXT.summary);
+  // What came in is the table's total (audit A5): not repeated here.
   section.append(
-    figure(
-      TEXT.receivedSince(monthOnly(grid.months[0] ?? grid.current)),
-      formatEuro(grid.collected),
-    ),
     // A past year is expected whole, to its last month (R549).
     figure(TEXT.expectedUpTo(monthOnly(upTo)), formatEuro(grid.expected)),
     figure(TEXT.toReceive, formatEuro(grid.toReceive), grid.toReceive > 0),
@@ -155,12 +152,8 @@ function table(grid: RentGrid): { node: HTMLElement; monthsLegend: HTMLElement }
         ? DEPOSIT_PAPERS
         : DEPOSIT_SIGNS[row.deposit.status],
     );
+    // The sign alone: its word is in the legend of the column (audit A25).
     deposit.append(sign);
-    // With its word beside it, the sign is not read twice.
-    if (row.deposit.status === 'non-impostata') {
-      sign.setAttribute('aria-hidden', 'true');
-      deposit.append(el('span', 'list-detail', TEXT.notSet));
-    }
     if (row.deposit.amount !== undefined) {
       deposit.append(el('span', 'list-detail', formatEuro(row.deposit.amount)));
     }
@@ -261,23 +254,28 @@ export function renderRent(outlet: HTMLElement, state: RentState): void {
   }
   const title = el('h2', '', TEXT.upToDate);
   if (grid.rows.length === 0) {
-    outlet.replaceChildren(period, title, el('p', 'muted', TEXT.noTenants(label)));
+    outlet.replaceChildren(
+      period,
+      title,
+      robinBox('sleep', el('p', 'muted', TEXT.noTenants(label))),
+    );
     return;
   }
   const way = state.payments === undefined ? undefined : registerButton(state.payments);
-  const actions = el('div');
-  if (way !== undefined) actions.append(way.open);
+  // The tab's main action in its top row, beside the year (audit A8).
+  const bar = el('div', 'settlement-bar');
+  bar.append(period, ...(way === undefined ? [] : [way.open]));
   const { node, monthsLegend } = table(grid);
   const heading = el('div', 'title-info');
   heading.append(title, monthsLegend);
   outlet.replaceChildren(
-    period,
+    bar,
+    ...(way === undefined ? [] : [way.slot]),
     box(grid),
     heading,
     ...(grid.regular.of === 0
       ? []
       : [el('p', 'muted', TEXT.regular(grid.regular.n, grid.regular.of))]),
     node,
-    ...(way === undefined ? [] : [actions, way.slot]),
   );
 }

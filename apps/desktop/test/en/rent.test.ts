@@ -34,7 +34,6 @@ describe('«Affitti e pagamenti» in English', () => {
     expect(outlet.querySelector('.period-chip')?.textContent).toBe('Lease year 2026');
     expect(outlet.querySelector('h2')?.textContent).toBe('Are the tenants up to date?');
     expect([...outlet.querySelectorAll('.figure-label')].map((n) => n.textContent)).toEqual([
-      'Received since October',
       'Expected up to November',
       'To receive',
       'Deposits',
@@ -43,7 +42,7 @@ describe('«Affitti e pagamenti» in English', () => {
       '1 of 2 up to date: every month up to today paid in full.',
     );
     expect(outlet.textContent).toContain('€ 480,00 per month');
-    expect(outlet.textContent).toContain('Not set');
+    expect(outlet.querySelector('#rent-deposit-legend')?.textContent).toContain('Deposit not set');
     expect(outlet.querySelector('tfoot td[aria-label]')?.getAttribute('aria-label')).toBe(
       '1 of 1 received',
     );
@@ -55,5 +54,6 @@ describe('«Affitti e pagamenti» in English', () => {
     const outlet = document.createElement('div');
     renderRent(outlet, { kind: 'ready', grid: { ...grid(), rows: [] } });
     expect(outlet.textContent).toContain('No tenants in the lease year 2026.');
+    expect(outlet.querySelector('.empty-state')).not.toBeNull();
   });
 });

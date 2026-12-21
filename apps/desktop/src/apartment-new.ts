@@ -824,7 +824,6 @@ export function apartmentPanel(
   const done = steps.map(() => el('span', 'visually-hidden', TEXT.stepDone));
   const marks = steps.map((step, i) => {
     const mark = el('li', 'step');
-    mark.title = step.hint;
     const dot = el('span', 'step-dot', String(i + 1));
     dot.setAttribute('aria-hidden', 'true');
     mark.append(dot, el('span', 'step-text', step.title));

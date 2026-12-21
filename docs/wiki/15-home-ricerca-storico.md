@@ -12,7 +12,7 @@ In alto trovi la data, un saluto con il tuo nome («Buongiorno, user1.»; nel po
 
 ### Cose da fare
 
-La lista «Cose da fare» non c'è quando resta solo qualcosa da rivedere. Mostra al massimo quattro righe, prima quelle in ritardo. Ogni riga ha un segno («in ritardo» o «da fare»), un titolo, un dettaglio e un pulsante che ti porta dove si sistema:
+La lista «Cose da fare» non c'è quando non c'è niente da fare o resta solo qualcosa da rivedere. Mostra al massimo quattro righe, prima quelle in ritardo. Ogni riga ha un segno («in ritardo» o «da fare»), un titolo, un dettaglio e un pulsante che ti porta dove si sistema:
 
 | Riga                                    | Pulsante             |
 | --------------------------------------- | -------------------- |
@@ -27,7 +27,7 @@ Una cosa è «in ritardo» solo quando ha la data passata; il resto è «da fare
 
 ### Gli appartamenti
 
-Sotto «Cose da fare» c'è una scheda per ogni appartamento, con «Tutto a posto», oppure il numero di cose da fare («2 cose da fare», «In ritardo · 2 cose da fare»). Se tieni il puntatore sopra questa scritta, Robin ti dice quali sono, una per riga, per esempio «Scadenze: 1 in ritardo» e «Da rivedere: 2 documenti». Lo stesso vale per le schede e la tabella della pagina «Appartamenti». Su ogni scheda c'è anche il «Saldo di cassa» (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)). Tutta la scheda è un collegamento: premila per aprire l'appartamento. Sopra le schede, se ci sono affitti, trovi «Affitti: 3 su 4 in regola»: è un collegamento: con un solo appartamento porta alla sua sezione «Affitti e pagamenti», altrimenti alla pagina «Appartamenti».
+Sotto «Cose da fare» c'è una scheda per ogni appartamento, con «Tutto a posto», oppure il numero di cose da fare («2 cose da fare», «In ritardo · 2 cose da fare»). Se tieni il puntatore sopra questa scritta, Robin ti dice quali sono, una per riga, per esempio «Scadenze: 1 in ritardo» e «Da rivedere: 2 documenti». Lo stesso vale per le schede e la tabella della pagina «Appartamenti». Su ogni scheda c'è anche il «Saldo di cassa» (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)). Tutta la scheda è un collegamento: premila per aprire l'appartamento. Sopra le schede, se ci sono affitti, trovi «Affitti: 3 su 4 in regola»: è un collegamento: con un solo appartamento porta alla sua sezione «Affitti e pagamenti», altrimenti alla pagina «Appartamenti». La «i» sopra le schede spiega cosa vuol dire in regola e il «Saldo di cassa».
 
 ### Le bollette dell'anno in corso
 
@@ -162,7 +162,7 @@ Cosa succede dopo: la scelta si salva subito, il riquadro si chiude e il messagg
 
 ### Tolleranza dell'F24 dell'IMU
 
-Quanto un F24 può scostarsi dalla rata attesa (o dal totale dell'anno, se c'è solo quello) e valere lo stesso. La riga dice il valore e, se non l'hai cambiato, «(valore di partenza)».
+Quanto un F24 può scostarsi dalla rata attesa (o dal totale dell'anno, se c'è solo quello) e valere lo stesso: lo ricorda la «i» accanto a «Regole e controlli». La riga dice il valore e, se non l'hai cambiato, «(valore di partenza)».
 
 1. Premi «Modifica» accanto a «Tolleranza dell’F24 dell’IMU».
 2. Scrivi la percentuale, come 1,00. Vuota: il valore di partenza.

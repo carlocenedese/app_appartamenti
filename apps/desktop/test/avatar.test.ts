@@ -211,6 +211,10 @@ describe('avatarPicker (R566)', () => {
     file.dispatchEvent(new Event('change'));
     await flush();
     expect(good.panel.querySelector('.avatar-preview img')?.getAttribute('src')).toBe(SMALL);
+    // «Annulla» first, then the action, as in every panel (audit A11).
+    expect(
+      [...good.panel.querySelectorAll('.avatar-preview-actions button')].map((b) => b.textContent),
+    ).toEqual(['Annulla', 'Usa questa foto']);
     const use = [...good.panel.querySelectorAll('button')].find(
       (b) => b.textContent === 'Usa questa foto',
     );

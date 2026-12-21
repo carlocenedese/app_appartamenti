@@ -7,7 +7,7 @@ import { formatEuro } from '@bollette/core';
 import type { Cents, ModuleKind } from '@bollette/core';
 import type { FormLine, Suggestion } from './folder-files-data';
 import { legendHeader, legendItems } from './apartments';
-import { infoTip } from './info-tip';
+import { infoTip, withInfo } from './info-tip';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { MONTH_SIGNS, NOT_DUE } from './rent';
@@ -207,7 +207,7 @@ const NOT_A_FORM = TEXT.notAForm;
 /** «File da sistemare»: each file with a name out of the schema and the names it could take. */
 function filesToFix(folder: FolderActions, files: FileFixActions): HTMLElement {
   const box = el('div', 'tenant-files-fix');
-  box.append(el('h3', '', TEXT.filesToFix));
+  box.append(withInfo(el('h3', '', TEXT.filesToFix), 'file-da-sistemare-info', [NAMING]));
   files.names.forEach((file, index) => {
     const group = el('fieldset', 'tenant-file-fix');
     group.append(el('legend', '', file));
@@ -219,7 +219,6 @@ function filesToFix(folder: FolderActions, files: FileFixActions): HTMLElement {
     const show = (readable: boolean, suggestions: Suggestion[]): void => {
       body.replaceChildren();
       if (!readable) body.append(el('p', '', TEXT.notRead));
-      body.append(el('p', 'muted', NAMING));
       const go = button(TEXT.confirm, () => undefined);
       go.className = 'btn btn-secondary';
       // Nothing is ticked at first: the button waits for a choice (a guess is never one click).
@@ -411,6 +410,17 @@ function tile(
   return item;
 }
 
+/** The head of a panel: its title and «×», as `formPanel` draws it (audit A11). */
+function panelHead(title: HTMLElement, close: () => void): HTMLElement {
+  const shut = el('button', 'icon-button', '×');
+  shut.type = 'button';
+  shut.setAttribute('aria-label', TEXT.close);
+  shut.addEventListener('click', close);
+  const top = el('div', 'settle-head');
+  top.append(title, shut);
+  return top;
+}
+
 /** The rents of a month: the one to correct, or which of them. */
 function monthPanel(
   input: PaymentsInput,
@@ -434,7 +444,7 @@ function monthPanel(
       slot.replaceChildren();
       from.focus();
     };
-    box.append(title);
+    box.append(panelHead(title, shut));
     for (const p of list) {
       const pick = button(TEXT.correctOne(formatEuro(p.amount), day(p.date)), () =>
         openIn(slot, from, (close) => correctionPanel(input, p, close)),
@@ -452,7 +462,11 @@ function monthPanel(
   });
 }
 
-function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
+function months(
+  page: TenantPage,
+  payments?: PaymentsInput,
+  reminder?: TenantStateReady['reminder'],
+): HTMLElement {
   const slot = el('div', 'payables-slot');
   const card = el('section', 'card tenant-months');
   const title = el('h2', '', TEXT.monthsOf(page.name));
@@ -539,13 +553,25 @@ function months(page: TenantPage, payments?: PaymentsInput): HTMLElement {
     row.append(label, list);
     card.append(row, pop);
   }
+  const actions = el('div', 'deposit-actions');
+  const slots: HTMLElement[] = [];
   if (payments !== undefined) {
     const mine = payments.payers.some((p) => p.id === page.tenantId) ? page.tenantId : '';
     const way = registerButton(payments, mine);
-    const actions = el('div');
     actions.append(way.open);
-    card.append(actions, way.slot);
+    slots.push(way.slot);
   }
+  // The reminder beside the months it is about (audit A14).
+  if ((page.reminder?.months.length ?? 0) > 0) {
+    const other = el('div', 'payables-slot');
+    const open = button(TEXT.prepareMessage, () =>
+      openIn(other, open, (close) => reminderPanel(page, reminder, close)),
+    );
+    open.className = 'btn btn-secondary';
+    actions.append(open);
+    slots.push(other);
+  }
+  if (actions.childElementCount > 0) card.append(actions, ...slots);
   card.append(slot);
   return card;
 }
@@ -681,6 +707,10 @@ function reminderPanel(
   area.rows = 6;
   area.setAttribute('aria-label', TEXT.reminderText);
   const row = el('div', 'deposit-actions');
+  // Close first, then the action (audit A11).
+  const shut = button(TEXT.close, close);
+  shut.className = 'btn btn-outline';
+  row.append(shut);
   if (actions !== undefined) {
     const copy = button(TEXT.copy, () => {
       actions.copy(text).then(
@@ -694,10 +724,8 @@ function reminderPanel(
     copy.className = 'btn btn-secondary';
     row.append(copy);
   }
-  const shut = button(TEXT.close, close);
-  shut.className = 'btn btn-outline';
-  row.append(shut);
-  box.append(title, area, el('p', 'muted', TEXT.youSend), row);
+  // What Robin does, in the «i» of the title (audit A17).
+  box.append(panelHead(withInfo(title, 'sollecito-info', [TEXT.youSend]), close), area, row);
   box.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') close();
   });
@@ -820,7 +848,8 @@ function dataTab(page: TenantPage): HTMLElement[] {
     row.append(el('dt', '', label), el('dd', '', value));
     list.append(row);
   }
-  return [list, el('p', 'muted', TEXT.changedWithEdit)];
+  // «Modifica» is in the head of the page (audit A17).
+  return [list];
 }
 
 /** Draws the page into `outlet`, replacing what was there. */
@@ -866,15 +895,6 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
   const { page } = state;
   const top = head(page, state.onEdit);
   const parts: HTMLElement[] = [crumbs(page.apartmentId, page.apartmentName, page.name), top];
-  if ((page.reminder?.months.length ?? 0) > 0) {
-    const slot = el('div', 'payables-slot');
-    const open = button(TEXT.prepareMessage, () =>
-      openIn(slot, open, (close) => reminderPanel(page, state.reminder, close)),
-    );
-    open.className = 'btn btn-outline btn-small';
-    top.append(open);
-    parts.push(slot);
-  }
   const maybe = maybeTheirs(page);
   if (maybe !== undefined) parts.push(maybe);
   // Filled once the tabs are drawn, below the box that leads to them.
@@ -907,7 +927,7 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
   const tabs = tabbed(
     `${page.apartmentId}/${page.tenantId}`,
     {
-      pagamenti: [months(page, state.payments), ...settlements(page), ...takeover],
+      pagamenti: [months(page, state.payments, state.reminder), ...settlements(page), ...takeover],
       documenti:
         state.folder === undefined
           ? [el('p', 'muted', TEXT.documentsClosed)]

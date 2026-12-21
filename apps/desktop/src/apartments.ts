@@ -17,7 +17,7 @@ import { partLabel } from './period-title';
 import type { ApartmentFacts } from './home-data';
 import type { HomeCard, Level } from './home-model';
 import { TEXT } from './apartments.text';
-import { el, monthName, monthOnly } from './view-util';
+import { el, monthName, monthOnly, robinBox } from './view-util';
 
 export type ApartmentsView = 'card' | 'tabella';
 
@@ -35,9 +35,9 @@ export interface ApartmentsInput {
 
 type Periods = readonly ApartmentFacts['periods'][number][];
 
-/** «5 posti · contratti 1+1»: the beds of the month and the contracts in course. */
+/** «contratti 1+1»: the contracts in course; the beds are in «Inquilini 3/4» (audit A24). */
 export const subtitle = (facts: ApartmentFacts): string =>
-  TEXT.subtitle(facts.posti, facts.contractTypes.length, [...new Set(facts.contractTypes)]);
+  TEXT.subtitle(facts.contractTypes.length, [...new Set(facts.contractTypes)]);
 
 const NO_PERIOD = TEXT.noPeriod;
 const span = (p: Periods[number]): string | undefined =>
@@ -92,7 +92,9 @@ function initial(card: HomeCard, avatarOf?: AvatarOf): HTMLElement {
 function nameBlock(card: HomeCard, facts: ApartmentFacts | undefined): HTMLElement {
   const text = el('span', 'apartment-name');
   text.append(el('span', 'card-name', card.name));
-  if (facts !== undefined) text.append(el('span', 'card-note', subtitle(facts)));
+  if (facts !== undefined && subtitle(facts) !== '') {
+    text.append(el('span', 'card-note', subtitle(facts)));
+  }
   return text;
 }
 
@@ -125,7 +127,6 @@ function cardOf(
       list.append(row);
     }
     const cash = el('dd', 'card-cash');
-    cash.title = CASH_HINT;
     cash.append(cashAmount(card.cash));
     const row = el('div');
     row.append(el('dt', '', TEXT.cash), cash);
@@ -192,7 +193,6 @@ function tableOf(
   }
   const cashHead = el('th', 'num', TEXT.cash);
   cashHead.scope = 'col';
-  cashHead.title = CASH_HINT;
   const open = el('th');
   open.scope = 'col';
   open.append(el('span', 'visually-hidden', TEXT.open));
@@ -208,7 +208,9 @@ function tableOf(
     link.href = card.href;
     const name = el('span', 'apartment-name');
     name.append(link);
-    if (own !== undefined) name.append(el('span', 'card-note', subtitle(own)));
+    if (own !== undefined && subtitle(own) !== '') {
+      name.append(el('span', 'card-note', subtitle(own)));
+    }
     const who = el('td');
     const cell = el('span', 'apartment-cell');
     cell.append(initial(card, avatarOf), name);
@@ -280,7 +282,8 @@ export function renderApartments(outlet: HTMLElement, input: ApartmentsInput): v
 
   const head = el('header', 'page-head');
   const text = el('div', 'page-head-text');
-  text.append(withInfo(el('h1', '', TEXT.title), 'appartamenti-info', [...TEXT.about]));
+  // What the cash means, in the «i» of the page for both views (audit A6).
+  text.append(withInfo(el('h1', '', TEXT.title), 'appartamenti-info', [...TEXT.about, CASH_HINT]));
   head.append(text);
 
   if (state.kind === 'loading') {
@@ -324,7 +327,7 @@ export function renderApartments(outlet: HTMLElement, input: ApartmentsInput): v
     head.append(open);
   }
   if (cards.length === 0) {
-    outlet.replaceChildren(head, slot, el('p', 'muted', TEXT.none));
+    outlet.replaceChildren(head, slot, robinBox('sleep', el('p', 'muted', TEXT.none)));
     return;
   }
 

@@ -17,9 +17,7 @@ export const TEXT = texts<{
   dayName: (day: number, month: string) => string;
   since: (month: string) => string;
   depositNotSet: string;
-  notSet: string;
   depositWithheld: string;
-  withheld: string;
   paidOn: (date: string) => string;
   expected: (amount: string) => string;
   noNotes: string;
@@ -85,9 +83,7 @@ export const TEXT = texts<{
     dayName: (day, month) => `${day === 1 ? '1°' : String(day)} ${month}`,
     since: (month) => `da ${month}`,
     depositNotSet: 'Caparra non impostata',
-    notSet: 'non impostata',
     depositWithheld: 'Caparra trattenuta',
-    withheld: 'trattenuta',
     paidOn: (date) => `versata ${date}`,
     expected: (amount) => `attesa ${amount}`,
     noNotes: 'Nessuna nota',
@@ -161,9 +157,7 @@ export const TEXT = texts<{
     dayName: (day, month) => `${String(day)} ${month}`,
     since: (month) => `from ${month}`,
     depositNotSet: 'Deposit not set',
-    notSet: 'not set',
     depositWithheld: 'Deposit withheld',
-    withheld: 'withheld',
     paidOn: (date) => `paid ${date}`,
     expected: (amount) => `expected ${amount}`,
     noNotes: 'No notes',

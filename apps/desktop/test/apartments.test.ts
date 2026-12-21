@@ -56,13 +56,13 @@ const texts = (selector: string) =>
   [...outlet.querySelectorAll(selector)].map((node) => node.textContent);
 
 describe('the words of an apartment', () => {
-  it('says the beds and the contracts in course', () => {
-    expect(subtitle(facts())).toBe('5 posti · contratti 1+1');
-    expect(subtitle(facts({ posti: 1, contractTypes: ['3+2'] }))).toBe('1 posto · contratto 3+2');
+  it('says the contracts in course; the beds are in «Inquilini» (audit A24)', () => {
+    expect(subtitle(facts())).toBe('contratti 1+1');
+    expect(subtitle(facts({ posti: 1, contractTypes: ['3+2'] }))).toBe('contratto 3+2');
     expect(subtitle(facts({ contractTypes: ['1+1', '4+4', 'altro'] }))).toBe(
-      '5 posti · contratti 1+1, 4+4 e di altro tipo',
+      'contratti 1+1, 4+4 e di altro tipo',
     );
-    expect(subtitle(facts({ contractTypes: [] }))).toBe('5 posti');
+    expect(subtitle(facts({ contractTypes: [] }))).toBe('');
   });
 
   it('says the period in course, by lease year or for the whole contract', () => {
@@ -108,8 +108,12 @@ describe('renderApartments', () => {
     expect(
       infoText(outlet.querySelector('.title-info') ?? outlet, 'Informazioni su Appartamenti'),
     ).toBe(
-      'Ogni appartamento ha il suo conto, le sue regole e il suo periodo di conguaglio.\nPer correggere un appartamento aprilo e premi «Modifica»; gli inquilini si aggiungono da «Inquilini».',
+      'Ogni appartamento ha il suo conto, le sue regole e il suo periodo di conguaglio.\nPer correggere un appartamento aprilo e premi «Modifica»; gli inquilini si aggiungono da «Inquilini».\nSaldo di cassa: entrate meno uscite riconciliate del conto, da sempre.',
     );
+    // Not in a `title` the keyboard never reaches (audit A6).
+    expect(
+      outlet.querySelector('[title="Entrate meno uscite riconciliate del conto, da sempre"]'),
+    ).toBeNull();
     expect(outlet.querySelector('.page-note, .page-head p')).toBeNull();
     const cards = [...outlet.querySelectorAll<HTMLAnchorElement>('a.apartment-card')];
     expect(cards.map((a) => a.getAttribute('href'))).toEqual([
@@ -118,7 +122,7 @@ describe('renderApartments', () => {
     ]);
     const [first, second] = cards;
     expect(first?.querySelector('.card-name')?.textContent).toBe('Appartamento Uno');
-    expect(first?.querySelector('.card-note')?.textContent).toBe('5 posti · contratti 1+1');
+    expect(first?.querySelector('.card-note')?.textContent).toBe('contratti 1+1');
     expect(first?.querySelector('.status')?.textContent).toBe('2 cose da fare');
     expect([...(first?.querySelectorAll('dt') ?? [])].map((n) => n.textContent)).toEqual([
       'Periodo in corso',
@@ -212,6 +216,8 @@ describe('renderApartments', () => {
   it('says so when the group has no apartments', () => {
     render({ state: { kind: 'ready', model: { ...model(), cards: [] } }, facts: [] });
     expect(outlet.textContent).toContain('Non ci sono ancora appartamenti nel gruppo.');
+    // An empty page has Robin (audit A23).
+    expect(outlet.querySelector('.empty-state .robin-sleep')).not.toBeNull();
     expect(outlet.querySelector('fieldset')).toBeNull();
   });
 
@@ -252,9 +258,7 @@ describe('the cash balance (#35)', () => {
     });
     expect(texts('thead th')).toContain('Saldo di cassa');
     expect(texts('td.num')).toEqual(['- € 63,00', '—']);
-    expect(outlet.querySelector('th.num')?.getAttribute('title')).toBe(
-      'Entrate meno uscite riconciliate del conto, da sempre',
-    );
+    expect(outlet.querySelector('th.num')?.getAttribute('title')).toBeNull();
   });
 });
 
