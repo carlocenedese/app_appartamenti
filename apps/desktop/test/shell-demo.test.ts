@@ -30,10 +30,15 @@ const hoisted = vi.hoisted(() => ({
   movementsFail: false,
   /** What «Importa da un’altra cartella» picks, or null when the dialog is cancelled. */
   pdfs: null as unknown,
+  /** How many times the PDF dialog opened. */
+  picks: 0,
 }));
 vi.mock('../src/pdf-pick-tauri', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/pdf-pick-tauri')>()),
-  pickPdfs: () => Promise.resolve(hoisted.pdfs),
+  pickPdfs: () => {
+    hoisted.picks += 1;
+    return Promise.resolve(hoisted.pdfs);
+  },
 }));
 vi.mock('../src/review-data', async (importOriginal) => {
   const real = await importOriginal<typeof import('../src/review-data')>();
@@ -148,6 +153,7 @@ beforeEach(async () => {
   hoisted.reviewDocs = undefined;
   hoisted.movementsFail = false;
   hoisted.pdfs = null;
+  hoisted.picks = 0;
   document.body.replaceChildren();
 });
 
@@ -348,6 +354,30 @@ describe('showShellDemo: the top selector (#67)', () => {
   });
 });
 
+describe('showShellDemo: «Nuovo contratto» (choice 5, R602)', () => {
+  it('is in the Inquilini bar, right of «Aggiungi inquilino», not in the head, and opens the renewal', async () => {
+    history.replaceState(null, '', '/?prova#/appartamenti/demo-1/inquilini');
+    await showShellDemo(true);
+    const bar = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('.settlement-bar > button')].map(
+        (b) => b.textContent,
+      );
+    await vi.waitFor(() => expect(bar()).toEqual(['Aggiungi inquilino', 'Nuovo contratto']));
+    const head = document.querySelector('.apartment-head') as HTMLElement;
+    expect(head.textContent).not.toContain('Nuovo contratto');
+    // After the reading of Da_smistare at start, which draws the page again.
+    await vi.waitFor(() =>
+      expect(document.querySelector('.toast-region')?.textContent).toContain('Cronologia'),
+    );
+    [...document.querySelectorAll<HTMLButtonElement>('.settlement-bar > button')]
+      .find((b) => b.textContent === 'Nuovo contratto')
+      ?.click();
+    await vi.waitFor(() =>
+      expect(document.querySelector('.over-panel h2')?.textContent).toMatch(/^Nuovo contratto · /),
+    );
+  });
+});
+
 describe('showShellDemo: the filters of Cronologia (R560)', () => {
   it('a filter on an apartment that is no longer there goes back to «Tutti»', async () => {
     await group();
@@ -522,6 +552,68 @@ describe('showShellDemo: the steps of «Inizia da zero»', () => {
     expect(location.hash).toBe('#/home');
     expect(document.querySelector('.setup-strip')).toBeNull();
     expect(document.querySelector('.first-run')).toBeNull();
+  });
+
+  it('step 5 on the Home with one apartment to import into: the strip imports, once (choice 16)', async () => {
+    await group();
+    await apartment();
+    await open(5);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 5 DI 5 · BOLLETTE'));
+    const run = await vi.waitFor(() => {
+      const found = named('Importa le bollette');
+      if (found === undefined || found.hidden) throw new Error('no import in the strip');
+      return found;
+    });
+    expect(document.querySelector<HTMLElement>('.setup-strip a')?.hidden).toBe(true);
+    run.click();
+    run.dispatchEvent(new MouseEvent('click', { detail: 2 }));
+    run.click();
+    await vi.waitFor(() => expect(hoisted.picks).toBe(1));
+    // Elsewhere, the way to the Home instead.
+    location.hash = '#/scadenze';
+    await vi.waitFor(() =>
+      expect(document.querySelector<HTMLElement>('.setup-strip a')?.hidden).toBe(false),
+    );
+    expect(named('Importa le bollette')?.hidden).toBe(true);
+  });
+
+  it('step 5 on the Home with two apartments to import into: no button in the strip (choice 16)', async () => {
+    await group();
+    await apartment();
+    await commitChange(
+      new TauriStore(ROOT, fs),
+      {
+        profileId: 'u-1',
+        kind: 'test',
+        summary: 'Prova',
+        changes: [
+          {
+            path: recordPath('apartment', 'apt-2'),
+            before: undefined,
+            after: {
+              v: 1,
+              rev: 1,
+              id: 'apt-2',
+              name: 'Trilocale',
+              locatore: 'user1',
+              posti: 3,
+              annualitaStart: { month: 10, day: 1 },
+            },
+          },
+        ],
+      },
+      () => '2026-11-13T10:00:00.000Z',
+      () => 'op-apt-2',
+    );
+    await open(5);
+    await vi.waitFor(() => expect(label()).toBe('PASSO 5 DI 5 · BOLLETTE'));
+    // The Home offers one import per apartment; the strip none.
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('Le bollette dell’anno in corso'),
+    );
+    expect(named('Importa le bollette')?.hidden).toBe(true);
+    expect(document.querySelector<HTMLElement>('.setup-strip a')?.hidden).toBe(true);
+    expect(named('Lo faccio dopo')?.hidden).toBe(false);
   });
 
   it('a step already done is passed and saved; «Lo faccio dopo» goes on, the focus kept', async () => {
