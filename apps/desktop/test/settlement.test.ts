@@ -670,6 +670,20 @@ describe('renderSettlement', () => {
     expect(texts('button')).not.toContain('Chiudi il conguaglio');
   });
 
+  it('R601: a panel left while the closing runs keeps «Chiudi il conguaglio» off until it settles', async () => {
+    draw(provisional);
+    let settle: (value: { ok: false; text: string }) => void = () => undefined;
+    actions.close.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)));
+    button('Chiudi il conguaglio').click();
+    confirmClose();
+    outlet.querySelector<HTMLButtonElement>('.close-panel .icon-button')?.click();
+    expect(outlet.querySelector('.close-panel')).toBeNull();
+    expect(button('Chiudi il conguaglio').disabled).toBe(true);
+    settle({ ok: false, text: 'Il conguaglio è già chiuso.' });
+    await flush();
+    expect(button('Chiudi il conguaglio').disabled).toBe(false);
+  });
+
   it('plan 83: a closing that fails says so and gives the button back', async () => {
     draw(provisional);
     actions.close.mockReturnValueOnce(Promise.reject(new Error('x')));

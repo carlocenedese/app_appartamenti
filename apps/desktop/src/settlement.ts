@@ -151,6 +151,8 @@ function closeButton(state: Ready, note: HTMLElement): HTMLElement {
   const why = el('div', 'settlement-refusal');
   why.hidden = true;
   why.tabIndex = -1;
+  // The panel can be left while the closing runs: the button waits for its outcome (R601).
+  let running = false;
   const refused = (outcome: CloseOutcome): void => {
     close.disabled = false;
     if (outcome.lines === undefined) {
@@ -174,9 +176,11 @@ function closeButton(state: Ready, note: HTMLElement): HTMLElement {
     why.hidden = false;
     why.focus();
   };
-  const run = (): Promise<void> =>
-    actions.close().then(
+  const run = (): Promise<void> => {
+    running = true;
+    return actions.close().then(
       (outcome) => {
+        running = false;
         slot.replaceChildren();
         if (outcome.ok) {
           actions.toast(outcome.text);
@@ -184,12 +188,14 @@ function closeButton(state: Ready, note: HTMLElement): HTMLElement {
         } else refused(outcome);
       },
       () => {
+        running = false;
         slot.replaceChildren();
         close.disabled = false;
         close.focus();
         actions.toast(TEXT.failed);
       },
     );
+  };
   close.addEventListener('click', () => {
     const shown = slot.querySelector<HTMLElement>('.close-panel h2');
     if (shown !== null) {
@@ -198,6 +204,7 @@ function closeButton(state: Ready, note: HTMLElement): HTMLElement {
     }
     const panel = closePanel(state, run, () => {
       slot.replaceChildren();
+      if (running) return;
       close.disabled = false;
       close.focus();
     });
