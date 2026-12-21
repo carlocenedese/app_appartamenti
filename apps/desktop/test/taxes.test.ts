@@ -450,7 +450,7 @@ describe('«Tasse e stime» (plan 49)', () => {
         'Informazioni su Stima di inizio anno: IMU, 2026',
       ),
     ).toBe(
-      'Quanto pensi di pagare nell’anno per questa voce, appartamento per appartamento: Robin lo confronta con quanto hai pagato e quanto è ancora previsto. Per confrontare la voce serve la stima di ogni appartamento; zero è una stima. Va nel registro delle modifiche: si annulla da Cronologia.',
+      'Quanto pensi di pagare nell’anno per questa voce, appartamento per appartamento: Robin lo confronta con quanto hai pagato e quanto è ancora previsto. Per confrontare la voce serve la stima di ogni appartamento; zero è una stima.',
     );
     expect(document.activeElement).toBe(outlet.querySelector('[role=dialog] h2'));
     // The estimate each apartment has.
@@ -502,7 +502,15 @@ describe('«Tasse e stime» (plan 49)', () => {
     expect(act.estimate).toHaveBeenCalledExactlyOnceWith('cedolare', [
       { apartmentId: 'demo-1', apartment: 'Via dei Tigli 4', amount: 216000 },
     ]);
-    // Esc closes, and the keyboard goes back to the button of the row.
+    // Not while the write runs (audit M14).
+    const dialog = outlet.querySelector('[role=dialog]');
+    dialog?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(outlet.querySelector('[role=dialog]')).toBe(dialog);
+    // Otherwise Esc closes, and the keyboard goes back to the button of the row.
+    renderTaxes(outlet, ready({ actions: act }));
+    outlet
+      .querySelector<HTMLButtonElement>('button[aria-label="Stima di inizio anno: Cedolare secca"]')
+      ?.click();
     outlet
       .querySelector('[role=dialog]')
       ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -530,6 +538,12 @@ describe('«Tasse e stime» (plan 49)', () => {
     expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(
       'Conferma la differenza: Imposta di registro e proroghe, 2026',
     );
+    // A warning's panel opens above the table, by its button (audit M4).
+    const table = outlet.querySelector('.taxes-table');
+    expect(
+      (outlet.querySelector('[role=dialog]')?.compareDocumentPosition(table as Node) ?? 0) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     // What confirming does stays in sight; the rest is in the «i» (R542).
     const confirm = outlet.querySelector<HTMLElement>('[role=dialog]') ?? outlet;
     expect(confirm.querySelector(':scope > .field-help')?.textContent).toBe(
@@ -540,9 +554,7 @@ describe('«Tasse e stime» (plan 49)', () => {
         confirm,
         'Informazioni su Conferma la differenza: Imposta di registro e proroghe, 2026',
       ),
-    ).toBe(
-      'Se la differenza cambia, Robin avvisa di nuovo. Va nel registro delle modifiche: si annulla da Cronologia.',
-    );
+    ).toBe('Se la differenza cambia, Robin avvisa di nuovo.');
     submit();
     expect(act.confirm).not.toHaveBeenCalled();
     expect(outlet.querySelector('#conferma-nota-errore')?.textContent).toBe('Scrivi una nota.');
@@ -567,9 +579,7 @@ describe('«Tasse e stime» (plan 49)', () => {
         outlet.querySelector('[role=dialog]') ?? outlet,
         'Informazioni su Cambia la nota: TARI, 2026',
       ),
-    ).toBe(
-      'La nota resta con la conferma della differenza. Va nel registro delle modifiche: si annulla da Cronologia.',
-    );
+    ).toBe('La nota resta con la conferma della differenza.');
     expect(outlet.querySelector<HTMLInputElement>('#conferma-nota')?.value).toBe(
       'Arrotondamento della TARI',
     );
@@ -797,7 +807,8 @@ describe('«Tasse e stime» (plan 49)', () => {
           [...tr.querySelectorAll('button')].map((b) => b.textContent),
         ),
       ).toEqual([
-        ['Assegna', 'Cambia appartamento'],
+        // Two actions: in the «⋯» of the row (audit M5).
+        ['⋯', 'Assegna', 'Cambia appartamento'],
         ['Dividi'],
         ['Cambia'],
         ['Cambia'],
@@ -825,9 +836,7 @@ describe('«Tasse e stime» (plan 49)', () => {
           dialog ?? outlet,
           'Informazioni su Cambia appartamento all’F24 del 16/06/2026, € 300,00',
         ),
-      ).toBe(
-        'Robin lo dice qui sotto prima di scrivere. Va nel registro delle modifiche: si annulla da Cronologia.',
-      );
+      ).toBe('Robin lo dice qui sotto prima di scrivere.');
       const choice = outlet.querySelector<HTMLSelectElement>('#f24-appartamento');
       // The apartment it is of is no choice; the others of every taxpayer are.
       expect([...(choice?.options ?? [])].map((o) => o.value)).toEqual(['', 'demo-2', 'demo-3']);
@@ -1015,15 +1024,23 @@ describe('«Tasse e stime» (plan 49)', () => {
       [...outlet.querySelectorAll('[role=dialog] h2')].map((h) => h.textContent?.slice(0, 7)),
     ).toEqual(['Assegna']);
     // Only a debit to assign keeps the voci to verify: said then, not for a rate or parts.
-    const intro = () => outlet.querySelector('.taxes-debits p')?.textContent;
+    const intro = () => outlet.querySelector('.taxes-debits > p.muted')?.textContent;
     expect(intro()).toContain('restano «da verificare»');
     withDebits([split, debit({ imu: true })]);
-    expect(intro()).toBe('Le uscite «Tasse» di questi appartamenti, e quelle con parti assegnate.');
+    expect(intro()).toBeUndefined();
+    // What the list is, in the «i» of its title (audit M2).
+    expect(infoText(outlet, 'Informazioni su Uscite «Tasse» del 2026')).toBe(
+      'Le uscite «Tasse» di questi appartamenti, e quelle con parti assegnate.',
+    );
     // An F24 with parts cannot go on a rate until they are taken back: said so.
     withDebits([debit({ f24: true, parts: split.parts })]);
     button('Cambia')?.click();
     const text = outlet.querySelector('[role=dialog]')?.textContent;
     expect(text).toContain('prima togli l’assegnazione');
+    // How a part is counted is in the «i», not under the title (audit H7).
+    expect(outlet.querySelector('[role=dialog] > .field-help')?.textContent).not.toContain(
+      'Pagato finora',
+    );
     const take = button('Togli l’assegnazione');
     expect(take).toBeDefined();
     expect(text).not.toContain('assegnalo prima');

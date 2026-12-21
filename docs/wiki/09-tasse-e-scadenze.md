@@ -125,7 +125,7 @@ Cosa succede dopo: Robin conta ogni parte nel «Pagato finora» della sua voce e
 
 Quando serve: hai confermato un F24 per Appartamento A, ma lo aveva pagato per Appartamento B.
 
-1. In «Tasse e stime», nell'elenco `Uscite «Tasse»`, trova la riga dell'F24 e premi «Cambia appartamento». Il pulsante c'è sugli F24 che non sono ancora su una rata IMU e non hanno parti.
+1. In «Tasse e stime», nell'elenco `Uscite «Tasse»`, trova la riga dell'F24, apri «⋯» e scegli «Cambia appartamento». La scelta c'è sugli F24 che non sono ancora su una rata IMU e non hanno parti; accanto c'è «Assegna».
 2. Scegli l'«Appartamento».
 3. Leggi «Che cosa cambia»: Robin dice, prima di scrivere, come cambia il saldo tra conti tra i due appartamenti.
 4. Premi «Cambia».
