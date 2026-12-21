@@ -98,12 +98,17 @@ describe('the deposit sign (R548)', () => {
         ...(document.getElementById('tenants-deposit-legend')?.querySelectorAll('.legend-item') ??
           []),
       ].map((i) => i.textContent),
-    ).toEqual(['Caparra versata, documenti a posto', 'Caparra versata']);
+    ).toEqual([
+      'Caparra versata, documenti a posto',
+      'Caparra versata',
+      'Caparra non impostata',
+      '—Caparra trattenuta',
+    ]);
   });
 });
 
 describe('«Trattenuta» (#31, E6)', () => {
-  it('shows «—» and «trattenuta» where the amount would be', () => {
+  it('shows only the sign «—» where the amount would be, named in the legend (audit A25)', () => {
     const view = { ...VIEW, rows: [line({ deposit: { state: 'trattenuta' } })], handovers: [] };
     renderTenants(outlet, {
       kind: 'ready',
@@ -113,9 +118,11 @@ describe('«Trattenuta» (#31, E6)', () => {
       onPeriod: () => undefined,
     });
     const cell = outlet.querySelectorAll('tbody tr td')[3];
-    expect(cell?.textContent).toContain('trattenuta');
-    expect(cell?.textContent).not.toContain('€');
-    expect(cell?.querySelector('[aria-hidden=true]')).not.toBeNull();
+    expect(cell?.textContent).toBe('—');
+    expect(cell?.querySelector<HTMLElement>('[title]')?.title).toBe('Caparra trattenuta');
+    expect(outlet.querySelector('#tenants-deposit-legend')?.textContent).toContain(
+      'Caparra trattenuta',
+    );
   });
 });
 
@@ -180,8 +187,8 @@ describe('renderTenants', () => {
       ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 500,00versata 22/09/2025', '—', '—'],
       ['', 'da dic 2025', '€ 450,00 + € 30,00', '€ 500,00attesa, non versata', '—', '2 note'],
       ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 500,00da restituire', '—', '1 nota'],
-      // A deposit to set is up to the person: the triangle, with its word under it.
-      ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', 'non impostata', '—', '—'],
+      // A deposit to set is up to the person: the triangle, named in the legend (audit A25).
+      ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '', '—', '—'],
       ['—', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 200,00attesa € 500,00', '—', '—'],
     ]);
     expect(texts('.page-note')).toEqual([]);
@@ -202,7 +209,10 @@ describe('renderTenants', () => {
     const unset = rows[3]?.querySelectorAll('td')[3]?.querySelector<HTMLElement>('.sign');
     expect(unset?.className).toBe('sign sign-todo');
     expect(unset?.title).toBe('Caparra non impostata');
-    expect(unset?.getAttribute('aria-hidden')).toBe('true');
+    expect(unset?.getAttribute('aria-hidden')).toBeNull();
+    expect(outlet.querySelector('#tenants-deposit-legend')?.textContent).toContain(
+      'Caparra non impostata',
+    );
     // «In arrivo» is awaited: the empty ring.
     expect(rows[1]?.querySelector('[role=img]')?.className).toBe('sign sign-soon');
     // One shape, one entry in each legend (signs.ts); the notes of «Documenti» have none.

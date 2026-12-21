@@ -17,7 +17,6 @@ export const TEXT = texts<{
   tenant: string;
   received: string;
   perMonth: (amount: string) => string;
-  notSet: string;
   total: string;
   receivedOf: (paid: number, present: number) => string;
   rentMonths: string;
@@ -54,7 +53,6 @@ export const TEXT = texts<{
     tenant: 'Inquilino',
     received: 'Incassato',
     perMonth: (amount) => `${amount} al mese`,
-    notSet: 'Non impostata',
     total: 'Totale',
     receivedOf: (paid, present) => `${String(paid)} su ${String(present)} incassati`,
     rentMonths: 'Mesi degli affitti',
@@ -92,7 +90,6 @@ export const TEXT = texts<{
     tenant: 'Tenant',
     received: 'Received',
     perMonth: (amount) => `${amount} per month`,
-    notSet: 'Not set',
     total: 'Total',
     receivedOf: (paid, present) => `${String(paid)} of ${String(present)} received`,
     rentMonths: 'Rent months',

@@ -42,7 +42,7 @@ describe('«Affitti e pagamenti» in English', () => {
       '1 of 2 up to date: every month up to today paid in full.',
     );
     expect(outlet.textContent).toContain('€ 480,00 per month');
-    expect(outlet.textContent).toContain('Not set');
+    expect(outlet.querySelector('#rent-deposit-legend')?.textContent).toContain('Deposit not set');
     expect(outlet.querySelector('tfoot td[aria-label]')?.getAttribute('aria-label')).toBe(
       '1 of 1 received',
     );

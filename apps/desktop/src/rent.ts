@@ -152,12 +152,8 @@ function table(grid: RentGrid): { node: HTMLElement; monthsLegend: HTMLElement }
         ? DEPOSIT_PAPERS
         : DEPOSIT_SIGNS[row.deposit.status],
     );
+    // The sign alone: its word is in the legend of the column (audit A25).
     deposit.append(sign);
-    // With its word beside it, the sign is not read twice.
-    if (row.deposit.status === 'non-impostata') {
-      sign.setAttribute('aria-hidden', 'true');
-      deposit.append(el('span', 'list-detail', TEXT.notSet));
-    }
     if (row.deposit.amount !== undefined) {
       deposit.append(el('span', 'list-detail', formatEuro(row.deposit.amount)));
     }

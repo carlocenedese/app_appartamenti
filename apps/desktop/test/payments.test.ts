@@ -568,7 +568,9 @@ describe('the panels (plan 66)', () => {
     const open = [...outlet.querySelectorAll('.settlement-bar button')].find(
       (b) => b.textContent === 'Registra un pagamento',
     );
-    expect(outlet.querySelector('.settlement-bar .period-chip, .settlement-bar select')).not.toBeNull();
+    expect(
+      outlet.querySelector('.settlement-bar .period-chip, .settlement-bar select'),
+    ).not.toBeNull();
     (open as HTMLButtonElement | undefined)?.click();
     expect(outlet.querySelector('#pagamento-chi')).not.toBeNull();
     const page = await loadTenantPage(t.store, {

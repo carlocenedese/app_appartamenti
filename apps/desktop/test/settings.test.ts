@@ -132,9 +132,7 @@ describe('«Impostazioni» (plan 55)', () => {
     expect(infoText(rules, 'Informazioni su Regole e controlli')).toBe(
       'Tolleranza dell’F24 dell’IMU: quanto un F24 può scostarsi dalla rata attesa (o dal totale dell’anno, se c’è solo quello) e valere lo stesso.',
     );
-    expect(rules.querySelector('.setting-help')?.textContent).toBe(
-      '1,00% (valore di partenza)',
-    );
+    expect(rules.querySelector('.setting-help')?.textContent).toBe('1,00% (valore di partenza)');
     expect(rules.textContent?.split('quanto un F24')).toHaveLength(2);
   });
 
@@ -455,14 +453,14 @@ describe('«Cartelle dei gruppi» (plan 104)', () => {
     expect(actions.reload).toHaveBeenCalledWith('cartella');
   });
 
-  it('«Togli dall\'elenco» closes with Esc and with «×» (audit A12)', () => {
+  it("«Togli dall'elenco» closes with Esc and with «×» (audit A12)", () => {
     draw(withGroups());
     const opener = rowOf('Gruppo B').querySelectorAll('button')[2];
     opener?.click();
     const panel = card().querySelector('.payables-slot') as HTMLElement;
-    panel.querySelector('[role=dialog]')?.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-    );
+    panel
+      .querySelector('[role=dialog]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(panel.textContent).toBe('');
     expect(document.activeElement).toBe(opener);
     opener?.click();

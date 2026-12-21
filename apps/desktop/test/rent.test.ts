@@ -125,7 +125,11 @@ describe('renderRent', () => {
       'Caparra versata',
     );
     expect(text(one?.querySelector('.deposit'))).toBe('€ 500,00');
-    expect(text(two?.querySelector('.deposit'))).toBe('Non impostata');
+    // The sign alone: its word is in the legend (audit A25).
+    expect(text(two?.querySelector('.deposit'))).toBe('');
+    expect(two?.querySelector('.deposit [role=img]')?.getAttribute('aria-label')).toBe(
+      'Caparra non impostata',
+    );
     expect(text(one?.querySelector('td.num'))).toBe('€ 480,00');
   });
 
