@@ -97,7 +97,7 @@ describe('«Da rivedere · Documenti» in English', () => {
     expect(outlet.querySelector<HTMLElement>('.review-count')?.title).toBe(
       '2 items are waiting for your confirmation: until you confirm them, they do not go into the data.',
     );
-    expect(outlet.querySelector('.review-position')?.textContent).toBe('1 of 2');
+    expect(outlet.querySelector('.review-position')?.textContent).toBe('1/2');
     expect(outlet.querySelector('.review-nav .muted')?.textContent).toBe('Gas bill · Flat One');
     expect(outlet.textContent).toContain('gas.pdf · 2 pages');
     const labels = [...outlet.querySelectorAll('label.field-label')].map((l) => l.textContent);
