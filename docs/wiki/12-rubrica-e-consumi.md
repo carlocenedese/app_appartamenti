@@ -31,13 +31,13 @@ Quando serve: vuoi più o meno avvisi.
 1. Apri «Impostazioni» dalla riga in basso della barra laterale.
 2. Scorri fino alla scheda «Soglie dei consumi».
 3. Trovi una riga «Tutti gli appartamenti» e una per ogni appartamento. Ognuna dice, per esempio, «Giallo: consumo 20,00%. Rosso: consumo 50,00%.», oppure «Non impostate: nessun allarme per gli appartamenti senza soglie proprie.»; un appartamento che usa quelle comuni dice «Come tutti».
-4. Premi «Modifica» sulla riga che vuoi cambiare; su un appartamento che usa le soglie comuni il pulsante è «Soglie proprie».
+4. Premi la matita («Modifica», lo dice al passaggio del mouse) sulla riga che vuoi cambiare; su un appartamento che usa le soglie comuni il pulsante è «Soglie proprie».
 5. Nel pannello scrivi le percentuali, come 20,00, per «Giallo · Consumo», «Giallo · Importo», «Giallo · Prezzo unitario» e le tre del rosso. Vuoto vuol dire nessuna soglia.
 6. Premi «Salva».
 
 Esempio: con giallo a 30,00% sul consumo e rosso a 50,00%, una bolletta che supera il 50,00% è rossa.
 
-Cosa succede dopo: le soglie di «Tutti gli appartamenti» valgono per gli appartamenti che non ne hanno di proprie. Se salvi le soglie di un appartamento, quell'appartamento non usa più quelle comuni, anche se lasci tutto vuoto. Con «Togli le soglie proprie» l'appartamento torna a usare quelle comuni. Si annulla da «Cronologia» (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
+Cosa succede dopo: le soglie di «Tutti gli appartamenti» valgono per gli appartamenti che non ne hanno di proprie. Se salvi le soglie di un appartamento, quell'appartamento non usa più quelle comuni, anche se lasci tutto vuoto. Con «Togli le soglie proprie», nel menu «⋯» della riga, l'appartamento torna a usare quelle comuni. Si annulla da «Cronologia» (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
 
 ### Dove si vede l'allarme
 

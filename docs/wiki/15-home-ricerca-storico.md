@@ -114,7 +114,7 @@ Apri «Impostazioni» dalla riga con il tuo nome, in basso nella barra laterale.
 | Regole e controlli  | «Tolleranza dell’F24 dell’IMU»                                                                                                 |
 | Soglie dei consumi  | le soglie dell'allarme (vedi [Rubrica e allarme consumi](12-rubrica-e-consumi.md))                                             |
 | Tasso legale        | un tasso per anno, per gli interessi della caparra                                                                             |
-| Regole ricordate    | le regole imparate in «Da rivedere · Movimenti», con «Togli»; c'è solo se ne hai almeno una                                    |
+| Regole ricordate    | le regole imparate in «Da rivedere · Movimenti», con «Togli» nel «⋯»; c'è solo se ne hai almeno una                            |
 | Aggiornamenti       | la versione installata e il controllo delle versioni nuove, solo nell'app (vedi [Aggiornamenti dell'app](14-aggiornamenti.md)) |
 | Aspetto             | il tema, la dimensione del testo e la lingua delle schermate                                                                   |
 
@@ -164,7 +164,7 @@ Cosa succede dopo: la scelta si salva subito, il riquadro si chiude e il messagg
 
 Quanto un F24 può scostarsi dalla rata attesa (o dal totale dell'anno, se c'è solo quello) e valere lo stesso: lo ricorda la «i» accanto a «Regole e controlli». La riga dice il valore e, se non l'hai cambiato, «(valore di partenza)».
 
-1. Premi «Modifica» accanto a «Tolleranza dell’F24 dell’IMU».
+1. Premi la matita («Modifica») accanto a «Tolleranza dell’F24 dell’IMU».
 2. Scrivi la percentuale, come 1,00. Vuota: il valore di partenza.
 3. Premi «Salva».
 
@@ -178,11 +178,11 @@ Serve agli interessi della caparra. Lo scrivi tu: Robin non lo cerca.
 2. Scrivi l'«Anno» (come 2026) e il «Tasso» (in percentuale, come 2,50).
 3. Premi «Salva».
 
-Un tasso già scritto per lo stesso anno viene sostituito. «Modifica» lo cambia, «Togli» lo toglie. Senza il tasso, gli interessi della caparra non si calcolano.
+Un tasso già scritto per lo stesso anno viene sostituito. La matita («Modifica») lo cambia, «Togli» nel menu «⋯» della riga lo toglie. Senza il tasso, gli interessi della caparra non si calcolano.
 
 ### Regole ricordate
 
-Quando in «Da rivedere · Movimenti» classifichi un'uscita e chiedi di ricordare la regola, la regola compare qui. «Togli» fa sì che Robin non la usi più: le uscite già classificate restano come sono. Finché non c'è nessuna regola ricordata, la scheda non c'è.
+Quando in «Da rivedere · Movimenti» classifichi un'uscita e chiedi di ricordare la regola, la regola compare qui. «Togli», nel menu «⋯» della riga, fa sì che Robin non la usi più: le uscite già classificate restano come sono. Finché non c'è nessuna regola ricordata, la scheda non c'è.
 
 ### Aspetto
 

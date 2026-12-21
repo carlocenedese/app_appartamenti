@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Tools -->
-<!-- FONTE: 65a18ef76dab1e53 -->
+<!-- FONTE: 132941739ab60c94 -->
 
 # Contacts and consumption alarm
 
@@ -32,13 +32,13 @@ When: you want more or fewer warnings.
 1. Open «Settings» from the bottom row of the sidebar.
 2. Scroll down to the «Consumption thresholds» card.
 3. You find an «All apartments» row and one for each apartment. Each one says, for example, «Yellow: consumption 20,00%. Red: consumption 50,00%.», or «Not set: no alert for the apartments without thresholds of their own.»; an apartment that uses the common ones says «Same as the others».
-4. Press «Edit» on the row you want to change; on an apartment that uses the common thresholds the button is «Custom thresholds».
+4. Press the pencil («Edit», it says so on hover) on the row you want to change; on an apartment that uses the common thresholds the button is «Custom thresholds».
 5. In the panel write the percentages, such as 20,00, for «Yellow · Consumption», «Yellow · Amount», «Yellow · Unit price» and the three for red. Empty means no threshold.
 6. Press «Save».
 
 Example: with yellow at 30,00% on consumption and red at 50,00%, a bill that goes over 50,00% is red.
 
-What happens next: the thresholds of «All apartments» apply to the apartments that do not have their own. If you save the thresholds of an apartment, that apartment no longer uses the common ones, even if you leave everything empty. With «Remove custom thresholds» the apartment goes back to using the common ones. It is undone from «History» (see [Undo and repair](13-annullare-e-riparare.md)).
+What happens next: the thresholds of «All apartments» apply to the apartments that do not have their own. If you save the thresholds of an apartment, that apartment no longer uses the common ones, even if you leave everything empty. With «Remove custom thresholds», in the «⋯» menu of the row, the apartment goes back to using the common ones. It is undone from «History» (see [Undo and repair](13-annullare-e-riparare.md)).
 
 ### Where you see the alarm
 

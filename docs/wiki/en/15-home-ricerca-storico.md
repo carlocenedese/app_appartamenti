@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Tools -->
-<!-- FONTE: 7f9cb8b1eb7db8ee -->
+<!-- FONTE: de92f29cadefeec3 -->
 
 # Home, Search, Past periods and Settings
 
@@ -108,16 +108,16 @@ What happens next: the lease year appears in «Imported lease years», closed an
 
 Open «Settings» from the row with your name, at the bottom of the sidebar. The cards are one under the other, in a single column:
 
-| Card                    | What it holds                                                                                                  |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Group folders           | the group folders on this computer                                                                             |
-| People in the group     | who uses Robin in this group                                                                                   |
-| Rules and checks        | «Tolerance for the IMU F24»                                                                                    |
-| Consumption thresholds  | the thresholds of the alarm (see [Contacts and consumption alarm](12-rubrica-e-consumi.md))                    |
-| Statutory interest rate | one rate per year, for the interest on the deposit                                                             |
-| Remembered rules        | the rules learnt in «To review · Transactions», with «Remove»; it is there only if you have at least one       |
-| Updates                 | the installed version and the check for new versions, only in the app (see [App updates](14-aggiornamenti.md)) |
-| Appearance              | the theme, the text size and the language of the screens                                                       |
+| Card                    | What it holds                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Group folders           | the group folders on this computer                                                                                  |
+| People in the group     | who uses Robin in this group                                                                                        |
+| Rules and checks        | «Tolerance for the IMU F24»                                                                                         |
+| Consumption thresholds  | the thresholds of the alarm (see [Contacts and consumption alarm](12-rubrica-e-consumi.md))                         |
+| Statutory interest rate | one rate per year, for the interest on the deposit                                                                  |
+| Remembered rules        | the rules learnt in «To review · Transactions», with «Remove» in the «⋯»; it is there only if you have at least one |
+| Updates                 | the installed version and the check for new versions, only in the app (see [App updates](14-aggiornamenti.md))      |
+| Appearance              | the theme, the text size and the language of the screens                                                            |
 
 Updates are only here: «Update» in the notices opens Settings directly on the «Updates» card.
 
@@ -165,7 +165,7 @@ What happens next: the choice is saved at once, the box closes and the message h
 
 How far an F24 may differ from the expected instalment (or from the total of the year, if there is only that) and still count: the «i» next to «Rules and checks» reminds you. The row says the value and, if you have not changed it, «(starting value)».
 
-1. Press «Edit» next to «Tolerance for the IMU F24».
+1. Press the pencil («Edit») next to «Tolerance for the IMU F24».
 2. Write the percentage, such as 1,00. Empty: the starting value.
 3. Press «Save».
 
@@ -179,11 +179,11 @@ It is used for the interest on the deposit. You write it: Robin does not look fo
 2. Write the «Year» (such as 2026) and the «Rate» (as a percentage, such as 2,50).
 3. Press «Save».
 
-A rate already written for the same year is replaced. «Edit» changes it, «Remove» removes it. Without the rate, the interest on the deposit is not calculated.
+A rate already written for the same year is replaced. The pencil («Edit») changes it, «Remove» in the «⋯» menu of the row removes it. Without the rate, the interest on the deposit is not calculated.
 
 ### Remembered rules
 
-When in «To review · Transactions» you classify an outgoing and ask to remember the rule, the rule appears here. «Remove» makes Robin stop using it: the outgoings already classified stay as they are. While there is no remembered rule, the card is not there.
+When in «To review · Transactions» you classify an outgoing and ask to remember the rule, the rule appears here. «Remove», in the «⋯» menu of the row, makes Robin stop using it: the outgoings already classified stay as they are. While there is no remembered rule, the card is not there.
 
 ### Appearance
 
