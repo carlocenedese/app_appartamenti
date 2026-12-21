@@ -8,7 +8,6 @@ export const TEXT = texts<{
   depositPapers: string;
   deposits: Record<DepositStatus, string>;
   summary: string;
-  receivedSince: (month: string) => string;
   expectedUpTo: (month: string) => string;
   toReceive: string;
   depositsCount: string;
@@ -46,7 +45,6 @@ export const TEXT = texts<{
       'non-impostata': 'Caparra non impostata',
     },
     summary: 'Riepilogo',
-    receivedSince: (month) => `Incassato da ${month}`,
     expectedUpTo: (month) => `Atteso fino a ${month}`,
     toReceive: 'Da ricevere',
     depositsCount: 'Caparre',
@@ -85,7 +83,6 @@ export const TEXT = texts<{
       'non-impostata': 'Deposit not set',
     },
     summary: 'Summary',
-    receivedSince: (month) => `Received since ${month}`,
     expectedUpTo: (month) => `Expected up to ${month}`,
     toReceive: 'To receive',
     depositsCount: 'Deposits',

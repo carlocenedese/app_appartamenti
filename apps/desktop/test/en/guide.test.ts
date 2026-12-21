@@ -219,7 +219,7 @@ describe('the labels quoted by the English pages (R597)', () => {
     templates.some((t) => t.test(label)) ||
     // «To review · Documents»: a page and its tab, each its own label.
     (label.includes(' · ') && label.split(' · ').every(shownByScreens)) ||
-    // «Received since …»: the words around what changes.
+    // «Expected up to …»: the words around what changes.
     (label.includes('…') &&
       label
         .split('…')
