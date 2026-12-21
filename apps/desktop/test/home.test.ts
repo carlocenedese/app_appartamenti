@@ -337,11 +337,10 @@ describe('the cash balance on the cards (#35)', () => {
     render({ kind: 'ready', model: cash(138000) });
     expect(line()).toBe('Saldo di cassa € 1.380,00');
     expect(outlet.querySelector('.card-cash .amount.negative')).toBeNull();
-    // In the «i» above the cards, for the keyboard too (audit A6).
+    // In the «i» beside «Affitti», for the keyboard too (audit A6); no «i» alone without it
+    // (review A3).
     expect(outlet.querySelector('.card-cash')?.getAttribute('title')).toBeNull();
-    expect(
-      infoText(outlet.querySelector('.home-rents') ?? outlet, 'Informazioni su Appartamenti'),
-    ).toBe('Saldo di cassa: entrate meno uscite riconciliate del conto, da sempre.');
+    expect(outlet.querySelector('.home-rents')).toBeNull();
     render({ kind: 'ready', model: cash(-6300) });
     expect(line()).toBe('Saldo di cassa - € 63,00');
     expect(outlet.querySelector('.card-cash .amount.negative')).not.toBeNull();

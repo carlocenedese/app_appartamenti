@@ -176,18 +176,17 @@ function ready(model: HomeModel, avatarOf?: AvatarOf): HTMLElement[] {
 
   const apartments = el('section', 'home-apartments');
   apartments.append(el('h2', 'visually-hidden', TEXT.apartments));
-  if (model.rents !== undefined || model.cards.length > 0) {
+  if (model.rents !== undefined) {
     // R518: the count of «Affitti» (every month up to today paid in full), as a link; what it
-    // and the cash of the cards mean in the «i» beside it, for the keyboard too (audit A6).
+    // and the cash of the cards mean in the «i» beside it, for the keyboard too (audit A6). No
+    // «i» alone without the count (review A3): the cash is also in the «i» of «Appartamenti».
     const rents = el('p', 'home-rents');
-    if (model.rents !== undefined) {
-      const link = el('a', '', model.rents.text);
-      link.href = model.rents.href;
-      rents.append(link);
-    }
+    const link = el('a', '', model.rents.text);
+    link.href = model.rents.href;
     rents.append(
+      link,
       infoTip(INFO.about(TEXT.apartments), 'home-cards-info', [
-        ...(model.rents === undefined ? [] : [TEXT.rentsHint]),
+        TEXT.rentsHint,
         ...(model.cards.length === 0 ? [] : [CASH_HINT]),
       ]),
     );
