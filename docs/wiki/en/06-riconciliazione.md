@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: d668552da7aba3a6 -->
+<!-- FONTE: a9c23e6d658d2ec7 -->
 
 # Reconciliation
 
@@ -59,7 +59,7 @@ When: Robin found the debit of a bill in the bank statement, but is not sure.
 
 If the bill proposed is not the right one, choose «Not this bill» in the «⋯» menu of the row (it is on every row with a proposal; when «Match» is not there, it is directly in the row). The message says that bill will no longer be proposed for this transaction; if the transaction was not classified yet, the row goes back to «To classify» as an outgoing. «Undo» in the message, or in History, puts it back as a proposal.
 
-What happens next: the message is «Matched to» followed by the name of the bill and by «It can be undone from History.» and the debit is seen in the apartment's «Bills» tab. If Robin says «matching it removes the classification given by hand», the outgoing had already been classified and now becomes a match. An instalment of a different amount is not matched: the row has no «Match» button.
+What happens next: the message is «Matched to» followed by the name of the bill and by «It can be undone from History.» and the debit is seen in the apartment's «Bills» tab. If Robin says «matching it removes the classification given by hand», the outgoing had already been classified and now becomes a match. An instalment of a different amount is not matched: the row has no «Match» link.
 
 If Robin does not propose a match, today you cannot choose a transaction for a bill by hand from this screen. This operation has no screen: ask whoever looks after Robin.
 
