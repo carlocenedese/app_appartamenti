@@ -19,7 +19,7 @@ Quando serve: hai importato un estratto (vedi [Conti ed estratti conto](04-conti
 1. Nel menu a sinistra apri «Da rivedere» e poi la scheda «Movimenti». Accanto al titolo un numero dice quanti movimenti aspettano la tua conferma: finché non li confermi, non entrano nei dati.
 2. Leggi l'elenco. Le colonne sono «Data», «Movimento», «Importo» e «Proposta di Robin». Sotto il nome c'è il conto («Conto Appartamento A»).
 
-Ogni riga ha uno stato e, di solito, un pulsante:
+Ogni riga ha uno stato e, di solito, un'azione scritta come un collegamento; se ce n'è una seconda, è nel menu «⋯» della riga:
 
 | Stato             | Che cosa vuol dire                                                                           | Pulsante                                     |
 | ----------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------- |
@@ -30,7 +30,7 @@ Ogni riga ha uno stato e, di solito, un pulsante:
 
 Sotto lo stato Robin scrive la proposta, per esempio l'inquilino, «Uscita» o «Giroconto da … a …»; con più di due inquilini possibili scrive «Inquilino da scegliere». Perché la riga aspetta lo leggi passando il mouse sullo stato («Da confermare», «Da classificare»), o arrivandoci con Tab: per esempio «pagante mai visto», «il mese è già pagato» oppure «il fornitore non è nella causale», e i nomi degli inquilini possibili. Se non ci sono movimenti, la pagina dice «Nessun movimento da rivedere qui.» Robin non guarda le categorie della banca («Affitti incassati», «Bonifici ricevuti»): conta solo quello che confermi tu (lo ricorda la «i» accanto al titolo).
 
-In cima possono comparire due avvisi senza pulsanti. «Documento mancante» elenca le uscite classificate «Utenze» o «Condominio» che non hanno ancora la loro bolletta o rata: non contano nel conguaglio finché il documento non arriva ed è abbinato. «Commissioni di periodi chiusi» elenca le commissioni di bollette di un periodo chiuso, che non sono contate.
+In cima possono comparire due avvisi senza pulsanti; che cosa vogliono dire lo dice la «i» accanto al loro titolo. «Documento mancante» elenca le uscite classificate «Utenze» o «Condominio» che non hanno ancora la loro bolletta o rata: non contano nel conguaglio finché il documento non arriva ed è abbinato. «Commissioni di periodi chiusi» elenca le commissioni di bollette di un periodo chiuso, che non sono contate.
 
 ## Confermare un incasso
 
@@ -47,7 +47,7 @@ Cosa succede dopo: il messaggio dice «Bonifico registrato per Inquilino Uno.» 
 
 **Esempio.** Un bonifico di 410,00 € di Inquilino Due. Robin propone aprile 2026. Premi «Scegli i mesi», controlli che «aprile 2026» sia scelto e premi «Conferma la proposta». La volta dopo, lo stesso pagante si abbina da solo.
 
-Un incasso che non è un affitto (per esempio un fornitore che ti restituisce dei soldi) ha anche il pulsante «Classifica»: vedi [Uscite e giroconti](07-uscite-e-giroconti.md).
+Un incasso che non è un affitto (per esempio un fornitore che ti restituisce dei soldi) ha anche «Classifica», nel menu «⋯» della riga: vedi [Uscite e giroconti](07-uscite-e-giroconti.md).
 
 ## Abbinare un addebito a una bolletta o a una rata
 
@@ -56,7 +56,7 @@ Quando serve: Robin ha trovato nell'estratto l'addebito di una bolletta, ma non 
 1. Nella riga leggi la proposta: il nome della bolletta o della rata, l'importo atteso e la differenza, se c'è (per esempio «(+ € 0,80)»), e il motivo.
 2. Se è giusta, premi «Abbina».
 
-Se la bolletta proposta non è quella giusta, premi «Non è questa bolletta» (c'è su ogni riga con una proposta, anche quando «Abbina» non c'è). Il messaggio dice che quella bolletta non sarà più proposta per questo movimento; se il movimento non era ancora classificato, la riga torna in «Da classificare» come un'uscita. «Annulla» nel messaggio, o in Cronologia, la rimette come proposta.
+Se la bolletta proposta non è quella giusta, scegli «Non è questa bolletta» nel menu «⋯» della riga (c'è su ogni riga con una proposta; quando «Abbina» non c'è, è direttamente nella riga). Il messaggio dice che quella bolletta non sarà più proposta per questo movimento; se il movimento non era ancora classificato, la riga torna in «Da classificare» come un'uscita. «Annulla» nel messaggio, o in Cronologia, la rimette come proposta.
 
 Cosa succede dopo: il messaggio è «Abbinato a» seguito dal nome della bolletta e da «Si annulla da Cronologia.» e l'addebito si vede nella scheda «Bollette» dell'appartamento. Se Robin dice «abbinando, la classificazione data a mano viene tolta», l'uscita era già stata classificata e ora diventa un abbinamento. Una rata di importo diverso non si abbina: la riga non ha il pulsante «Abbina».
 

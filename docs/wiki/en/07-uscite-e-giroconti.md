@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 891b3a9bf98acaae -->
+<!-- FONTE: b1f3621d01cb27a3 -->
 
 # Outgoings and internal transfers
 
@@ -18,7 +18,7 @@ When: a row has the «To classify» status and the «Classify» button. For exam
 
 What happens next: the message is «Transaction classified. It can be undone from History.» (or «Transaction classified and counterparty remembered. It can be undone from History.»). The classification only says what the expense is: it does not create a cost in the settlement and does not record a payment. If it is the debit of a bill or an instalment («Utilities» or «Building fees») that Robin does not have yet, you can wait for the document: when it arrives, Robin proposes to match it instead of the classification. Meanwhile the row appears in «Missing document».
 
-Money received from a new payer may be a supplier giving some money back: its row has both «Choose the months» and «Classify». With «Classify» the direction of the balance is turned round («Appartamento A owes this amount to Appartamento B» where A is the account's apartment).
+Money received from a new payer may be a supplier giving some money back: its row has «Choose the months» and, in the «⋯» menu, «Classify». With «Classify» the direction of the balance is turned round («Appartamento A owes this amount to Appartamento B» where A is the account's apartment).
 
 To remove the classification: «Undo» in the message, or from History, with «⋯» and «Undo» on the row «Classificate le uscite…» or on the one of the transaction. The undo goes back to the transaction in «To review» and puts the remembered rules back as they were; if the classification had «Remember», the same «Undo» also sends the outgoings Robin had classified by itself with that rule back to «To classify». Robin refuses if the outgoing pays an item of «Due dates and payments», is the expense of a recovery, or is assigned to a tax: first that link must be removed. If you changed one of those outgoings afterwards (for example with «Change apartment»), Robin refuses and says so: first undo that change from History, then try again. If the expense must be repaid by the tenants, see [Building fees](08-condominio.md).
 
