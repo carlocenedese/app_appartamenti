@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: b1f3621d01cb27a3 -->
+<!-- FONTE: 7b06b1b87a84a71c -->
 
 # Outgoings and internal transfers
 
@@ -7,7 +7,7 @@ After reconciliation, what is left are the outgoings Robin cannot classify and t
 
 ## Classify an outgoing
 
-When: a row has the «To classify» status and the «Classify» button. For example a hardware shop expense of € 40,00 on the account of Appartamento A.
+When: a row has the «To classify» status and the «Classify» link. For example a hardware shop expense of € 40,00 on the account of Appartamento A.
 
 1. Press «Classify» in the row. The «Classify the transaction» panel opens under the row, with date, amount and account of the transaction. The «i» next to the title says what classification does.
 2. Choose the «Type»: «Utilities», «Taxes», «Building fees», «Mortgage» or «Other». Robin puts the one it proposes at the top. «Mortgage» is the mortgage instalment: an owner's expense, which counts as «Other» and waits for no bill.
@@ -45,7 +45,7 @@ When: an account sends money to another account of the group. Robin sees an outg
 
 How it recognises it: if the bank statement shows the IBAN of another account of the group, or if on the other account there is a transaction of the opposite amount a few days apart and the names are the owners'. That is why it is better to import the bank statements of all the accounts before classifying the outgoings to an owner.
 
-A row with the text «Internal transfer from Appartamento A to Appartamento B» has the «To confirm» status and the «Confirm» button.
+A row with the text «Internal transfer from Appartamento A to Appartamento B» has the «To confirm» status and the «Confirm» link.
 
 1. Press «Confirm». The «Confirm the internal transfer» panel opens, with date, amount and the two accounts. If Robin does not have the other transaction yet it says so («Robin cannot find the other transaction in the bank statements.»); the «i» next to it explains when it is linked by itself.
 2. Choose the «Purpose»: «Repayment between accounts» (counts in «Balance between accounts» as a repayment from the first account to the second: Robin writes it under the field), «Mortgage» or «Other» (they do not touch the balance). The «i» next to «Purpose» repeats it. You say the purpose: Robin does not make it up. If the two accounts belong to the same apartment, no purpose touches the balance.

@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 889eabf3a346db32 -->
+<!-- FONTE: d668552da7aba3a6 -->
 
 # Reconciliation
 
@@ -22,7 +22,7 @@ When: you have imported a bank statement (see [Accounts and bank statements](04-
 
 Each row has a status and, usually, an action written as a link; if there is a second one, it is in the «⋯» menu of the row:
 
-| Status             | What it means                                                                                    | Button                                          |
+| Status             | What it means                                                                                    | Action                                          |
 | ------------------ | ------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
 | «To confirm»       | Money received, a match to a bill or an instalment, or an internal transfer waiting for your yes | «Choose the months», «Match», «Confirm»         |
 | «Different amount» | The debit is not the one expected for the bill                                                   | «Match»                                         |

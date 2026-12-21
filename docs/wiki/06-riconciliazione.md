@@ -21,7 +21,7 @@ Quando serve: hai importato un estratto (vedi [Conti ed estratti conto](04-conti
 
 Ogni riga ha uno stato e, di solito, un'azione scritta come un collegamento; se ce n'è una seconda, è nel menu «⋯» della riga:
 
-| Stato             | Che cosa vuol dire                                                                           | Pulsante                                     |
+| Stato             | Che cosa vuol dire                                                                           | Azione                                       |
 | ----------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | «Da confermare»   | Un incasso, un abbinamento a una bolletta o a una rata, o un giroconto che aspetta il tuo sì | «Scegli i mesi», «Abbina», «Conferma»        |
 | «Importo diverso» | L'addebito non è quello atteso della bolletta                                                | «Abbina»                                     |

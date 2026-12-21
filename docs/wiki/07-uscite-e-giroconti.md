@@ -6,7 +6,7 @@ Dopo la riconciliazione restano le uscite che Robin non sa classificare e i movi
 
 ## Classificare un'uscita
 
-Quando serve: una riga ha lo stato «Da classificare» e il pulsante «Classifica». Per esempio una spesa in ferramenta di 40,00 € sul conto di Appartamento A.
+Quando serve: una riga ha lo stato «Da classificare» e il collegamento «Classifica». Per esempio una spesa in ferramenta di 40,00 € sul conto di Appartamento A.
 
 1. Premi «Classifica» nella riga. Sotto la riga si apre il pannello «Classifica il movimento», con data, importo e conto del movimento. La «i» accanto al titolo dice che cosa fa la classificazione.
 2. Scegli il «Tipo»: «Utenze», «Tasse», «Condominio», «Mutuo» o «Altro». Robin mette in cima quello che propone. «Mutuo» è la rata del mutuo: una spesa del proprietario, che conta come «Altro» e non aspetta nessuna bolletta.
@@ -44,7 +44,7 @@ Quando serve: un conto manda soldi a un altro conto del gruppo. Robin vede un mo
 
 Come lo riconosce: se l'estratto riporta l'IBAN di un altro conto del gruppo, oppure se sull'altro conto c'è un movimento di importo opposto a pochi giorni di distanza e i nomi sono dei proprietari. Per questo conviene importare gli estratti di tutti i conti prima di classificare le uscite verso un proprietario.
 
-Una riga con il testo «Giroconto da Appartamento A a Appartamento B» ha lo stato «Da confermare» e il pulsante «Conferma».
+Una riga con il testo «Giroconto da Appartamento A a Appartamento B» ha lo stato «Da confermare» e il collegamento «Conferma».
 
 1. Premi «Conferma». Si apre il pannello «Conferma il giroconto», con data, importo e i due conti. Se Robin non ha ancora l'altro movimento lo dice («Robin non trova l’altro movimento negli estratti.»); la «i» accanto spiega quando si collega da solo.
 2. Scegli lo «Scopo»: «Restituzione tra conti» (conta in «Saldo tra conti» come restituzione dal primo conto al secondo: Robin lo scrive sotto il campo), «Mutuo» o «Altro» (non toccano il saldo). La «i» accanto a «Scopo» lo ripete. Lo scopo lo dici tu: Robin non lo inventa. Se i due conti sono dello stesso appartamento, nessuno scopo tocca il saldo.
