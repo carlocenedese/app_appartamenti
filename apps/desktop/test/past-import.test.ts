@@ -319,6 +319,8 @@ describe('the import and Storico (plan 95)', () => {
     renderHistory(outlet, { kind: 'not-computable', past, importPast });
     expect(outlet.textContent).toContain('I conguagli non si possono calcolare');
     expect(outlet.querySelector('.past-annualita tbody th')?.textContent).toContain('importata');
-    expect(outlet.querySelector('button')?.textContent).toBe('Importa annualità conclusa');
+    expect(outlet.querySelector('button:not(.info-button)')?.textContent).toBe(
+      'Importa annualità conclusa',
+    );
   });
 });

@@ -10,7 +10,7 @@ let root: HTMLElement;
 beforeEach(() => {
   root = document.createElement('div');
 });
-const button = () => root.querySelector('button.primary') as HTMLButtonElement;
+const button = () => root.querySelector('button.btn-primary') as HTMLButtonElement;
 const total = () => root.querySelector('.total')?.textContent;
 function type(input: HTMLInputElement, text: string): void {
   input.value = text;
