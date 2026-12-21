@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Tools -->
-<!-- FONTE: ba1780fff74e1552 -->
+<!-- FONTE: 4c313c5b36cd0d75 -->
 
 # Home, Search, Past periods and Settings
 
@@ -99,7 +99,7 @@ When: you have an old Excel file of a year already finished and want to keep tra
 1. In «Past periods» press «Import a finished lease year» (the button is there only in the app, with a folder that can be written).
 2. Choose the old Excel file. If Robin finds neither the register of the bills nor the Conguagli sheet, it says so.
 3. In the panel read what Robin has read in each sheet. Write or correct the name of the «Lease year» (for example 2023-24), «From month» and «To month».
-4. In the «Bills» and «Settlements» tables tick «Leave out» for the rows you do not want. Rows with neither type nor code, or without a tenant, are often totals: they are already left out.
+4. In the «Bills» and «Settlements» tables untick «Keep» for the rows you do not want. Rows with neither type nor code, or without a tenant, are often totals: they start unticked.
 5. Press «Import».
 
 What happens next: the lease year appears in «Imported lease years», closed and read-only: it goes into no settlement or calculation. The sums are those of the columns of the file. It is undone from «History».

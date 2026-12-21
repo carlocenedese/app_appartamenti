@@ -11,6 +11,7 @@ export const ICON_KINDS = [
   'folder',
   'undo',
   'markPaid',
+  'markSettled',
   'download',
   'add',
   'close',
@@ -26,6 +27,8 @@ const GLYPHS: Readonly<Record<IconKind, string>> = {
   folder: 'icon-folder',
   undo: 'icon-undo',
   markPaid: 'icon-euro',
+  // A settlement (R604): the € of «paid», with its own word.
+  markSettled: 'icon-euro',
   download: 'icon-download',
   add: 'icon-plus',
   close: '×',
@@ -52,22 +55,30 @@ let made = 0;
  * make a line of prose taller.
  */
 export function iconAction(kind: IconKind, label: string, onClick: () => void): HTMLElement {
+  return tipAction(iconGlyph(kind), label, TEXT[kind], onClick);
+}
+
+/**
+ * A button that shows `content` and says `tip` in the house tooltip, never `title` (R603 round 1:
+ * an icon not in the table, the round arrows, a file name that opens). `label` is its whole name;
+ * `described`: the tip says more than the name, so a screen reader hears it too (otherwise it
+ * would be read twice). `className`: the class of the button.
+ */
+export function tipAction(
+  content: HTMLElement,
+  label: string,
+  tip: string,
+  onClick: () => void,
+  className = 'icon-action',
+  described = false,
+): HTMLElement {
   made += 1;
-  const host = infoTip(
-    label,
-    `icon-action-${String(made)}`,
-    [TEXT[kind]],
-    'below',
-    iconGlyph(kind),
-    [],
-    true,
-  );
+  const host = infoTip(label, `icon-action-${String(made)}`, [tip], 'below', content, [], true);
   host.classList.add('icon-action-host');
   const button = host.querySelector('button');
   if (button !== null) {
-    button.className = 'icon-action';
-    // The tooltip repeats the start of the name: not read twice.
-    button.removeAttribute('aria-describedby');
+    button.className = className;
+    if (!described) button.removeAttribute('aria-describedby');
     button.addEventListener('click', onClick);
   }
   return host;

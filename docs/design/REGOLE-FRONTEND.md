@@ -170,6 +170,10 @@ Una forma per significato, mai il colore da solo, e lo stesso significato in tut
 - Obbligatori: «_» dopo l'etichetta e «_ Campo obbligatorio» in fondo al blocco.
 - Errore: bordo `pericolo/base` e messaggio sotto il campo che dice cosa correggere.
 
+### Filtri
+
+- Fino a 3 scelte, bottoncini (`chip-toggle`); oltre, un menu (R603, scelta 18). Si contano le scelte possibili del filtro, non quelle presenti nella lista in quel momento: lo stesso filtro non cambia forma con i dati. «Scadenze e pagamenti» ha 3 stati (Da fare · Pagate · Tutte): bottoncini; «Bollette» ha 6 stati: menu.
+
 ### Percorsi a passi
 
 - Con la barra dei passi (subentro 14, nuovo appartamento 20): niente «Passo x di y» scritto. Passando il mouse su un passo compare cosa succede lì (componente «Suggerimento passo · subentro»). Si va avanti e indietro con due pulsanti icona grandi: ‹ a contorno a sinistra, › primario a destra, senza barra dietro. Al primo passo la freccia indietro non c'è.

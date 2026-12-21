@@ -9,6 +9,7 @@ import type {
 } from '@bollette/core';
 import type { PdfRenderer } from '../../src/pdf-view';
 import { movementsHead, renderReview, setMovementsCount } from '../../src/review';
+import { TEXT } from '../../src/review.text';
 import type { ReviewInput } from '../../src/review';
 import type { ConfirmResult, ReviewDoc, TrustedResult } from '../../src/review-data';
 import { bannerLines, correctionsFrom, reviewFields } from '../../src/review-model';
@@ -119,7 +120,7 @@ describe('«Da rivedere · Documenti» in English', () => {
       'Read with certainty',
     ]);
     expect(button('Confirm the bill').textContent).toBe('Confirm');
-    expect(button('Skip')).toBeDefined();
+    expect(button('Skip')).toBeUndefined();
     expect(button('More actions')).toBeDefined();
     expect(outlet.querySelector('.sign-ok')?.getAttribute('aria-label')).toBe(
       'read with certainty',
@@ -133,6 +134,11 @@ describe('«Da rivedere · Documenti» in English', () => {
       'Internet',
       'Other',
     ]);
+  });
+
+  it('the message that points to the strip of warnings (R603 round 1)', () => {
+    expect(TEXT.warningsPointer(1)).toBe('There is 1 warning in «To review».');
+    expect(TEXT.warningsPointer(2)).toBe('There are 2 warnings in «To review».');
   });
 
   it('nothing to review, and the head of «Movimenti»', () => {

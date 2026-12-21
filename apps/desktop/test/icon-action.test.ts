@@ -61,6 +61,8 @@ describe('iconAction', () => {
       ['folder', 'icon icon-folder', '', 'Apri la cartella'],
       ['undo', 'icon icon-undo', '', 'Annulla'],
       ['markPaid', 'icon icon-euro', '', 'Segna pagata'],
+      // A settlement, not a bill: the same € with its own word (R604).
+      ['markSettled', 'icon icon-euro', '', 'Segna saldato'],
       ['download', 'icon icon-download', '', 'Esporta'],
       ['add', 'icon icon-plus', '', 'Aggiungi'],
       ['close', 'icon-glyph', '×', 'Chiudi'],

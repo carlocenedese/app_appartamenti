@@ -11,7 +11,7 @@ Quando serve: per vedere tutte le bollette di un appartamento.
 1. Nel menu a sinistra apri «Appartamenti» e scegli l'appartamento.
 2. Apri la scheda «Bollette».
 
-La scheda mostra tre riquadri («Bollette dell'annualità», oppure «Bollette del periodo» se il conguaglio non è annuale; «Contano nel conguaglio»; «In attesa di pagamento») e l'elenco, dalla più recente. Ogni riga ha il fornitore con l'icona del suo PDF, i mesi coperti, lo stato, l'importo e l'addebito. Lo stato è una «€» colorata: verde «Pagata»; gialla «In attesa di pagamento», «Da verificare» o «Da controllare»; arancione «Importo diverso»; grigia «Fuori conguaglio» o «Nota di credito». Passa il mouse sulla «€» per leggere lo stato, o sulla «i» della colonna «Stato» per la legenda. Con i filtri «Tipologia» e «Stato» restringi l'elenco. Se l'appartamento ha più periodi, il selettore «Periodo» sceglie quello da guardare: le annualità passate le trovi anche in [Storico](15-home-ricerca-storico.md). Con un conguaglio ogni 3 o ogni 6 mesi il selettore offre anche l'annualità intera («Annualità 2024-25», prima dei suoi trimestri o semestri): l'elenco mette insieme le bollette dei suoi periodi, una volta sola anche quelle a cavallo, e i riquadri le sommano una volta sola, sotto il nome «Bollette dell'annualità».
+La scheda mostra tre riquadri («Bollette dell'annualità», oppure «Bollette del periodo» se il conguaglio non è annuale; «Contano nel conguaglio»; «In attesa di pagamento») e l'elenco, dalla più recente. Ogni riga ha il fornitore con l'icona del suo PDF, i mesi coperti, lo stato, l'importo e l'addebito. Sotto «In attesa di pagamento» c'è quante voci aspettano; che cosa contano i riquadri è nella «i» accanto a «Bollette». Un periodo senza bollette mostra Robin che dorme. Lo stato è una «€» colorata: verde «Pagata»; gialla «In attesa di pagamento», «Da verificare» o «Da controllare»; arancione «Importo diverso»; grigia «Fuori conguaglio» o «Nota di credito». Passa il mouse sulla «€» per leggere lo stato, o sulla «i» della colonna «Stato» per la legenda. Con i filtri «Tipologia» e «Stato» restringi l'elenco. Se l'appartamento ha più periodi, il selettore «Periodo» sceglie quello da guardare: le annualità passate le trovi anche in [Storico](15-home-ricerca-storico.md). Con un conguaglio ogni 3 o ogni 6 mesi il selettore offre anche l'annualità intera («Annualità 2024-25», prima dei suoi trimestri o semestri): l'elenco mette insieme le bollette dei suoi periodi, una volta sola anche quelle a cavallo, e i riquadri le sommano una volta sola, sotto il nome «Bollette dell'annualità».
 
 Un importo negativo, in rosso, è una nota di credito.
 
@@ -30,7 +30,7 @@ Appartamento-A/
 2. Aspetta che Dropbox finisca di sincronizzare.
 3. Apri Robin. Robin legge i PDF nuovi di ogni `Da_smistare` ogni volta che si apre. Se Robin è già aperto, vai in «Da rivedere» e premi il tondo con il vassoio e la freccia accanto al titolo (vedi «Controllare Da_smistare» sotto).
 
-Per aprire la cartella, nella scheda «Bollette» di un appartamento c'è il pulsante «Apri la cartella Da_smistare». Il pulsante c'è solo nell'app, e solo se la cartella esiste già.
+Per aprire la cartella, nella scheda «Bollette» di un appartamento premi «⋯» accanto ad «Aggiungi bolletta» e scegli «Apri la cartella Da_smistare». La voce c'è solo nell'app, e solo se la cartella esiste già.
 
 Cosa succede dopo, due casi:
 
@@ -46,7 +46,7 @@ Quando serve: hai messo un PDF in `Da_smistare` mentre Robin era aperto.
 1. Nel menu a sinistra apri «Da rivedere».
 2. Accanto al titolo premi il pulsante tondo con il vassoio e la freccia («Controlla Da_smistare» passandoci sopra con il mouse o arrivandoci con il tasto Tab).
 
-Cosa succede dopo: Robin legge di nuovo le `Da_smistare` di tutti gli appartamenti, come quando si apre; mentre legge la freccia scende nel vassoio senza fermarsi e il pulsante non si può premere di nuovo. Alla fine un messaggio dice «Nessun documento nuovo.», oppure «1 documento nuovo.» o «3 documenti nuovi.», e la lista si aggiorna. Le bollette che Robin registra da solo sono dette nello stesso messaggio, come all'apertura. Quando in nessuna `Da_smistare` c'è un PDF il pulsante è spento e dice «Da_smistare è vuota»: si riaccende da solo quando arriva un PDF e torni su Robin. Il pulsante è occupato, con la freccia che scende, anche mentre Robin legge all'apertura o dopo «Importa da un'altra cartella». Con la cartella in sola lettura il pulsante è spento e dice «Sola lettura».
+Cosa succede dopo: Robin legge di nuovo le `Da_smistare` di tutti gli appartamenti, come quando si apre; mentre legge la freccia scende nel vassoio senza fermarsi e il pulsante non si può premere di nuovo. Alla fine un messaggio dice «Nessun documento nuovo.», oppure «1 documento nuovo.» o «3 documenti nuovi.», e la lista si aggiorna. Le bollette che Robin registra da solo sono dette nello stesso messaggio, come all'apertura. Gli avvisi della lettura (un file vuoto da togliere a mano, una bolletta dello stesso tipo e periodo di un'altra, una lettura che si è fermata) non sono nel messaggio: restano in una striscia gialla in cima a «Da rivedere», in tutte e due le schede, finché non la chiudi con «×». Una lettura o un'importazione dopo aggiunge i suoi avvisi alla striscia. Ogni volta che arrivano avvisi, il messaggio in basso dice quanti sono e che sono in «Da rivedere», così lo sai anche da un'altra pagina. Quando chiudi Robin la striscia non c'è più. Quando in nessuna `Da_smistare` c'è un PDF il pulsante è spento e dice «Da_smistare è vuota»: si riaccende da solo quando arriva un PDF e torni su Robin. Il pulsante è occupato, con la freccia che scende, anche mentre Robin legge all'apertura o dopo «Importa da un'altra cartella». Con la cartella in sola lettura il pulsante è spento e dice «Sola lettura».
 
 ## Rivedere un documento
 
@@ -54,14 +54,14 @@ Quando serve: Robin non è sicuro di quello che ha letto, e la voce aspetta la t
 
 1. Nel menu a sinistra apri «Da rivedere». La scheda «Documenti» è la prima. Accanto al titolo un numero dice quante voci aspettano: passandoci sopra con il mouse leggi la frase, per esempio «Una voce aspetta la tua conferma: finché non la confermi, non entra nei dati.»
 2. A sinistra vedi il PDF. Sopra c'è «1/3», tra le frecce tonde ‹ (precedente) e › (successivo), e accanto il tipo di documento e l'appartamento. Con i pulsanti «Pagina precedente», «Pagina successiva», «Riduci» e «Ingrandisci» guardi tutta la bolletta; quando scegli un campo, il PDF evidenzia dove Robin l'ha letto. Se hai cambiato pagina o zoom con questi pulsanti, mentre compili i campi il PDF resta dove l'hai lasciato (il punto letto si evidenzia solo se è sulla pagina che stai guardando); riparte dall'inizio quando passi a un altro documento. Il riquadro del PDF è alto quanto la finestra: anche ingrandito, i pulsanti restano in alto e scorre solo la pagina. Nell'app, il nome del file sopra il PDF è un link: lo apre con il lettore PDF del computer.
-3. A destra, in cima al riquadro, una riga gialla dice perché il documento aspetta; i campi non letti sono in una riga sola («2 campi non letti: numero e scadenza»). Se i motivi sono più di tre ne vedi uno: «Perché va confermata» apre gli altri. Poi i campi: prima quelli sotto «Da controllare», poi quelli sotto «Letti con sicurezza». I campi, in quest'ordine, sono «Tipo», «Fornitore», «Numero fattura», «Data di emissione», «Inizio del periodo», «Fine del periodo», «Importo», «Scadenza». Sono a due a due: «Numero fattura» con «Data di emissione», «Inizio del periodo» con «Fine del periodo», «Importo» con «Scadenza»; «Tipo» e «Fornitore», e un campo che resta da solo nel suo gruppo, prendono tutta la riga. Le date si scrivono `gg/mm/aaaa`, gli importi come `€ 46,20`.
+3. A destra, in cima al riquadro, una riga gialla dice perché il documento aspetta; i campi non letti sono in una riga sola («2 campi non letti: numero e scadenza»). Se i motivi sono più di tre ne vedi uno: «Perché va confermata» apre gli altri. La riga dell'allarme consumi finisce con «Soglie dei consumi», che porta a «Impostazioni». Poi i campi: prima quelli sotto «Da controllare», poi quelli sotto «Letti con sicurezza». I campi, in quest'ordine, sono «Tipo», «Fornitore», «Numero fattura», «Data di emissione», «Inizio del periodo», «Fine del periodo», «Importo», «Scadenza». Sono a due a due: «Numero fattura» con «Data di emissione», «Inizio del periodo» con «Fine del periodo», «Importo» con «Scadenza»; «Tipo» e «Fornitore», e un campo che resta da solo nel suo gruppo, prendono tutta la riga. Le date si scrivono `gg/mm/aaaa`, gli importi come `€ 46,20`.
 4. Correggi quello che non va. Scegli l'«Appartamento» (di solito è quello della cartella `Da_smistare` in cui era il PDF).
 5. Premi «Conferma», in basso nel riquadro.
 
 Altre scelte:
 
-- «Salta», accanto a «Conferma», passa al documento dopo, senza decidere. Quello che hai scritto resta lì.
-- «⋯» (Altre azioni), in fondo a destra, ha, in quest'ordine, «Non è una bolletta», che mette da parte il documento («Documento messo da parte: non è una bolletta.»), e «Apri il PDF» (solo nell'app, per un documento che Robin non ha potuto leggere: negli altri lo apre il nome del file), che lo apre con l'app del computer. Se ti sei sbagliato, lo riporti in «Da rivedere» con «Annulla» da Cronologia.
+- La freccia «›» in alto passa al documento dopo, senza decidere; dall'ultimo torna al primo. Quello che hai scritto resta lì.
+- «⋯» (Altre azioni), in fondo a sinistra, ha, in quest'ordine, «Non è una bolletta», che mette da parte il documento («Documento messo da parte: non è una bolletta.»), e «Apri il PDF» (solo nell'app, per un documento che Robin non ha potuto leggere: negli altri lo apre il nome del file), che lo apre con l'app del computer. Se ti sei sbagliato, lo riporti in «Da rivedere» con «Annulla» nel messaggio o da Cronologia.
 - Per un avviso TARI i dati non si cambiano: scegli solo l'appartamento e premi «Conferma».
 
 Cosa succede dopo: un messaggio dice «Bolletta salvata in Appartamento A.» con «Annulla». Il PDF va nella cartella dell'archivio; se non si è potuto spostare, il messaggio dice «il PDF è rimasto in Da_smistare». Quando non resta niente, la pagina dice «Niente da rivedere», con Robin che dorme. Se non trovi il PDF, Robin dice «Non trovo il PDF di questo documento in Da_smistare: forse è stato spostato o rinominato a mano.»
@@ -78,7 +78,7 @@ Se la bolletta c'è già, Robin lo dice sotto i pulsanti: «Questa bolletta è g
 
 Quando serve: la bolletta non ha un PDF, o Robin non riesce a leggerla. Conta nel conguaglio come una bolletta letta da Robin.
 
-1. Nella scheda «Bollette» dell'appartamento premi «Aggiungi bolletta». Sopra l'elenco si apre il pannello «Aggiungi bolletta».
+1. Nella scheda «Bollette» dell'appartamento premi «Aggiungi bolletta». Sopra l'elenco si apre il pannello «Aggiungi bolletta»: in cima tipo, fornitore e numero, poi i gruppi «Periodo», «Importo», «Date» e «Opzioni».
 2. Scegli il «Tipo» (Luce, Gas, Acqua, Internet, Altro) e scrivi il «Fornitore».
 3. Scrivi «Inizio del periodo», «Fine del periodo» e «Importo». Se il periodo finisce prima di cominciare, Robin dice «Il periodo finisce prima di cominciare.»
 4. Se vuoi, scrivi «Numero», «Data di emissione» e «Scadenza».
@@ -103,12 +103,12 @@ Cosa succede dopo: il messaggio è «PDF collegato alla bolletta.» con «Annull
 
 Quando serve: hai pagato una bolletta ma l'addebito non è nell'estratto conto (per esempio l'hai pagata in posta). Segnata pagata, conta nel conguaglio per il suo importo finché non trovi l'addebito: da allora conta l'addebito.
 
-1. Nella scheda «Bollette» trova la riga della bolletta e premi la «€» gialla nella colonna «Stato» (al passaggio del mouse dice lo stato e «Segna pagata»).
+1. Nella scheda «Bollette» trova la riga della bolletta e premi la «€» gialla nella colonna «Stato» (al passaggio del mouse dice lo stato e «Segna pagata»). Il pannello si apre subito sotto la riga.
 2. Controlla la «Data del pagamento»: Robin propone la scadenza, o oggi se scade più avanti. Non può essere dopo oggi.
 3. Se vuoi, scrivi una «Nota».
 4. Premi «Segna pagata».
 
-Cosa succede dopo: il messaggio è «Bolletta segnata pagata a mano. Si annulla da Cronologia.»; la riga è «Pagata», nella colonna dell'addebito c'è «Pagata a mano il» e la data, e la nota è sotto il nome. Una bolletta contata da un periodo chiuso non si segna.
+Cosa succede dopo: il messaggio è «Bolletta segnata pagata a mano. Si annulla da Cronologia.»; la riga è «Pagata», nella colonna dell'addebito c'è «Pagata a mano il» e la data, e la nota è sotto il nome. Una bolletta contata da un periodo chiuso non si segna: la sua «€» ha il lucchetto e, al passaggio del mouse o con Tab, dice perché.
 
 ### Più bollette insieme
 
@@ -126,7 +126,7 @@ Nella riga di una bolletta che ha il PDF, accanto al nome, c'è l'icona del file
 
 Quando serve: le bollette dell'anno in corso sono già in un'altra cartella del tuo computer, per esempio quella dei proprietari. Robin non legge né scrive mai nelle cartelle dei proprietari: i file li scegli tu, ogni volta.
 
-1. Nella scheda «Bollette» dell'appartamento premi «Importa da un’altra cartella». Lo stesso pulsante è nella Home, nel riquadro «Le bollette dell’anno in corso», finché un appartamento non ha ancora nessuna bolletta (con più appartamenti c'è un pulsante per ciascuno, «Importa per Appartamento A»).
+1. Nella scheda «Bollette» dell'appartamento premi «⋯» accanto ad «Aggiungi bolletta» e scegli «Importa da un’altra cartella». Lo stesso comando è nella Home, nel riquadro «Le bollette dell’anno in corso», finché un appartamento non ha ancora nessuna bolletta (con più appartamenti c'è un pulsante per ciascuno, «Importa per Appartamento A»).
 2. Scegli uno o più PDF.
 
 Cosa succede dopo: Robin copia i PDF nella `Da_smistare` dell'appartamento e li legge come all'apertura. I file scelti restano dove sono e Robin non ricorda la cartella. Il messaggio dice solo quanti: «Robin ha copiato 3 PDF in Da_smistare.» Dice anche quanti c'erano già («Un PDF c’era già o Robin lo conosce già: non è stato copiato.»), quanti finiscono con `_archivio` e quanti non si sono potuti copiare (non sono PDF, non si leggono o sono troppo grandi). Il pulsante c'è solo nell'app, e non quando la cartella è in sola lettura.
@@ -141,7 +141,7 @@ Se la bolletta tocca un periodo già chiuso, la bolletta si salva lo stesso e co
 
 ## Avviso di doppione
 
-Quando una bolletta ha lo stesso tipo e gli stessi mesi di inizio e fine di un'altra, Robin lo dice, ma salva lo stesso. Il messaggio è «Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo: …». Compare dopo «Aggiungi bolletta», dopo «Conferma» in «Da rivedere» e nel messaggio dell'apertura («controlla in Bollette»). Una bolletta di conguaglio su un periodo più lungo non dà l'avviso. Se è davvero un doppione, annullala (vedi sotto).
+Quando una bolletta ha lo stesso tipo e gli stessi mesi di inizio e fine di un'altra, Robin lo dice, ma salva lo stesso. Il messaggio è «Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo: …». Compare nel messaggio dopo «Aggiungi bolletta»; dopo «Conferma» o «Registra le N» in «Da rivedere» e alla lettura di `Da_smistare` sta nella striscia gialla in cima a «Da rivedere» («controlla in Bollette»). Una bolletta di conguaglio su un periodo più lungo non dà l'avviso. Se è davvero un doppione, annullala (vedi sotto).
 
 ## Avviso TARI condiviso
 

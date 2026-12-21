@@ -290,3 +290,32 @@
 .steps + .settlement-close {
   margin-top: var(--spazio-12);
 }
+
+/* «Segna un saldo» opened from a row's €: under that row (choice 11's rule, R604). */
+.shell .settlement-table .settlement-panel-row > td {
+  padding: var(--spazio-12) 0;
+  background: none;
+}
+
+/* Choice 30: the € of a row's details, in a row of actions of its own (R604). */
+.settlement-detail-actions {
+  display: flex;
+  gap: var(--spazio-8);
+  margin-top: var(--spazio-8);
+}
+
+/* Storico (history.ts), choice 29: what opens has its chevron, turned while open; a row that is
+   no link opens whole. */
+.shell :is(.history-bills-toggle, .history-bill-open, .out-of-period-row) .icon-chevron-down {
+  display: inline-block;
+  margin-left: var(--spazio-4);
+  vertical-align: middle;
+}
+.shell
+  :is(.history-bills-toggle, .history-bill-open, .out-of-period-row)[aria-expanded='true']
+  .icon-chevron-down {
+  transform: rotate(180deg);
+}
+.shell :is(.history-table, .history-bills) tr.clickable {
+  cursor: pointer;
+}

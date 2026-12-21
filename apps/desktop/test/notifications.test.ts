@@ -60,10 +60,15 @@ function menuItem(n: number, label: string) {
 const selectFirst = () => menuItem(0, 'Seleziona');
 const checks = () => [...outlet.querySelectorAll<HTMLInputElement>('.log-check')];
 const undoChosen = () => outlet.querySelector('.log-undo') as HTMLButtonElement;
+/** «Annulla N», then «Sì, annulla N» on the line that asks (choice 32). */
+const undoConfirmed = () => {
+  undoChosen().click();
+  outlet.querySelector<HTMLButtonElement>('.log-confirm-yes')?.click();
+};
 /** «Seleziona» from the first row, then «Annulla 1 modifica». */
 async function undoFirst() {
   selectFirst();
-  undoChosen().click();
+  undoConfirmed();
   await flush();
 }
 
@@ -308,7 +313,7 @@ describe('renderNotifications', () => {
     selectFirst();
     checks()[2]?.click();
     checks()[1]?.click();
-    undoChosen().click();
+    undoConfirmed();
     await flush();
     expect(onUndo.mock.calls.map(([id]) => id)).toEqual(['new', 'mid', 'old']);
     expect(toast).toHaveBeenLastCalledWith('Annullate 3 modifiche.');
@@ -369,7 +374,7 @@ describe('renderNotifications', () => {
     await flush();
     expect(outlet.querySelector('.log-conflicts')?.textContent).toBe('');
     expect(undoChosen().disabled).toBe(false);
-    undoChosen().click();
+    undoConfirmed();
     await flush();
     expect(onUndo.mock.calls.map(([id]) => id)).toEqual(['b', 'a']);
   });
@@ -490,7 +495,7 @@ describe('renderNotifications', () => {
     renderNotifications(outlet, { operations: ops, onUndo, toast, today: TODAY });
     menuItem(2, 'Seleziona');
     checks()[0]?.click();
-    undoChosen().click();
+    undoConfirmed();
     await flush();
     expect(onUndo.mock.calls.map(([id]) => id)).toEqual(['new', 'old']);
     // Something changed: said in a message, as the page is drawn again.
@@ -502,7 +507,7 @@ describe('renderNotifications', () => {
     renderNotifications(outlet, { operations: ops, onUndo, toast, today: TODAY });
     selectFirst();
     checks()[1]?.click();
-    undoChosen().click();
+    undoConfirmed();
     await flush();
     expect(onUndo.mock.calls.map(([id]) => id)).toEqual(['new', 'mid']);
     // All of them: how many.
@@ -518,7 +523,7 @@ describe('renderNotifications', () => {
     // The keyboard goes on from the box of that row.
     expect(document.activeElement).toBe(checks()[0]);
     checks()[1]?.click();
-    undoChosen().click();
+    undoConfirmed();
     // Drawn again meanwhile: no second undo at the same time.
     renderNotifications(outlet, { operations: ops, onUndo: failing, toast, today: TODAY });
     expect(menus().every((m) => m.disabled)).toBe(true);
@@ -790,16 +795,86 @@ describe('renderNotifications', () => {
     });
   });
 
+  it('«Annulla» in the «⋯» of a row has the undo icon (R601)', () => {
+    renderNotifications(outlet, {
+      operations: [op({ undoable: true })],
+      onUndo: vi.fn(),
+      toast,
+      today: TODAY,
+    });
+    const items = [...outlet.querySelectorAll('.row-menu-item')];
+    expect(items.map((b) => [b.textContent, b.querySelector('.icon-undo') !== null])).toEqual([
+      ['Annulla', true],
+      ['Seleziona', false],
+    ]);
+  });
+
   it('says when there is nothing yet', () => {
     render([]);
     expect(outlet.textContent).toContain('Ancora nessuna modifica.');
+    // L-1: a page with nothing yet has Robin asleep (choice 25); a filter with nothing, a line.
+    expect(outlet.querySelector('.empty-state .robin-sleep')).not.toBeNull();
+    renderNotifications(outlet, {
+      operations: [],
+      onUndo: vi.fn(),
+      toast,
+      today: TODAY,
+      filter: { ...NO_FILTER, who: 'x' },
+    });
+    expect(outlet.querySelector('.empty-state')).toBeNull();
+    expect(outlet.querySelector('p.muted')?.textContent).toBe(
+      'Nessuna modifica con questi filtri.',
+    );
+  });
+
+  it('choice 32: «Annulla N» asks first, «No» undoes nothing, «Sì, annulla N» the same ids', async () => {
+    document.body.append(outlet);
+    const ops = [
+      op({ id: 'old', at: '2026-11-30T09:00:00.000Z', undoable: true }),
+      op({ id: 'new', at: '2026-11-30T11:00:00.000Z', undoable: true }),
+    ];
+    const onUndo = vi.fn<(id: string) => Promise<UndoAutomaticResult>>(() =>
+      Promise.resolve('undone-change'),
+    );
+    renderNotifications(outlet, { operations: ops, onUndo, toast, today: TODAY });
+    selectFirst();
+    checks()[1]?.click();
+    const line = () => outlet.querySelector<HTMLElement>('.log-confirm');
+    expect(line()?.hidden).toBe(true);
+    undoChosen().click();
+    await flush();
+    expect(onUndo).not.toHaveBeenCalled();
+    expect(line()?.hidden).toBe(false);
+    expect(line()?.textContent).toBe('Annullare 2 modifiche?NoSì, annulla 2');
+    // Named by its question, which a screen reader says on reaching «No».
+    expect(line()?.getAttribute('role')).toBe('group');
+    expect(
+      document.getElementById(line()?.getAttribute('aria-labelledby') ?? '')?.textContent,
+    ).toBe('Annullare 2 modifiche?');
+    // The red and the «×» of R563 stay.
+    expect(undoChosen().textContent).toBe('Annulla 2');
+    const no = outlet.querySelector<HTMLButtonElement>('.log-confirm-no');
+    expect(document.activeElement).toBe(no);
+    no?.click();
+    expect(line()?.hidden).toBe(true);
+    expect(document.activeElement).toBe(undoChosen());
+    expect(onUndo).not.toHaveBeenCalled();
+    // A change of the choice takes the question away: its number would be old.
+    undoChosen().click();
+    checks()[1]?.click();
+    expect(line()?.hidden).toBe(true);
+    checks()[1]?.click();
+    undoConfirmed();
+    await flush();
+    expect(onUndo.mock.calls.map(([id]) => id)).toEqual(['new', 'old']);
+    outlet.remove();
   });
 
   it('undoes a bill registered by itself and confirms with a message', async () => {
     const onUndo = render([op({ automatic: true, undoable: true })]);
     selectFirst();
     expect(checks()[0]?.getAttribute('aria-label')).toMatch(/^Scegli: Registrata bolletta/);
-    undoChosen().click();
+    undoConfirmed();
     expect(undoChosen().disabled).toBe(true);
     await flush();
     expect(onUndo).toHaveBeenCalledWith('op-1');

@@ -31,13 +31,14 @@ describe('«Excel» in English', () => {
     ]);
     expect(
       [...outlet.querySelectorAll('button:not(.info-button)')].map((b) => b.textContent),
-    ).toEqual(['Create again', 'Open', 'Create']);
+    ).toEqual(['Open', 'Create again', 'Create']);
     expect(
       [...outlet.querySelectorAll('.excel-state')].map((p) => p.lastChild?.textContent),
     ).toEqual(['Created', 'Not created yet']);
     // The sheet names stay as they are in the file.
     expect(outlet.textContent).toContain(`Sheets: ${EXCEL_SHEETS.join(', ')}.`);
     expect(outlet.textContent).toContain('In Riservato_proprietari: never to the tenants.');
+    // In the folder's «i» (choice 31).
     expect(outlet.textContent).toContain(
       'When it is made again, Robin keeps the one before in _app/excel_versioni.',
     );
@@ -45,7 +46,9 @@ describe('«Excel» in English', () => {
       'Two files for each period: one for the tenants, one for the owners only.\nCorrections are made in Robin: Robin does not read what is changed by hand in the Excel.',
     );
     const name = files[0]?.path.split('/').at(-1) ?? '';
-    expect(infoText(outlet, `Folder of ${name}`)).toBe(files[0]?.path.slice(0, -name.length - 1));
+    expect(infoText(outlet, `Folder of ${name}`)).toBe(
+      `${files[0]?.path.slice(0, -name.length - 1) ?? ''}\nWhen it is made again, Robin keeps the one before in _app/excel_versioni.`,
+    );
   });
 
   it('writes the same Excel as in Italian: Italian sheets, names and folders', async () => {

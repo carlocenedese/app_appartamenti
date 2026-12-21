@@ -92,11 +92,9 @@ export const TEXT = texts<{
   changeApartmentOf: (date: string, amount: string, apartment: string) => string;
   source: (source: Source, year: string) => string;
   changeNote: string;
-  changeNoteOf: (voce: string) => string;
   toEnter: string;
   noDifference: string;
   estimate: string;
-  estimateOf: (voce: string) => string;
   noAmount: string;
   missing: (n: number) => string;
   caption: (taxpayer: string, year: string) => string;
@@ -257,11 +255,9 @@ export const TEXT = texts<{
           ? `copiata dal ${year}`
           : `in parte copiata dal ${year}`,
     changeNote: 'Cambia la nota',
-    changeNoteOf: (voce) => `Cambia la nota: ${voce}`,
     toEnter: 'da inserire',
     noDifference: 'Differenza non disponibile',
     estimate: 'Stima',
-    estimateOf: (voce) => `Stima di inizio anno: ${voce}`,
     noAmount: 'Nessun importo',
     missing: (n) => (n === 1 ? 'manca 1 importo' : `mancano ${String(n)} importi`),
     caption: (taxpayer, year) => `Tasse e stime di ${taxpayer}, ${year}`,
@@ -429,11 +425,9 @@ export const TEXT = texts<{
           ? `copied from ${year}`
           : `partly copied from ${year}`,
     changeNote: 'Change the note',
-    changeNoteOf: (voce) => `Change the note: ${voce}`,
     toEnter: 'to enter',
     noDifference: 'Difference not available',
     estimate: 'Estimate',
-    estimateOf: (voce) => `Start-of-year estimate: ${voce}`,
     noAmount: 'No amount',
     missing: (n) => (n === 1 ? '1 amount missing' : `${String(n)} amounts missing`),
     caption: (taxpayer, year) => `Taxes and estimates of ${taxpayer}, ${year}`,

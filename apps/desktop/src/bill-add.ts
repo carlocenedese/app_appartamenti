@@ -115,18 +115,27 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
     infoTip(INFO.about(TEXT.creditNote), 'bolletta-nota-credito-aiuto', [TEXT.creditHelp]),
   );
   credit.box.setAttribute('aria-describedby', 'bolletta-nota-credito-aiuto');
-  const options = el('div', 'field');
-  options.append(el('span', 'field-label', TEXT.options), outOf.row, notShared.row, credit.row);
+  // Choice 34 (R603): the fields in groups under a head, as in «Da rivedere»; the order of the
+  // keyboard, the checks and what is saved do not change.
+  const group = (id: string, head: string, cls: string, ...parts: HTMLElement[]): HTMLElement => {
+    const box = el('div', 'bill-add-group');
+    box.setAttribute('role', 'group');
+    const title = el('p', 'overline', head);
+    title.id = id;
+    box.setAttribute('aria-labelledby', id);
+    const grid = el('div', cls);
+    grid.append(...parts);
+    box.append(title, grid);
+    return box;
+  };
   const fields = [
     category.wrap,
     supplier.wrap,
     number.wrap,
-    start.wrap,
-    end.wrap,
-    amount.wrap,
-    issue.wrap,
-    due.wrap,
-    options,
+    group('bolletta-gruppo-periodo', TEXT.groupPeriod, 'review-grid', start.wrap, end.wrap),
+    group('bolletta-gruppo-importo', TEXT.groupAmount, 'field', amount.wrap),
+    group('bolletta-gruppo-date', TEXT.groupDates, 'review-grid', issue.wrap, due.wrap),
+    group('bolletta-gruppo-opzioni', TEXT.options, 'field', outOf.row, notShared.row, credit.row),
   ];
 
   let pdf: PickedPdf | undefined;

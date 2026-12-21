@@ -25,8 +25,9 @@ import type { ActionOutcome } from './settlement-data';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import { infoTip, withInfo } from './info-tip';
-import { day, el, list } from './view-util';
+import { day, el, list, robinBox } from './view-util';
 import { rowMenu } from './row-menu';
+import type { IconKind } from './icon-action';
 import { TEXT } from './payables.text';
 import { TEXT as INFO } from './info-tip.text';
 
@@ -1075,22 +1076,14 @@ function rowOf(row: PayableRow, open: Open, f24s: readonly F24View[]): HTMLEleme
 
   const more = el('td', 'more');
   if (row.edit !== undefined) {
-    const items: [string, PanelOf][] = [];
+    const items: MenuItem[] = [];
     if (unpaid && inCell?.[1] !== paidPanel) items.push([TEXT.markPaid, paidPanel]);
-    if (here) items.push([TEXT.edit, itemPanel]);
+    // «Modifica» with its pencil, as everywhere (owner rule, R601, R603).
+    if (here) items.push([TEXT.edit, itemPanel, 'edit']);
     if (row.edit.repeatable) items.push([TEXT.repeat, repeatPanel]);
-    if (items.length > 0)
-      more.append(
-        rowMenu(
-          name,
-          items.map(
-            ([label, panelOf]) =>
-              [label, (opener: HTMLElement) => open(panelOf, row, opener)] as const,
-          ),
-        ),
-      );
+    if (items.length > 0) more.append(rowMenu(name, items.map(menuItem(open, row))));
   } else if (row.imu !== undefined && here) {
-    const items: [string, PanelOf][] = [];
+    const items: MenuItem[] = [];
     // Those two checks are of a rate that has its F24, with an amount that does not prove it paid.
     const taken =
       row.state === 'pagata' || row.check === 'da-riconciliare' || row.check === 'importo-mancante';
@@ -1098,20 +1091,21 @@ function rowOf(row: PayableRow, open: Open, f24s: readonly F24View[]): HTMLEleme
       items.push([TEXT.assignF24, f24Panel]);
     }
     // Also on a paid rate: a wrong expected amount is corrected here.
-    items.push([TEXT.editImu, imuPanel]);
-    more.append(
-      rowMenu(
-        name,
-        items.map(
-          ([label, panelOf]) =>
-            [label, (opener: HTMLElement) => open(panelOf, row, opener)] as const,
-        ),
-      ),
-    );
+    items.push([TEXT.editImu, imuPanel, 'edit']);
+    more.append(rowMenu(name, items.map(menuItem(open, row))));
   }
   tr.append(what, due, amount, state, payment, more);
   return tr;
 }
+
+/** An item of the «⋯» of a row: its words, its panel, and the icon of its action if any. */
+type MenuItem = readonly [string, PanelOf, IconKind?];
+const menuItem =
+  (open: Open, row: PayableRow) =>
+  ([label, panelOf, icon]: MenuItem) => {
+    const run = (opener: HTMLElement): void => open(panelOf, row, opener);
+    return icon === undefined ? ([label, run] as const) : ([label, run, icon] as const);
+  };
 
 const FILTERS: readonly [PayablesView['filter'], string][] = [
   ['todo', TEXT.filters.todo],
@@ -1210,6 +1204,36 @@ function listOf(
   return [filters, wrap, empty];
 }
 
+/** Takes away the panel under a row in `scope` and the mark of its row (choice 11, R603). */
+export function closeUnderRow(scope: ParentNode): void {
+  for (const old of scope.querySelectorAll('tr.effect-row')) old.remove();
+  for (const line of scope.querySelectorAll('tr.current')) {
+    line.classList.remove('current');
+    line.removeAttribute('aria-current');
+  }
+}
+
+/**
+ * Choice 11 (R603): the panel of a row in a row of its own right under the row of `opener`, as in
+ * «Movimenti», which is marked as the current one; one at a time in its table. Outside a table row
+ * it goes nowhere: the caller decides.
+ */
+export function underRow(opener: HTMLElement, panel: HTMLElement): boolean {
+  const tr = opener.closest('tr');
+  const body = tr?.parentElement;
+  if (tr == null || body == null) return false;
+  closeUnderRow(body);
+  tr.classList.add('current');
+  tr.setAttribute('aria-current', 'true');
+  const holder = el('tr', 'effect-row');
+  const cell = el('td');
+  cell.colSpan = tr.children.length;
+  cell.append(panel);
+  holder.append(cell);
+  tr.after(holder);
+  return true;
+}
+
 /** Draws the page into `outlet`, replacing what was there. */
 export function renderPayables(outlet: HTMLElement, state: PayablesState): void {
   outlet.classList.add('payables');
@@ -1234,22 +1258,29 @@ export function renderPayables(outlet: HTMLElement, state: PayablesState): void 
     return;
   }
   const { rows } = state;
-  // One panel at a time, above the table; closing it gives the keyboard back to what opened it.
+  // One panel at a time: «Aggiungi voce» above the table, the panel of a row right under it
+  // (choice 11, R603); closing it gives the keyboard back to what opened it.
   const slot = el('div', 'payables-slot');
   const open: Open = (panelOf, row, opener) => {
-    const panel = panelOf(state, row, () => {
+    const shut = (): void => {
       slot.replaceChildren();
+      closeUnderRow(outlet);
+    };
+    shut();
+    const panel = panelOf(state, row, () => {
+      shut();
       // A row may be gone with a change of filter.
       (opener.isConnected ? opener : heading).focus();
     });
-    slot.replaceChildren(panel);
+    if (row === undefined || !underRow(opener, panel)) slot.replaceChildren(panel);
     panel.querySelector<HTMLElement>('h2')?.focus();
   };
   const tools = el('div', 'payables-tools');
   head.append(tools);
   const parts: HTMLElement[] = [];
   if (rows.length === 0) {
-    parts.push(el('p', 'muted', TEXT.none(state.apartments.length > 0)));
+    // Choice 25 (R603): a page with nothing is Robin asleep, as «Da rivedere».
+    parts.push(robinBox('sleep', el('p', 'muted', TEXT.none(state.apartments.length > 0))));
   } else {
     // Only the kinds that are there, in the order of the menu.
     const kinds = (Object.keys(KINDS) as PayableItemKind[]).filter((k) =>

@@ -35,7 +35,7 @@ describe('«Importa annualità conclusa» in English', () => {
     ]);
     expect(panel.textContent).toContain('Read from Past.xlsx');
     expect([...panel.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual([
-      'Leave out',
+      'Keep',
       'Row',
       'Code',
       'Type',

@@ -111,10 +111,13 @@ describe('«Conguaglio» in English', () => {
     ).toEqual(['To receive', 'To refund with the deposit']);
     expect(texts('.category-row .list-detail')).toEqual(['1 bill', '3 instalments']);
     expect(texts('.category-row .list-title-plain')).toEqual(['Electricity', 'Building fees']);
+    // Choice 7: a link to the «Excel» tab in place of «Export Excel».
+    expect(outlet.querySelector('.settlement-bar a.link')?.textContent).toBe('Go to the Excel tab');
     expect(buttons().map((b) => b.textContent)).toEqual([
-      'Export Excel',
       'Record a balance payment',
       'Reopen the settlement',
+      // Choice 30: the € in the details of the row, an icon with its name.
+      '',
       'Copy the text',
       'Save as .txt',
     ]);

@@ -3,6 +3,7 @@
  * conguaglio» is), and the buttons it turns off: `aria-disabled` and no action, so a screen
  * reader still reaches them and hears the line.
  */
+import { infoTip } from './info-tip';
 import { el } from './view-util';
 import { TEXT } from './closed-note.text';
 
@@ -51,18 +52,57 @@ export function closedNotes(
   );
 }
 
+/** The lock of a control turned off by a closed period, hidden from screen readers (B-41). */
+function lockGlyph(): HTMLElement {
+  const glyph = el('span', 'icon icon-lock');
+  glyph.setAttribute('aria-hidden', 'true');
+  return glyph;
+}
+
+/** Why the closed period `label` turns a control off: its line as one sentence. */
+export const closedReason = (label: string, apartment?: string): string =>
+  `${TEXT.closed(label, apartment).join('')}.`;
+
+/**
+ * A state sign that a closed period locks (B-41, R603): the sign with the lock, named `name`, its
+ * reason in the house tooltip on hover and on focus; `aria-disabled`, no action.
+ */
+export function lockedSign(
+  sign: HTMLElement,
+  name: string,
+  label: string,
+  id: string,
+): HTMLElement {
+  sign.removeAttribute('title');
+  const host = infoTip(name, id, [closedReason(label)], 'left', sign);
+  const button = host.querySelector('button');
+  button?.append(lockGlyph());
+  button?.setAttribute('aria-disabled', 'true');
+  button?.classList.add('is-locked');
+  return host;
+}
+
 /**
  * `node` turned off by the closed period `label`: a copy without its actions (a clone keeps no
- * listener), `aria-disabled`, described by the line of the period.
+ * listener), `aria-disabled`, described by the line of the period; a button shows the lock.
  */
 export function lockedButton<T extends HTMLElement>(
   node: T,
   label: string,
   apartmentId?: string,
 ): T {
-  const off = node.cloneNode(true) as T;
-  off.setAttribute('aria-disabled', 'true');
-  off.setAttribute('aria-describedby', lockId(label, apartmentId));
-  off.classList.add('is-locked');
-  return off;
+  return lockInPlace(node.cloneNode(true) as T, label, apartmentId);
+}
+
+/** `node` itself turned off as `lockedButton` does, for a node whose actions do nothing already. */
+export function lockInPlace<T extends HTMLElement>(
+  node: T,
+  label: string,
+  apartmentId?: string,
+): T {
+  node.setAttribute('aria-disabled', 'true');
+  node.setAttribute('aria-describedby', lockId(label, apartmentId));
+  node.classList.add('is-locked');
+  if (node instanceof HTMLButtonElement) node.append(lockGlyph());
+  return node;
 }

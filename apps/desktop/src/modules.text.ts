@@ -32,6 +32,8 @@ export const TEXT = texts<{
   /** How the form is made, in the «i» of the first step (audit M6). */
   choiceAbout: string;
   next: string;
+  /** C-L4: step 2 back to step 1, the choices kept. */
+  back: string;
   chooseTenant: string;
   chooseTemplate: string;
   read: (n: number) => string;
@@ -98,6 +100,7 @@ export const TEXT = texts<{
     },
     choiceAbout: 'Robin mette i dati delle schede nel vostro modello; il testo non cambia.',
     next: 'Continua',
+    back: 'Indietro',
     chooseTenant: 'Scegli l’inquilino.',
     chooseTemplate: 'Scegli il modello.',
     read: (n) =>
@@ -170,6 +173,7 @@ export const TEXT = texts<{
     },
     choiceAbout: 'Robin puts the data of the records in your template; the text does not change.',
     next: 'Continue',
+    back: 'Back',
     chooseTenant: 'Choose the tenant.',
     chooseTemplate: 'Choose the template.',
     read: (n) =>

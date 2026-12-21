@@ -259,30 +259,31 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
 }
 
 /**
- * The message after the reading, or nothing to say: how many were registered by Robin itself,
- * where their PDFs are, the empty files to remove (relative paths, on screen only), and whether
- * the reading stopped.
+ * The message after the reading, or nothing to say: how many were registered by Robin itself and
+ * where their PDFs are. Its warnings are in `inboxWarnings` (choice 3, R603).
  */
 export function inboxMessage(result: InboxResult): string | undefined {
-  const sentences: string[] = [];
   const n = result.registered.length;
-  if (n > 0) {
-    const moved = result.registered.filter((r) => r.filedTo !== undefined).length;
-    const stayed = n - moved;
-    sentences.push(TEXT.registered(n, stayed));
-    const empty = result.registered.flatMap((r) =>
-      r.emptyFileAt === undefined ? [] : [r.emptyFileAt],
-    );
-    if (empty.length > 0) {
-      sentences.push(TEXT.emptyFiles(empty));
-    }
-  }
+  if (n === 0) return undefined;
+  const moved = result.registered.filter((r) => r.filedTo !== undefined).length;
+  return TEXT.registered(n, n - moved);
+}
+
+/**
+ * Choice 3 (R603): what the reading asks to look at, for the strip of «Da rivedere»: the empty
+ * files to remove (relative paths, on screen only), the bills of a period already there, and
+ * whether the reading stopped.
+ */
+export function inboxWarnings(result: InboxResult): string[] {
+  const lines: string[] = [];
+  const empty = result.registered.flatMap((r) =>
+    r.emptyFileAt === undefined ? [] : [r.emptyFileAt],
+  );
+  if (empty.length > 0) lines.push(TEXT.emptyFiles(empty));
   const same = result.registered.filter((r) => r.samePeriod === true);
   if (same.length > 0) {
-    sentences.push(TEXT.samePeriod(same.map((r) => TEXT.item(r.what, r.apartmentName))));
+    lines.push(TEXT.samePeriod(same.map((r) => TEXT.item(r.what, r.apartmentName))));
   }
-  if (result.status === 'refused') {
-    sentences.push(TEXT.stopped);
-  }
-  return sentences.length === 0 ? undefined : sentences.join(' ');
+  if (result.status === 'refused') lines.push(TEXT.stopped);
+  return lines;
 }

@@ -13,7 +13,7 @@ Quando serve: una riga ha lo stato «Da classificare» e il collegamento «Class
 3. Scegli l'«Appartamento» di cui è la spesa. Se è l'appartamento del conto il saldo tra conti non cambia e sotto il campo non compare niente (con «È un F24» spuntato Robin dice invece dove resta l'F24); se è un altro, Robin avvisa: «Entra in «Saldo tra conti»: Appartamento A deve questo importo a Appartamento B.»
 4. Se è il pagamento di un F24 spunta «È un F24» (la sua «i» ripete quanto segue). Un F24 è sempre «Tasse» e si conferma ogni volta: non si ricorda. Se paga l'IMU, confermalo per l'appartamento del conto; poi, se l'IMU dell'anno è inserita, lo assegni alla sua rata in «Scadenze e pagamenti» (vedi [Scadenze e tasse](09-tasse-e-scadenze.md)).
 5. La casella «Ricorda questa controparte» è spuntata; la sua «i» lo spiega. Vuol dire che le altre uscite uguali sullo stesso conto si classificano da sole così (quelle già in elenco alla prossima apertura di Robin, e le prossime). Toglila se vale solo questa volta.
-6. Premi «Classifica il movimento». «Annulla» chiude il pannello senza scrivere.
+6. Premi «Classifica il movimento». Se manca una scelta, Robin non scrive niente e lo dice sotto il campo: «Scegli una voce dell’elenco.» (vale per tutti i pannelli di questa pagina). «Annulla» chiude il pannello senza scrivere.
 
 Cosa succede dopo: il messaggio è «Movimento classificato. Si annulla da Cronologia.» (o «Movimento classificato e controparte ricordata. Si annulla da Cronologia.»). La classificazione dice solo che cos'è la spesa: non crea un costo nel conguaglio e non registra un pagamento. Se è l'addebito di una bolletta o di una rata («Utenze» o «Condominio») che Robin non ha ancora, puoi aspettare il documento: quando arriva, Robin propone di abbinarlo al posto della classificazione. Nel frattempo la riga compare in «Documento mancante».
 
@@ -25,12 +25,12 @@ Per togliere la classificazione: «Annulla» nel messaggio, oppure da Cronologia
 
 Quando serve: hai restituito soldi a un inquilino (una caparra, un conguaglio, un affitto pagato in più).
 
-1. Nella riga dell'uscita premi «Classifica» e poi «È un pagamento a un inquilino». Il pulsante c'è solo se l'appartamento del conto ha inquilini. Si apre il pannello «Pagamento a un inquilino», con data, importo e conto del movimento; la «i» accanto al titolo dice che cosa registra.
+1. Nella riga dell'uscita premi «Classifica» e poi, nella scelta in cima al pannello «Spesa · Pagamento a inquilino», scegli «Pagamento a inquilino». La scelta c'è solo se l'appartamento del conto ha inquilini. Si apre il pannello «Pagamento a un inquilino», con data, importo e conto del movimento; la «i» accanto al titolo dice che cosa registra.
 2. Scegli l'«Inquilino».
 3. Scegli «Che cosa»: «Caparra restituita», «Conguaglio restituito», «Caparra e conguaglio insieme», «Rimborso di affitto pagato in più» oppure «Altro».
 4. Che effetto ha ogni scelta lo dice la «i» accanto a «Che cosa». Per un conguaglio, un rimborso o «insieme» scegli anche il «Mese». Per «insieme» scrivi «Caparra restituita» e «Conguaglio restituito»: devono fare insieme l'importo del movimento.
 5. Se il rimborso supera il credito di quel mese, Robin avvisa («Attenzione: il movimento supera il credito di …») e chiede una «Nota» con il motivo.
-6. Premi «Registra il pagamento». «È una spesa» torna alla scelta del tipo.
+6. Premi «Registra il pagamento». «Spesa», nella stessa scelta, torna al pannello «Classifica il movimento».
 
 Cosa succede dopo: il messaggio è «Pagamento all’inquilino registrato. Si annulla da Cronologia.» Questo pagamento non si ricorda: lo confermi ogni volta. Se il conguaglio restituito cade in un periodo chiuso, il saldo va segnato anche in «Conguaglio» (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md)).
 

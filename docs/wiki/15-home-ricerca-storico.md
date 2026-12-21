@@ -98,7 +98,7 @@ Quando serve: hai un vecchio file Excel di un anno già concluso e vuoi tenerne 
 1. Nello «Storico» premi «Importa annualità conclusa» (il pulsante c'è solo nell'app, con la cartella scrivibile).
 2. Scegli il vecchio file Excel. Se Robin non trova il registro delle bollette né il foglio Conguagli, lo dice.
 3. Nel pannello leggi cosa Robin ha letto in ogni foglio. Scrivi o correggi il nome dell'«Annualità» (per esempio 2023-24), «Dal mese» e «Al mese».
-4. Nelle tabelle «Bollette» e «Conguagli» spunta «Lascia fuori» per le righe che non vuoi. Le righe senza tipo né codice, o senza inquilino, sono spesso dei totali: sono già lasciate fuori.
+4. Nelle tabelle «Bollette» e «Conguagli» togli la spunta «Tieni» alle righe che non vuoi. Le righe senza tipo né codice, o senza inquilino, sono spesso dei totali: partono senza spunta.
 5. Premi «Importa».
 
 Cosa succede dopo: l'annualità compare in «Annualità importate», chiusa e in sola lettura: non entra in nessun conguaglio né calcolo. Le somme sono quelle delle colonne del file. Si annulla da «Cronologia».

@@ -638,13 +638,6 @@ function rowOf(
   what.scope = 'row';
   what.append(el('span', 'list-title-plain', VOCI[row.voce]));
   for (const line of lineDetail(row)) what.append(el('span', 'list-detail', line));
-  if (row.state === 'confermata' && row.note !== undefined) {
-    const note = el('button', 'btn-link', TEXT.changeNote);
-    note.type = 'button';
-    note.setAttribute('aria-label', TEXT.changeNoteOf(VOCI[row.voce]));
-    note.addEventListener('click', () => onNote(note));
-    what.append(note);
-  }
   const estimate = el('td', 'num');
   estimate.append(
     // Undefined only with `missing-estimate`.
@@ -673,12 +666,18 @@ function rowOf(
       infoTip(word, `taxes-why-${row.voce}`, why, 'left', el('span', `sign sign-${kind}`)),
     );
   }
+  // Choice 8 (R604): a discrepancy is acted on from its notice; the row keeps its actions in
+  // its «⋯», «Cambia la nota» too (no longer under the name). A «⋯» with only «Stima» too, so
+  // every row looks the same.
   const action = el('td', 'action');
-  const edit = el('button', 'btn-link row-action', TEXT.estimate);
-  edit.type = 'button';
-  edit.setAttribute('aria-label', TEXT.estimateOf(VOCI[row.voce]));
-  edit.addEventListener('click', () => onEstimate(edit));
-  action.append(edit);
+  // The pencil only on «Stima», the value that is edited; the note is read by its words.
+  const items: [string, (opener: HTMLElement) => void, 'edit'?][] = [
+    [TEXT.estimate, onEstimate, 'edit'],
+  ];
+  if (row.state === 'confermata' && row.note !== undefined) {
+    items.push([TEXT.changeNote, onNote]);
+  }
+  action.append(rowMenu(VOCI[row.voce], items));
   tr.append(what, estimate, paid, expected, difference, state, action);
   return tr;
 }

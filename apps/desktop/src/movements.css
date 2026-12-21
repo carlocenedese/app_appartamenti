@@ -183,3 +183,9 @@
   width: var(--bersaglio-riga);
   text-align: right;
 }
+/* Choice 21 (R603): the bar of the selection only with a tick. It keeps its place, so the first
+   tick does not move the rows under the pointer (round 1, m4); hidden, it is out of reach. */
+.selection-bar[hidden] {
+  display: flex;
+  visibility: hidden;
+}

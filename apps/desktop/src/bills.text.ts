@@ -26,7 +26,11 @@ export const TEXT = texts<{
   counted: string;
   countedNote: string;
   waiting: string;
-  waitingNote: (n: number) => string;
+  waitingNote: string;
+  /** Choice 20 (R603): a figure and what it means, in the «i» of the tab. */
+  figureInfo: (label: string, note: string) => string;
+  /** Choice 4 (R603): the name of the «⋯» of the folders. */
+  menuName: string;
   crossing: string;
   crossingIn: (amount: string) => string;
   select: (title: string) => string;
@@ -36,6 +40,7 @@ export const TEXT = texts<{
   link: string;
   markPaid: (title: string) => string;
   markHint: (state: string) => string;
+  lockedMark: (bill: string, state: string) => string;
   bills: (n: number) => string;
   noneFiltered: string;
   type: string;
@@ -98,10 +103,11 @@ export const TEXT = texts<{
     billsOf: (annual) => (annual ? "Bollette dell'annualità" : 'Bollette del periodo'),
     since: (n, month) => `${String(n)} ${n === 1 ? 'voce' : 'voci'} da ${month}`,
     counted: 'Contano nel conguaglio',
-    countedNote: "pagate: nell'estratto conto o segnate a mano",
+    countedNote: "le bollette pagate, nell'estratto conto o segnate a mano",
     waiting: 'In attesa di pagamento',
-    waitingNote: (n) =>
-      `${String(n)} ${n === 1 ? 'voce' : 'voci'}: fuori dal conguaglio finché non c'è l'addebito`,
+    waitingNote: "fuori dal conguaglio finché non c'è l'addebito",
+    figureInfo: (label, note) => `«${label}»: ${note}.`,
+    menuName: 'cartelle delle bollette',
     crossing: 'A cavallo con un altro periodo',
     crossingIn: (amount) => `A cavallo: ${amount} in questo periodo`,
     select: (title) => `Seleziona: ${title}`,
@@ -111,6 +117,7 @@ export const TEXT = texts<{
     link: 'Collega il PDF',
     markPaid: (title) => `Segna pagata: ${title}`,
     markHint: (state) => `${state} · Segna pagata`,
+    lockedMark: (bill, state) => `${bill}: ${state}`,
     bills: (n) => `${String(n)} ${n === 1 ? 'bolletta' : 'bollette'}`,
     noneFiltered: 'Nessuna bolletta con questi filtri.',
     type: 'Tipologia',
@@ -179,10 +186,11 @@ export const TEXT = texts<{
     billsOf: (annual) => (annual ? 'Bills of the lease year' : 'Bills of the period'),
     since: (n, month) => `${String(n)} ${n === 1 ? 'item' : 'items'} since ${month}`,
     counted: 'Count in the settlement',
-    countedNote: 'paid: in the bank statement or marked by hand',
+    countedNote: 'the bills paid, in the bank statement or marked by hand',
     waiting: 'Awaiting payment',
-    waitingNote: (n) =>
-      `${String(n)} ${n === 1 ? 'item' : 'items'}: outside the settlement until it is debited`,
+    waitingNote: 'outside the settlement until it is debited',
+    figureInfo: (label, note) => `«${label}»: ${note}.`,
+    menuName: 'bill folders',
     crossing: 'Spans another period',
     crossingIn: (amount) => `Spans two periods: ${amount} in this one`,
     select: (title) => `Select: ${title}`,
@@ -192,6 +200,7 @@ export const TEXT = texts<{
     link: 'Link the PDF',
     markPaid: (title) => `Mark as paid: ${title}`,
     markHint: (state) => `${state} · Mark as paid`,
+    lockedMark: (bill, state) => `${bill}: ${state}`,
     bills: (n) => `${String(n)} ${n === 1 ? 'bill' : 'bills'}`,
     noneFiltered: 'No bill with these filters.',
     type: 'Type',

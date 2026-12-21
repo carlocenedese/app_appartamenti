@@ -259,13 +259,46 @@ describe('«Collega il PDF»', () => {
         b.getAttribute('aria-label'),
       ),
     ).toEqual(['Collega il PDF: Fornitore Luce']);
-    // An icon, a file with «+», named on hover (user1, 20 Dec 2026).
+    // An icon, a file with «+», named on hover (user1, 20 Dec 2026) by the house tooltip, as the
+    // PDF beside it (R603 round 1, m6).
     const link = buttons('Collega il PDF')[0];
-    expect([link?.textContent, link?.title, !!link?.querySelector('.icon-file-plus')]).toEqual([
-      '',
-      'Collega il PDF',
+    expect([
+      link?.textContent,
+      link?.hasAttribute('title'),
+      link?.className,
+      !!link?.querySelector('.icon-file-plus'),
+      link?.parentElement?.querySelector('[role=tooltip]')?.textContent,
+    ]).toEqual(['', false, 'icon-action', true, 'Collega il PDF']);
+  });
+
+  it('locked by a closed period, says why in the house tooltip and links nothing (round 2)', () => {
+    actions.pick = vi.fn(() => Promise.resolve(null));
+    renderBills(
+      outlet,
+      {
+        kind: 'ready',
+        list: { ...list(), rows: [row({ id: 'b1', linkable: true, locked: '2025-26' })] },
+        annual: true,
+      },
+      undefined,
+      undefined,
+      undefined,
+      billsAdd(actions),
+    );
+    const link = buttons('Collega il PDF')[0];
+    expect([
+      link?.getAttribute('aria-label'),
+      link?.getAttribute('aria-disabled'),
+      link?.parentElement?.querySelector('[role=tooltip]')?.textContent,
+      link?.querySelector('.icon-file-plus + .icon-lock') !== null,
+    ]).toEqual([
+      'Collega il PDF: Fornitore Luce',
+      'true',
+      'Il conguaglio 2025-26 è chiuso: per cambiare quello che contava riaprilo dal Conguaglio 2025-26.',
       true,
     ]);
+    link?.click();
+    expect(actions.pick).not.toHaveBeenCalled();
   });
 
   it('links the PDF picked, and does nothing when none is picked', async () => {
@@ -330,10 +363,27 @@ describe('«Segna pagata» on a bill (R547)', () => {
     Object.assign(actions, { paid, today: () => '2026-11-20' });
     draw();
     expect(
-      [...outlet.querySelectorAll('button[aria-label^="Segna pagata:"]')].map((b) =>
-        b.getAttribute('aria-label'),
+      [...outlet.querySelectorAll('button[aria-label^="Segna pagata:"]:not([aria-disabled])')].map(
+        (b) => b.getAttribute('aria-label'),
       ),
     ).toEqual(['Segna pagata: Fornitore Luce', 'Segna pagata: Gas', 'Segna pagata: Rete']);
+    // B-41 (R603): a bill counted by a closed period shows its € with the lock; on hover and on
+    // focus the reason only, never «Segna pagata» (round 1, I3).
+    const locked = outlet.querySelector<HTMLButtonElement>('td.state button.is-locked');
+    expect([
+      locked?.getAttribute('aria-label'),
+      locked?.getAttribute('aria-disabled'),
+      locked?.hasAttribute('title'),
+      locked?.querySelector('.icon-lock')?.getAttribute('aria-hidden'),
+      locked?.querySelector('.bill-euro') !== null,
+    ]).toEqual(['Chiusa: In attesa di pagamento', 'true', false, 'true', true]);
+    const reason = outlet.querySelector(`#${locked?.getAttribute('aria-describedby') ?? ''}`);
+    expect([reason?.getAttribute('role'), reason?.textContent]).toEqual([
+      'tooltip',
+      'Il conguaglio 2025-26 è chiuso: per cambiare quello che contava riaprilo dal Conguaglio 2025-26.',
+    ]);
+    locked?.click();
+    expect(outlet.querySelector('.bill-paid-panel')).toBeNull();
     // R585: the € of the column «Stato» is the button, its word and the action on hover.
     const mark = marks()[1];
     expect([
@@ -387,6 +437,30 @@ describe('«Segna pagata» on a bill (R547)', () => {
       'Bolletta segnata pagata a mano. Si annulla da Cronologia.',
     );
     expect(actions.reload).toHaveBeenCalled();
+  });
+
+  it('choice 11: the € panel opens under its row, marked, and gives the keyboard back', () => {
+    Object.assign(actions, { paid, today: () => '2026-11-20' });
+    document.body.append(outlet);
+    draw();
+    const mark = marks()[1];
+    mark?.click();
+    const row = mark?.closest('tr');
+    const holder = row?.nextElementSibling;
+    expect([
+      holder?.classList.contains('effect-row'),
+      holder?.querySelector('.bill-paid-panel') !== null,
+      (holder?.firstElementChild as HTMLTableCellElement | null)?.colSpan,
+      row?.getAttribute('aria-current'),
+      document.activeElement?.textContent,
+    ]).toEqual([true, true, row?.children.length, 'true', 'Segna pagata · Gas']);
+    [...(holder?.querySelectorAll('button') ?? [])]
+      .find((b) => b.textContent === 'Annulla')
+      ?.click();
+    expect(outlet.querySelector('tr.effect-row')).toBeNull();
+    expect(row?.hasAttribute('aria-current')).toBe(false);
+    expect(document.activeElement).toBe(mark);
+    outlet.remove();
   });
 
   it('sends no note when none is typed', async () => {
@@ -576,5 +650,46 @@ describe('«Segna pagate» on several bills (R585)', () => {
       'La cartella è in sola lettura.',
     );
     expect(run()?.disabled).toBe(false);
+  });
+});
+
+describe('choice 34 (R603): the fields in groups', () => {
+  it('puts period, amount, dates and options under their heads, in the same order', () => {
+    renderBills(outlet, { kind: 'no-period' }, undefined, undefined, undefined, billsAdd(actions));
+    buttons('Aggiungi bolletta')[0]?.click();
+    const form = outlet.querySelector('form') as HTMLElement;
+    const groups = [...form.querySelectorAll<HTMLElement>('[role=group]')];
+    expect(groups.map((g) => g.querySelector('.overline')?.textContent)).toEqual([
+      'Periodo',
+      'Importo',
+      'Date',
+      'Opzioni',
+    ]);
+    // Named by their head for a screen reader.
+    expect(groups.map((g) => g.getAttribute('aria-labelledby'))).toEqual(
+      groups.map((g) => g.querySelector('.overline')?.id),
+    );
+    expect(groups.map((g) => [...g.querySelectorAll('input')].map((i) => i.id))).toEqual([
+      ['bolletta-dal', 'bolletta-al'],
+      ['bolletta-importo'],
+      ['bolletta-emissione', 'bolletta-scadenza'],
+      ['bolletta-fuori-conguaglio', 'bolletta-non-condivisa', 'bolletta-nota-credito'],
+    ]);
+    // The order of the keyboard is the one of before.
+    expect(
+      [...form.querySelectorAll('input, select')].map((i) => i.id).filter((id) => id !== ''),
+    ).toEqual([
+      'bolletta-tipo',
+      'bolletta-fornitore',
+      'bolletta-numero',
+      'bolletta-dal',
+      'bolletta-al',
+      'bolletta-importo',
+      'bolletta-emissione',
+      'bolletta-scadenza',
+      'bolletta-fuori-conguaglio',
+      'bolletta-non-condivisa',
+      'bolletta-nota-credito',
+    ]);
   });
 });

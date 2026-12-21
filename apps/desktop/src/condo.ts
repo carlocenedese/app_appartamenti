@@ -198,8 +198,8 @@ function lines(view: CondoView): HTMLElement[] {
   return [details];
 }
 
-function cards(view: CondoView): HTMLElement {
-  const grid = el('div', 'condo-cards');
+/** «Amministratore» and «Consuntivo», one under the other on the page (C-L14, R604). */
+function cards(view: CondoView): HTMLElement[] {
   const admin = el('section', 'card');
   admin.append(el('h3', '', TEXT.manager));
   if (view.administrators.length === 0) {
@@ -214,8 +214,7 @@ function cards(view: CondoView): HTMLElement {
     row.append(categoryTile(TEXT.condo, 'condominium'), text);
     admin.append(row);
   }
-  grid.append(admin);
-  if (view.esercizio === undefined) return grid;
+  if (view.esercizio === undefined) return [admin];
   const final = el('section', 'card');
   // What the card does not do, in its «i» (audit L8).
   final.append(
@@ -241,8 +240,7 @@ function cards(view: CondoView): HTMLElement {
     }
     final.append(el('p', 'muted', TEXT.rule(tenants)));
   }
-  grid.append(final);
-  return grid;
+  return [admin, final];
 }
 
 const YEAR = /^\d{4}(-\d{2})?$/;
@@ -680,9 +678,13 @@ function suppliersSection(
       if (writable) {
         row.append(
           rowMenu(title, [
-            [TEXT.edit, (opener) => open(s, opener)],
+            [TEXT.edit, (opener) => open(s, opener), 'edit'],
             // R82: a logical removal asks nothing; «Annulla» in its message and in Cronologia.
-            [TEXT.remove, () => carry(gone(actions, actions.removeSupplier(s.id)), actions)],
+            [
+              TEXT.remove,
+              () => carry(gone(actions, actions.removeSupplier(s.id)), actions),
+              'remove',
+            ],
           ]),
         );
       }
@@ -776,7 +778,7 @@ export function renderCondo(outlet: HTMLElement, state: CondoState): void {
     }
     body.push(...lines(view));
   }
-  body.push(cards(view), suppliers.section);
+  body.push(...cards(view), suppliers.section);
   outlet.replaceChildren(...body);
   if (state.focus === 'year') bar.querySelector('select')?.focus();
   if (state.focus === 'suppliers') suppliers.section.querySelector<HTMLElement>('h2')?.focus();
