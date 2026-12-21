@@ -332,8 +332,8 @@ export async function registerTrustedDocs(
   return out;
 }
 
-/** «Non è una bolletta». */
-export async function dismissDoc(io: ReviewIo, doc: ReviewDoc): Promise<boolean> {
+/** «Non è una bolletta»; `wrote` gets its operation, for «Annulla» in the message (choice 24, R603). */
+export async function dismissDoc(io: ReviewIo, doc: ReviewDoc, wrote?: string[]): Promise<boolean> {
   const result = await dismissPendingDocument(
     io.store,
     doc.pendingId,
@@ -341,5 +341,7 @@ export async function dismissDoc(io: ReviewIo, doc: ReviewDoc): Promise<boolean>
     io.clock,
     io.newId,
   );
-  return result.status === 'dismissed';
+  if (result.status !== 'dismissed') return false;
+  wrote?.push(result.operationId);
+  return true;
 }

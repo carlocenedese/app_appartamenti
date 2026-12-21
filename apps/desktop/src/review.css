@@ -328,3 +328,14 @@
     transform: translateY(1px);
   }
 }
+/* Choice 29 (R603): the other reasons behind a native disclosure, its label as a link. */
+.review-reasons summary {
+  cursor: pointer;
+  color: var(--testo-collegamento);
+  font-size: var(--tipo-piccolo);
+}
+/* Choice 3 (R603): the warnings of a reading or an import, over the tabs until closed. */
+.banner.review-strip {
+  align-items: flex-start;
+  margin-bottom: var(--spazio-12);
+}

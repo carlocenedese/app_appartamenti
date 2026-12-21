@@ -1118,12 +1118,68 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     await vi.waitFor(() => expect(toastText()).toContain('3 documenti nuovi.'));
     await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
 
-    // A reading that stopped says only that, not «Nessun documento nuovo.».
+    // A reading that stopped says only that, not «Nessun documento nuovo.», and in the strip at
+    // the top of the page, which stays until closed (choice 3, R603).
     document.querySelector('.toast-region')?.replaceChildren();
     inbox.mockImplementationOnce(() => Promise.resolve({ ...read(0), status: 'refused' }));
     rescan()?.click();
-    await vi.waitFor(() => expect(toastText()).toContain('si è fermata'));
+    const strip = () => document.querySelector('.review-strip');
+    await vi.waitFor(() => expect(strip()?.textContent).toContain('si è fermata'));
     expect(toastText()).not.toContain('Nessun documento nuovo.');
+    expect(toastText()).not.toContain('si è fermata');
+    // The message points to the strip, so it is said to everyone (round 1, I1).
+    expect(toastText()).toContain('C’è 1 avviso in «Da rivedere».');
+    // A second one adds nothing twice, and still says it; «×» closes it.
+    document.querySelector('.toast-region')?.replaceChildren();
+    inbox.mockImplementationOnce(() => Promise.resolve({ ...read(0), status: 'refused' }));
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    rescan()?.click();
+    await vi.waitFor(() => expect(inbox).toHaveBeenCalledTimes(6));
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    expect(strip()?.querySelectorAll('.banner-detail')).toHaveLength(1);
+    await vi.waitFor(() => expect(toastText()).toContain('C’è 1 avviso in «Da rivedere».'));
+    strip()?.querySelector<HTMLButtonElement>('button.icon-action')?.click();
+    expect(strip()).toBeNull();
+  });
+
+  it('keeps the strip across tabs and pages until it is closed, and writes nothing (choice 3)', async () => {
+    fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
+    const inbox = vi.fn(() => Promise.resolve<unknown>(read(0)));
+    hoisted.inbox = inbox;
+    await open();
+    await vi.waitFor(() => expect(off()).toBe(false));
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    const files = () => new Map([...fs.files].map(([path, bytes]) => [path, bytes.join(',')]));
+    const before = files();
+    inbox.mockImplementationOnce(() => Promise.resolve({ ...read(0), status: 'refused' }));
+    rescan()?.click();
+    const strip = () => document.querySelector('.review-strip');
+    await vi.waitFor(() => expect(strip()).not.toBeNull());
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    // The warnings live in the session only: no file written or changed.
+    expect(files()).toEqual(before);
+    location.hash = '#/movimenti';
+    await vi.waitFor(() =>
+      expect(document.querySelector('.tabs [aria-current="page"]')?.getAttribute('href')).toBe(
+        '#/movimenti',
+      ),
+    );
+    await vi.waitFor(() => expect(strip()).not.toBeNull());
+    location.hash = '#/cronologia';
+    await vi.waitFor(() => expect(strip()).toBeNull());
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(strip()?.textContent).toContain('si è fermata'));
+    strip()?.querySelector<HTMLButtonElement>('button.icon-action')?.click();
+    expect(strip()).toBeNull();
+    location.hash = '#/movimenti';
+    await vi.waitFor(() =>
+      expect(document.querySelector('.tabs [aria-current="page"]')?.getAttribute('href')).toBe(
+        '#/movimenti',
+      ),
+    );
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(rescan()).not.toBeNull());
+    expect(strip()).toBeNull();
   });
 
   it('is busy during the reading at start, and stops with it', async () => {
@@ -1184,6 +1240,11 @@ describe('«Da rivedere» while it loads, and when the movements fail (UI audit 
       (b) => b.textContent === 'Riprova',
     );
     expect(retry).toBeDefined();
+    // Choice 4 (R603): «Importa estratto conto» stays the one primary; «Riprova» is secondary.
+    expect(retry?.classList.contains('btn-secondary')).toBe(true);
+    expect([...document.querySelectorAll('main .btn-primary')].map((b) => b.textContent)).toEqual([
+      'Importa estratto conto',
+    ]);
     hoisted.movementsFail = false;
     (retry as HTMLButtonElement).click();
     await vi.waitFor(() => expect(document.querySelector('.page-error')).toBeNull());

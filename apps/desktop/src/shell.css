@@ -131,6 +131,29 @@ body:has(.shell) {
 .icon-history {
   --icon: url('./assets/history.svg');
 }
+/* B-41 (R603): the lock of what a closed period turned off (closed-note.ts). */
+.icon-lock {
+  --icon: url('./assets/lock.svg');
+}
+.is-locked .icon-lock {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-inline-start: 4px;
+  vertical-align: -1px;
+}
+/* In an icon action the lock is a badge in the corner, so the 32 px target stays one icon (round 2). */
+.shell .icon-action.is-locked {
+  position: relative;
+}
+.shell .icon-action.is-locked .icon-lock {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 10px;
+  height: 10px;
+  margin: 0;
+}
 .icon-check {
   --icon: url('./assets/check.svg');
 }

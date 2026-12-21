@@ -42,7 +42,7 @@ const amount = (td: HTMLElement): HTMLElement => {
 };
 const text = (v: string): string => v;
 
-/** A table of rows, each with the tick «Lascia fuori» first. */
+/** A table of rows, each with the tick «Tieni» first, unticked on a row left out (C-L9, R603). */
 function rowsTable<R extends { row: number; unread?: readonly string[] }>(
   caption: string,
   heads: readonly string[],
@@ -56,7 +56,7 @@ function rowsTable<R extends { row: number; unread?: readonly string[] }>(
   const table = el('table', 'table past-table');
   table.append(el('caption', '', caption));
   const head = el('tr');
-  for (const [i, label] of [TEXT.leaveOut, TEXT.row, ...heads].entries()) {
+  for (const [i, label] of [TEXT.keep, TEXT.row, ...heads].entries()) {
     const th = el('th', amounts.includes(i - 2) ? 'num' : '', label);
     th.scope = 'col';
     head.append(th);
@@ -68,8 +68,8 @@ function rowsTable<R extends { row: number; unread?: readonly string[] }>(
     const tr = el('tr');
     const tick = el('input');
     tick.type = 'checkbox';
-    tick.checked = leftOut(r);
-    tick.setAttribute('aria-label', TEXT.leaveOutRow(r.row));
+    tick.checked = !leftOut(r);
+    tick.setAttribute('aria-label', TEXT.keepRow(r.row));
     ticks.set(r.row, tick);
     // The box inside a target of 32 px (REGOLE §6).
     const target = el('label', 'check-target');
@@ -197,8 +197,9 @@ export function pastImportPanel(
       el('p', 'field-help', TEXT.totalsSettlements),
     );
   }
-  const ticked = (ticks: Map<number, HTMLInputElement>) =>
-    new Set([...ticks].filter(([, tick]) => tick.checked).map(([row]) => row));
+  // The rows left out are the ones not kept.
+  const unticked = (ticks: Map<number, HTMLInputElement>) =>
+    new Set([...ticks].filter(([, tick]) => !tick.checked).map(([row]) => row));
 
   const panel = formPanel({
     title: TEXT.title,
@@ -222,7 +223,7 @@ export function pastImportPanel(
         label: name,
         from: first,
         to: last,
-        leaveOut: { bills: ticked(billTicks), settlements: ticked(settlementTicks) },
+        leaveOut: { bills: unticked(billTicks), settlements: unticked(settlementTicks) },
       });
     },
     actions,

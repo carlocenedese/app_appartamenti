@@ -4,9 +4,9 @@ import { texts } from './i18n';
 export const TEXT = texts<{
   notInFile: string;
   notRead: string;
-  leaveOut: string;
+  keep: string;
   row: string;
-  leaveOutRow: (row: number) => string;
+  keepRow: (row: number) => string;
   monthsNotRead: string;
   feeNotRead: string;
   /** What was read in a sheet: `bills`, `settlements` (with how many) or nothing. */
@@ -33,9 +33,9 @@ export const TEXT = texts<{
   it: {
     notInFile: 'non nel file',
     notRead: 'non letto',
-    leaveOut: 'Lascia fuori',
+    keep: 'Tieni',
     row: 'Riga',
-    leaveOutRow: (row) => `Lascia fuori la riga ${String(row)}`,
+    keepRow: (row) => `Tieni la riga ${String(row)}`,
     monthsNotRead: 'mesi non letti',
     feeNotRead: 'non letto: commissione',
     sheet: (name, used, n) => {
@@ -60,7 +60,7 @@ export const TEXT = texts<{
     bills: 'Bollette',
     billHeads: ['Codice', 'Tipo', 'Importo', 'Importo finale', 'Emessa il', 'Scadenza', 'Periodo'],
     totalsBills:
-      'Le righe senza tipo né codice sono spesso dei totali: sono lasciate fuori, togli la spunta per tenerle.',
+      'Le righe senza tipo né codice sono spesso dei totali: partono senza spunta; spuntale per tenerle.',
     settlements: 'Conguagli',
     settlementHeads: [
       'Inquilino',
@@ -71,7 +71,7 @@ export const TEXT = texts<{
       'Da versare',
     ],
     totalsSettlements:
-      'Le righe senza inquilino sono spesso dei totali: sono lasciate fuori, togli la spunta per tenerle.',
+      'Le righe senza inquilino sono spesso dei totali: partono senza spunta; spuntale per tenerle.',
     title: 'Importa annualità conclusa',
     about:
       'Robin la tiene chiusa e in sola lettura: non entra in nessun conguaglio né calcolo, solo nello Storico e nel confronto dei consumi. Si annulla da Cronologia.',
@@ -81,9 +81,9 @@ export const TEXT = texts<{
   en: {
     notInFile: 'not in the file',
     notRead: 'not read',
-    leaveOut: 'Leave out',
+    keep: 'Keep',
     row: 'Row',
-    leaveOutRow: (row) => `Leave out row ${String(row)}`,
+    keepRow: (row) => `Keep row ${String(row)}`,
     monthsNotRead: 'months not read',
     feeNotRead: 'not read: bank fee',
     sheet: (name, used, n) =>
@@ -106,7 +106,7 @@ export const TEXT = texts<{
     bills: 'Bills',
     billHeads: ['Code', 'Type', 'Amount', 'Final amount', 'Issued on', 'Due date', 'Period'],
     totalsBills:
-      'Rows with neither type nor code are often totals: they are left out, untick them to keep them.',
+      'Rows with neither type nor code are often totals: they start unticked; tick them to keep them.',
     settlements: 'Settlements',
     settlementHeads: [
       'Tenant',
@@ -117,7 +117,7 @@ export const TEXT = texts<{
       'To pay',
     ],
     totalsSettlements:
-      'Rows without a tenant are often totals: they are left out, untick them to keep them.',
+      'Rows without a tenant are often totals: they start unticked; tick them to keep them.',
     title: 'Import a finished lease year',
     about:
       'Robin keeps it closed and read-only: it goes into no settlement or calculation, only into Past periods and the comparison of consumption. It can be undone from History.',

@@ -5,6 +5,7 @@ import type { PdfRenderer } from '../src/pdf-view';
 import {
   movementsHead,
   renderReview,
+  warningStrip,
   setMovementsCount,
   setRescanBusy,
   setRescanEmpty,
@@ -235,27 +236,26 @@ describe('renderReview', () => {
     const box = outlet.querySelector<HTMLElement>('.banner-attention') ?? outlet;
     const lines = () =>
       [...box.querySelectorAll<HTMLElement>('.banner-detail')]
-        .filter((p) => p.closest('[hidden]') === null)
+        .filter((p) => p.closest('[hidden], details:not([open])') === null)
         .map((p) => p.textContent);
     expect(lines()).toEqual(['2 campi non letti: numero e data di emissione']);
     expect(box.textContent).not.toContain('«da-confermare»');
-    const more = box.querySelector<HTMLButtonElement>('button[aria-expanded]');
-    expect(more?.textContent).toBe('Perché va confermata');
-    expect(more?.getAttribute('aria-expanded')).toBe('false');
-    const list = document.getElementById(more?.getAttribute('aria-controls') ?? '');
-    expect(list?.hidden).toBe(true);
-    more?.click();
-    expect(more?.getAttribute('aria-expanded')).toBe('true');
+    // A native disclosure with the same label (choice 29, R603; R543 C).
+    const more = box.querySelector('details');
+    expect(more?.querySelector('summary')?.textContent).toBe('Perché va confermata');
+    expect(more?.open).toBe(false);
+    if (more !== null) more.open = true;
     expect(lines()).toEqual([
       '2 campi non letti: numero e data di emissione',
       'Prima bolletta di questo fornitore: va confermata a mano.',
       'Lettura da confermare: fornitore nuovo o cambiato, o campi dubbi.',
-      'Allarme consumi: importo +38,00 %.',
+      // C-L10: the alarm ends with the link to its thresholds.
+      'Allarme consumi: importo +38,00 %. Soglie dei consumi',
     ]);
     // Three or fewer: all in sight, nothing to open.
     input.docs = [doc()];
     draw();
-    expect(outlet.querySelector('.banner-attention button')).toBeNull();
+    expect(outlet.querySelector('.banner-attention button, .banner-attention details')).toBeNull();
   });
 
   it('shows the page of the field in focus, with its box', async () => {
@@ -339,8 +339,14 @@ describe('renderReview', () => {
     const name = outlet.querySelector<HTMLButtonElement>('.review-pdf p button.btn-link');
     expect(name?.textContent).toBe('gas.pdf');
     expect(name?.type).toBe('button');
-    expect(name?.title).toBe('Apri con il lettore del computer');
-    expect(outlet.querySelector('.review-pdf p')?.textContent).toBe('gas.pdf · 2 pagine');
+    // What it does in the house tooltip, read after the name (R603 round 1, m6).
+    const tip = name?.parentElement?.querySelector('[role=tooltip]');
+    expect([
+      name?.getAttribute('aria-label'),
+      name?.hasAttribute('title'),
+      tip?.textContent,
+      name?.getAttribute('aria-describedby'),
+    ]).toEqual(['gas.pdf', false, 'Apri con il lettore del computer', tip?.id]);
     name?.click();
     expect(onOpenPdf).toHaveBeenCalledWith('AppartamentoUno/Da_smistare/gas.pdf');
     // No name to show: no empty button.
@@ -426,12 +432,12 @@ describe('renderReview', () => {
     field('supplier').dispatchEvent(new Event('input'));
     draw();
     expect(field('supplier').value).toBe('Luce Nuova');
-    expect(button('Salta').disabled).toBe(false);
+    expect(button('Successivo').disabled).toBe(false);
     // The list read again gives new objects: what was typed follows the document, not the object.
     input.docs = [doc()];
     draw();
     expect(field('supplier').value).toBe('Luce Nuova');
-    expect(button('Salta').disabled).toBe(true);
+    expect(button('Successivo').disabled).toBe(true);
     // Gone from the list, it takes what was typed with it.
     input.docs = [doc({ pendingId: 'doc-2' })];
     draw();
@@ -494,11 +500,11 @@ describe('renderReview', () => {
 
   it('sets a document aside, or skips to the next', async () => {
     draw();
-    button('Salta').click();
+    button('Successivo').click();
     expect(input.onShow).toHaveBeenCalledWith(1);
     button('Non è una bolletta').click();
     await flush();
-    expect(input.onDismiss).toHaveBeenCalledWith(input.docs[0]);
+    expect(input.onDismiss).toHaveBeenCalledWith(input.docs[0], expect.any(Array));
     expect(input.toast).toHaveBeenCalledWith('Documento messo da parte: non è una bolletta.');
     expect(input.onDone).toHaveBeenCalledOnce();
   });
@@ -508,7 +514,7 @@ describe('renderReview', () => {
     draw();
     expect(outlet.textContent).toContain('Non trovo il PDF di questo documento');
     expect(button('Conferma la bolletta')).toBeUndefined();
-    expect(button('Salta').disabled).toBe(true);
+    expect(button('Successivo').disabled).toBe(true);
     button('Non è una bolletta').click();
     await flush();
     expect(input.toast).toHaveBeenCalledWith('Documento messo da parte: non è una bolletta.');
@@ -728,10 +734,17 @@ describe('R569: the document view in one bar', () => {
   it('puts the round arrows on each side of where it is, then what it is', () => {
     draw();
     const nav = outlet.querySelector('.review-nav') as HTMLElement;
-    const parts = [...nav.children].map((c) => c.getAttribute('aria-label') ?? c.textContent ?? '');
+    const parts = [...nav.children].map(
+      (c) => (c.querySelector('button') ?? c).getAttribute('aria-label') ?? c.textContent ?? '',
+    );
     expect(parts).toEqual(['Precedente', '1/2', 'Successivo', 'Bolletta gas · Appartamento Uno']);
     expect(button('Successivo').classList.contains('btn-step')).toBe(true);
     expect(button('Successivo').textContent).toBe('›');
+    // Their word in the house tooltip, not `title` (R603 round 1, m6).
+    expect(button('Successivo').hasAttribute('title')).toBe(false);
+    expect(button('Successivo').parentElement?.querySelector('[role=tooltip]')?.textContent).toBe(
+      'Successivo',
+    );
   });
 
   it('says why it waits in one line, with no title and no bird', () => {
@@ -760,13 +773,12 @@ describe('R569: the document view in one bar', () => {
     expect(order.indexOf('campo-periodEnd')).toBe(order.indexOf('campo-periodStart') + 1);
   });
 
-  it('has one bar: «Conferma» the only primary, «Salta» quiet, «⋯» with «Non è una bolletta»', async () => {
+  it('has one bar: «Conferma» the only primary, «⋯» with «Non è una bolletta»', async () => {
     draw();
     const bar = outlet.querySelector('.review-bar') as HTMLElement;
     expect(bar.parentElement?.classList.contains('card')).toBe(true);
     expect(outlet.querySelectorAll('.btn-primary')).toHaveLength(1);
     expect(button('Conferma la bolletta').textContent).toBe('Conferma');
-    expect(button('Salta').className).toBe('btn-link');
     const more = button('Altre azioni');
     expect(more.getAttribute('aria-haspopup')).toBe('menu');
     // One name for the button and its menu.
@@ -937,5 +949,84 @@ describe('R583: «Controlla Da_smistare»', () => {
     const animated = css.slice(0, css.indexOf('@media (prefers-reduced-motion: no-preference)'));
     expect(animated).not.toMatch(/rescan-button[^}]*animation/);
     expect(css).toMatch(/no-preference\) \{ \.shell \.rescan-button[^@]*animation: rescan-drop/);
+  });
+});
+
+describe('wave 2 of the UI review (R603)', () => {
+  it('choice 22: no «Salta»; «›» goes from the last to the first, off only when alone', () => {
+    input.index = 1;
+    draw();
+    expect(button('Salta')).toBeUndefined();
+    expect(button('Successivo').disabled).toBe(false);
+    button('Successivo').click();
+    expect(input.onShow).toHaveBeenCalledWith(0);
+    input.docs = [doc()];
+    input.index = 0;
+    draw();
+    expect(button('Successivo').disabled).toBe(true);
+    // X4: «⋯», then the confirmation at the right.
+    const bar = outlet.querySelector('.review-bar') as HTMLElement;
+    expect(bar.firstElementChild?.contains(button('Altre azioni'))).toBe(true);
+    expect(bar.children[1]?.className).toBe('spacer');
+    expect(bar.lastElementChild).toBe(button('Conferma la bolletta'));
+    expect(button('Altre azioni').title).toBe('');
+  });
+
+  it('choice 24: «Non è una bolletta» says so with «Annulla» for the operation', async () => {
+    input.onDismiss.mockImplementationOnce((_doc: ReviewDoc, wrote: string[]) => {
+      wrote.push('op-messo-da-parte');
+      return Promise.resolve(true);
+    });
+    draw();
+    button('Non è una bolletta').click();
+    await flush();
+    expect(input.toast).toHaveBeenCalledWith('Documento messo da parte: non è una bolletta.', [
+      'op-messo-da-parte',
+    ]);
+  });
+
+  it('choice 3: a same-period warning goes to the strip; the message points to it', async () => {
+    const onWarn = vi.fn((lines: readonly string[]) =>
+      lines.length === 0 ? '' : 'C’è 1 avviso in «Da rivedere».',
+    );
+    input.onWarn = onWarn;
+    input.onConfirm.mockResolvedValueOnce({
+      status: 'saved',
+      apartmentName: 'Appartamento Uno',
+      moved: true,
+      warning: 'Attenzione: c’è già una bolletta dello stesso tipo.',
+    });
+    draw();
+    button('Conferma la bolletta').click();
+    await flush();
+    expect(input.toast).toHaveBeenCalledWith(
+      'Bolletta salvata in Appartamento Uno. C’è 1 avviso in «Da rivedere».',
+    );
+    expect(onWarn).toHaveBeenCalledWith(['Attenzione: c’è già una bolletta dello stesso tipo.']);
+  });
+
+  it('choice 3: the strip lists the warnings and closes with «×»', () => {
+    const onClose = vi.fn();
+    const strip = warningStrip(
+      ['Togli a mano il file vuoto in A/x.pdf.', 'Altro avviso.'],
+      onClose,
+    );
+    expect(strip.classList.contains('banner-attention')).toBe(true);
+    expect([...strip.querySelectorAll('.banner-detail')].map((p) => p.textContent)).toEqual([
+      'Togli a mano il file vuoto in A/x.pdf.',
+      'Altro avviso.',
+    ]);
+    const close = strip.querySelector<HTMLButtonElement>('button.icon-action');
+    expect(close?.getAttribute('aria-label')).toBe('Chiudi gli avvisi');
+    close?.click();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('C-L10: the consumption alarm ends with a link to «Soglie dei consumi»', () => {
+    draw();
+    const link = outlet.querySelector<HTMLAnchorElement>('.review-warning a');
+    expect(link?.textContent).toBe('Soglie dei consumi');
+    expect(link?.getAttribute('href')).toBe('#/impostazioni');
+    expect(link?.closest('.banner-detail')?.textContent).toContain('Allarme consumi');
   });
 });

@@ -850,13 +850,29 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
       .querySelector<HTMLButtonElement>('.payable-panel .review-actions .btn-secondary')
       ?.click();
     expect(document.activeElement).toBe(opener);
-    // The row that opened the panel is gone with the filter: the title of the page takes over.
+    // Choice 11 (R603): the panel of a row right under it; «Aggiungi voce» above the table.
+    opener?.click();
+    const holder = outlet.querySelector('tr.effect-row');
+    expect(holder?.previousElementSibling).toBe(rowOf('F24'));
+    expect(holder?.querySelector('.payable-panel')).not.toBeNull();
+    expect(rowOf('F24')?.getAttribute('aria-current')).toBe('true');
+    expect(outlet.querySelector('.payables-slot')?.childElementCount).toBe(0);
+    add()?.click();
+    expect([
+      outlet.querySelector('[aria-current="true"]'),
+      outlet.querySelector('tr.effect-row'),
+      outlet.querySelectorAll('.payable-panel').length,
+    ]).toEqual([null, null, 1]);
+    expect(outlet.querySelector('.payables-slot .payable-panel')).not.toBeNull();
+    // The row that opened the panel is gone with the filter: its panel goes with it.
     opener?.click();
     press('Pagate');
-    [...outlet.querySelectorAll<HTMLButtonElement>('.payable-panel button')]
-      .find((b) => b.textContent === 'Annulla')
-      ?.click();
-    expect(document.activeElement).toBe(outlet.querySelector('h1'));
+    expect(outlet.querySelector('.payable-panel')).toBeNull();
+  });
+
+  it('choice 25 (R603): a page with nothing is Robin asleep', () => {
+    renderPayables(outlet, ready([]));
+    expect(outlet.querySelector('.empty-state .robin-sleep')).not.toBeNull();
   });
 
   it('keeps the filters over a redraw, and gives the title the focus after a write', () => {

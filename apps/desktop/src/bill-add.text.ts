@@ -18,6 +18,10 @@ export const TEXT = texts<{
   notShared: string;
   creditNote: string;
   options: string;
+  /** Choice 34 (R603): the heads of the groups of fields. */
+  groupPeriod: string;
+  groupAmount: string;
+  groupDates: string;
   creditHelp: string;
   noPdf: string;
   choosePdf: string;
@@ -54,6 +58,9 @@ export const TEXT = texts<{
     notShared: 'Non condivisa con gli inquilini',
     creditNote: 'Nota di credito',
     options: 'Opzioni',
+    groupPeriod: 'Periodo',
+    groupAmount: 'Importo',
+    groupDates: 'Date',
     creditHelp: 'Una nota di credito si scrive con l’importo positivo: Robin lo conta in meno.',
     noPdf: 'Nessun PDF scelto.',
     choosePdf: 'Scegli il PDF…',
@@ -102,6 +109,9 @@ export const TEXT = texts<{
     notShared: 'Not shared with tenants',
     creditNote: 'Credit note',
     options: 'Options',
+    groupPeriod: 'Period',
+    groupAmount: 'Amount',
+    groupDates: 'Dates',
     creditHelp: 'Write a credit note with a positive amount: Robin subtracts it.',
     noPdf: 'No PDF chosen.',
     choosePdf: 'Choose the PDF…',

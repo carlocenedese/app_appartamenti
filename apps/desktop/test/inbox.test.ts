@@ -16,7 +16,7 @@ import {
   loadAll,
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
-import { inboxIsEmpty, inboxMessage, readInbox } from '../src/inbox';
+import { inboxIsEmpty, inboxMessage, inboxWarnings, readInbox } from '../src/inbox';
 import type { InboxResult } from '../src/inbox';
 import { canUndo, recentOperations, undoAll, undoAutomatic } from '../src/notifications';
 import { renderReview } from '../src/review';
@@ -181,7 +181,9 @@ describe('readInbox', () => {
     await putPdf('b.pdf', '%PDF luce due');
     const result = await run();
     expect(result.registered.map((r) => r.samePeriod)).toEqual([undefined, true]);
-    expect(inboxMessage(result)).toContain(
+    // In the strip of «Da rivedere», not in the message (choice 3, R603).
+    expect(inboxMessage(result)).not.toContain('Attenzione');
+    expect(inboxWarnings(result).join(' ')).toContain(
       'Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo per bolletta Fornitore Luce 01/10/2026–31/10/2026 (Appartamento Uno): controlla in Bollette.',
     );
   });
@@ -433,19 +435,23 @@ describe('inboxMessage', () => {
     );
   });
 
-  it('names the empty files to remove, and says when the reading stopped', () => {
-    expect(
-      inboxMessage(
-        result([entry({ emptyFileAt: 'A/x.pdf' }), entry({ emptyFileAt: 'A/y.pdf' })], 'refused'),
-      ),
-    ).toBe(
-      'Robin ha registrato da solo 2 bollette; i PDF sono rimasti in Da_smistare: le trovi in Cronologia. ' +
-        'Togli a mano i file vuoti in A/x.pdf, A/y.pdf. ' +
-        'La lettura delle cartelle Da_smistare si è fermata: la cartella del gruppo va controllata.',
+  it('names the empty files to remove, and says when the reading stopped, for the strip (choice 3)', () => {
+    const stopped = result(
+      [entry({ emptyFileAt: 'A/x.pdf' }), entry({ emptyFileAt: 'A/y.pdf' })],
+      'refused',
     );
-    expect(inboxMessage(result([entry({ emptyFileAt: 'A/x.pdf' })]))).toContain(
+    // The message says only what was done.
+    expect(inboxMessage(stopped)).toBe(
+      'Robin ha registrato da solo 2 bollette; i PDF sono rimasti in Da_smistare: le trovi in Cronologia.',
+    );
+    expect(inboxWarnings(stopped)).toEqual([
+      'Togli a mano i file vuoti in A/x.pdf, A/y.pdf.',
+      'La lettura delle cartelle Da_smistare si è fermata: la cartella del gruppo va controllata.',
+    ]);
+    expect(inboxWarnings(result([entry({ emptyFileAt: 'A/x.pdf' })]))).toEqual([
       'Togli a mano il file vuoto in A/x.pdf.',
-    );
+    ]);
+    expect(inboxWarnings(result([entry()]))).toEqual([]);
   });
 });
 

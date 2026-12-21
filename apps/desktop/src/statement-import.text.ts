@@ -22,7 +22,7 @@ export const TEXT = texts<{
     noFile: 'Nessun file scelto',
     fileHelp:
       'La «Lista operazioni» scaricata dalla banca, in XLSX. Periodo e conto si leggono dal file.',
-    file: 'File *',
+    file: 'File',
     fileMissing: 'Scegli il file dell’estratto.',
     apartment: 'Appartamento',
     choose: 'Scegli',
@@ -39,7 +39,7 @@ export const TEXT = texts<{
     noFile: 'No file chosen',
     fileHelp:
       'The «Lista operazioni» downloaded from the bank, as XLSX. The period and the account are read from the file.',
-    file: 'File *',
+    file: 'File',
     fileMissing: 'Choose the bank statement file.',
     apartment: 'Apartment',
     choose: 'Choose',

@@ -8,6 +8,7 @@ import { el } from './view-util';
 import { infoTip } from './info-tip';
 import { TEXT as INFO } from './info-tip.text';
 import { TEXT } from './statement-import.text';
+import { TEXT as FIELDS } from './payables.text';
 
 export interface StatementImportActions {
   /**
@@ -40,8 +41,8 @@ export function statementImportPanel(
   // What the file is, in the «i» of its label (R543); the name without its «*».
   const fileLabel = el('div', 'title-info');
   fileLabel.append(
-    el('span', 'field-label', TEXT.file),
-    infoTip(INFO.about(TEXT.file.replace(/ \*$/, '')), 'estratto-file-aiuto', [TEXT.fileHelp]),
+    el('span', 'field-label', FIELDS.required(TEXT.file)),
+    infoTip(INFO.about(TEXT.file), 'estratto-file-aiuto', [TEXT.fileHelp]),
   );
   const fileRow = el('div', 'field');
   const line = el('div', 'review-actions');

@@ -140,10 +140,14 @@ describe('renderBills', () => {
       "Bollette dell'annualità",
       '3 voci da ottobre',
       'Contano nel conguaglio',
-      "pagate: nell'estratto conto o segnate a mano",
       'In attesa di pagamento',
-      "1 voce: fuori dal conguaglio finché non c'è l'addebito",
+      // The count is data: it stays under its figure (R603 round 1, I5).
+      '1 voce',
     ]);
+    // Choice 20 (R603): what the figures mean is in the «i» of the tab, word for word.
+    expect(infoText(outlet, 'Informazioni su Bollette')).toBe(
+      "Ordinate dalla più recente. Le annualità precedenti sono nello Storico.\n«Contano nel conguaglio»: le bollette pagate, nell'estratto conto o segnate a mano.\n«In attesa di pagamento»: fuori dal conguaglio finché non c'è l'addebito.",
+    );
     const rows = [...outlet.querySelectorAll('tbody tr')];
     expect(rows).toHaveLength(4);
     expect(rows[0]?.querySelector('.bill-category')?.getAttribute('aria-label')).toBe('Luce');
@@ -227,7 +231,7 @@ describe('renderBills', () => {
       '3 voci da ottobre 2026',
     ]);
     expect(texts('.page-note')).toEqual([]);
-    expect(infoText(outlet, 'Informazioni su Bollette')).toBe('Ordinate dalla più recente.');
+    expect(infoText(outlet, 'Informazioni su Bollette')).toMatch(/^Ordinate dalla più recente\.\n/);
   });
 
   it('lets a past annualità be chosen when there is more than one (plan 87, addendum)', () => {
@@ -244,8 +248,8 @@ describe('renderBills', () => {
       'Annualità 2026-27',
       'Annualità 2025-26',
     ]);
-    expect(infoText(outlet, 'Informazioni su Bollette')).toBe(
-      'Ordinate dalla più recente. Le annualità precedenti si scelgono nel periodo.',
+    expect(infoText(outlet, 'Informazioni su Bollette')).toMatch(
+      /^Ordinate dalla più recente\. Le annualità precedenti si scelgono nel periodo\.\n/,
     );
     if (choice !== null) {
       choice.value = '2025-26';
@@ -399,8 +403,9 @@ describe('renderBills', () => {
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
       'Documento: Fornitore Luce · N. 2026/97120',
     ]);
-    // R585: an icon, a file «PDF» beside the title, named on hover.
-    expect([buttons[0]?.textContent, buttons[0]?.title]).toEqual(['', 'Apri il PDF']);
+    // R585: an icon, a file «PDF» beside the title, named on hover by the house tooltip (R603).
+    expect([buttons[0]?.textContent, buttons[0]?.title]).toEqual(['', '']);
+    expect(buttons[0]?.closest('.icon-action-host')?.textContent).toContain('Apri il PDF');
     expect(buttons[0]?.querySelector('.icon-file-pdf')).not.toBeNull();
     buttons[0]?.click();
     expect(open).toHaveBeenCalledWith(document);
@@ -541,12 +546,41 @@ describe('renderBills', () => {
     );
   });
 
+  it('choice 4 (R603): the period first, «Aggiungi bolletta» the one primary, the folders in «⋯»', () => {
+    const importPdfs = vi.fn();
+    const openInbox = vi.fn();
+    const add = { panel: () => document.createElement('section') } as never;
+    renderBills(
+      outlet,
+      { kind: 'ready', list: list(), annual: true },
+      importPdfs,
+      openInbox,
+      undefined,
+      add,
+    );
+    const top = outlet.querySelector('.condo-bar');
+    const bar = outlet.querySelector('.bills-actions');
+    expect(top?.compareDocumentPosition(bar as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(outlet.querySelectorAll('.btn-primary')).toHaveLength(1);
+    expect(texts('.bills-actions [role=menuitem]')).toEqual([
+      'Importa da un’altra cartella',
+      'Apri la cartella Da_smistare',
+    ]);
+    const items = [...outlet.querySelectorAll<HTMLButtonElement>('.bills-actions [role=menuitem]')];
+    items[1]?.click();
+    expect(openInbox).toHaveBeenCalledOnce();
+    // Choice 25: an empty period is Robin asleep.
+    renderBills(outlet, { kind: 'ready', list: { ...list(), rows: [] }, annual: true });
+    expect(outlet.querySelector('.empty-state .robin-sleep')).not.toBeNull();
+  });
+
   it('offers «Importa da un’altra cartella» once loaded, with no folder to choose (plan 94)', () => {
     const importPdfs = vi.fn();
     renderBills(outlet, { kind: 'no-period' }, importPdfs);
-    expect(texts('.bills-actions button')).toEqual(['Importa da un’altra cartella']);
+    // Choice 4 (R603): in the «⋯» of the folders, not a button of its own.
+    expect(texts('.bills-actions [role=menuitem]')).toEqual(['Importa da un’altra cartella']);
     expect(outlet.querySelector('select')).toBeNull();
-    outlet.querySelector<HTMLButtonElement>('.bills-actions button')?.click();
+    outlet.querySelector<HTMLButtonElement>('.bills-actions [role=menuitem]')?.click();
     expect(importPdfs).toHaveBeenCalledOnce();
     renderBills(outlet, { kind: 'loading' }, importPdfs);
     expect(outlet.querySelector('.bills-actions')).toBeNull();
