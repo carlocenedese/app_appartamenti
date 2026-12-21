@@ -3,6 +3,7 @@ import { longDate, renderHome } from '../src/home';
 import type { HomeInput } from '../src/home';
 import type { HomeModel, HomeRow } from '../src/home-model';
 import type { Cents } from '@bollette/core';
+import { infoText } from './helpers/info';
 
 const row = (n: number, level: HomeRow['level'] = 'todo'): HomeRow => ({
   level,
@@ -58,7 +59,8 @@ describe('renderHome', () => {
     render({ kind: 'ready', model: model() });
     expect(text('.page-head .muted')).toBe('Niente da fare: è tutto a posto.');
     expect(outlet.querySelector('.btn-primary')).toBeNull();
-    expect(text('.home-todo .muted')).toBe('Niente da fare per ora.');
+    // The header says it already: no empty «Cose da fare» (audit A21).
+    expect(outlet.querySelector('.home-todo')).toBeNull();
     expect(outlet.querySelector('.list')).toBeNull();
   });
 
@@ -245,13 +247,20 @@ describe('renderHome', () => {
     const one = vi.fn();
     render({ kind: 'ready', model: model() }, { firstBills: [{ name: 'Casa', import: one }] });
     expect(text('.home-first-bills h2')).toBe('Le bollette dell’anno in corso');
-    expect(text('.home-first-bills p')).toContain('Robin non ricorda la cartella');
-    outlet.querySelector<HTMLButtonElement>('.home-first-bills button')?.click();
+    // How the copies go, in the «i» (audit A18).
+    expect(outlet.querySelector('.home-first-bills p')).toBeNull();
+    expect(
+      infoText(
+        outlet.querySelector('.home-first-bills') ?? outlet,
+        'Informazioni su Le bollette dell’anno in corso',
+      ),
+    ).toContain('Robin non ricorda la cartella');
+    outlet.querySelector<HTMLButtonElement>('.home-first-bills .btn')?.click();
     expect(one).toHaveBeenCalledOnce();
     const two = { name: 'Altra', import: vi.fn() };
     render({ kind: 'ready', model: model() }, { firstBills: [{ name: 'Casa', import: one }, two] });
     expect(
-      [...outlet.querySelectorAll('.home-first-bills button')].map((b) => b.textContent),
+      [...outlet.querySelectorAll('.home-first-bills .btn')].map((b) => b.textContent),
     ).toEqual(['Importa per Casa', 'Importa per Altra']);
     render({ kind: 'ready', model: model() }, { firstBills: [] });
     expect(outlet.querySelector('.home-first-bills')).toBeNull();
@@ -286,8 +295,9 @@ describe('renderHome', () => {
     const labels = () =>
       [...outlet.querySelectorAll('.page-error button')].map((b) => b.textContent);
     render({ kind: 'error', reason: 'unreachable', onRetry: () => undefined, onMovedFolder });
-    expect(labels()).toEqual(['Cerca la cartella spostata', 'Riprova']);
-    (outlet.querySelector('.page-error button') as HTMLButtonElement).click();
+    // «Riprova» first, right under the message (audit A33).
+    expect(labels()).toEqual(['Riprova', 'Cerca la cartella spostata']);
+    (outlet.querySelectorAll('.page-error button')[1] as HTMLButtonElement).click();
     expect(onMovedFolder).toHaveBeenCalledOnce();
     render({ kind: 'error', reason: 'unreadable', onRetry: () => undefined, onMovedFolder });
     expect(labels()).toEqual(['Riprova']);
@@ -303,8 +313,14 @@ describe('«Affitti: n su m in regola» in the Home (R518)', () => {
     const link = outlet.querySelector<HTMLAnchorElement>('.home-rents a');
     expect(link?.textContent).toBe('Affitti: 2 su 3 in regola');
     expect(link?.getAttribute('href')).toBe('#/appartamenti');
+    expect(link?.getAttribute('title')).toBeNull();
+    expect(
+      infoText(outlet.querySelector('.home-rents') ?? outlet, 'Informazioni su Appartamenti'),
+    ).toBe(
+      'In regola: ogni mese fino a oggi pagato per intero.\nSaldo di cassa: entrate meno uscite riconciliate del conto, da sempre.',
+    );
     render({ kind: 'ready', model: model() });
-    expect(outlet.querySelector('.home-rents')).toBeNull();
+    expect(outlet.querySelector('.home-rents a')).toBeNull();
   });
 });
 
@@ -321,9 +337,11 @@ describe('the cash balance on the cards (#35)', () => {
     render({ kind: 'ready', model: cash(138000) });
     expect(line()).toBe('Saldo di cassa € 1.380,00');
     expect(outlet.querySelector('.card-cash .amount.negative')).toBeNull();
-    expect(outlet.querySelector('.card-cash')?.getAttribute('title')).toBe(
-      'Entrate meno uscite riconciliate del conto, da sempre',
-    );
+    // In the «i» above the cards, for the keyboard too (audit A6).
+    expect(outlet.querySelector('.card-cash')?.getAttribute('title')).toBeNull();
+    expect(
+      infoText(outlet.querySelector('.home-rents') ?? outlet, 'Informazioni su Appartamenti'),
+    ).toBe('Saldo di cassa: entrate meno uscite riconciliate del conto, da sempre.');
     render({ kind: 'ready', model: cash(-6300) });
     expect(line()).toBe('Saldo di cassa - € 63,00');
     expect(outlet.querySelector('.card-cash .amount.negative')).not.toBeNull();
