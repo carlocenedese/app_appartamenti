@@ -38,7 +38,13 @@ function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => voi
   // The sign says it already.
   said.setAttribute('aria-hidden', 'true');
   state.append(signOf([file.exists ? 'ok' : 'dash', word]), said);
-  const create = el('button', 'btn btn-secondary excel-create', TEXT.create(file.exists));
+  // Choice 31 (R604): a file that is there is opened more often than made again: «Apri» is the
+  // secondary, «Crea di nuovo» discreet. With no file, «Crea» is the one action.
+  const create = el(
+    'button',
+    `btn ${file.exists ? 'btn-link' : 'btn-secondary'} excel-create`,
+    TEXT.create(file.exists),
+  );
   create.type = 'button';
   create.setAttribute('aria-describedby', title.id);
   create.addEventListener('click', () => {
@@ -55,19 +61,24 @@ function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => voi
       },
     );
   });
-  // The file name in sight; its folder in the «i» beside it (16 Dec 2026).
+  // The file name in sight; its folder in the «i» beside it (16 Dec 2026), with what making it
+  // again keeps (choice 31).
   const cut = file.path.lastIndexOf('/');
   const name = file.path.slice(cut + 1);
   const where = el('p', 'list-detail excel-path', name);
   if (cut > 0) {
-    where.append(infoTip(TEXT.folderOf(name), `${title.id}-cartella`, [file.path.slice(0, cut)]));
+    where.append(
+      infoTip(TEXT.folderOf(name), `${title.id}-cartella`, [
+        file.path.slice(0, cut),
+        ...(file.exists ? [TEXT.kept] : []),
+      ]),
+    );
   }
   box.append(
     title,
     where,
     el('p', 'list-detail', owners ? TEXT.ownersOnly : TEXT.sheets(EXCEL_SHEETS)),
     state,
-    create,
   );
   const { open } = actions;
   if (file.exists && open !== undefined) {
@@ -77,9 +88,7 @@ function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => voi
     apri.addEventListener('click', () => open(file.path));
     box.append(apri);
   }
-  if (file.exists) {
-    box.append(el('p', 'list-detail', TEXT.kept));
-  }
+  box.append(create);
   return box;
 }
 
