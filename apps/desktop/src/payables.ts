@@ -191,9 +191,14 @@ export function fieldOf(
     help.id = `${id}-aiuto`;
     wrap.append(help);
   }
+  // The «i» describes the field too, as the help does.
   control.setAttribute(
     'aria-describedby',
-    options.help === undefined ? error.id : `${id}-aiuto ${error.id}`,
+    [
+      ...(options.help === undefined ? [] : [`${id}-aiuto`]),
+      ...(options.info === undefined ? [] : [`${id}-info`]),
+      error.id,
+    ].join(' '),
   );
   wrap.append(error);
   return {

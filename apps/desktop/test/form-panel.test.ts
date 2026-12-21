@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { figure } from '../src/bills';
-import { formPanel } from '../src/payables';
+import { fieldOf, formPanel } from '../src/payables';
 import payablesCss from '../src/payables.css?raw';
 import settlementCss from '../src/settlement.css?raw';
 import shellCss from '../src/shell.css?raw';
@@ -75,5 +75,18 @@ describe('shared button rules', () => {
     // M15: the × of a Cronologia chip has the 32 px target too.
     expect(shellCss).toMatch(/\.log-chip-remove\s*\{[^}]*min-height:\s*var\(--bersaglio-riga\)/);
     expect(settlementCss).toMatch(/td \.btn-link[^{]*\{[^}]*min-height:\s*var\(--bersaglio-riga\)/);
+  });
+});
+
+describe('fieldOf', () => {
+  it('describes a field by its «i» too, as by its help', () => {
+    const input = document.createElement('input');
+    const { wrap } = fieldOf('campo', 'Campo', input, { help: 'Aiuto.', info: 'Cosa vuol dire.' });
+    document.body.replaceChildren(wrap);
+    expect(input.getAttribute('aria-describedby')).toBe('campo-aiuto campo-info campo-errore');
+    expect(document.getElementById('campo-info')?.textContent).toContain('Cosa vuol dire.');
+    const plain = document.createElement('input');
+    fieldOf('altro', 'Altro', plain);
+    expect(plain.getAttribute('aria-describedby')).toBe('altro-errore');
   });
 });
