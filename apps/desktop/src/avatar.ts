@@ -305,7 +305,7 @@ export function avatarPicker(
           upload.focus();
         });
         const actions = el('div', 'avatar-preview-actions');
-        actions.append(use, cancel);
+        actions.append(cancel, use);
         preview.replaceChildren(avatarNode(target, next, name, 'photo-preview'), actions);
         preview.hidden = false;
         // The system dialog of the file may have closed the panel, as a focus leaving it.
