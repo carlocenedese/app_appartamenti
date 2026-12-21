@@ -1443,8 +1443,17 @@ export const PayableSchema = RecordBaseSchema.extend({
   repeatYearly: z.literal(true).optional(),
   /** The item this one was repeated from. */
   previousId: NonEmptyString.optional(),
-  /** Marked paid: by hand, or by a movement whose class was confirmed by hand. */
-  paid: z.object({ date: ISODateSchema, transactionId: NonEmptyString.optional() }).optional(),
+  /**
+   * Marked paid: by hand, or by a movement whose class was confirmed by hand. `note` (R607, user1,
+   * 21 Dec 2026): what the person wrote when marking it, as `paidByHand.note` of a bill.
+   */
+  paid: z
+    .object({
+      date: ISODateSchema,
+      transactionId: NonEmptyString.optional(),
+      note: NonEmptyString.optional(),
+    })
+    .optional(),
   /** The tax year chosen by user1 (plan 13, R242), never computed; absent: not chosen. */
   taxYear: z.int().min(1).max(9999).optional(),
   /**

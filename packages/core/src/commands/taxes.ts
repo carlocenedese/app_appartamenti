@@ -239,6 +239,7 @@ export async function payablesCommand(
               ...optional('dueDate', i.dueDate),
               ...optional('expected', i.expected),
               ...optional('paidOn', i.paidOn),
+              ...optional('paidNote', i.paidNote),
               ...optional('transactionId', i.transactionId),
             }
           : {}),

@@ -437,10 +437,22 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     // The action in the cell names its item for who does not see the row.
     expect(
       [...outlet.querySelectorAll('.row-action')].map((b) => b.getAttribute('aria-label')),
-    ).toEqual([
-      'Segna pagata: Imposta di registro, Vicolo del Pozzo 7, scadenza 30/10/2026',
-      'Inserisci importo: F24, Vicolo del Pozzo 7, scadenza 31/01/2027',
+    ).toEqual(['Inserisci importo: F24, Vicolo del Pozzo 7, scadenza 31/01/2027']);
+    // R605: «Segna pagata» is the € of «Bollette» (`iconAction('markPaid')`): its word in the
+    // house tooltip, its whole name for a screen reader; in the «⋯» the same € beside the word.
+    const euro = [...outlet.querySelectorAll<HTMLElement>('td.payment .icon-action')];
+    expect(euro.map((b) => [b.getAttribute('aria-label'), b.getAttribute('title')])).toEqual([
+      ['Segna pagata: Imposta di registro, Vicolo del Pozzo 7, scadenza 30/10/2026', null],
     ]);
+    expect(euro[0]?.querySelector('.icon-euro')).not.toBeNull();
+    expect(euro[0]?.parentElement?.querySelector('[role=tooltip]')?.textContent).toBe(
+      'Segna pagata',
+    );
+    expect(
+      [...rowOf('F24').querySelectorAll('[role=menuitem]')].map(
+        (b) => b.querySelector('.icon-euro') !== null,
+      ),
+    ).toEqual([true, false, false]);
     // A paid item is still changed and repeated, not paid again; one that only waits has the
     // payment in its menu, not in its cell.
     renderPayables(
@@ -449,6 +461,7 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
         row({
           state: 'pagata',
           paidOn: '2026-11-02',
+          paidNote: 'In posta',
           edit: { apartmentId: 'a3', kind: 'registro', repeatYearly: true, repeatable: true },
         }),
         row({
@@ -471,6 +484,12 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
       ['pagata il 02/11/2026', 'Modifica Ripeti'],
       ['—', 'Segna pagata Modifica'],
     ]);
+    // R607: the note of a payment under the name of the item, as a bill paid by hand.
+    expect(
+      [...outlet.querySelectorAll('tbody tr')].map(
+        (tr) => tr.querySelector('.bill-hand-note')?.textContent,
+      ),
+    ).toEqual(['In posta', undefined]);
     // An item whose apartment left the group is still paid, not changed: the core would refuse.
     renderPayables(
       outlet,
@@ -771,10 +790,24 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(actions.amount).toHaveBeenCalledWith('scad-2', 125050);
   });
 
-  it('«Segna pagata» opens on today and refuses a day still to come', async () => {
+  it('«Segna pagata» proposes the due date, never after today, as «Bollette» (R605)', async () => {
     const actions = actionsOf();
     renderPayables(outlet, ready(ROWS, { actions }));
-    rowOf('Imposta di registro').querySelector<HTMLButtonElement>('.row-action')?.click();
+    // Still to come (31/01/2027): today.
+    choose('F24', 'Segna pagata');
+    expect(input('voce-data').value).toBe('24/11/2026');
+    const euro = rowOf('Imposta di registro').querySelector<HTMLButtonElement>('.icon-action');
+    euro?.click();
+    // Under its row, which is marked; the same fields in the same order as «Bollette»: the day
+    // and the optional «Nota» (R607).
+    expect(rowOf('Imposta di registro').getAttribute('aria-current')).toBe('true');
+    expect(
+      rowOf('Imposta di registro').nextElementSibling?.querySelector('.payable-panel'),
+    ).not.toBeNull();
+    expect([...outlet.querySelectorAll('.payable-panel label')].map((l) => l.textContent)).toEqual([
+      'Data del pagamento *',
+      'Nota',
+    ]);
     expect(panelTitle()).toBe('Segna pagata · Imposta di registro');
     // What it acts on stays in sight (R542); «Si annulla da Cronologia» is in the message only
     // (UI audit B 38): no «i».
@@ -782,14 +815,25 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
       /^Vicolo del Pozzo 7\.$/,
     );
     expect(outlet.querySelector('.payable-panel .settle-head .info-button')).toBeNull();
-    expect(input('voce-data').value).toBe('24/11/2026');
+    // Past its day (30/10/2026): that day.
+    expect(input('voce-data').value).toBe('30/10/2026');
     type('voce-data', '25/11/2026');
     await submit();
     expect(errorOf('voce-data')).toBe('La data non può essere dopo oggi.');
     expect(actions.paid).not.toHaveBeenCalled();
     type('voce-data', '20/11/2026');
     await submit();
-    expect(actions.paid).toHaveBeenCalledWith('scad-1', '2026-11-20');
+    // No note typed, no note sent.
+    expect(actions.paid.mock.calls).toEqual([['scad-1', '2026-11-20']]);
+    type('voce-nota', '  In posta ');
+    await submit();
+    expect(actions.paid).toHaveBeenLastCalledWith('scad-1', '2026-11-20', 'In posta');
+    // Closed, the keyboard is back on the €.
+    euro?.click();
+    outlet
+      .querySelector('.payable-panel')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(document.activeElement).toBe(euro);
   });
 
   it('«Ripeti» opens empty and sends only what was typed', async () => {
@@ -821,7 +865,7 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     actions.paid.mockResolvedValueOnce({ ok: false, text: 'Questa voce è già segnata pagata.' });
     actions.paid.mockRejectedValueOnce(new Error('disk'));
     renderPayables(outlet, ready(ROWS, { actions }));
-    rowOf('Imposta di registro').querySelector<HTMLButtonElement>('.row-action')?.click();
+    rowOf('Imposta di registro').querySelector<HTMLButtonElement>('.icon-action')?.click();
     const save = outlet.querySelector<HTMLButtonElement>('.payable-panel [type=submit]');
     await submit();
     expect(actions.toast).toHaveBeenLastCalledWith('Questa voce è già segnata pagata.');

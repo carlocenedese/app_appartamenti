@@ -101,8 +101,10 @@ describe('«Bollette» in English', () => {
       '«Count in the settlement»: the bills paid, in the bank statement or marked by hand.',
     );
     expect(tip).toContain('«Awaiting payment»: outside the settlement until it is debited.');
-    expect(texts('th').slice(-2)).toEqual(['Amount', 'Debit']);
-    expect(texts('th').join(' ')).toContain('Bill Status');
+    // R605: amount before status.
+    expect(texts('th').slice(0, 2)).toEqual(['Bill', 'Amount']);
+    expect(texts('th').at(-1)).toBe('Debit');
+    expect(texts('th').join(' ')).toContain('Bill Amount Status');
     expect(texts('th').join(' ')).toContain(
       'Paid Awaiting payment · To verify · To check Different amount Outside the settlement · Credit note',
     );

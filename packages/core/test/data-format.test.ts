@@ -76,6 +76,8 @@ const FINGERPRINTS: Record<number, string> = {
   18: 'dd9a778bfd1fb4136a521af22b116dc5310c6fef38cad51d414cb1f595dcb2b6',
   // R590 (approved by user1, 20 Dec 2026): kind `mutuo` of a movement class and of a rule.
   19: '9229653b92250f5148d7c73e18d00bcf52f6b67833f8e7b3df0a2bb1a17a6db6',
+  // R607 (user1, 21 Dec 2026): note of the paid mark of a payable.
+  20: '6abc6da4ff33cf1864a31424f9fe84e20a483a55417cda188071c5cb940e6e90',
 };
 
 const SCHEMAS_DIR = fileURLToPath(new URL('../../../docs/schemas', import.meta.url));

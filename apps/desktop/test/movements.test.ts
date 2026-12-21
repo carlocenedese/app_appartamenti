@@ -4,6 +4,7 @@ import type { RentMonth, YearMonth } from '@bollette/core';
 import { renderMovements } from '../src/movements';
 import type { MovementsInput } from '../src/movements';
 import type { MovementRow } from '../src/movements-data';
+import movementsCss from '../src/movements.css?raw';
 
 /** The cell «Proposta di Robin» of row `n`: what is in sight, and the reason in its tip (R543). */
 const proposalCell = (n = 0): HTMLElement =>
@@ -460,7 +461,8 @@ describe('renderMovements', () => {
     await flush();
     expect(input.toast).not.toHaveBeenCalled();
     expect(input.onDone).not.toHaveBeenCalled();
-    expect(outlet.querySelector('[role="alert"]')?.textContent).toMatch(
+    // Round 1 of R606: said in the bar, beside the button that failed, not above a long table.
+    expect(outlet.querySelector('.movements-selection [role="alert"]')?.textContent).toMatch(
       /^Un movimento non si può escludere/,
     );
     expect(box.checked).toBe(true);
@@ -1649,6 +1651,30 @@ describe('wave 2 of the UI review (R603)', () => {
     // No tick, no bar.
     const bar = outlet.querySelector('.selection-bar') as HTMLElement;
     expect(bar.hidden).toBe(true);
+    // R606: hidden it takes no room (no band kept above the table); it comes after the table, so
+    // no row moves and the keyboard reaches it right after the rows; held at the bottom of the
+    // window while the list is longer. Its count is said when it changes.
+    expect(movementsCss).toMatch(/\.selection-bar\[hidden\] \{\n {2}display: none;\n\}/);
+    expect(movementsCss).not.toContain('visibility: hidden');
+    expect(movementsCss).toMatch(/\.movements-selection \{\n {2}position: sticky;\n {2}bottom: /);
+    expect(bar.classList.contains('movements-selection')).toBe(true);
+    expect(outlet.querySelector('.table-wrap')?.nextElementSibling).toBe(bar);
+    // The count is said by a status that is there before the bar: the first tick is heard too.
+    const said = outlet.querySelector('p.visually-hidden[role=status].selection-said');
+    expect([said?.textContent, bar.contains(said ?? null)]).toEqual(['', false]);
+    expect(bar.querySelector('.selection-count')?.hasAttribute('aria-live')).toBe(false);
+    // With the bar in sight what scrolls into view stops above it, and the message goes above it.
+    expect(movementsCss).toMatch(
+      /\.shell-content:has\(\.movements-selection:not\(\[hidden\]\)\) \{\n {2}scroll-padding-bottom: /,
+    );
+    expect(movementsCss).toMatch(
+      /body:has\(\.movements-selection:not\(\[hidden\]\)\) \.toast-region \{\n {2}bottom: /,
+    );
+    expect(
+      [...bar.querySelectorAll('select, button')].map(
+        (c) => c.getAttribute('aria-label') ?? c.textContent,
+      ),
+    ).toEqual(['Motivo', 'Escludi con motivo']);
     const row = outlet.querySelectorAll('tbody tr')[0] as HTMLElement;
     const exclude = row.querySelector<HTMLButtonElement>('td.action .row-action');
     expect(exclude?.textContent).toBe('Escludi');
@@ -1666,9 +1692,21 @@ describe('wave 2 of the UI review (R603)', () => {
     draw();
     const box = outlet.querySelector<HTMLInputElement>('tbody input[type="checkbox"]');
     if (box === null) throw new Error('no box');
+    // The bar appears: the row just ticked is brought above it if it was under it, once.
+    const shown = vi.fn();
+    const row0 = box.closest('tr') as HTMLElement;
+    row0.scrollIntoView = shown;
     box.checked = true;
     box.dispatchEvent(new Event('change'));
     expect((outlet.querySelector('.selection-bar') as HTMLElement).hidden).toBe(false);
+    expect(shown.mock.calls).toEqual([[{ block: 'nearest' }]]);
+    expect(outlet.querySelector('.selection-said')?.textContent).toBe('1 movimento selezionato');
+    box.checked = false;
+    box.dispatchEvent(new Event('change'));
+    expect(outlet.querySelector('.selection-said')?.textContent).toBe('');
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    expect(shown).toHaveBeenCalledTimes(2);
     button('Escludi con motivo').click();
     await flush();
     expect(input.onExclude.mock.calls[0]).toEqual(fromRow);

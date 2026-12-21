@@ -26,9 +26,16 @@ describe('the frame with the invented data in English', () => {
     );
     expect(document.querySelector('.banner a')?.textContent).toBe('Open the trial folder');
     await vi.waitFor(() =>
-      expect([...document.querySelectorAll('nav.tabs a')].map((a) => a.textContent)).toEqual([
-        'Documents',
-        'Transactions',
+      // R606 (F): each tab with the chip of what waits in it, said in its name.
+      expect(
+        [...document.querySelectorAll('nav.tabs a')].map((a) => [
+          a.firstElementChild?.textContent,
+          a.querySelector('.review-count')?.textContent,
+          a.getAttribute('aria-label'),
+        ]),
+      ).toEqual([
+        ['Documents', '1', 'Documents, 1 to review'],
+        ['Transactions', '2', 'Transactions, 2 to review'],
       ]),
     );
     expect(document.querySelector('main h1')?.textContent).toBe('To review');

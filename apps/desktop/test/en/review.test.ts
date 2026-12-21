@@ -8,7 +8,7 @@ import type {
   YearMonth,
 } from '@bollette/core';
 import type { PdfRenderer } from '../../src/pdf-view';
-import { movementsHead, renderReview, setMovementsCount } from '../../src/review';
+import { renderReview, reviewTabs } from '../../src/review';
 import { TEXT } from '../../src/review.text';
 import type { ReviewInput } from '../../src/review';
 import type { ConfirmResult, ReviewDoc, TrustedResult } from '../../src/review-data';
@@ -95,9 +95,17 @@ describe('«Da rivedere · Documenti» in English', () => {
   it('the page, the fields and the bar', () => {
     renderReview(outlet, input);
     expect(outlet.querySelector('h1')?.textContent).toBe('To review');
-    expect(outlet.querySelector<HTMLElement>('.review-count')?.title).toBe(
+    // R606 (F): the count is on its tab.
+    expect(outlet.querySelector('.review-count')).toBeNull();
+    const tabs = [...reviewTabs('documenti', { documenti: 2, movimenti: 1 }).querySelectorAll('a')];
+    expect(tabs.map((a) => a.getAttribute('aria-label'))).toEqual([
+      'Documents, 2 to review',
+      'Transactions, 1 to review',
+    ]);
+    expect(tabs.map((a) => a.querySelector<HTMLElement>('.review-count')?.title)).toEqual([
       '2 items are waiting for your confirmation: until you confirm them, they do not go into the data.',
-    );
+      'One transaction is waiting for your confirmation: until you confirm it, it does not go into the data.',
+    ]);
     expect(outlet.querySelector('.review-position')?.textContent).toBe('1/2');
     expect(outlet.querySelector('.review-nav .muted')?.textContent).toBe('Gas bill · Flat One');
     expect(outlet.textContent).toContain('gas.pdf · 2 pages');
@@ -144,11 +152,6 @@ describe('«Da rivedere · Documenti» in English', () => {
   it('nothing to review, and the head of «Movimenti»', () => {
     renderReview(outlet, { ...input, docs: [] });
     expect(outlet.querySelector('h2')?.textContent).toBe('Nothing to review');
-    const head = movementsHead(document.createElement('h1'));
-    setMovementsCount(head, 1);
-    expect(head.querySelector<HTMLElement>('.review-count')?.title).toBe(
-      'One transaction is waiting for your confirmation: until you confirm it, it does not go into the data.',
-    );
   });
 
   it('says why a document waits from the data of the core, never its Italian', () => {

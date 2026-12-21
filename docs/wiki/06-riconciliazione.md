@@ -16,7 +16,7 @@ Quello che Robin fa da solo si annulla (vedi sotto). Quello che non è sicuro as
 
 Quando serve: hai importato un estratto (vedi [Conti ed estratti conto](04-conti-ed-estratti.md)) e vuoi sapere che cosa aspetta.
 
-1. Nel menu a sinistra apri «Da rivedere» e poi la scheda «Movimenti». Accanto al titolo un numero dice quanti movimenti aspettano la tua conferma: finché non li confermi, non entrano nei dati.
+1. Nel menu a sinistra apri «Da rivedere» e poi la scheda «Movimenti». Accanto alla parola «Movimenti» un numero dice quanti movimenti aspettano la tua conferma: finché non li confermi, non entrano nei dati.
 2. Leggi l'elenco. Le colonne sono «Data», «Movimento», «Importo» e «Proposta di Robin». Sotto il nome c'è il conto («Conto Appartamento A»).
 
 Ogni riga ha un segno di stato nella colonna «Proposta di Robin» (le parole dei segni sono nella legenda, la «i» del titolo della colonna), e di solito un'azione scritta come un collegamento; se ce n'è una seconda, è nel menu «⋯» della riga:
@@ -69,7 +69,7 @@ Quando serve: un movimento non va contato, per esempio un prelievo privato o un 
 Su una riga «Da escludere» premi «Escludi»: sotto la riga si apre il pannello con il «Motivo» proposto già scelto; premi «Escludi il movimento». Per gli altri movimenti, o per più righe insieme:
 
 1. Spunta la casella all'inizio della riga (anche più righe).
-2. In alto, sopra l'elenco, compare la barra: il testo dice quanti movimenti hai scelto. Senza spunte la barra non c'è. Scegli il «Motivo»: «Doppione», «Non contabilizzato», «Non reale» o «Privato». Se la riga ha lo stato «Da escludere», il motivo proposto è già scelto.
+2. Sotto l'elenco compare la barra: il testo dice quanti movimenti hai scelto. Se l'elenco è più lungo della finestra la barra resta in basso, sopra le righe; se copre la riga appena spuntata, l'elenco scorre quel poco che serve a mostrarla. Senza spunte la barra non c'è. Scegli il «Motivo»: «Doppione», «Non contabilizzato», «Non reale» o «Privato». Se la riga ha lo stato «Da escludere», il motivo proposto è già scelto.
 3. Premi «Escludi con motivo».
 
 Cosa succede dopo: il messaggio è «Movimento escluso.» (o «3 movimenti esclusi.») con «Annulla». Se qualche movimento non si può escludere (forse è già usato altrove), resta nell'elenco e il messaggio lo dice. Un movimento escluso non conta nei dati. Per riportarlo indietro: «Annulla» nel messaggio, oppure da Cronologia, oppure apri il movimento con Cerca (⌘K su Mac, Ctrl K su Windows), dove c'è il pulsante «Riporta in Da rivedere».

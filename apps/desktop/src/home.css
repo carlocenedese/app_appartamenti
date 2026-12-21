@@ -301,6 +301,22 @@
   height: 104px;
   border-radius: var(--raggio-grande);
 }
+/* The shapes of a page that reads (skeleton.ts, R606): the preview beside the fields of a
+   document; the lines of a page of text. */
+.review-body > .placeholder {
+  flex: 1;
+}
+.placeholder-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-12);
+}
+.placeholder-line {
+  height: 13px;
+}
+.placeholder-line:nth-child(3n) {
+  width: 60%;
+}
 
 /* Page error (02d) */
 .page-error {

@@ -299,7 +299,8 @@ function rowOf(
   } else state.append(sign);
   // An amount never breaks across lines.
   const debit = el('td', 'debit', debitText(row).replace(/([-€]) /g, '$1\u00a0'));
-  tr.append(what, state, amount, debit);
+  // R605: amount before status, as in the other tables (owner, 21 Dec 2026).
+  tr.append(what, amount, state, debit);
   return tr;
 }
 
@@ -420,8 +421,8 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   }
   head.append(
     th(TEXT.bill),
-    legendHeader(TEXT.state, 'bills-legend', legend),
     th(TEXT.amount, 'num'),
+    legendHeader(TEXT.state, 'bills-legend', legend),
     th(TEXT.debitHead),
   );
   const thead = el('thead');

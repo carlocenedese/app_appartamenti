@@ -64,6 +64,8 @@ export interface PayableRow {
   state: PayableState;
   check?: NonNullable<PayableItem['check']>;
   paidOn?: ISODate;
+  /** The note written when the item was marked paid (R607). */
+  paidNote?: string;
   /** Only an item typed by hand: what its panels show and send back (plan 44). */
   edit?: {
     apartmentId: string;
@@ -186,6 +188,7 @@ export function payableRows(input: {
       state: item.state,
       ...(item.check === undefined ? {} : { check: item.check }),
       ...(item.paidOn === undefined ? {} : { paidOn: item.paidOn }),
+      ...(item.paidNote === undefined ? {} : { paidNote: item.paidNote }),
       ...(typed === undefined
         ? {}
         : {
@@ -334,13 +337,18 @@ export async function setPayableAmount(
     : { ok: true, text: TEXT.amountSaved, ...undoOf(result) };
 }
 
-/** «Segna pagata» on a day: no receipt and no movement (plan 44, R-G16). */
+/** «Segna pagata» on a day, with an optional note (R607): no receipt and no movement (plan 44, R-G16). */
 export async function markPayablePaid(
   io: PayablesIo,
   id: string,
   on: ISODate,
+  note?: string,
 ): Promise<ActionOutcome> {
-  const result = await setPayablePaid(io.store, { payableId: id, date: on }, ...who(io));
+  const result = await setPayablePaid(
+    io.store,
+    { payableId: id, date: on, ...(note === undefined ? {} : { note }) },
+    ...who(io),
+  );
   return result.status === 'refused'
     ? refused(result.reason)
     : { ok: true, text: TEXT.markedPaid, ...undoOf(result) };
