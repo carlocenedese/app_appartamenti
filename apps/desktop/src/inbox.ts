@@ -356,21 +356,26 @@ async function seenBefore({ store, seen, clock }: InboxInput) {
   const after: Seen = {};
   const now = clock();
   let news = false;
+  // Anything but a full instant that has come is «not seen before» (a file changed by hand, a clock
+  // put back): the wait starts again.
+  const firstSeen = (key: string): string | undefined => {
+    const at = before[key]?.at ?? '';
+    const full = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(at);
+    return full && Date.parse(at) <= Date.parse(now) ? at : undefined;
+  };
   // The absolute path: the same names in another group are another place.
   const keyOf = async (path: string, fileHash = ''): Promise<string> =>
     hashBytes(new TextEncoder().encode(`${await store.absolutePath(path)}|${fileHash}`));
   return {
-    /** Whether the file was first seen there at least `WAIT_MS` ago; a time to come is no time. */
+    /** Whether the file was first seen there at least `WAIT_MS` ago. */
     longAgo: async (path: string, fileHash: string): Promise<boolean> => {
-      const at = before[await keyOf(path, fileHash)]?.at;
+      const at = firstSeen(await keyOf(path, fileHash));
       return at !== undefined && Date.parse(now) - Date.parse(at) >= WAIT_MS;
     },
     stays: async (path: string, why: LeftWhy, fileHash?: string): Promise<void> => {
       const key = await keyOf(path, fileHash);
-      const known = before[key];
-      if (known?.why !== why) news = true;
-      // A time to come (the clock was put back) starts again.
-      after[key] = { at: known !== undefined && known.at <= now ? known.at : now, why };
+      if (before[key]?.why !== why) news = true;
+      after[key] = { at: firstSeen(key) ?? now, why };
     },
     /** Keeps only what stays now; true when all of it was already said. */
     save: async (): Promise<boolean> => {

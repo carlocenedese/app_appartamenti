@@ -1256,6 +1256,41 @@ describe('R610: what is left in Da_smistare', () => {
     expect((await run()).waiting).toBe(1);
   });
 
+  it('never files the PDF of a bill undone during the reading (I1)', async () => {
+    const op = await putBack('a.pdf');
+    fs.put(`${INBOX}/b.pdf`, text);
+    fs.files.delete(underBollette()[0] ?? '');
+    const moveFiled = store.moveFiled.bind(store);
+    const during = Object.assign(Object.create(store) as TauriStore, {
+      moveFiled: async (...args: Parameters<typeof moveFiled>) => {
+        const done = await moveFiled(...args);
+        // The filed copy goes back to Da_smistare with the undo: missing again for the second.
+        await undoAutomatic(store, op, who);
+        return done;
+      },
+    });
+    expect(await readInbox({ store: during, readPdf, ...who, seen: memory })).toMatchObject({
+      filed: 1,
+      skipped: [],
+    });
+    expect(underBollette()).toEqual([]);
+    expect(fs.files.has(`${INBOX}/b.pdf`)).toBe(true);
+  });
+
+  it.each(['', '1', 'abc', '2020', '2026-11-01', '2026-13-45T00:00:00.000Z'])(
+    'takes a stored time that is not a full instant as never seen: «%s»',
+    async (at) => {
+      await putBack();
+      await run();
+      for (const entry of Object.values(seen)) entry.at = at;
+      tick += 11 * MINUTE;
+      expect((await run()).trashed).toBe(0);
+      untouched();
+      // The wait starts again from there.
+      expect((await runLater()).trashed).toBe(1);
+    },
+  );
+
   it('says nothing of a file gone just before the trash', async () => {
     await putBack();
     await run();

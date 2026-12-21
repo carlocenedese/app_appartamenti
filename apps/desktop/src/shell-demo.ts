@@ -1549,7 +1549,8 @@ export async function showShellDemo(
 
   // R583: «Controlla Da_smistare» of «Da rivedere»: the reading of the start, again, one at a
   // time, never during an import; never on a read-only folder (R565). The button is off while no
-  // Da_smistare holds something to read or list (R610), checked by the names alone, and until the first listing answers.
+  // Da_smistare holds something to read or list (R610), checked by the names alone, and until the
+  // first listing answers.
   let rescanning = false;
   let emptyNow: boolean | undefined;
   // Only the latest listing counts: an older one that answers late is dropped.

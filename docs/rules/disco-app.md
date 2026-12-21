@@ -88,7 +88,10 @@ visto quel file in quel posto (`leftovers` in `machine-settings.json`: impronte,
 o non si legge, il file conta come mai visto), e mai durante un annullo. I 10 minuti lasciano
 arrivare tutto l'annullo fatto su un altro computer. Resta un caso: un computer rimasto più a lungo
 senza sincronizzare può mettere nel Cestino la copia di `Da_smistare` mentre l'altro ha tolto quella
-di `Bollette`; il file è allora nel Cestino di quel computer.
+di `Bollette`. Un altro, ancora più raro: l'attesa vale per il posto e il contenuto, non per quel
+file. Se il computer B ha visto il PDF rimasto, A lo mette nel Cestino e poi annulla la bolletta, e B
+non ha fatto letture in mezzo, il PDF tornato con lo stesso nome può andare subito nel Cestino su B.
+In tutti e due i casi il file è nel Cestino di quel computer, da dove si riprende.
 Su Windows Microsoft documenta che un errore di `PreDeleteItem` annulla la cancellazione
 (`IFileOperationProgressSink::PreDeleteItem`) e che il segno 0x80 vuol dire «Recycle on file delete,
 if possible» (`TRANSFER_SOURCE_FLAGS`); non dice se Windows lo toglie per un file troppo grande, un
