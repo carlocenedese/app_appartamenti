@@ -48,7 +48,6 @@ export const TEXT = texts({
       `${value}${isDefault ? ' (valore di partenza)' : ''}`,
     rulesInfo:
       'Tolleranza dell’F24 dell’IMU: quanto un F24 può scostarsi dalla rata attesa (o dal totale dell’anno, se c’è solo quello) e valere lo stesso.',
-    close: 'Chiudi',
     thresholds: 'Soglie dei consumi',
     thresholdsNote:
       'Quanto una bolletta può scostarsi dalle precedenti, in più o in meno, prima di diventare gialla o rossa. Una bolletta oltre soglia si conferma a mano. Un appartamento con soglie sue non usa quelle comuni, finché non le togli.',
@@ -136,7 +135,6 @@ export const TEXT = texts({
       `${value}${isDefault ? ' (starting value)' : ''}`,
     rulesInfo:
       'Tolerance for the IMU F24: how far an F24 may differ from the expected instalment (or from the total of the year, if there is only that) and still count.',
-    close: 'Close',
     thresholds: 'Consumption thresholds',
     thresholdsNote:
       'How far a bill may differ from the previous ones, up or down, before it turns yellow or red. A bill over a threshold is confirmed by hand. An apartment with thresholds of its own does not use the common ones, until you remove them.',

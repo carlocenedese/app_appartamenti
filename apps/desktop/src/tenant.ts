@@ -410,14 +410,10 @@ function tile(
   return item;
 }
 
-/** The head of a panel: its title and «×», as `formPanel` draws it (audit A11). */
-function panelHead(title: HTMLElement, close: () => void): HTMLElement {
-  const shut = el('button', 'icon-button', '×');
-  shut.type = 'button';
-  shut.setAttribute('aria-label', TEXT.close);
-  shut.addEventListener('click', close);
+/** The head of a panel inside the page, as `formPanel` draws it: no «×» (choice 9, R601). */
+function panelHead(title: HTMLElement): HTMLElement {
   const top = el('div', 'settle-head');
-  top.append(title, shut);
+  top.append(title);
   return top;
 }
 
@@ -444,7 +440,7 @@ function monthPanel(
       slot.replaceChildren();
       from.focus();
     };
-    box.append(panelHead(title, shut));
+    box.append(panelHead(title));
     for (const p of list) {
       const pick = button(TEXT.correctOne(formatEuro(p.amount), day(p.date)), () =>
         openIn(slot, from, (close) => correctionPanel(input, p, close)),
@@ -725,7 +721,7 @@ function reminderPanel(
     row.append(copy);
   }
   // What Robin does, in the «i» of the title (audit A17).
-  box.append(panelHead(withInfo(title, 'sollecito-info', [TEXT.youSend]), close), area, row);
+  box.append(panelHead(withInfo(title, 'sollecito-info', [TEXT.youSend])), area, row);
   box.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') close();
   });

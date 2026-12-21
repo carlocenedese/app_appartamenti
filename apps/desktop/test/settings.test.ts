@@ -470,7 +470,7 @@ describe('«Cartelle dei gruppi» (plan 104)', () => {
     expect(actions.reload).toHaveBeenCalledWith('cartella');
   });
 
-  it("«Togli dall'elenco» closes with Esc and with «×» (audit A12)", () => {
+  it("«Togli dall'elenco» closes with Esc and with «Annulla», no «×» (audit A12, R601)", () => {
     draw(withGroups());
     const opener = rowOf('Gruppo B').querySelectorAll('button')[2];
     opener?.click();
@@ -481,7 +481,8 @@ describe('«Cartelle dei gruppi» (plan 104)', () => {
     expect(panel.textContent).toBe('');
     expect(document.activeElement).toBe(opener);
     opener?.click();
-    panel.querySelector<HTMLButtonElement>('.settle-head button[aria-label="Chiudi"]')?.click();
+    expect(panel.querySelector('.settle-head button')).toBeNull();
+    [...panel.querySelectorAll('button')].find((b) => b.textContent === 'Annulla')?.click();
     expect(panel.textContent).toBe('');
     expect(groupActions.forget).not.toHaveBeenCalled();
   });

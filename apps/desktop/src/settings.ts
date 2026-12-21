@@ -310,12 +310,9 @@ function forgetPanel(
   take.className = 'btn btn-danger';
   take.textContent = TEXT.forget;
   take.removeAttribute('aria-label');
-  const shut = el('button', 'icon-button', '×');
-  shut.type = 'button';
-  shut.setAttribute('aria-label', TEXT.close);
-  shut.addEventListener('click', close);
+  // Inside the page: «Annulla» and Esc, no «×» (choice 9, R601).
   const top = el('div', 'settle-head');
-  top.append(title, shut);
+  top.append(title);
   const buttons = el('div', 'review-actions');
   buttons.append(cancel, take);
   panel.addEventListener('keydown', (event) => {
