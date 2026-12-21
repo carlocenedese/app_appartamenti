@@ -68,6 +68,8 @@ import { firstRunHead, readyData, renderReady } from './ready';
 import { TEXT as READY } from './ready.text';
 import { TEXT } from './first-run.text';
 import { button, el, italian, list } from './view-util';
+import { infoTip } from './info-tip';
+import { TEXT as INFO } from './info-tip.text';
 import { language } from './i18n';
 import { renderWelcome } from './welcome';
 
@@ -169,6 +171,8 @@ interface Top {
   subtitle?: string;
   /** [this step, of how many, its name in capitals]. */
   step?: [number, number, string];
+  /** What the screen is for: in the «i» beside its title (choice 33, R602). */
+  about?: string;
 }
 
 /** Draws the first-start screens into `root`; `stop` ends the presence signal. */
@@ -228,6 +232,12 @@ export function renderFirstRun<S extends Store>(
 
   function show(title: string, top: Top, ...children: HTMLElement[]): void {
     const { head, focus } = firstRunHead(title, top.subtitle);
+    const h2 = head.querySelector('h2');
+    if (top.about !== undefined && h2 !== null) {
+      const row = el('div', 'title-info');
+      h2.replaceWith(row);
+      row.append(h2, infoTip(INFO.about(title), 'first-run-info', [top.about]));
+    }
     const parts: HTMLElement[] = [head];
     if (top.step !== undefined) {
       const [n, of, name] = top.step;
@@ -675,8 +685,7 @@ export function renderFirstRun<S extends Store>(
     footer.append(link(TEXT.openIt, () => showJoin()));
     show(
       TEXT.createGroup,
-      { subtitle: TEXT.firstTime, step: [1, 5, TEXT.stepGroup] },
-      el('p', '', TEXT.groupIntro),
+      { subtitle: TEXT.firstTime, step: [1, 5, TEXT.stepGroup], about: TEXT.groupIntro },
       group.box,
       me.box,
       where.box,
@@ -765,8 +774,7 @@ export function renderFirstRun<S extends Store>(
     if (create) footer.append(link(TEXT.createGroup, showCreate));
     show(
       TEXT.openFolder,
-      { subtitle: TEXT.openSubtitle, step: [1, 2, TEXT.stepFolder] },
-      el('p', '', TEXT.openIntro),
+      { subtitle: TEXT.openSubtitle, step: [1, 2, TEXT.stepFolder], about: TEXT.openIntro },
       where.box,
       result,
       notices,
@@ -1120,8 +1128,8 @@ export function renderFirstRun<S extends Store>(
       {
         ...(loaded === undefined ? {} : { subtitle: TEXT.groupTitle(loaded.groupName) }),
         step: [2, 2, TEXT.stepWho],
+        about: TEXT.whoIntro,
       },
-      el('p', '', TEXT.whoIntro),
       list,
       me.box,
       problem,
