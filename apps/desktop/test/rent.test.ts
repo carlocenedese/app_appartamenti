@@ -71,8 +71,8 @@ describe('renderRent', () => {
     expect(text(outlet.querySelector('.period-chip'))).toBe('Annualità 2026-27');
     expect(outlet.textContent).toContain('0 su 2 in regola');
     const figures = [...outlet.querySelectorAll('.rent-box .figure')].map(text);
+    // What came in is in the table's total row only (audit A5).
     expect(figures).toEqual([
-      'Incassato da ottobre € 680,00',
       'Atteso fino a novembre € 1.860,00',
       'Da ricevere € 1.180,00',
       'Caparre 1/2',
@@ -125,7 +125,11 @@ describe('renderRent', () => {
       'Caparra versata',
     );
     expect(text(one?.querySelector('.deposit'))).toBe('€ 500,00');
-    expect(text(two?.querySelector('.deposit'))).toBe('Non impostata');
+    // The sign alone: its word is in the legend (audit A25).
+    expect(text(two?.querySelector('.deposit'))).toBe('');
+    expect(two?.querySelector('.deposit [role=img]')?.getAttribute('aria-label')).toBe(
+      'Caparra non impostata',
+    );
     expect(text(one?.querySelector('td.num'))).toBe('€ 480,00');
   });
 
@@ -244,16 +248,15 @@ describe('renderRent', () => {
     );
     renderRent(outlet, { kind: 'ready', grid: { ...grid(), label: '2025-26', months: past } });
     const figures = [...outlet.querySelectorAll('.rent-box .figure')].map(text);
-    expect(figures.slice(0, 2)).toEqual([
-      'Incassato da ottobre € 680,00',
-      'Atteso fino a settembre € 1.860,00',
-    ]);
+    expect(figures[0]).toBe('Atteso fino a settembre € 1.860,00');
   });
 
   it('says so when the year has no tenant', () => {
     renderRent(outlet, { kind: 'ready', grid: { ...grid(), rows: [] } });
     expect(outlet.querySelector('table')).toBeNull();
     expect(text(outlet.querySelector('p.muted'))).toBe("Nessun inquilino nell'annualità 2026-27.");
+    // An empty page has Robin, as the other pages (audit A23).
+    expect(outlet.querySelector('.empty-state .robin-sleep')).not.toBeNull();
   });
 
   it('shows placeholders while loading, the error with Riprova, and a missing apartment', () => {

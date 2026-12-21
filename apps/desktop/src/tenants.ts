@@ -18,7 +18,7 @@ import { DEPOSIT_PAPERS, DEPOSIT_SIGNS } from './rent';
 import { pageToDo } from './tenants-data';
 import type { DepositLine, DocumentGap, Situation, TenantLine, TenantsView } from './tenants-data';
 import { tabInfo } from './info-tip';
-import { button, day, el, monthOnly } from './view-util';
+import { button, day, el, monthOnly, robinBox } from './view-util';
 import { TEXT } from './tenants.text';
 
 export type TenantsState =
@@ -76,6 +76,8 @@ const DOCUMENT_SIGNS = {
 } as const satisfies Record<string, Signed>;
 
 const PAID = DEPOSIT_SIGNS.versata;
+const NOT_SET: Signed = ['todo', TEXT.depositNotSet];
+const WITHHELD: Signed = ['dash', TEXT.depositWithheld];
 
 /** R518 (answer 17): beside the name, the page of the tenant has things to do. */
 export const PAGE_TODO: Signed = ['todo', TEXT.pageToDo];
@@ -147,17 +149,11 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
   const deposit = el('td');
   const d = line.deposit;
   // To set: up to the person, as the Home counts it (R415).
-  if (d.state === 'non-impostata') {
-    // With its word beside it, the sign is not read twice.
-    const todo = signOf(['todo', TEXT.depositNotSet]);
-    todo.setAttribute('aria-hidden', 'true');
-    deposit.append(todo, el('span', 'list-detail', TEXT.notSet));
-  } else if (d.state === 'trattenuta') {
-    // Nothing given back (#31, E6): «—» where the amount would be, not «da restituire».
-    const dash = signOf(['dash', TEXT.depositWithheld]);
-    dash.setAttribute('aria-hidden', 'true');
-    deposit.append(dash, el('span', 'list-detail', TEXT.withheld));
-  } else {
+  // The sign alone, named in the legend of the column (audit A25).
+  if (d.state === 'non-impostata') deposit.append(signOf(NOT_SET));
+  // Nothing given back (#31, E6): «—» where the amount would be, not «da restituire».
+  else if (d.state === 'trattenuta') deposit.append(signOf(WITHHELD));
+  else {
     const amount = el('span', 'list-title-plain', nbsp(formatEuro(d.amount)));
     // R548: a deposit paid has its sign before the amount, full with its documents in order (as
     // in «Affitti»).
@@ -251,7 +247,7 @@ function table(view: TenantsView, period: string, apartmentId: string): HTMLElem
   const depositHead = legendHeader(
     TEXT.deposit,
     'tenants-deposit-legend',
-    legendOf([DEPOSIT_PAPERS, PAID]),
+    legendOf([DEPOSIT_PAPERS, PAID, NOT_SET, WITHHELD]),
   );
   depositHead.classList.remove('state');
   head.append(
@@ -290,7 +286,7 @@ function table(view: TenantsView, period: string, apartmentId: string): HTMLElem
  */
 export function addRegistration(outlet: HTMLElement, box: RegistrationBox): void {
   const list = outlet.querySelector(
-    ':scope > .settlement-bar ~ .table-wrap, :scope > .settlement-bar ~ p.muted',
+    ':scope > .settlement-bar ~ .table-wrap, :scope > .settlement-bar ~ .empty-state',
   );
   if (!outlet.isConnected || list === null || box.lines.length === 0) return;
   outlet.querySelector('.tenants-registration')?.remove();
@@ -356,7 +352,7 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
   }
   parts.push(
     view.rows.length === 0
-      ? el('p', 'muted', TEXT.none(period))
+      ? robinBox('sleep', el('p', 'muted', TEXT.none(period)))
       : table(view, period, state.apartmentId),
   );
   outlet.replaceChildren(...parts);

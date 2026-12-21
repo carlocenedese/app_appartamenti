@@ -564,10 +564,14 @@ describe('the panels (plan 66)', () => {
     const data = await loadRentData(t.store, { apartmentId: FLAT, today });
     if (data.status !== 'loaded') throw new Error(data.status);
     renderRent(outlet, { kind: 'ready', grid: data.grid, payments: all });
-    const open = [...outlet.querySelectorAll('button')].find(
+    // The tab's main action is in its top row, beside the year (audit A8).
+    const open = [...outlet.querySelectorAll('.settlement-bar button')].find(
       (b) => b.textContent === 'Registra un pagamento',
     );
-    open?.click();
+    expect(
+      outlet.querySelector('.settlement-bar .period-chip, .settlement-bar select'),
+    ).not.toBeNull();
+    (open as HTMLButtonElement | undefined)?.click();
     expect(outlet.querySelector('#pagamento-chi')).not.toBeNull();
     const page = await loadTenantPage(t.store, {
       apartmentId: FLAT,

@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Settlement and documents -->
-<!-- FONTE: 4cb064dd601b639b -->
+<!-- FONTE: 55905539510fec3d -->
 
 # Deposit and Word forms
 
@@ -51,7 +51,7 @@ When: you keep the whole deposit and there is no bank transfer to make.
 2. Check the «Date» (today, not after today).
 3. Press «Record».
 
-What happens next: the message says «Deposit recorded as returned at € 0,00.», with the settlement marked for the part the deposit covers, as above. It is undone from «History», and a single «Undo» removes the return and the balance payment marked. On the Tenants page the deposit shows as «withheld».
+What happens next: the message says «Deposit recorded as returned at € 0,00.», with the settlement marked for the part the deposit covers, as above. It is undone from «History», and a single «Undo» removes the return and the balance payment marked. On the Tenants page the deposit has the sign «—» («Deposit withheld»).
 
 In some cases the statement cannot be calculated, and Robin says why:
 

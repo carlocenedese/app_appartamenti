@@ -6,6 +6,7 @@ import { forgetChosenTabs, renderTenant } from '../src/tenant';
 import type { FileFixActions } from '../src/tenant';
 import type { FormLine } from '../src/folder-files-data';
 import type { TenantPage } from '../src/tenant-data';
+import type { RentPayment } from '../src/payment-data';
 import { infoText } from './helpers/info';
 
 let outlet: HTMLElement;
@@ -47,6 +48,8 @@ describe('renderTenant', () => {
     expect(exit?.textContent).toContain(
       'da bonificare ad Anna V., secondo il prospetto della caparra a oggi.',
     );
+    // The way to add deductions is the statement's own (audit A17).
+    expect(exit?.textContent).not.toContain('Altre trattenute');
     // Owed by the tenant: said, with the figure without its sign.
     renderTenant(outlet, { kind: 'ready', page: { ...page('t4'), exitTotal: -1250 as Cents } });
     expect(outlet.querySelector('.tenant-exit .figure-value')?.textContent).toBe('€ 12,50');
@@ -213,6 +216,15 @@ describe('renderTenant', () => {
     );
   });
 
+  it('gives the naming rules once, behind the «i» of «File da sistemare» (audit A1)', async () => {
+    renderFiles(files({ names: ['scansione 12.pdf', 'scansione 13.pdf'] }));
+    const box = outlet.querySelector('.tenant-files-fix');
+    await vi.waitFor(() => expect(box?.querySelectorAll('input[type=radio]')).toHaveLength(6));
+    expect(box?.textContent?.split('Nome giusto:')).toHaveLength(2);
+    expect(box?.querySelector('.title-info [role=tooltip]')?.textContent).toContain('Nome giusto:');
+    expect(box?.querySelector('.tenant-file-fix')?.textContent).not.toContain('Nome giusto:');
+  });
+
   it('«Rinomina» calls the action with the chosen name, then toasts and reloads', async () => {
     const f = files();
     const folder = renderFiles(f);
@@ -222,7 +234,7 @@ describe('renderTenant', () => {
       return r;
     });
     radios[1]?.click();
-    const go = outlet.querySelector<HTMLButtonElement>('.tenant-files-fix button');
+    const go = outlet.querySelector<HTMLButtonElement>('.tenant-file-fix button');
     expect(go?.textContent).toBe('Rinomina');
     go?.click();
     await vi.waitFor(() => expect(folder.reload).toHaveBeenCalled());
@@ -241,7 +253,7 @@ describe('renderTenant', () => {
     );
     const radios = outlet.querySelectorAll<HTMLInputElement>('.tenant-files-fix input[type=radio]');
     radios[2]?.click();
-    const go = outlet.querySelector<HTMLButtonElement>('.tenant-files-fix button');
+    const go = outlet.querySelector<HTMLButtonElement>('.tenant-file-fix button');
     expect(go?.textContent).toBe('Conferma');
     go?.click();
     await vi.waitFor(() => expect(folder.reload).toHaveBeenCalled());
@@ -268,7 +280,7 @@ describe('renderTenant', () => {
       'Per conservare un file senza che Robin lo legga: _archivio alla fine del nome.',
     );
     radios[0]?.click();
-    const go = outlet.querySelector<HTMLButtonElement>('.tenant-files-fix button');
+    const go = outlet.querySelector<HTMLButtonElement>('.tenant-file-fix button');
     expect(go?.textContent).toBe('Conferma');
     go?.click();
     await vi.waitFor(() => expect(folder.reload).toHaveBeenCalled());
@@ -284,7 +296,7 @@ describe('renderTenant', () => {
       expect(outlet.querySelectorAll('.tenant-files-fix input[type=radio]')).toHaveLength(3),
     );
     outlet.querySelector<HTMLInputElement>('.tenant-files-fix input[type=radio]')?.click();
-    const go = outlet.querySelector<HTMLButtonElement>('.tenant-files-fix button');
+    const go = outlet.querySelector<HTMLButtonElement>('.tenant-file-fix button');
     go?.click();
     await vi.waitFor(() => expect(folder.toast).toHaveBeenCalledWith('Già c’è.'));
     expect(folder.reload).not.toHaveBeenCalled();
@@ -296,7 +308,7 @@ describe('renderTenant', () => {
     const box = outlet.querySelector('.tenant-files-fix');
     await vi.waitFor(() => expect(box?.querySelectorAll('input[type=radio]')).toHaveLength(3));
     const radios = [...(box?.querySelectorAll<HTMLInputElement>('input[type=radio]') ?? [])];
-    const go = box?.querySelector<HTMLButtonElement>('button');
+    const go = box?.querySelector<HTMLButtonElement>('.tenant-file-fix button');
     expect(radios.some((r) => r.checked)).toBe(false);
     expect(go?.disabled).toBe(true);
     radios[0]?.click();
@@ -313,7 +325,7 @@ describe('renderTenant', () => {
     expect(box?.textContent).toContain('Nome giusto:');
     expect(box?.textContent).not.toContain('non è riuscito');
     expect(radio?.checked).toBe(false);
-    expect(box?.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
+    expect(box?.querySelector<HTMLButtonElement>('.tenant-file-fix button')?.disabled).toBe(true);
   });
 
   it('says it could not read the file, with only the instructions and «Non è un modulo»', async () => {
@@ -335,7 +347,7 @@ describe('renderTenant', () => {
     expect(box?.textContent).toContain('Nome giusto:');
     expect(box?.textContent).not.toContain('È «Conferma cauzione»');
     expect(box?.querySelector<HTMLInputElement>('input[type=radio]')?.checked).toBe(false);
-    const go = box?.querySelector<HTMLButtonElement>('button');
+    const go = box?.querySelector<HTMLButtonElement>('.tenant-file-fix button');
     expect(go?.disabled).toBe(true);
     box?.querySelector<HTMLInputElement>('input[type=radio]')?.click();
     expect(go?.disabled).toBe(false);
@@ -516,12 +528,24 @@ describe('renderTenant', () => {
       },
       reminder: { copy, toast },
     });
-    const open = [...outlet.querySelectorAll('button')].find(
+    // In the months it is about, as a secondary action (audit A14).
+    const open = [...outlet.querySelectorAll('.tenant-months button')].find(
       (b) => b.textContent === 'Prepara messaggio',
-    );
+    ) as HTMLButtonElement | undefined;
+    expect(open?.className).toBe('btn btn-secondary');
+    expect(outlet.querySelector('.tenant-head button.btn-small')).toBeNull();
     open?.click();
     const panel = outlet.querySelector('.tenant-reminder');
     expect(panel?.getAttribute('role')).toBe('dialog');
+    // «×» in its head, «Chiudi» before the action, what Robin does in the «i» (audit A11, A17).
+    expect(panel?.querySelector('.settle-head button[aria-label="Chiudi"]')).not.toBeNull();
+    expect(
+      [...(panel?.querySelectorAll('.deposit-actions button') ?? [])].map((b) => b.textContent),
+    ).toEqual(['Chiudi', 'Copia il testo']);
+    expect(panel?.querySelector(':scope > p.muted')).toBeNull();
+    expect(infoText(panel ?? outlet, 'Informazioni su Sollecito · affitti non incassati')).toBe(
+      'Robin prepara solo il testo: l’invio lo fai tu.',
+    );
     const text = panel?.querySelector('textarea')?.value ?? '';
     expect(text).toContain('ottobre 2026 (€ 480,00) e novembre 2026 (€ 480,00)');
     expect(text).toContain('in tutto € 960,00');
@@ -571,6 +595,8 @@ describe('renderTenant', () => {
     const data = outlet.querySelector('[aria-labelledby=scheda-dati]');
     expect(data?.textContent).toContain('Lingua dei moduliInglese');
     expect(data?.textContent).toContain('Luogo di nascitaCittà di prova');
+    // «Modifica» is in the head already (audit A17).
+    expect(data?.textContent).not.toContain('Si cambiano');
     // Arrow keys move along the tabs.
     document.activeElement?.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
@@ -664,7 +690,7 @@ describe('quick confirmation of a month not paid (R556)', () => {
       ],
     };
   };
-  const draw = (): TenantPage => {
+  const draw = (more: RentPayment[] = []): TenantPage => {
     const p = grid();
     register.mockClear();
     renderTenant(outlet, {
@@ -691,6 +717,7 @@ describe('quick confirmation of a month not paid (R556)', () => {
             amount: 46000 as Cents,
             onMovement: false,
           },
+          ...more,
         ],
         today: '2026-11-30' as ISODate,
         actions: {
@@ -752,6 +779,27 @@ describe('quick confirmation of a month not paid (R556)', () => {
       date: '2026-09-05',
       amount: 40000,
     });
+  });
+
+  it('«Quale pagamento?» has «×» in its head (audit A11)', () => {
+    const p = draw();
+    draw([
+      {
+        id: 'p2',
+        tenantId: p.tenantId,
+        month: '2026-10' as YearMonth,
+        date: '2026-10-20' as ISODate,
+        amount: 2000 as Cents,
+        onMovement: false,
+      },
+    ]);
+    const oct = tileOf('ott');
+    oct?.click();
+    const panel = outlet.querySelector('[aria-labelledby=quale-pagamento]');
+    expect(panel?.querySelector('h2')?.textContent).toBe('Quale pagamento?');
+    panel?.querySelector<HTMLButtonElement>('.settle-head button[aria-label="Chiudi"]')?.click();
+    expect(outlet.querySelector('[aria-labelledby=quale-pagamento]')).toBeNull();
+    expect(document.activeElement).toBe(oct);
   });
 
   it('a paid month still opens the correction; «—» and a month with no rent known do nothing', () => {

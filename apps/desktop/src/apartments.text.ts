@@ -6,7 +6,7 @@ type ContractType = Contract['type'];
 
 /** The texts of apartments.ts, «Appartamenti». */
 export const TEXT = texts<{
-  subtitle: (beds: number, contracts: number, types: readonly ContractType[]) => string;
+  subtitle: (contracts: number, types: readonly ContractType[]) => string;
   noPeriod: string;
   contract: (title: string) => string;
   leaseYear: (title: string) => string;
@@ -28,11 +28,10 @@ export const TEXT = texts<{
   none: string;
 }>({
   it: {
-    subtitle: (beds, contracts, types) => {
-      const posti = `${String(beds)} ${beds === 1 ? 'posto' : 'posti'}`;
-      if (types.length === 0) return posti;
+    subtitle: (contracts, types) => {
+      if (types.length === 0) return '';
       const words = types.map((type) => (type === 'altro' ? 'di altro tipo' : type));
-      return `${posti} · ${contracts === 1 ? 'contratto' : 'contratti'} ${list(words)}`;
+      return `${contracts === 1 ? 'contratto' : 'contratti'} ${list(words)}`;
     },
     noPeriod: 'Nessun periodo in corso',
     contract: (title) => `Contratto ${title}`,
@@ -58,11 +57,10 @@ export const TEXT = texts<{
     none: 'Non ci sono ancora appartamenti nel gruppo.',
   },
   en: {
-    subtitle: (beds, contracts, types) => {
-      const posti = `${String(beds)} ${beds === 1 ? 'bed' : 'beds'}`;
-      if (types.length === 0) return posti;
+    subtitle: (contracts, types) => {
+      if (types.length === 0) return '';
       const words = types.map((type) => (type === 'altro' ? 'other' : type));
-      return `${posti} · ${contracts === 1 ? 'contract' : 'contracts'} ${list(words)}`;
+      return `${contracts === 1 ? 'contract' : 'contracts'} ${list(words)}`;
     },
     noPeriod: 'No current period',
     contract: (title) => `Contract ${title}`,

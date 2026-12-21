@@ -8,7 +8,6 @@ export const TEXT = texts<{
   depositPapers: string;
   deposits: Record<DepositStatus, string>;
   summary: string;
-  receivedSince: (month: string) => string;
   expectedUpTo: (month: string) => string;
   toReceive: string;
   depositsCount: string;
@@ -18,7 +17,6 @@ export const TEXT = texts<{
   tenant: string;
   received: string;
   perMonth: (amount: string) => string;
-  notSet: string;
   total: string;
   receivedOf: (paid: number, present: number) => string;
   rentMonths: string;
@@ -46,7 +44,6 @@ export const TEXT = texts<{
       'non-impostata': 'Caparra non impostata',
     },
     summary: 'Riepilogo',
-    receivedSince: (month) => `Incassato da ${month}`,
     expectedUpTo: (month) => `Atteso fino a ${month}`,
     toReceive: 'Da ricevere',
     depositsCount: 'Caparre',
@@ -56,7 +53,6 @@ export const TEXT = texts<{
     tenant: 'Inquilino',
     received: 'Incassato',
     perMonth: (amount) => `${amount} al mese`,
-    notSet: 'Non impostata',
     total: 'Totale',
     receivedOf: (paid, present) => `${String(paid)} su ${String(present)} incassati`,
     rentMonths: 'Mesi degli affitti',
@@ -85,7 +81,6 @@ export const TEXT = texts<{
       'non-impostata': 'Deposit not set',
     },
     summary: 'Summary',
-    receivedSince: (month) => `Received since ${month}`,
     expectedUpTo: (month) => `Expected up to ${month}`,
     toReceive: 'To receive',
     depositsCount: 'Deposits',
@@ -95,7 +90,6 @@ export const TEXT = texts<{
     tenant: 'Tenant',
     received: 'Received',
     perMonth: (amount) => `${amount} per month`,
-    notSet: 'Not set',
     total: 'Total',
     receivedOf: (paid, present) => `${String(paid)} of ${String(present)} received`,
     rentMonths: 'Rent months',

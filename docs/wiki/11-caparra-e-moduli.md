@@ -50,7 +50,7 @@ Quando serve: tieni tutta la caparra e non c'è nessun bonifico da fare.
 2. Controlla la «Data» (oggi, non dopo oggi).
 3. Premi «Registra».
 
-Cosa succede dopo: il messaggio dice «Caparra registrata come restituita a € 0,00.», con il conguaglio segnato per la parte che la caparra copre, come sopra. Si annulla da «Cronologia», e un solo «Annulla» toglie la restituzione e il saldo segnato. Nella pagina degli Inquilini la caparra risulta «trattenuta».
+Cosa succede dopo: il messaggio dice «Caparra registrata come restituita a € 0,00.», con il conguaglio segnato per la parte che la caparra copre, come sopra. Si annulla da «Cronologia», e un solo «Annulla» toglie la restituzione e il saldo segnato. Nella pagina degli Inquilini la caparra ha il segno «—» («Caparra trattenuta»).
 
 Il prospetto non si può calcolare in alcuni casi, e Robin dice perché:
 

@@ -20,6 +20,7 @@ export const TEXT = texts<{
   deposit: string;
   record: string;
   intro: (name: string, room: string | undefined) => string;
+  introAbout: string;
   submit: string;
   chooseMonth: string;
   chooseLastMonthIn: string;
@@ -37,6 +38,7 @@ export const TEXT = texts<{
   date: string;
   withheld: string;
   withheldIntro: string;
+  withheldAbout: string;
   recordShort: string;
   writeInSettings: string;
   toRequest: string;
@@ -66,7 +68,8 @@ export const TEXT = texts<{
     deposit: 'Caparra attesa',
     record: 'Registra un subentro',
     intro: (name, room) =>
-      `${name} esce${room === undefined ? '' : ` da ${room}`} e un’altra persona prende il posto, nello stesso contratto. Robin chiude la presenza di chi esce e apre quella di chi entra.`,
+      `${name} esce${room === undefined ? '' : ` da ${room}`} e un’altra persona prende il posto, nello stesso contratto.`,
+    introAbout: 'Robin chiude la presenza di chi esce e apre quella di chi entra.',
     submit: 'Registra il subentro',
     chooseMonth: 'Scegli il mese.',
     chooseLastMonthIn: 'Scegli l’ultimo mese di chi entra.',
@@ -83,8 +86,8 @@ export const TEXT = texts<{
     add: 'Aggiungi',
     date: 'Data',
     withheld: 'Caparra trattenuta',
-    withheldIntro:
-      'Robin registra la caparra come restituita a € 0,00 e segna il conguaglio per la parte che copre. Si può annullare.',
+    withheldIntro: 'Robin registra la caparra come restituita a € 0,00. Si può annullare.',
+    withheldAbout: 'Segna anche il conguaglio per la parte che copre.',
     recordShort: 'Registra',
     writeInSettings: 'Scrivilo in Impostazioni',
     toRequest: 'Da richiedere o da verificare a parte:',
@@ -118,7 +121,9 @@ export const TEXT = texts<{
     deposit: 'Expected deposit',
     record: 'Record a tenant change',
     intro: (name, room) =>
-      `${name} leaves${room === undefined ? '' : ` ${room}`} and another person takes their place, in the same contract. Robin closes the stay of the tenant moving out and opens one for the tenant moving in.`,
+      `${name} leaves${room === undefined ? '' : ` ${room}`} and another person takes their place, in the same contract.`,
+    introAbout:
+      'Robin closes the stay of the tenant moving out and opens one for the tenant moving in.',
     submit: 'Record the tenant change',
     chooseMonth: 'Choose the month.',
     chooseLastMonthIn: 'Choose the last month of the tenant moving in.',
@@ -135,8 +140,8 @@ export const TEXT = texts<{
     add: 'Add',
     date: 'Date',
     withheld: 'Deposit withheld',
-    withheldIntro:
-      'Robin records the deposit as returned at € 0,00 and marks the settlement for the part it covers. It can be undone.',
+    withheldIntro: 'Robin records the deposit as returned at € 0,00. It can be undone.',
+    withheldAbout: 'It also marks the settlement for the part it covers.',
     recordShort: 'Record',
     writeInSettings: 'Write it in Settings',
     toRequest: 'To request or to verify separately:',
