@@ -855,12 +855,14 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     const holder = outlet.querySelector('tr.effect-row');
     expect(holder?.previousElementSibling).toBe(rowOf('F24'));
     expect(holder?.querySelector('.payable-panel')).not.toBeNull();
+    expect(rowOf('F24')?.getAttribute('aria-current')).toBe('true');
     expect(outlet.querySelector('.payables-slot')?.childElementCount).toBe(0);
     add()?.click();
     expect([
+      outlet.querySelector('[aria-current="true"]'),
       outlet.querySelector('tr.effect-row'),
       outlet.querySelectorAll('.payable-panel').length,
-    ]).toEqual([null, 1]);
+    ]).toEqual([null, null, 1]);
     expect(outlet.querySelector('.payables-slot .payable-panel')).not.toBeNull();
     // The row that opened the panel is gone with the filter: its panel goes with it.
     opener?.click();

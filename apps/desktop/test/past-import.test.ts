@@ -188,6 +188,12 @@ describe('the old Excel read for the review (plan 95)', () => {
       [],
       [3],
     ]);
+    // Ticked, a row Robin left out is kept (round 1, m10).
+    const ticks = [...panel.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    ticks.at(-1)?.click();
+    panel.querySelector<HTMLFormElement>('form')?.requestSubmit();
+    await Promise.resolve();
+    expect([...(run.mock.calls[1]?.[0].leaveOut.settlements ?? [])]).toEqual([]);
   });
 
   it('marks every field not read, shows negatives in red, leaves out a row of only an amount', () => {

@@ -22,7 +22,7 @@ import { tabInfo } from './info-tip';
 import { button, day, el, monthName, monthOnly, monthRange, robinBox } from './view-util';
 import { iconAction } from './icon-action';
 import { rowMenu } from './row-menu';
-import { underRow } from './payables';
+import { closeUnderRow, underRow } from './payables';
 import { TEXT } from './bills.text';
 
 export type BillsState =
@@ -324,7 +324,7 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   // Choice 11 (R603): one panel at a time, right under the row that opened it.
   const open: OpenPanel = (make, opener) => {
     const panel = make(() => {
-      panel.closest('tr')?.remove();
+      closeUnderRow(body);
       opener.focus();
     });
     panel.classList.add('bill-paid-panel');

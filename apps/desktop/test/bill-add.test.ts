@@ -406,6 +406,30 @@ describe('«Segna pagata» on a bill (R547)', () => {
     expect(actions.reload).toHaveBeenCalled();
   });
 
+  it('choice 11: the € panel opens under its row, marked, and gives the keyboard back', () => {
+    Object.assign(actions, { paid, today: () => '2026-11-20' });
+    document.body.append(outlet);
+    draw();
+    const mark = marks()[1];
+    mark?.click();
+    const row = mark?.closest('tr');
+    const holder = row?.nextElementSibling;
+    expect([
+      holder?.classList.contains('effect-row'),
+      holder?.querySelector('.bill-paid-panel') !== null,
+      (holder?.firstElementChild as HTMLTableCellElement | null)?.colSpan,
+      row?.getAttribute('aria-current'),
+      document.activeElement?.textContent,
+    ]).toEqual([true, true, row?.children.length, 'true', 'Segna pagata · Gas']);
+    [...(holder?.querySelectorAll('button') ?? [])]
+      .find((b) => b.textContent === 'Annulla')
+      ?.click();
+    expect(outlet.querySelector('tr.effect-row')).toBeNull();
+    expect(row?.hasAttribute('aria-current')).toBe(false);
+    expect(document.activeElement).toBe(mark);
+    outlet.remove();
+  });
+
   it('sends no note when none is typed', async () => {
     paid.mockClear();
     Object.assign(actions, { paid, today: () => '2026-11-20' });

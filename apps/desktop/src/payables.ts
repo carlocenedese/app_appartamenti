@@ -1204,15 +1204,27 @@ function listOf(
   return [filters, wrap, empty];
 }
 
+/** Takes away the panel under a row in `scope` and the mark of its row (choice 11, R603). */
+export function closeUnderRow(scope: ParentNode): void {
+  for (const old of scope.querySelectorAll('tr.effect-row')) old.remove();
+  for (const line of scope.querySelectorAll('tr.current')) {
+    line.classList.remove('current');
+    line.removeAttribute('aria-current');
+  }
+}
+
 /**
  * Choice 11 (R603): the panel of a row in a row of its own right under the row of `opener`, as in
- * «Movimenti»; one at a time in its table. Outside a table row it goes nowhere: the caller decides.
+ * «Movimenti», which is marked as the current one; one at a time in its table. Outside a table row
+ * it goes nowhere: the caller decides.
  */
 export function underRow(opener: HTMLElement, panel: HTMLElement): boolean {
   const tr = opener.closest('tr');
   const body = tr?.parentElement;
   if (tr == null || body == null) return false;
-  for (const old of body.querySelectorAll(':scope > tr.effect-row')) old.remove();
+  closeUnderRow(body);
+  tr.classList.add('current');
+  tr.setAttribute('aria-current', 'true');
   const holder = el('tr', 'effect-row');
   const cell = el('td');
   cell.colSpan = tr.children.length;
@@ -1252,7 +1264,7 @@ export function renderPayables(outlet: HTMLElement, state: PayablesState): void 
   const open: Open = (panelOf, row, opener) => {
     const shut = (): void => {
       slot.replaceChildren();
-      outlet.querySelector('tr.effect-row')?.remove();
+      closeUnderRow(outlet);
     };
     shut();
     const panel = panelOf(state, row, () => {

@@ -858,6 +858,8 @@ function openExpense(
     const tax = f24.node.checked;
     // An F24 is always «Tasse» (the core refuses any other) and never leaves a rule.
     if (tax) kind.node.value = 'tasse';
+    // A value Robin put there answers what was missing (round 1, m2).
+    if (kind.node.value !== '') kind.say('');
     kind.node.disabled = busy || tax;
     f24.node.disabled = flat.node.disabled = busy;
     for (const radio of way.radios) radio.disabled = busy;
@@ -1020,6 +1022,8 @@ function openTenantPayment(
         : present.map((m) => [m, monthName(m)] as const),
     );
     month.wrap.hidden = !asked;
+    // A month no longer asked is no longer missing (round 1, m2).
+    if (!asked) month.say('');
     for (const f of [deposit, settlement]) f.wrap.hidden = now !== 'insieme';
     const credit =
       now === 'rimborso' ? credits.find((c) => c.month === month.node.value)?.amount : undefined;

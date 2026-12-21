@@ -1556,6 +1556,19 @@ describe('wave 2 of the UI review (R603)', () => {
     proposal: { kind: 'exclude', suggested: 'privato' } as MovementRow['proposal'],
   };
 
+  it('choice 10: a choice filled by Robin itself loses its error (round 1, m2)', async () => {
+    input.rows = [expense];
+    draw();
+    button('Classifica').click();
+    button('Classifica il movimento').click();
+    await flush();
+    expect(errorOf('spesa-tipo')).toBe('Scegli una voce dell’elenco.');
+    const f24 = outlet.querySelector<HTMLInputElement>('#spesa-f24');
+    f24?.click();
+    expect([field('spesa-tipo').value, errorOf('spesa-tipo')]).toEqual(['tasse', '']);
+    expect(field('spesa-tipo').hasAttribute('aria-invalid')).toBe(false);
+  });
+
   it('choice 10: Classifica stays on and says under the field what is missing', async () => {
     input.rows = [expense];
     draw();
@@ -1620,9 +1633,9 @@ describe('wave 2 of the UI review (R603)', () => {
     expect(state?.textContent).toBe('');
     expect(seen(0)).toBe('Giulia R.');
     const legend = outlet.querySelector('thead th.state [role=tooltip]')?.textContent ?? '';
-    for (const word of ['Da confermare', 'Da classificare', 'Da escludere', 'Importo diverso']) {
-      expect(legend).toContain(word);
-    }
+    // One line for the one sign of the three states, as in Bollette (round 1, m1).
+    expect(legend).toContain('Da confermare · Da classificare · Da escludere');
+    expect(legend).toContain('Importo diverso');
     input.rows = [stale];
     draw();
     // The row to exclude has a named sign too.

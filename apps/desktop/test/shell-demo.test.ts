@@ -1240,6 +1240,11 @@ describe('«Da rivedere» while it loads, and when the movements fail (UI audit 
       (b) => b.textContent === 'Riprova',
     );
     expect(retry).toBeDefined();
+    // Choice 4 (R603): «Importa estratto conto» stays the one primary; «Riprova» is secondary.
+    expect(retry?.classList.contains('btn-secondary')).toBe(true);
+    expect([...document.querySelectorAll('main .btn-primary')].map((b) => b.textContent)).toEqual([
+      'Importa estratto conto',
+    ]);
     hoisted.movementsFail = false;
     (retry as HTMLButtonElement).click();
     await vi.waitFor(() => expect(document.querySelector('.page-error')).toBeNull());
