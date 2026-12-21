@@ -55,6 +55,7 @@ import type {
   TransferPurpose,
   YearMonth,
 } from '@bollette/core';
+import { readOnce } from './read-cache';
 import { monthName } from './view-util';
 import { undoOf } from './settlement-data';
 import { TEXT } from './movements-data.text';
@@ -74,9 +75,26 @@ export interface AutoReport {
   other: number;
 }
 
-/** Runs every phase of the reconciliation (writes what the core decides alone). */
+/**
+ * Runs every phase of the reconciliation (writes what the core decides alone). First a dry run
+ * that reads each file once (read-cache.ts): most openings have nothing to write, and the phases
+ * read the same records again and again (21 Dec 2026, trial folder: 2071 calls of the folder for
+ * 338 files and folders). Only when it would write does the real run follow, reading afresh: each
+ * phase writes exactly when its dry count is above zero.
+ */
 export async function autoReconcile(io: MovementsIo): Promise<AutoReport | 'refused'> {
-  const result = await runReconciliation(io.store, io.profileId, io.clock, io.newId);
+  const run = (store: Store, dryRun: boolean): ReturnType<typeof runReconciliation> =>
+    runReconciliation(store, io.profileId, io.clock, io.newId, { dryRun });
+  const dry = await run(readOnce(io.store), true);
+  if (dry.status === 'refused') return 'refused';
+  const nothing =
+    dry.match.written +
+      dry.income.written +
+      dry.transfers.written +
+      dry.transfers.completed +
+      dry.outgoing.written ===
+    0;
+  const result = nothing ? dry : await run(io.store, false);
   if (result.status === 'refused') return 'refused';
   return {
     matched: result.match.written,
