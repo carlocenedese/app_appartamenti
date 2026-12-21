@@ -60,10 +60,10 @@ export const TEXT = texts<{
   recognised: string;
   f24Help: string;
   rememberGroup: string;
+  rememberGroupInfo: string;
   assignOf: (title: string) => string;
   /** `where`: whose the rate is, absent when there is no rate. */
   assignIntro: (where: string | undefined) => string;
-  journalUndo: string;
   assign: string;
   pickF24: string;
   year: string;
@@ -192,12 +192,12 @@ export const TEXT = texts<{
     recognised: 'riconosciuto da Robin',
     f24Help:
       'Gli addebiti riconosciuti come F24, o confermati come F24 in «Da rivedere», dai conti degli appartamenti di questa rata.',
-    rememberGroup:
-      'Ricorda il gruppo: i prossimi F24 di questo conto con la stessa controparte saranno proposti per questa rata, sempre da confermare. Si toglie da Impostazioni.',
+    rememberGroup: 'Ricorda il gruppo',
+    rememberGroupInfo:
+      'I prossimi F24 di questo conto con la stessa controparte saranno proposti per questa rata, sempre da confermare. Si toglie da Impostazioni.',
     assignOf: (title) => `Assegna F24 · ${title}`,
     assignIntro: (where) =>
       `${where === undefined ? '' : `${where}. `}Se l’importo corrisponde all’atteso la rata risulta pagata; altrimenti resta da pagare e la riga dice perché.`,
-    journalUndo: 'Va nel registro delle modifiche: si annulla da Cronologia.',
     assign: 'Assegna',
     pickF24: 'Scegli un F24.',
     year: 'Anno',
@@ -335,12 +335,12 @@ export const TEXT = texts<{
     recognised: 'recognised by Robin',
     f24Help:
       'The debits recognised as F24, or confirmed as F24 in «To review», from the accounts of the apartments of this instalment.',
-    rememberGroup:
-      'Remember the group: the next F24s of this account with the same counterparty will be proposed for this instalment, always to confirm. You can remove it in Settings.',
+    rememberGroup: 'Remember the group',
+    rememberGroupInfo:
+      'The next F24s of this account with the same counterparty will be proposed for this instalment, always to confirm. You can remove it in Settings.',
     assignOf: (title) => `Assign F24 · ${title}`,
     assignIntro: (where) =>
       `${where === undefined ? '' : `${where}. `}If the amount matches the expected one, the instalment is paid; otherwise it stays unpaid and the row says why.`,
-    journalUndo: 'It goes into the change log: it can be undone from History.',
     assign: 'Assign',
     pickF24: 'Choose an F24.',
     year: 'Year',
