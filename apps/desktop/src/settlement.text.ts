@@ -80,6 +80,8 @@ export const TEXT = texts<{
   dateAfterToday: string;
   date: string;
   markSettled: string;
+  /** Choice 30: the € in the details of a row, its whole name. */
+  markSettledOf: (name: string) => string;
   amount: string;
   amountZero: string;
   /** How «Saldato» is marked, in the «i» of «Segna un saldo» (audit H2). */
@@ -89,7 +91,8 @@ export const TEXT = texts<{
   period: string;
   ambiguous: (label: string) => string;
   notComputable: (label: string) => string;
-  exportExcel: string;
+  /** Choice 7: the link to the «Excel» tab, where the file is made. */
+  toExcel: string;
   tab: string;
   info: string;
   settle: string;
@@ -176,6 +179,7 @@ export const TEXT = texts<{
     dateAfterToday: 'La data non può essere dopo oggi.',
     date: 'Data',
     markSettled: 'Segna saldato',
+    markSettledOf: (name) => `Segna saldato: ${name}`,
     amount: 'Importo',
     amountZero: 'Scrivi un importo più di zero.',
     settleAbout: 'Robin non segna saldato da solo: lo fai tu quando ricevi o restituisci i soldi.',
@@ -192,7 +196,7 @@ export const TEXT = texts<{
       `Due contratti danno al periodo ${label} date diverse: controlla i contratti.`,
     notComputable: (label) =>
       `Il conguaglio del periodo ${label} non si può calcolare: controlla contratti, inquilini e rate.`,
-    exportExcel: 'Esporta Excel',
+    toExcel: 'Vai alla scheda Excel',
     tab: 'Conguaglio',
     info: "Nel conguaglio entrano solo le voci trovate nell'estratto conto. «Saldato» lo segni tu.",
     settle: 'Segna un saldo',
@@ -279,6 +283,7 @@ export const TEXT = texts<{
     dateAfterToday: 'The date cannot be after today.',
     date: 'Date',
     markSettled: 'Mark as paid in full',
+    markSettledOf: (name) => `Mark as paid in full: ${name}`,
     amount: 'Amount',
     amountZero: 'Write an amount greater than zero.',
     settleAbout:
@@ -295,7 +300,7 @@ export const TEXT = texts<{
       `Two contracts give the period ${label} different dates: check the contracts.`,
     notComputable: (label) =>
       `The settlement of the period ${label} cannot be calculated: check the contracts, the tenants and the instalments.`,
-    exportExcel: 'Export Excel',
+    toExcel: 'Go to the Excel tab',
     tab: 'Settlement',
     info: 'Only the items found in the bank statement go into the settlement. You mark «Paid in full» yourself.',
     settle: 'Record a balance payment',

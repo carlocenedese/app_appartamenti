@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Property and taxes -->
-<!-- FONTE: a97069805e82d50b -->
+<!-- FONTE: 7821a1a013611693 -->
 
 # Due dates and taxes
 
@@ -80,14 +80,14 @@ At the top you choose the «Year». If there is more than one taxpayer, choose t
 
 The table has one row per item: «Cedolare secca», «IMU», «Registration tax and renewals», «TARI», «Building fees, owner’s share». The columns are «Item», «Start-of-year estimate», «Paid so far», «Still expected», «Difference» and «Status». The difference reads like this: paid plus still expected, minus the estimate. Under the rows there is the **Total** row: it adds up, column by column, the items that have an amount. If an amount is missing for some item, Robin writes «1 amount missing» or «3 amounts missing» under the figure; if there is none at all, the cell has «—». The «Difference» of the Total is the sum of the differences of the rows that have one. What is paid comes from the bank statement and from what you marked as paid by hand; what is still expected comes from «Due dates and payments». Under the estimate of each row Robin says where it comes from: «your estimate», «copied from 2025» (taken with «Copy») or «partly copied from 2025» if only some apartments come from the year before. One limit: if you type an estimate equal to the previous year's, it stays «your estimate» even after «Copy», because Robin does not rewrite a figure that does not change.
 
-The statuses are «On track», «Discrepancy», «Difference confirmed» and «To verify». To find out why Robin cannot compare an item that is «To verify», hover over its sign in the «Status» column, or reach it with Tab: one reason per row appears (for example «the start-of-year estimate of at least one apartment is missing»). Under the name of the item stay the rows with an amount and, for a «Difference confirmed», your note («Note: …») with «Change the note».
+The statuses are «On track», «Discrepancy», «Difference confirmed» and «To verify». To find out why Robin cannot compare an item that is «To verify», hover over its sign in the «Status» column, or reach it with Tab: one reason per row appears (for example «the start-of-year estimate of at least one apartment is missing»). Under the name of the item stay the rows with an amount and, for a «Difference confirmed», your note («Note: …»); «Change the note» is in the «⋯» of the row.
 
 ### Write the start-of-year estimate
 
 When: at the start of the year, for each item.
 
 1. Open «Taxes and estimates» and choose the «Year» and the «Taxpayer».
-2. In the row of the item press «Estimate».
+2. In the row of the item press «⋯» and choose «Estimate».
 3. For each apartment write how much you expect to pay in the year (0,00 too: zero is an estimate). Empty means no estimate. Sometimes the contracts propose a figure: you write it yourself, if it is right.
 4. Press «Save».
 
@@ -106,7 +106,7 @@ What happens next: the previous year's estimates take the place of the year's on
 
 When an item is in «Discrepancy», a box appears above the table that lines up estimate, paid and still expected, and asks: «Is this right, or does something need changing?» You have three ways:
 
-- «Looks right»: write a note that explains why the difference is right and press «Confirm the difference». The row becomes «Difference confirmed» and the warning goes away. If the difference changes, Robin warns you again. With «Change the note» you correct the note.
+- «Looks right»: write a note that explains why the difference is right and press «Confirm the difference». The row becomes «Difference confirmed» and the warning goes away. If the difference changes, Robin warns you again. With «Change the note», in the «⋯» of the row, you correct the note.
 - «Change the estimate»: opens the same panel as «Estimate».
 - «Change the IMU of the year»: takes you to «Due dates and payments», where the IMU instalments are written.
 

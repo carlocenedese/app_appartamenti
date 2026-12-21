@@ -57,6 +57,10 @@ export const TEXT = texts<{
   /** `n` chosen, 0 before any. */
   undoChosen: (n: number) => string;
   undoChosenName: (n: number) => string;
+  /** Choice 32: the line that asks before «Annulla N» (R604). */
+  confirmUndo: (n: number) => string;
+  no: string;
+  yesUndo: (n: number) => string;
   done: string;
   /** `name` and `needs` already quoted, `needs` joined; `many`: more than one. */
   refusedNow: (name: string) => string;
@@ -248,6 +252,9 @@ export const TEXT = texts<{
         : n === 1
           ? 'Annulla 1 modifica'
           : `Annulla ${String(n)} modifiche`,
+    confirmUndo: (n) => (n === 1 ? 'Annullare 1 modifica?' : `Annullare ${String(n)} modifiche?`),
+    no: 'No',
+    yesUndo: (n) => `Sì, annulla ${String(n)}`,
     done: 'Fine',
     refusedNow: (name) => `${name} non si può annullare ora.`,
     onlyWith: (name, needs, many) =>
@@ -434,6 +441,9 @@ export const TEXT = texts<{
     undoChosen: (n) => (n === 0 ? 'Undo' : `Undo ${String(n)}`),
     undoChosenName: (n) =>
       n === 0 ? 'Undo the changes' : n === 1 ? 'Undo 1 change' : `Undo ${String(n)} changes`,
+    confirmUndo: (n) => (n === 1 ? 'Undo 1 change?' : `Undo ${String(n)} changes?`),
+    no: 'No',
+    yesUndo: (n) => `Yes, undo ${String(n)}`,
     done: 'Done',
     refusedNow: (name) => `${name} cannot be undone now.`,
     onlyWith: (name, needs) => `${name} can only be undone together with ${needs}, made after it.`,

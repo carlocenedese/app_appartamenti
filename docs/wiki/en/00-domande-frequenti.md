@@ -1,4 +1,4 @@
-<!-- FONTE: a6ea43d8ce2a6852 -->
+<!-- FONTE: 369a41388c396cc9 -->
 
 # Frequently asked questions
 
@@ -122,7 +122,7 @@ Open the page of the tenant who leaves and press «See the statement». In the �
 
 ### I received only part of the settlement: how do I record it?
 
-In the closed period press «Record a balance payment», choose the tenant and write in «Amount» how much you received. Robin says how much is left; the period is paid in full only when the total arrives. More than what is left cannot be recorded: it must be recorded as a payment. See [Settlement and Excel](10-conguaglio-ed-excel.md).
+In the closed period press «Record a balance payment» (or the € icon in the details of the tenant's row), choose the tenant and write in «Amount» how much you received. Robin says how much is left; the period is paid in full only when the total arrives. More than what is left cannot be recorded: it must be recorded as a payment. See [Settlement and Excel](10-conguaglio-ed-excel.md).
 
 ### I kept the whole deposit: what do I do?
 

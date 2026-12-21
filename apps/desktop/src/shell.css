@@ -981,6 +981,17 @@ body:has(.shell) {
 .log-conflicts:empty {
   display: none;
 }
+/* Choice 32: «Annullare N modifiche?» with «No» and «Sì, annulla N», under the title (R604). */
+.log-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-8);
+  margin: 0;
+}
+.log-confirm[hidden] {
+  display: none;
+}
 /* R560: what the chosen ones need first, under the title. */
 .log-conflicts p {
   margin: 0;

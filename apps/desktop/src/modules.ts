@@ -75,6 +75,7 @@ function valuesPanel(
   choice: ModuleChoice,
   needs: Extract<ModuleNeeds, { ok: true }>['needs'],
   onClose: () => void,
+  onBack: () => void,
 ): HTMLElement {
   const fields = needs.asked.map((name) => ({
     name,
@@ -96,7 +97,7 @@ function valuesPanel(
   // The step before could still be changed while the template was read.
   const stay = state.view.stays.find((s) => s.tenancyId === choice.tenancyId);
   const filled = needs.filled.filter((f) => f !== ADVANCE_NOTE).map(fieldLabel);
-  return formPanel({
+  const panel = formPanel({
     title: form.title,
     intro: TEXT.valuesIntro(
       stay === undefined ? undefined : stayLabel(stay),
@@ -124,6 +125,12 @@ function valuesPanel(
     actions: { toast: state.actions.toast, reload: () => state.actions.reload(form.kind) },
     onClose,
   });
+  // C-L4 (R604): back to step 1 with the tenant and the template kept; nothing is written.
+  const back = el('button', 'btn btn-secondary', TEXT.back);
+  back.type = 'button';
+  back.addEventListener('click', onBack);
+  panel.querySelector('button[type="submit"]')?.before(back);
+  return panel;
 }
 
 function choicePanel(
@@ -132,13 +139,15 @@ function choicePanel(
   templates: readonly string[],
   next: (panel: HTMLElement) => void,
   onClose: () => void,
+  /** The choice of step 1, when step 2 goes back to it (C-L4). */
+  kept?: ModuleChoice,
 ): HTMLElement {
   const { view, actions } = state;
   const stay = selectField(
     'modulo-inquilino',
     TEXT.tenant,
     [['', TEXT.choose], ...view.stays.map((s) => [s.tenancyId, stayLabel(s)] as const)],
-    state.open?.kind === form.kind ? state.open.tenancyId : '',
+    kept?.tenancyId ?? (state.open?.kind === form.kind ? state.open.tenancyId : ''),
     { required: true },
   );
   // The template of this apartment, chosen once (R494): another one here replaces it.
@@ -156,7 +165,11 @@ function choicePanel(
     'modulo-modello',
     TEXT.template,
     [['', TEXT.choose], ...templates.map((path) => [path, path] as const)],
-    remembered !== undefined && templates.includes(remembered) ? remembered : '',
+    kept !== undefined && templates.includes(kept.templatePath)
+      ? kept.templatePath
+      : remembered !== undefined && templates.includes(remembered)
+        ? remembered
+        : '',
     {
       required: true,
       help: TEXT.templateHelp(help, actions.importTemplates !== undefined, remembered),
@@ -179,7 +192,9 @@ function choicePanel(
       const choice = { kind: form.kind, tenancyId, templatePath };
       return actions.needs(choice).then((result): ActionOutcome => {
         if (!result.ok) return result;
-        step = valuesPanel(state, form, choice, result.needs, onClose);
+        step = valuesPanel(state, form, choice, result.needs, onClose, () =>
+          next(choicePanel(state, form, templates, next, onClose, choice)),
+        );
         const n = result.needs.asked.length + (result.needs.asked.includes(ADVANCE) ? 1 : 0);
         return {
           ok: true,

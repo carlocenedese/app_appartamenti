@@ -120,7 +120,7 @@ Apri la pagina dell'inquilino che esce e premi «Vedi il prospetto». Nella sche
 
 ### Ho ricevuto solo una parte del conguaglio: come la segno?
 
-Nel periodo chiuso premi «Segna un saldo», scegli l'inquilino e scrivi in «Importo» quanto hai ricevuto. Robin dice quanto resta; il periodo è saldato solo quando arriva il totale. Più di quanto resta non si segna: va registrato come pagamento. Vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md).
+Nel periodo chiuso premi «Segna un saldo» (o l'icona € nel dettaglio della riga dell'inquilino), scegli l'inquilino e scrivi in «Importo» quanto hai ricevuto. Robin dice quanto resta; il periodo è saldato solo quando arriva il totale. Più di quanto resta non si segna: va registrato come pagamento. Vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md).
 
 ### Ho tenuto tutta la caparra: cosa faccio?
 
