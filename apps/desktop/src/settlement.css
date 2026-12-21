@@ -290,3 +290,10 @@
 .steps + .settlement-close {
   margin-top: var(--spazio-12);
 }
+
+/* Choice 30: the € of a row's details, in a row of actions of its own (R604). */
+.settlement-detail-actions {
+  display: flex;
+  gap: var(--spazio-8);
+  margin-top: var(--spazio-8);
+}
