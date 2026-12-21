@@ -273,3 +273,9 @@
   width: 1px;
   padding-right: 0;
 }
+/* Choice 34 (R603): the groups of «Aggiungi bolletta», each under its head. */
+.bill-add-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-8);
+}

@@ -19,7 +19,10 @@ import type { PeriodChoice } from './settlement-data';
 import type { FiledDocument } from './open-file';
 import { closedNote, closedNotes as lockNotes, lockedButton } from './closed-note';
 import { tabInfo } from './info-tip';
-import { button, day, el, monthName, monthOnly, monthRange } from './view-util';
+import { button, day, el, monthName, monthOnly, monthRange, robinBox } from './view-util';
+import { iconAction } from './icon-action';
+import { rowMenu } from './row-menu';
+import { underRow } from './payables';
 import { TEXT } from './bills.text';
 
 export type BillsState =
@@ -142,8 +145,9 @@ function box(list: BillsList, annual: boolean): HTMLElement {
       formatEuro(list.total.amount),
       TEXT.since(list.total.count, annual ? monthOnly(list.from) : monthName(list.from)),
     ),
-    figure(TEXT.counted, formatEuro(list.counted.amount), TEXT.countedNote),
-    figure(TEXT.waiting, formatEuro(list.waiting.amount), TEXT.waitingNote(list.waiting.count)),
+    // Choice 20 (R603): the data only; what they mean is in the «i» of the tab.
+    figure(TEXT.counted, formatEuro(list.counted.amount)),
+    figure(TEXT.waiting, formatEuro(list.waiting.amount)),
   );
   return section;
 }
@@ -184,7 +188,11 @@ const markable = (row: BillRow): boolean =>
   row.locked === undefined &&
   UNPAID.includes(row.state);
 
-/** Opens a panel of a row above the table, in place of the one open (with what opened it). */
+/** A bill that could be marked paid if its closed period did not count it (B-41, R603). */
+const lockedBill = (row: BillRow): boolean =>
+  markable({ ...row, locked: undefined }) && row.locked !== undefined;
+
+/** Opens a panel of a row under it, in place of the one open (with what opened it). */
 type OpenPanel = (make: (onClose: () => void) => HTMLElement, opener: HTMLElement) => void;
 
 /** Plan 88: «a cavallo», with the share of this period when the core counts the bill. */
@@ -227,11 +235,8 @@ function rowOf(
   title.append(el('span', 'list-title-plain', billTitle(row)));
   const { document } = row;
   if (document !== undefined && openDocument !== undefined) {
-    title.append(
-      iconButton('icon-file-pdf', TEXT.document(billTitle(row)), TEXT.openPdf, () =>
-        openDocument(document),
-      ),
-    );
+    // The house icon of a PDF, its word in the house tooltip (owner rule, R601, R603).
+    title.append(iconAction('pdf', TEXT.document(billTitle(row)), () => openDocument(document)));
   }
   const link = add?.link;
   if (row.linkable === true && link !== undefined) {
@@ -263,6 +268,22 @@ function rowOf(
     );
     mark.replaceChildren(sign);
     state.append(mark);
+  } else if (
+    paid !== undefined &&
+    open !== undefined &&
+    lockedBill(row) &&
+    row.locked !== undefined
+  ) {
+    // B-41 (R603): a bill counted by a closed period shows the € with the lock and its reason.
+    sign.removeAttribute('title');
+    const mark = iconButton(
+      '',
+      TEXT.markPaid(billTitle(row)),
+      TEXT.markHint(word),
+      () => undefined,
+    );
+    mark.replaceChildren(sign);
+    state.append(lockedButton(mark, row.locked));
   } else state.append(sign);
   // An amount never breaks across lines.
   const debit = el('td', 'debit', debitText(row).replace(/([-€]) /g, '$1\u00a0'));
@@ -301,14 +322,14 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   const empty = el('p', 'muted', TEXT.noneFiltered);
   const table = el('table', 'table bills-table');
   const wrap = el('div', 'table-wrap');
-  const slot = el('div');
+  // Choice 11 (R603): one panel at a time, right under the row that opened it.
   const open: OpenPanel = (make, opener) => {
     const panel = make(() => {
-      panel.remove();
+      panel.closest('tr')?.remove();
       opener.focus();
     });
     panel.classList.add('bill-paid-panel');
-    slot.replaceChildren(panel);
+    underRow(opener, panel);
     panel.querySelector<HTMLElement>('h2')?.focus();
   };
   // R585: the bills ticked, marked paid together; a filter starts the selection again.
@@ -398,7 +419,7 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   draw();
   // Filters and selection with their list, apart from the box above (user1, 20 Dec 2026).
   const group = el('div', 'bills-list');
-  group.append(filters, ...(many === undefined ? [] : [many.bar]), slot, wrap, empty);
+  group.append(filters, ...(many === undefined ? [] : [many.bar]), wrap, empty);
   return group;
 }
 
@@ -482,16 +503,12 @@ export function renderBills(
       adding.className = 'btn btn-primary';
       bar.append(adding);
     }
-    if (importPdfs !== undefined) {
-      const importing = button(TEXT.importOther, importPdfs);
-      importing.className = 'btn btn-secondary';
-      bar.append(importing);
-    }
-    if (openInbox !== undefined) {
-      const open = button(TEXT.openInbox, openInbox);
-      open.className = 'btn btn-secondary';
-      bar.append(open);
-    }
+    // Choice 4 (R603): «Aggiungi bolletta» the one primary; the folders in one «⋯» beside it.
+    const folders = [
+      ...(importPdfs === undefined ? [] : [[TEXT.importOther, importPdfs] as const]),
+      ...(openInbox === undefined ? [] : [[TEXT.openInbox, openInbox, 'folder'] as const]),
+    ];
+    if (folders.length > 0) bar.append(rowMenu(TEXT.menuName, folders));
     field.push(bar);
   }
   const notes = {
@@ -503,6 +520,7 @@ export function renderBills(
     outlet.replaceChildren(...field, el('p', 'muted', notes[state.kind]));
     return;
   }
+  // Choice 4 (R603): the period first, then the actions.
   const { list } = state;
   const annual = state.annual || list.label.startsWith(LEASE_YEAR);
   const label = shownLabel(list.label.replace(LEASE_YEAR, ''), list.from, list.to);
@@ -540,19 +558,31 @@ export function renderBills(
   }
   // The «i» of the tab before the period (R542).
   const top = el('div', 'condo-bar');
-  top.append(tabInfo(TEXT.title, 'bills-info', [TEXT.order(annual, choosing)]), chip);
+  top.append(
+    tabInfo(TEXT.title, 'bills-info', [
+      TEXT.order(annual, choosing),
+      // Choice 20 (R603): what the figures mean, word for word as they were under them.
+      TEXT.figureInfo(TEXT.counted, TEXT.countedNote),
+      TEXT.figureInfo(TEXT.waiting, TEXT.waitingNote),
+    ]),
+    chip,
+  );
   if (list.rows.length === 0) {
+    // Choice 25 (R603): a page with nothing is Robin asleep, as «Da rivedere».
     outlet.replaceChildren(
-      ...field,
       top,
+      ...field,
       ...closedNotes(state),
-      el('p', 'muted', TEXT.none(list.label.startsWith(LEASE_YEAR), label, choosing)),
+      robinBox(
+        'sleep',
+        el('p', 'muted', TEXT.none(list.label.startsWith(LEASE_YEAR), label, choosing)),
+      ),
     );
     return;
   }
   outlet.replaceChildren(
-    ...field,
     top,
+    ...field,
     ...closedNotes(state),
     box(list, annual),
     listOf(list, openDocument, add),

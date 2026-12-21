@@ -92,10 +92,14 @@ describe('«Bollette» in English', () => {
       'Bills of the lease year',
       '2 items since October',
       'Count in the settlement',
-      'paid: in the bank statement or marked by hand',
       'Awaiting payment',
-      '1 item: outside the settlement until it is debited',
     ]);
+    // Choice 20 (R603): what the figures mean is in the «i» of the tab.
+    const tip = outlet.querySelector('.condo-bar [role=tooltip]')?.textContent ?? '';
+    expect(tip).toContain(
+      '«Count in the settlement»: paid: in the bank statement or marked by hand.',
+    );
+    expect(tip).toContain('«Awaiting payment»: outside the settlement until it is debited.');
     expect(texts('th').slice(-2)).toEqual(['Amount', 'Debit']);
     expect(texts('th').join(' ')).toContain('Bill Status');
     expect(texts('th').join(' ')).toContain(

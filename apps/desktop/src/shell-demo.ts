@@ -2762,9 +2762,12 @@ export async function showShellDemo(
       if (page === 'failed') {
         // As the other pages: what happened, and «Riprova».
         counted([]);
-        content.replaceChildren(
-          failure({ kind: 'error', reason: 'failed', onRetry: () => load() }),
-        );
+        const failed = failure({ kind: 'error', reason: 'failed', onRetry: () => load() });
+        // Choice 4 (R603): «Importa estratto conto» is the one primary of the page.
+        if (statementIo !== undefined) {
+          failed.querySelector('.btn-primary')?.classList.replace('btn-primary', 'btn-secondary');
+        }
+        content.replaceChildren(failed);
         return;
       }
       const core = await import('@bollette/core');

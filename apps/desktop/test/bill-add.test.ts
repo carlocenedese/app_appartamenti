@@ -330,10 +330,21 @@ describe('«Segna pagata» on a bill (R547)', () => {
     Object.assign(actions, { paid, today: () => '2026-11-20' });
     draw();
     expect(
-      [...outlet.querySelectorAll('button[aria-label^="Segna pagata:"]')].map((b) =>
-        b.getAttribute('aria-label'),
+      [...outlet.querySelectorAll('button[aria-label^="Segna pagata:"]:not([aria-disabled])')].map(
+        (b) => b.getAttribute('aria-label'),
       ),
     ).toEqual(['Segna pagata: Fornitore Luce', 'Segna pagata: Gas', 'Segna pagata: Rete']);
+    // B-41 (R603): a bill counted by a closed period shows its € locked, with the reason.
+    const locked = outlet.querySelector<HTMLButtonElement>(
+      'button[aria-label="Segna pagata: Chiusa"]',
+    );
+    expect([
+      locked?.getAttribute('aria-disabled'),
+      locked?.classList.contains('is-locked'),
+    ]).toEqual(['true', true]);
+    expect(locked?.getAttribute('aria-describedby')).not.toBeNull();
+    locked?.click();
+    expect(outlet.querySelector('.bill-paid-panel')).toBeNull();
     // R585: the € of the column «Stato» is the button, its word and the action on hover.
     const mark = marks()[1];
     expect([
@@ -576,5 +587,46 @@ describe('«Segna pagate» on several bills (R585)', () => {
       'La cartella è in sola lettura.',
     );
     expect(run()?.disabled).toBe(false);
+  });
+});
+
+describe('choice 34 (R603): the fields in groups', () => {
+  it('puts period, amount, dates and options under their heads, in the same order', () => {
+    renderBills(outlet, { kind: 'no-period' }, undefined, undefined, undefined, billsAdd(actions));
+    buttons('Aggiungi bolletta')[0]?.click();
+    const form = outlet.querySelector('form') as HTMLElement;
+    const groups = [...form.querySelectorAll<HTMLElement>('[role=group]')];
+    expect(groups.map((g) => g.querySelector('.overline')?.textContent)).toEqual([
+      'Periodo',
+      'Importo',
+      'Date',
+      'Opzioni',
+    ]);
+    // Named by their head for a screen reader.
+    expect(groups.map((g) => g.getAttribute('aria-labelledby'))).toEqual(
+      groups.map((g) => g.querySelector('.overline')?.id),
+    );
+    expect(groups.map((g) => [...g.querySelectorAll('input')].map((i) => i.id))).toEqual([
+      ['bolletta-dal', 'bolletta-al'],
+      ['bolletta-importo'],
+      ['bolletta-emissione', 'bolletta-scadenza'],
+      ['bolletta-fuori-conguaglio', 'bolletta-non-condivisa', 'bolletta-nota-credito'],
+    ]);
+    // The order of the keyboard is the one of before.
+    expect(
+      [...form.querySelectorAll('input, select')].map((i) => i.id).filter((id) => id !== ''),
+    ).toEqual([
+      'bolletta-tipo',
+      'bolletta-fornitore',
+      'bolletta-numero',
+      'bolletta-dal',
+      'bolletta-al',
+      'bolletta-importo',
+      'bolletta-emissione',
+      'bolletta-scadenza',
+      'bolletta-fuori-conguaglio',
+      'bolletta-non-condivisa',
+      'bolletta-nota-credito',
+    ]);
   });
 });

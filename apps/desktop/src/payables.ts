@@ -25,7 +25,7 @@ import type { ActionOutcome } from './settlement-data';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import { infoTip, withInfo } from './info-tip';
-import { day, el, list } from './view-util';
+import { day, el, list, robinBox } from './view-util';
 import { rowMenu } from './row-menu';
 import { TEXT } from './payables.text';
 import { TEXT as INFO } from './info-tip.text';
@@ -1210,6 +1210,24 @@ function listOf(
   return [filters, wrap, empty];
 }
 
+/**
+ * Choice 11 (R603): the panel of a row in a row of its own right under the row of `opener`, as in
+ * «Movimenti»; one at a time in its table. Outside a table row it goes nowhere: the caller decides.
+ */
+export function underRow(opener: HTMLElement, panel: HTMLElement): boolean {
+  const tr = opener.closest('tr');
+  const body = tr?.parentElement;
+  if (tr == null || body == null) return false;
+  for (const old of body.querySelectorAll(':scope > tr.effect-row')) old.remove();
+  const holder = el('tr', 'effect-row');
+  const cell = el('td');
+  cell.colSpan = tr.children.length;
+  cell.append(panel);
+  holder.append(cell);
+  tr.after(holder);
+  return true;
+}
+
 /** Draws the page into `outlet`, replacing what was there. */
 export function renderPayables(outlet: HTMLElement, state: PayablesState): void {
   outlet.classList.add('payables');
@@ -1234,22 +1252,29 @@ export function renderPayables(outlet: HTMLElement, state: PayablesState): void 
     return;
   }
   const { rows } = state;
-  // One panel at a time, above the table; closing it gives the keyboard back to what opened it.
+  // One panel at a time: «Aggiungi voce» above the table, the panel of a row right under it
+  // (choice 11, R603); closing it gives the keyboard back to what opened it.
   const slot = el('div', 'payables-slot');
   const open: Open = (panelOf, row, opener) => {
-    const panel = panelOf(state, row, () => {
+    const shut = (): void => {
       slot.replaceChildren();
+      outlet.querySelector('tr.effect-row')?.remove();
+    };
+    shut();
+    const panel = panelOf(state, row, () => {
+      shut();
       // A row may be gone with a change of filter.
       (opener.isConnected ? opener : heading).focus();
     });
-    slot.replaceChildren(panel);
+    if (row === undefined || !underRow(opener, panel)) slot.replaceChildren(panel);
     panel.querySelector<HTMLElement>('h2')?.focus();
   };
   const tools = el('div', 'payables-tools');
   head.append(tools);
   const parts: HTMLElement[] = [];
   if (rows.length === 0) {
-    parts.push(el('p', 'muted', TEXT.none(state.apartments.length > 0)));
+    // Choice 25 (R603): a page with nothing is Robin asleep, as «Da rivedere».
+    parts.push(robinBox('sleep', el('p', 'muted', TEXT.none(state.apartments.length > 0))));
   } else {
     // Only the kinds that are there, in the order of the menu.
     const kinds = (Object.keys(KINDS) as PayableItemKind[]).filter((k) =>
