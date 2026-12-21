@@ -17,7 +17,13 @@ import type { BillRow, BillState, BillsList } from './bills-data';
 import { LEASE_YEAR, leaseYears } from './bills-data';
 import type { PeriodChoice } from './settlement-data';
 import type { FiledDocument } from './open-file';
-import { closedNote, closedNotes as lockNotes, lockedSign, lockInPlace } from './closed-note';
+import {
+  closedNote,
+  closedNotes as lockNotes,
+  closedReason,
+  lockedSign,
+  lockInPlace,
+} from './closed-note';
 import { tabInfo } from './info-tip';
 import { button, day, el, monthName, monthOnly, monthRange, robinBox } from './view-util';
 import { iconAction, tipAction } from './icon-action';
@@ -243,8 +249,10 @@ function rowOf(
     // Plan 88 (answer 7), review M2: what a closing counted is read only until it is reopened.
     const { locked } = row;
     const glyph = el('span', 'icon icon-file-plus');
-    // Its word in the house tooltip, as the PDF beside it (R603 round 1, m6).
-    const pick = tipAction(glyph, TEXT.linkPdf(billTitle(row)), TEXT.link, () => {
+    // Its word in the house tooltip, as the PDF beside it (R603 round 1, m6); locked, the reason,
+    // as the locked € (round 2).
+    const tip = locked === undefined ? TEXT.link : closedReason(locked);
+    const pick = tipAction(glyph, TEXT.linkPdf(billTitle(row)), tip, () => {
       if (locked === undefined) link(row);
     });
     const node = pick.querySelector('button');

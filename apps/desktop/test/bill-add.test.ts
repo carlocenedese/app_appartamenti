@@ -271,6 +271,36 @@ describe('«Collega il PDF»', () => {
     ]).toEqual(['', false, 'icon-action', true, 'Collega il PDF']);
   });
 
+  it('locked by a closed period, says why in the house tooltip and links nothing (round 2)', () => {
+    actions.pick = vi.fn(() => Promise.resolve(null));
+    renderBills(
+      outlet,
+      {
+        kind: 'ready',
+        list: { ...list(), rows: [row({ id: 'b1', linkable: true, locked: '2025-26' })] },
+        annual: true,
+      },
+      undefined,
+      undefined,
+      undefined,
+      billsAdd(actions),
+    );
+    const link = buttons('Collega il PDF')[0];
+    expect([
+      link?.getAttribute('aria-label'),
+      link?.getAttribute('aria-disabled'),
+      link?.parentElement?.querySelector('[role=tooltip]')?.textContent,
+      link?.querySelector('.icon-file-plus + .icon-lock') !== null,
+    ]).toEqual([
+      'Collega il PDF: Fornitore Luce',
+      'true',
+      'Il conguaglio 2025-26 è chiuso: per cambiare quello che contava riaprilo dal Conguaglio 2025-26.',
+      true,
+    ]);
+    link?.click();
+    expect(actions.pick).not.toHaveBeenCalled();
+  });
+
   it('links the PDF picked, and does nothing when none is picked', async () => {
     const pdf = { name: 'scelto.pdf', bytes: new Uint8Array([1]) };
     actions.pick = vi.fn(() => Promise.resolve(null));
