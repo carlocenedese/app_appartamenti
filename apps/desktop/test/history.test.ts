@@ -191,9 +191,7 @@ describe('renderHistory', () => {
       'Inviato, saldi da ricevere o da rendere',
     );
     expect(texts('.list-detail', last)[0]).toBe('da ottobre 2025 a settembre 2026');
-    expect(texts('.list-detail', last)[1]).toMatch(
-      /^inviato il \d\d\/\d\d\/\d{4}, saldati \d di 6$/,
-    );
+    expect(texts('.list-detail', last)[1]).toMatch(/^inviato il \d\d\/\d\d\/\d{4}, saldati \d\/6$/);
     expect(texts('.history-table thead th')).toHaveLength(8);
     expect(outlet.textContent).not.toContain('Affitti incassati');
     // How the figures are made is in the «i» of the tab, first on the page (R542).
@@ -314,6 +312,13 @@ describe('renderHistory', () => {
       'Fornitore Luce · N. 42 · gennaio–febbraio 2023 · € 42,00',
     ]);
     expect(texts('p.muted')).toEqual(['Non c’è ancora un periodo di conguaglio cominciato.']);
+    // The warning first, right under the bar, in every state (audit M7); the «i» of the tab too (L3).
+    expect(outlet.querySelector('.out-of-periods')?.nextElementSibling?.textContent).toBe(
+      'Non c’è ancora un periodo di conguaglio cominciato.',
+    );
+    expect(outlet.querySelector('.tab-info')).not.toBeNull();
+    renderHistory(outlet, { kind: 'not-computable' });
+    expect(outlet.querySelector('.tab-info')).not.toBeNull();
     renderHistory(outlet, { kind: 'ready', apartmentId: 'a1', rows: [], outOfPeriods: [] });
     expect(outlet.querySelector('.out-of-periods')).toBeNull();
   });

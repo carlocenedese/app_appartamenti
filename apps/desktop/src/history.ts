@@ -775,9 +775,12 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
     outlet.replaceChildren(el('p', 'muted', TEXT.missing));
     return;
   }
+  // The «i» of the tab in every state (audit L3); the warning of the bills outside every period
+  // right under the bar, in every state (audit M7).
+  const info = tabInfo(TEXT.tab, 'history-info', [TEXT.info]);
   if (state.kind === 'not-computable') {
     outlet.replaceChildren(
-      ...importBar(state),
+      ...importBar(state, info),
       el('p', 'muted', TEXT.notComputable),
       ...pastSection(state.past),
       ...compare([], state.past),
@@ -786,20 +789,19 @@ export function renderHistory(outlet: HTMLElement, state: HistoryState): void {
   }
   if (state.rows.length === 0) {
     outlet.replaceChildren(
-      ...importBar(state),
-      el('p', 'muted', TEXT.noPeriod),
+      ...importBar(state, info),
       ...outside(state.outOfPeriods, state),
+      el('p', 'muted', TEXT.noPeriod),
       ...pastSection(state.past),
       ...compare([], state.past),
     );
     return;
   }
-  const info = tabInfo(TEXT.tab, 'history-info', [TEXT.info]);
   outlet.replaceChildren(
     ...importBar(state, info),
+    ...outside(state.outOfPeriods, state),
     table(state.apartmentId, state.rows, state.bills, state),
     ...compare(state.rows, state.past),
-    ...outside(state.outOfPeriods, state),
     ...pastSection(state.past),
   );
 }

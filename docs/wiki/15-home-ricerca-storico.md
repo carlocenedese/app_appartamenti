@@ -80,7 +80,7 @@ Quando serve: vuoi vedere come sono andati gli anni passati di un appartamento.
 3. Lo stato dice a che punto è: «Saldato da tutti», «Saldato, resta un conguaglio supplementare», «Inviato, saldi da ricevere o da rendere», «Chiuso, da inviare», «Finito, da chiudere», «Riaperto, da chiudere di nuovo», «In corso, calcolo provvisorio».
 4. Premi «Bollette (4)» sotto il periodo per vedere le sue bollette, con le colonne «Data», «Bolletta», «Mesi» e «Importo». Premi il titolo di una bolletta per vedere «Documento» (apre il PDF) e «Collega il PDF» (vedi [Bollette](05-bollette.md)). In un periodo chiuso «Collega il PDF» non c'è.
 
-In fondo, se ci sono bollette che non cadono in nessun periodo, la sezione «Bollette fuori da ogni annualità registrata» avvisa: non entrano in nessun conguaglio, controlla le date o i contratti.
+In alto, subito sotto la riga dei pulsanti, se ci sono bollette che non cadono in nessun periodo, la sezione «Bollette fuori da ogni annualità registrata» avvisa: non entrano in nessun conguaglio, controlla le date o i contratti.
 
 ### Confrontare due annualità
 
