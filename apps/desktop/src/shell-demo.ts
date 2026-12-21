@@ -1143,13 +1143,26 @@ export async function showShellDemo(
   // Each tab counts its own list, as last read in this session (`listed`; `own` when the list of
   // the tab shown has just been read): the chip says what the tab will show. Before a list has
   // been read once, the count of the dashboard, which can differ (it skips a movement not booked
-  // that the list gives as «Da escludere», and what belongs to an apartment no longer there);
-  // while the data are read again, the dashboard of before (`lastReview`): no chip goes and comes.
+  // that the list gives as «Da escludere», and what belongs to an apartment no longer there).
+  // A dashboard count that changed is newer than the list of the tab not shown, which is
+  // forgotten: new work is never hidden (the tab shown reads its list again at every drawing).
+  // While the data are read again, the dashboard of before (`lastReview`): no chip goes and comes.
   const listed: { documenti?: number; movimenti?: number } = {};
   let lastReview: { documents: number; movements: number } | undefined;
   const reviewTabs = (current: 'documenti' | 'movimenti', own?: number): HTMLElement => {
+    if (home.kind === 'ready') {
+      const now = home.model.review;
+      if (lastReview !== undefined) {
+        if (current !== 'documenti' && now.documents !== lastReview.documents) {
+          delete listed.documenti;
+        }
+        if (current !== 'movimenti' && now.movements !== lastReview.movements) {
+          delete listed.movimenti;
+        }
+      }
+      lastReview = now;
+    }
     if (own !== undefined) listed[current] = own;
-    if (home.kind === 'ready') lastReview = home.model.review;
     return reviewTabsOf(current, {
       documenti: listed.documenti ?? lastReview?.documents ?? 0,
       movimenti: listed.movimenti ?? lastReview?.movements ?? 0,
