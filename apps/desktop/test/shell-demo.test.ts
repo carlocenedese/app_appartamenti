@@ -1118,12 +1118,24 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     await vi.waitFor(() => expect(toastText()).toContain('3 documenti nuovi.'));
     await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
 
-    // A reading that stopped says only that, not «Nessun documento nuovo.».
+    // A reading that stopped says only that, not «Nessun documento nuovo.», and in the strip at
+    // the top of the page, which stays until closed (choice 3, R603).
     document.querySelector('.toast-region')?.replaceChildren();
     inbox.mockImplementationOnce(() => Promise.resolve({ ...read(0), status: 'refused' }));
     rescan()?.click();
-    await vi.waitFor(() => expect(toastText()).toContain('si è fermata'));
+    const strip = () => document.querySelector('.review-strip');
+    await vi.waitFor(() => expect(strip()?.textContent).toContain('si è fermata'));
     expect(toastText()).not.toContain('Nessun documento nuovo.');
+    expect(toastText()).not.toContain('si è fermata');
+    // A second one adds nothing twice; «×» closes it.
+    inbox.mockImplementationOnce(() => Promise.resolve({ ...read(0), status: 'refused' }));
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    rescan()?.click();
+    await vi.waitFor(() => expect(inbox).toHaveBeenCalledTimes(6));
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    expect(strip()?.querySelectorAll('.banner-detail')).toHaveLength(1);
+    strip()?.querySelector<HTMLButtonElement>('button.icon-action')?.click();
+    expect(strip()).toBeNull();
   });
 
   it('is busy during the reading at start, and stops with it', async () => {

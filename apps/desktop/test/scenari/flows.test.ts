@@ -114,6 +114,23 @@ describe('inbox pipeline', () => {
     expect(w.fs.files.has(`${INBOX}/copia.pdf`)).toBe(true);
   });
 
+  it('a dismissal is undone from its message as from Cronologia (choice 24, R603)', async () => {
+    const w = await world();
+    await w.putPdf('d.pdf', '%PDF dubbio', 'da-confermare');
+    await readInbox(w.io());
+    const doc = must((await loadReviewDocs(w.io()))[0]);
+    const before = await pendingDocuments(w.store);
+    const wrote: string[] = [];
+    expect(await dismissDoc(w.io(), doc, wrote)).toBe(true);
+    expect(wrote).toHaveLength(1);
+    expect(await pendingDocuments(w.store)).toEqual([]);
+    const who = { profileId: 'u-1', clock: () => '2026-12-21T10:00:00.000Z', newId: () => 'op-u' };
+    const undone = await undoAutomatic(w.store, must(wrote[0]), who);
+    expect(undone).not.toEqual(expect.objectContaining({ status: 'refused' }));
+    expect((await pendingDocuments(w.store)).map((d) => d.id)).toEqual(before.map((d) => d.id));
+    expect((await loadReviewDocs(w.io())).map((d) => d.pendingId)).toEqual([doc.pendingId]);
+  });
+
   it('confirming a document after it was dismissed still registers it and files the PDF', async () => {
     const w = await world();
     await w.putPdf('d.pdf', '%PDF dubbio', 'da-confermare');

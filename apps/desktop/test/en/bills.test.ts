@@ -3,7 +3,7 @@ import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import { billTitle, debitText, renderBills } from '../../src/bills';
 import type { BillRow, BillsList } from '../../src/bills-data';
 import { samePeriodWarning } from '../../src/bill-add-data';
-import { inboxMessage } from '../../src/inbox';
+import { inboxMessage, inboxWarnings } from '../../src/inbox';
 import { importMessage, templatesMessage } from '../../src/import-pdfs-data';
 import { missingText, pastImportText } from '../../src/past-import-data';
 import { suggestionsFor } from '../../src/folder-files-data';
@@ -153,16 +153,19 @@ describe('messages of the bills in English', () => {
       operationId: 'o',
       samePeriod: true as const,
     };
-    expect(
-      inboxMessage({
-        status: 'read',
-        registered: [one, { ...one, filedTo: 'a/b.pdf', samePeriod: undefined }],
-        waiting: 0,
-        skipped: [],
-      }),
-    ).toBe(
-      'Robin recorded 2 bills by itself; 1 PDF stayed in Da_smistare: you will find them in History. Note: there is already a bill of the same type and the same period for bill X (Flat One): check in Bills.',
+    const read = {
+      status: 'read' as const,
+      registered: [one, { ...one, filedTo: 'a/b.pdf', samePeriod: undefined }],
+      waiting: 0,
+      skipped: [],
+    };
+    expect(inboxMessage(read)).toBe(
+      'Robin recorded 2 bills by itself; 1 PDF stayed in Da_smistare: you will find them in History.',
     );
+    // In the strip of «Da rivedere» (choice 3, R603).
+    expect(inboxWarnings(read)).toEqual([
+      'Note: there is already a bill of the same type and the same period for bill X (Flat One): check in Bills.',
+    ]);
   });
 
   it('one bill recorded by itself', () => {

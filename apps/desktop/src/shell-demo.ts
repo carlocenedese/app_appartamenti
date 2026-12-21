@@ -61,7 +61,7 @@ import type { HomeState } from './home';
 import { loadHomeData } from './home-data';
 import type { HomeData } from './home-data';
 import { homeModel } from './home-model';
-import { inboxMessage } from './inbox';
+import { inboxMessage, inboxWarnings } from './inbox';
 import type { InboxResult } from './inbox';
 import {
   NO_FILTER,
@@ -209,6 +209,7 @@ import {
   setMovementsCount,
   setRescanBusy,
   setRescanEmpty,
+  warningStrip,
 } from './review';
 import type { ReviewInput } from './review';
 import type { ConfirmResult, ReviewDoc, ReviewIo } from './review-data';
@@ -523,6 +524,29 @@ export async function showShellDemo(
     // again, whatever page wrote (R527, review round 1, I2: «Aggiungi bolletta» reloads its tab only).
     readSetup(loads);
   };
+  // Choice 3 (R603): the warnings of the readings, imports and confirmations, in a strip at the
+  // top of «Da rivedere» until it is closed. For the session only: nothing on disk.
+  let warnings: string[] = [];
+  const warningsShown = (): HTMLElement[] =>
+    warnings.length === 0
+      ? []
+      : [
+          warningStrip(warnings, () => {
+            warnings = [];
+            document.querySelector('.review-strip')?.remove();
+            const heading = document.querySelector<HTMLElement>('main h1');
+            heading?.setAttribute('tabindex', '-1');
+            heading?.focus();
+          }),
+        ];
+  // New warnings join those not closed yet; the strip on screen follows at once.
+  const warn = (lines: readonly string[]): void => {
+    warnings = [...warnings, ...lines.filter((line) => !warnings.includes(line))];
+    const head = document.querySelector('.review-head');
+    if (head === null) return;
+    document.querySelector('.review-strip')?.remove();
+    head.after(...warningsShown());
+  };
   // Assesses the folder and the data again, then redraws (after a repair or a choice).
   const recheck = (): void => load(true);
   // `read`: one store read once for the whole load (read-cache.ts), inside the app.
@@ -703,7 +727,7 @@ export async function showShellDemo(
       reviewDocs = (onlyRead) => review.loadReviewDocs(io, onlyRead);
       confirm = (doc: ReviewDoc, choice: Parameters<typeof review.confirmDoc>[2]) =>
         review.confirmDoc(io, doc, choice);
-      dismiss = (doc: ReviewDoc) => review.dismissDoc(io, doc);
+      dismiss = (doc: ReviewDoc, wrote?: string[]) => review.dismissDoc(io, doc, wrote);
       registerTrusted = (docs) => review.registerTrustedDocs(io, docs);
       // The invented PDFs are not PDFs: no preview of them.
       if (trial === undefined) pdf = (await import('./pdf-view')).pdfJsRenderer;
@@ -1459,6 +1483,7 @@ export async function showShellDemo(
         // How many now wait in «Da rivedere», as «Controlla Da_smistare» says (UI audit B 8).
         const said = read === undefined ? '' : scanSaid(read);
         toast([importMessage(report, picked.unreadable), said].join(' ').trim());
+        if (read !== undefined) warn(inboxWarnings(read));
         load();
         after();
       })()
@@ -1515,7 +1540,10 @@ export async function showShellDemo(
       const found = result.registered.length + result.waiting;
       // As at the start: the data again only when something changed.
       if (found > 0 || result.status === 'refused') load();
-      toast(scanSaid(result));
+      // The count in the message; what to look at, in the strip (choice 3, R603).
+      const said = scanSaid(result);
+      if (said !== '') toast(said);
+      warn(inboxWarnings(result));
     } catch {
       toast(TEXT.scanFailed);
     } finally {
@@ -2681,7 +2709,15 @@ export async function showShellDemo(
         );
       });
     }
-    outlet.replaceChildren(head, names, slot, excluded, reviewTabs('movimenti'), content);
+    outlet.replaceChildren(
+      head,
+      ...warningsShown(),
+      names,
+      slot,
+      excluded,
+      reviewTabs('movimenti'),
+      content,
+    );
     const robin = loadingRobin(TEXT.loadingMovements);
     if (!kept) content.append(robin);
     // The old list cannot be used while the new one is read: its rows may be confirmed already.
@@ -2792,6 +2828,7 @@ export async function showShellDemo(
                   rescan: { run: rescan, busy: rescanning || readsUnderWay > 0, empty: emptyNow },
                 }),
             toast,
+            onWarn: warn,
             onDone: () => {
               // The data again (counter, Home), and with them this page: its drawings move the
               // keyboard to the document shown until the data have arrived.
@@ -2800,7 +2837,7 @@ export async function showShellDemo(
             },
           });
           // The tabs under the heading of the page (Figma 03).
-          outlet.querySelector('.page-head')?.after(reviewTabs('documenti'));
+          outlet.querySelector('.page-head')?.after(...warningsShown(), reviewTabs('documenti'));
         };
         draw(Math.min(reviewIndex, Math.max(docs.length - 1, 0)), afterAction);
         checkInbox();
@@ -3242,6 +3279,7 @@ export async function showShellDemo(
       (result) => {
         if (result === undefined) return;
         scanned = inboxMessage(result);
+        warn(inboxWarnings(result));
         blocked = result.status === 'refused';
         const n = result.registered.length;
         if (n > 0 || result.waiting > 0 || result.status === 'refused') load();

@@ -119,7 +119,7 @@ describe('«Da rivedere · Documenti» in English', () => {
       'Read with certainty',
     ]);
     expect(button('Confirm the bill').textContent).toBe('Confirm');
-    expect(button('Skip')).toBeDefined();
+    expect(button('Skip')).toBeUndefined();
     expect(button('More actions')).toBeDefined();
     expect(outlet.querySelector('.sign-ok')?.getAttribute('aria-label')).toBe(
       'read with certainty',

@@ -30,12 +30,16 @@ export const TEXT = texts<{
   sure: string;
   toCheck: string;
   trusted: (r: TrustedCount) => string;
+  /** Choice 3 (R603): the same-period warning of «Registra le N», for the strip. */
+  trustedSame: (n: number) => string;
+  /** Choice 3 (R603): the strip of the warnings of a reading or an import. */
+  warnings: string;
+  closeWarnings: string;
   trustedLine: (n: number) => string;
   register: (n: number) => string;
   registerFailed: string;
   trustedInfo: string;
   trustedAbout: readonly [string, string];
-  skip: string;
   moreActions: string;
   notABill: string;
   openPdf: string;
@@ -111,18 +115,18 @@ export const TEXT = texts<{
           : r.stayed === 1
             ? '; una è rimasta da rivedere'
             : `; ${String(r.stayed)} sono rimaste da rivedere`;
-      const same =
-        r.samePeriod === 0
-          ? ''
-          : ` Attenzione: per ${r.samePeriod === 1 ? 'una' : String(r.samePeriod)} c’è già una bolletta dello stesso tipo e dello stesso periodo: controlla in Bollette.`;
       const left =
         r.notMoved === 0
           ? ''
           : r.notMoved === 1
             ? ' Il PDF di una è rimasto in Da_smistare.'
             : ` I PDF di ${String(r.notMoved)} sono rimasti in Da_smistare.`;
-      return `${done}${stayed}.${left}${same}`;
+      return `${done}${stayed}.${left}`;
     },
+    trustedSame: (n) =>
+      `Attenzione: per ${n === 1 ? 'una' : String(n)} c’è già una bolletta dello stesso tipo e dello stesso periodo: controlla in Bollette.`,
+    warnings: 'Avvisi',
+    closeWarnings: 'Chiudi gli avvisi',
     trustedLine: (n) =>
       n === 1
         ? '1 bolletta è di un fornitore fidato e letta senza dubbi'
@@ -134,7 +138,6 @@ export const TEXT = texts<{
       'Robin le avrebbe registrate da solo, ma erano già qui prima che il fornitore diventasse fidato. Le altre restano qui con il loro motivo.',
       'Ognuna si annulla da Cronologia.',
     ],
-    skip: 'Salta',
     moreActions: 'Altre azioni',
     notABill: 'Non è una bolletta',
     openPdf: 'Apri il PDF',
@@ -167,7 +170,7 @@ export const TEXT = texts<{
     tariFixed: "I dati letti di un avviso TARI non si cambiano: scegli solo l'appartamento.",
     checkFirst: 'Da controllare',
     readSure: 'Letti con sicurezza',
-    apartment: 'Appartamento *',
+    apartment: 'Appartamento',
     apartmentHelp: 'Quello della cartella Da_smistare in cui era il PDF.',
     required: '* Campo obbligatorio',
     confirm: 'Conferma',
@@ -224,14 +227,12 @@ export const TEXT = texts<{
           : r.notMoved === 1
             ? ' The PDF of one stayed in Da_smistare.'
             : ` The PDFs of ${String(r.notMoved)} stayed in Da_smistare.`;
-      const same =
-        r.samePeriod === 0
-          ? ''
-          : r.samePeriod === 1
-            ? ' Note: for one there is already a bill of the same type and the same period: check in Bills.'
-            : ` Note: for ${String(r.samePeriod)} there is already a bill of the same type and the same period: check in Bills.`;
-      return `${done}${stayed}.${left}${same}`;
+      return `${done}${stayed}.${left}`;
     },
+    trustedSame: (n) =>
+      `Note: for ${n === 1 ? 'one' : String(n)} there is already a bill of the same type and the same period: check in Bills.`,
+    warnings: 'Warnings',
+    closeWarnings: 'Close the warnings',
     trustedLine: (n) =>
       n === 1
         ? '1 bill is from a trusted supplier and was read without doubts'
@@ -243,7 +244,6 @@ export const TEXT = texts<{
       'Robin would have recorded them by itself, but they were already here before the supplier became trusted. The others stay here with their reason.',
       'Each one can be undone from History.',
     ],
-    skip: 'Skip',
     moreActions: 'More actions',
     notABill: 'Not a bill',
     openPdf: 'Open the PDF',
@@ -275,7 +275,7 @@ export const TEXT = texts<{
     tariFixed: 'The data read from a TARI notice cannot be changed: choose only the apartment.',
     checkFirst: 'To check',
     readSure: 'Read with certainty',
-    apartment: 'Apartment *',
+    apartment: 'Apartment',
     apartmentHelp: 'The one whose Da_smistare folder the PDF was in.',
     required: '* Required field',
     confirm: 'Confirm',

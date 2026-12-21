@@ -1,7 +1,7 @@
 /**
  * «Da rivedere · Documenti» (Figma 03): one document at a time, the PDF on the left with the field
  * in focus highlighted, on the right what was read (to check first, then what was read with
- * certainty), why it waits in one line, and one bar with «Conferma», «Salta» and «⋯» (R569).
+ * certainty), why it waits in one line, and one bar with «⋯» and «Conferma» (R569, R603).
  * The view formats and collects; reading, saving and moving are in review-data.ts.
  */
 import type { BillCorrections } from '@bollette/core';
@@ -26,6 +26,10 @@ import { el, italian, robinBox } from './view-util';
 import { infoTip, withInfo } from './info-tip';
 import { TEXT as INFO } from './info-tip.text';
 import { rowMenu } from './row-menu';
+import { iconAction } from './icon-action';
+import { routeHash } from './shell';
+import { TEXT as FIELDS } from './payables.text';
+import { TEXT as SETTINGS } from './settings.text';
 
 /** The error under a field; the order of the period is also marked, read back instead of the text. */
 function sayError(node: HTMLElement, message: string | undefined): void {
@@ -43,7 +47,7 @@ export interface ReviewInput {
   /** Shows another document (the caller draws again). */
   onShow: (index: number) => void;
   /**
-   * After an action of the person (a confirmation, «Salta», «Non è una bolletta», «Precedente»,
+   * After an action of the person (a confirmation, «Non è una bolletta», «Precedente»,
    * «Successivo»: the button pressed is gone): the keyboard continues from the document now
    * shown. Not on the first opening of the page.
    */
@@ -52,7 +56,13 @@ export interface ReviewInput {
     doc: ReviewDoc,
     input: { apartmentId: string; corrections: BillCorrections },
   ) => Promise<ConfirmResult>;
-  onDismiss: (doc: ReviewDoc) => Promise<boolean>;
+  /** `wrote` gets the operation written, for «Annulla» in the message (choice 24, R603). */
+  onDismiss: (doc: ReviewDoc, wrote?: string[]) => Promise<boolean>;
+  /**
+   * Choice 3 (R603): a warning of a confirmation or of «Registra le N» goes to the strip of the
+   * page; absent, it stays in the message.
+   */
+  onWarn?: (lines: readonly string[]) => void;
   /** R568: registers the documents marked `trusted`; absent, no button. */
   onRegisterTrusted?: (docs: readonly ReviewDoc[]) => Promise<TrustedResult>;
   /** R569: opens a PDF of the group with the system app (plan 79); absent, no «Apri il PDF». */
@@ -179,6 +189,19 @@ export function setMovementsCount(head: HTMLElement, count: number): void {
   head.querySelector('.title-info')?.append(countChip(count, TEXT.movementsWaiting(count)));
 }
 
+/**
+ * Choice 3 (R603): the warnings of a reading of Da_smistare, an import or a confirmation, at the
+ * top of «Da rivedere» (both tabs) until closed; the shell keeps them for the session only.
+ */
+export function warningStrip(lines: readonly string[], onClose: () => void): HTMLElement {
+  const strip = el('section', 'banner banner-attention review-strip');
+  strip.setAttribute('aria-label', TEXT.warnings);
+  const text = el('div', 'banner-text');
+  for (const line of lines) text.append(el('p', 'banner-detail', line));
+  strip.append(text, iconAction('close', TEXT.closeWarnings, onClose));
+  return strip;
+}
+
 function empty(): HTMLElement {
   // Nothing to do: Robin sleeps (user1, 18 December 2026).
   return robinBox('sleep', el('h2', '', TEXT.nothing), el('p', 'muted', TEXT.nothingHelp));
@@ -225,7 +248,7 @@ function markInvalid(control: HTMLElement, invalid: boolean): void {
 
 /**
  * R568 review: a batch of «Registra le N» is running. Kept for the page, not on a button: a redraw
- * meanwhile (an arrow, «Salta», a load) must not offer it, or «Conferma», again.
+ * meanwhile (an arrow, a load) must not offer it, or «Conferma», again.
  */
 let batch = false;
 /** The latest drawing, to give «Registra» back when a batch fails. */
@@ -256,7 +279,14 @@ function trustedBar(input: ReviewInput): HTMLElement | undefined {
     onRegisterTrusted(input.docs).then(
       (result) => {
         batch = false;
-        told(input.toast, TEXT.trusted(result), result.undo);
+        const same = result.samePeriod === 0 ? [] : [TEXT.trustedSame(result.samePeriod)];
+        const { onWarn } = input;
+        if (onWarn === undefined)
+          told(input.toast, [TEXT.trusted(result), ...same].join(' '), result.undo);
+        else {
+          told(input.toast, TEXT.trusted(result), result.undo);
+          if (same.length > 0) onWarn(same);
+        }
         input.onDone();
       },
       () => {
@@ -309,22 +339,17 @@ const named = (doc: ReviewDoc): boolean =>
   doc.problem === undefined && doc.reading !== undefined && doc.fileName !== undefined;
 
 /**
- * R569: the actions of a document in one bar: `confirm` (the only primary button), «Salta», and
- * «⋯» with «Non è una bolletta» and, inside the app, «Apri il PDF» when the name does not open it. `busy` switches them off
+ * R569: the actions of a document in one bar: «⋯» and, at the right, `confirm` (the only primary
+ * button; choices 12 and 22, R603: no «Salta», «›» goes round). «⋯» has «Non è una bolletta» and, inside the app, «Apri il PDF» when the name does not open it. `busy` switches them off
  * while one works.
  */
 function actionBar(
   input: ReviewInput,
   doc: ReviewDoc,
-  index: number,
   problem: HTMLElement,
   confirm?: HTMLButtonElement,
 ): { bar: HTMLElement; busy: (on: boolean) => void } {
-  const { docs } = input;
   const bar = el('div', 'review-actions review-bar');
-  const skip = el('button', 'btn-link', TEXT.skip);
-  skip.type = 'button';
-  skip.addEventListener('click', () => input.onShow((index + 1) % docs.length));
   const { onOpenPdf } = input;
   const { path } = doc;
   const menu = rowMenu(TEXT.moreActions, [
@@ -339,12 +364,9 @@ function actionBar(
   for (const node of [more, menu.querySelector('[role="menu"]')]) {
     node?.setAttribute('aria-label', TEXT.moreActions);
   }
-  more.title = TEXT.moreActions;
   const busy = (on: boolean): void => {
     if (confirm !== undefined) confirm.disabled = on;
     more.disabled = on;
-    // Alone in the list there is nothing to skip to.
-    skip.disabled = on || docs.length === 1;
   };
   const failed = (text: string): void => {
     busy(false);
@@ -354,13 +376,15 @@ function actionBar(
   function dismiss(): void {
     busy(true);
     problem.textContent = '';
-    input.onDismiss(doc).then(
+    const wrote: string[] = [];
+    input.onDismiss(doc, wrote).then(
       (done) => {
         if (!done) {
           failed(TEXT.dismissCheck);
           return;
         }
-        input.toast(TEXT.dismissed);
+        // Choice 24 (R603): undone from the message as from Cronologia.
+        told(input.toast, TEXT.dismissed, wrote);
         input.onDone();
       },
       () => failed(TEXT.dismissFailed),
@@ -368,8 +392,19 @@ function actionBar(
   }
   // R568 review: off while a batch of «Registra le N» runs.
   busy(batch);
-  bar.append(...(confirm === undefined ? [] : [confirm]), skip, el('span', 'spacer'), menu);
+  bar.append(menu, el('span', 'spacer'), ...(confirm === undefined ? [] : [confirm]));
   return { bar, busy };
+}
+
+/** A line of why a document waits; the consumption alarm ends with its thresholds (C-L10, R603). */
+function reasonLine(line: string, alarm: string | undefined): HTMLElement {
+  const p = el('p', 'banner-detail', line);
+  if (line === alarm) {
+    const link = el('a', '', SETTINGS.thresholds);
+    link.href = routeHash({ page: 'impostazioni' });
+    p.append(' ', link);
+  }
+  return p;
 }
 
 /** What was typed in a document not yet confirmed: it is there again when the document comes back. */
@@ -432,7 +467,10 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     b.addEventListener('click', () => input.onShow(to));
     return b;
   };
-  nav.append(step('‹', TEXT.previous, index - 1), position, step('›', TEXT.next, index + 1), what);
+  // Choice 22 (R603): «›» goes from the last back to the first; alone there is nowhere to go.
+  const next = step('›', TEXT.next, (index + 1) % docs.length);
+  next.disabled = docs.length === 1;
+  nav.append(step('‹', TEXT.previous, index - 1), position, next, what);
 
   const body = el('div', 'review-body');
   const left = el('section', 'review-pdf');
@@ -560,27 +598,30 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
 
     // Why it waits: the reasons of the core, then the checks that warn.
     const { shown: said, more: unsaid } = bannerLines(doc.reasons, doc.checks, doc.consumption);
+    // C-L10 (R603): the line of the consumption alarm, to end with its thresholds.
+    const alarmCheck = doc.checks.find(
+      (c) => c.code === 'consumption-alarm' && c.severity !== 'ok',
+    );
+    const alarm =
+      alarmCheck === undefined
+        ? undefined
+        : MODEL_TEXT.reason(
+            { kind: 'check', check: alarmCheck, message: alarmCheck.message },
+            doc.consumption,
+          );
     if (said.length > 0) {
       // R569: a compact line in the tone of a warning, no title and no bird.
       const box = el('section', 'banner banner-attention review-warning');
       box.setAttribute('aria-label', TEXT.beforeConfirming);
       const text = el('div', 'banner-text');
-      for (const line of said) text.append(el('p', 'banner-detail', line));
-      // Past three reasons, the others behind a disclosure (R543).
+      for (const line of said) text.append(reasonLine(line, alarm));
+      // Past three reasons, the others behind a native disclosure with the same label (R543 C;
+      // choice 29, R603).
       if (unsaid.length > 0) {
-        const others = el('div');
-        others.id = 'review-reasons';
-        others.hidden = true;
-        for (const line of unsaid) others.append(el('p', 'banner-detail', line));
-        const open = el('button', 'btn-link', TEXT.why);
-        open.type = 'button';
-        open.setAttribute('aria-expanded', 'false');
-        open.setAttribute('aria-controls', others.id);
-        open.addEventListener('click', () => {
-          others.hidden = !others.hidden;
-          open.setAttribute('aria-expanded', String(!others.hidden));
-        });
-        text.append(open, others);
+        const others = el('details', 'review-reasons');
+        others.append(el('summary', '', TEXT.why));
+        for (const line of unsaid) others.append(reasonLine(line, alarm));
+        text.append(others);
       }
       box.append(text);
       right.append(box);
@@ -621,7 +662,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         const label = el(
           'label',
           'field-label',
-          field.label + (field.required && !tari ? ' *' : ''),
+          field.required && !tari ? FIELDS.required(field.label) : field.label,
         );
         label.htmlFor = id;
         const control =
@@ -688,14 +729,12 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     // The apartment: the one of the Da_smistare it came from, which the person can change.
     const apartment = el('div', 'field');
     const apartmentLabel = el('div', 'title-info');
-    const apartmentName = el('label', 'field-label', TEXT.apartment);
+    const apartmentName = el('label', 'field-label', FIELDS.required(TEXT.apartment));
     apartmentName.htmlFor = 'campo-appartamento';
     // What the choice starts on, in its «i» (R543).
     apartmentLabel.append(
       apartmentName,
-      infoTip(INFO.about(TEXT.apartment.replace(/ \*$/, '')), 'campo-appartamento-info', [
-        TEXT.apartmentHelp,
-      ]),
+      infoTip(INFO.about(TEXT.apartment), 'campo-appartamento-info', [TEXT.apartmentHelp]),
     );
     const apartmentSelect = el('select', 'field-input');
     apartmentSelect.id = 'campo-appartamento';
@@ -715,7 +754,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     confirm.type = 'submit';
     confirm.setAttribute('form', 'review-form');
     form.id = 'review-form';
-    const actions = actionBar(input, doc, index, problem, confirm);
+    const actions = actionBar(input, doc, problem, confirm);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const typed: Partial<Record<FieldName, string>> = {};
@@ -745,12 +784,15 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
             drafts.delete(doc.pendingId);
             // A TARI notice makes no bill, so its PDF is never moved (review-data): nothing to say.
             const done = TEXT.saved(tari, result.apartmentName, result.moved || tari);
-            // Plan 87: a bill of the same type and period, said and never a block.
-            told(
-              input.toast,
-              result.warning === undefined ? done : `${done} ${result.warning}`,
-              result.undo,
-            );
+            // Plan 87: a bill of the same type and period, said and never a block; in the strip
+            // of the page when there is one (choice 3, R603).
+            const { onWarn } = input;
+            const warning = result.warning === undefined ? [] : [result.warning];
+            if (onWarn === undefined) told(input.toast, [done, ...warning].join(' '), result.undo);
+            else {
+              told(input.toast, done, result.undo);
+              if (warning.length > 0) onWarn(warning);
+            }
             input.onDone();
             return;
           }
@@ -780,10 +822,10 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   if (doc.problem !== undefined || doc.reading === undefined) {
     const problem = el('p', 'banner-error');
     problem.setAttribute('role', 'alert');
-    right.append(problem, actionBar(input, doc, index, problem).bar);
+    right.append(problem, actionBar(input, doc, problem).bar);
   }
   body.append(left, right);
-  // After a confirmation, a «Salta» or a «Non è una bolletta» the old buttons are gone: the
+  // After a confirmation or a «Non è una bolletta» the old buttons are gone: the
   // keyboard continues from the position of the document now shown.
   const bar = trustedBar(input);
   outlet.replaceChildren(
