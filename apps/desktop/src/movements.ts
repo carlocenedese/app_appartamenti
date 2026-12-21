@@ -34,6 +34,8 @@ import { day, el, monthName, robinBox } from './view-util';
 import { TEXT } from './movements.text';
 import type { Refusal } from './movements.text';
 import { TEXT as INFO } from './info-tip.text';
+import { TEXT as REVIEW } from './review.text';
+import { rowMenu } from './row-menu';
 
 export interface MovementsInput {
   rows: readonly MovementRow[];
@@ -129,8 +131,13 @@ function statusWhy(
   return infoTip(label, id, reasons, 'below', status(label, kind));
 }
 
-/** A list of movements to read with what it means; nothing to do here. */
-function noticeOf(label: string, text: string, items: readonly MissingDocument[]): HTMLElement[] {
+/** A list of movements to read, its name in sight and what it means behind «i»; nothing to do. */
+function noticeOf(
+  label: string,
+  id: string,
+  text: string,
+  items: readonly MissingDocument[],
+): HTMLElement[] {
   if (items.length === 0) return [];
   const box = el('section', 'missing-note');
   box.setAttribute('aria-label', label);
@@ -144,20 +151,20 @@ function noticeOf(label: string, text: string, items: readonly MissingDocument[]
       ),
     );
   }
-  box.append(el('p', '', text), list);
+  box.append(withInfo(el('span', 'list-title', label), id, [text]), list);
   return [box];
 }
 
 /** «Documento mancante» (R-G19): what the core lists, only to read; nothing to do here. */
 function missingNotice(missing: readonly MissingDocument[]): HTMLElement[] {
-  return noticeOf(TEXT.missingLabel, TEXT.missing(missing.length), missing);
+  return noticeOf(TEXT.missingLabel, 'mancanti-info', TEXT.missing(missing.length), missing);
 }
 
 export function renderMovements(outlet: HTMLElement, input: MovementsInput): void {
   const { rows } = input;
   const notice = [
     ...missingNotice(input.missing ?? []),
-    ...noticeOf(TEXT.heldLabel, TEXT.held, input.held ?? []),
+    ...noticeOf(TEXT.heldLabel, 'trattenute-info', TEXT.held, input.held ?? []),
   ];
   const selected = new Set<string>();
   const problem = el('p', 'banner-error');
@@ -165,7 +172,10 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
 
   if (rows.length === 0) {
     // Nothing to do: Robin sleeps, as in «Documenti» (R573).
-    outlet.replaceChildren(...notice, robinBox('sleep', el('p', 'muted', TEXT.nothing)));
+    outlet.replaceChildren(
+      ...notice,
+      robinBox('sleep', el('h2', '', REVIEW.nothing), el('p', 'muted', TEXT.nothing)),
+    );
     return;
   }
 
@@ -273,6 +283,9 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
     );
     const proposal = el('td');
     const action = el('td', 'action');
+    // The actions of the row: the first in the cell, the others in «⋯» (REGOLE «Tabelle»). Each
+    // gets what opened it, to disable it and to give the keyboard back to it.
+    const acts: (readonly [string, string, (opener: HTMLButtonElement) => void])[] = [];
     const p = row.proposal;
     const whyId = `perche-${row.transactionId}`;
     if (p.kind === 'income') {
@@ -288,48 +301,45 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         ),
       );
       if (row.amount > 0 && p.tenants.length > 0) {
-        const choose = el('button', 'btn btn-small btn-secondary', TEXT.chooseMonths);
-        choose.type = 'button';
-        choose.setAttribute(
-          'aria-label',
+        acts.push([
+          TEXT.chooseMonths,
           TEXT.chooseMonthsOf(day(row.date), formatEuro(row.amount)),
-        );
-        choose.addEventListener('click', () => {
-          // Open already on this transfer: what was chosen stays.
-          // (After a failed reading of the months the click reads them again.)
-          const shown = effect.querySelector<HTMLElement>('h2');
-          const failed = effect.querySelector('.months-failed') !== null;
-          // (The panel of «Classifica» on this row is another: it gives way.)
-          const months = effect.querySelector('#spesa-tipo') === null;
-          if (tr.classList.contains('current') && shown !== null && !failed && months) {
-            shown.focus();
-            return;
-          }
-          problem.textContent = '';
-          void openMonths(row, effect, input, tr, choose);
-        });
-        action.append(choose);
+          (opener) => {
+            // Open already on this transfer: what was chosen stays.
+            // (After a failed reading of the months the click reads them again.)
+            const shown = effect.querySelector<HTMLElement>('h2');
+            const failed = effect.querySelector('.months-failed') !== null;
+            // (The panel of «Classifica» on this row is another: it gives way.)
+            const months = effect.querySelector('#spesa-tipo') === null;
+            if (tr.classList.contains('current') && shown !== null && !failed && months) {
+              shown.focus();
+              return;
+            }
+            problem.textContent = '';
+            void openMonths(row, effect, input, tr, opener);
+          },
+        ]);
       }
       const { refund } = p;
       if (refund !== undefined) {
         // A new IBAN may as well be a supplier giving money back (R-G19): both ways are offered.
-        const classify = el('button', 'btn btn-small btn-secondary', TEXT.classify);
-        classify.type = 'button';
-        classify.setAttribute('aria-label', TEXT.classifyOf(day(row.date), formatEuro(row.amount)));
-        classify.addEventListener('click', () => {
-          const shown = effect.querySelector<HTMLElement>('h2');
-          if (
-            tr.classList.contains('current') &&
-            shown !== null &&
-            effect.querySelector('#spesa-tipo') !== null
-          ) {
-            shown.focus();
-            return;
-          }
-          problem.textContent = '';
-          openExpense({ ...row, proposal: refund }, effect, input, tr, classify);
-        });
-        action.append(classify);
+        acts.push([
+          TEXT.classify,
+          TEXT.classifyOf(day(row.date), formatEuro(row.amount)),
+          (opener) => {
+            const shown = effect.querySelector<HTMLElement>('h2');
+            if (
+              tr.classList.contains('current') &&
+              shown !== null &&
+              effect.querySelector('#spesa-tipo') !== null
+            ) {
+              shown.focus();
+              return;
+            }
+            problem.textContent = '';
+            openExpense({ ...row, proposal: refund }, effect, input, tr, opener);
+          },
+        ]);
       }
     } else if (p.kind === 'match') {
       const diff = -row.amount - p.expected;
@@ -352,105 +362,124 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
           ),
         ),
       );
+      // A write straight away: its opener waits, and has the keyboard back after a refusal.
+      const write =
+        (
+          run: () => Promise<{ text?: string; done: boolean; undo?: readonly string[] }>,
+          failed: string,
+        ) =>
+        (opener: HTMLButtonElement): void => {
+          opener.disabled = true;
+          problem.textContent = '';
+          const again = (text: string): void => {
+            opener.disabled = false;
+            opener.focus();
+            problem.textContent = text;
+          };
+          run().then(
+            (result) => {
+              if (!result.done) {
+                again(result.text ?? '');
+                return;
+              }
+              told(input.toast, result.text ?? '', result.undo);
+              input.onDone();
+            },
+            () => again(failed),
+          );
+        };
       // An instalment of another amount is never confirmed (the core refuses): no action.
-      const canMatch = !(p.itemType === 'instalment' && diff !== 0);
-      const match = el('button', 'btn btn-small btn-secondary', TEXT.match);
-      match.type = 'button';
-      match.setAttribute('aria-label', TEXT.matchTo(p.what));
-      match.addEventListener('click', () => {
-        match.disabled = true;
-        problem.textContent = '';
-        input.onConfirmBill(row).then(
-          (result) => {
-            if (result.status === 'done') {
-              told(input.toast, TEXT.matched(p.what), result.undo);
-              input.onDone();
-            } else {
-              match.disabled = false;
-              match.focus();
-              problem.textContent = refusal(result.reason);
-            }
-          },
-          () => {
-            match.disabled = false;
-            match.focus();
-            problem.textContent = TEXT.matchFailed;
-          },
-        );
-      });
-      if (canMatch) action.append(match);
+      if (!(p.itemType === 'instalment' && diff !== 0)) {
+        acts.push([
+          TEXT.match,
+          TEXT.matchTo(p.what),
+          write(
+            () =>
+              input
+                .onConfirmBill(row)
+                .then((result) =>
+                  result.status === 'done'
+                    ? { done: true, text: TEXT.matched(p.what), undo: result.undo }
+                    : { done: false, text: refusal(result.reason) },
+                ),
+            TEXT.matchFailed,
+          ),
+        ]);
+      }
       // «Non è questa bolletta» (#39): on every proposal, also when «Abbina» is not offered.
-      const reject = el('button', 'btn btn-small btn-secondary', TEXT.notThisBill);
-      reject.type = 'button';
-      reject.setAttribute('aria-label', TEXT.notThisBillOf(p.what));
-      reject.addEventListener('click', () => {
-        reject.disabled = true;
-        problem.textContent = '';
-        input.onRejectBill(row).then(
-          (result) => {
-            if (result.ok) {
-              told(input.toast, result.text, result.undo);
-              input.onDone();
-            } else {
-              reject.disabled = false;
-              reject.focus();
-              problem.textContent = result.text;
-            }
-          },
-          () => {
-            reject.disabled = false;
-            reject.focus();
-            problem.textContent = TEXT.notSaved;
-          },
-        );
-      });
-      action.append(reject);
+      acts.push([
+        TEXT.notThisBill,
+        TEXT.notThisBillOf(p.what),
+        write(
+          () =>
+            input.onRejectBill(row).then((result) => ({
+              done: result.ok,
+              text: result.text,
+              ...(result.undo === undefined ? {} : { undo: result.undo }),
+            })),
+          TEXT.notSaved,
+        ),
+      ]);
     } else if (p.kind === 'transfer') {
       proposal.append(
         statusWhy(TEXT.toConfirm, whyId, [TRANSFER_REASONS[p.reason]]),
         el('span', 'list-detail', TEXT.transferLine(p.from, p.to)),
       );
       // A short word, as «Abbina»: the row says it is a transfer, the full name is for a screen reader.
-      const confirm = el('button', 'btn btn-small btn-secondary', TEXT.confirm);
-      confirm.type = 'button';
-      confirm.setAttribute(
-        'aria-label',
+      acts.push([
+        TEXT.confirm,
         TEXT.confirmTransferOf(day(row.date), formatEuro(row.amount)),
-      );
-      confirm.addEventListener('click', () => {
-        // Open already on this transfer: what was chosen stays.
-        const shown = effect.querySelector<HTMLElement>('h2');
-        if (tr.classList.contains('current') && shown !== null) {
-          shown.focus();
-          return;
-        }
-        problem.textContent = '';
-        openTransfer(row, effect, input, tr, confirm);
-      });
-      action.append(confirm);
+        (opener) => {
+          // Open already on this transfer: what was chosen stays.
+          const shown = effect.querySelector<HTMLElement>('h2');
+          if (tr.classList.contains('current') && shown !== null) {
+            shown.focus();
+            return;
+          }
+          problem.textContent = '';
+          openTransfer(row, effect, input, tr, opener);
+        },
+      ]);
     } else if (p.kind === 'outgoing') {
       proposal.append(
         statusWhy(TEXT.toClassify, whyId, [OUTGOING_REASONS[p.reason][1]]),
         el('span', 'list-detail', OUTGOING_REASONS[p.reason][0]),
       );
-      const classify = el('button', 'btn btn-small btn-secondary', TEXT.classify);
-      classify.type = 'button';
-      classify.setAttribute('aria-label', TEXT.classifyOf(day(row.date), formatEuro(row.amount)));
-      classify.addEventListener('click', () => {
-        // Open already on this movement: what was chosen stays.
-        const shown = effect.querySelector<HTMLElement>('h2');
-        if (tr.classList.contains('current') && shown !== null) {
-          shown.focus();
-          return;
-        }
-        problem.textContent = '';
-        openExpense(row, effect, input, tr, classify);
-      });
-      action.append(classify);
+      acts.push([
+        TEXT.classify,
+        TEXT.classifyOf(day(row.date), formatEuro(row.amount)),
+        (opener) => {
+          // Open already on this movement: what was chosen stays.
+          const shown = effect.querySelector<HTMLElement>('h2');
+          if (tr.classList.contains('current') && shown !== null) {
+            shown.focus();
+            return;
+          }
+          problem.textContent = '';
+          openExpense(row, effect, input, tr, opener);
+        },
+      ]);
     } else if (p.kind === 'exclude') {
       proposal.append(
         status(TEXT.toExclude),
         el('span', 'list-detail', TEXT.staleRow(EXCLUDE_REASONS[p.suggested])),
+      );
+    }
+    const [first, ...rest] = acts;
+    if (first !== undefined) {
+      const [label, name, run] = first;
+      const link = el('button', 'btn-link row-action', label);
+      link.type = 'button';
+      link.setAttribute('aria-label', name);
+      link.addEventListener('click', () => run(link));
+      action.append(link);
+    }
+    if (rest.length > 0) {
+      action.append(
+        rowMenu(
+          movementLine(row),
+          rest.map(([label, , run]) => [label, (opener) => run(opener as HTMLButtonElement)]),
+        ),
       );
     }
     const cells = [
@@ -541,6 +570,23 @@ function select(
   const wrap = el('div', 'field');
   wrap.append(name, node);
   return { wrap, node };
+}
+
+/** The panel as a form, as every other panel: Enter in a field confirms, when it can (REGOLE). */
+function formOf(
+  confirm: HTMLButtonElement,
+  run: () => void,
+  parts: readonly HTMLElement[],
+): HTMLFormElement {
+  const form = el('form', 'effect-form');
+  form.noValidate = true;
+  confirm.type = 'submit';
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!confirm.disabled) run();
+  });
+  form.append(...parts);
+  return form;
 }
 
 /** A box to tick with its words, in one row. */
@@ -673,7 +719,6 @@ function openExpense(
   );
   remember?.node.setAttribute('aria-describedby', 'spesa-ricorda-aiuto');
   const confirm = el('button', 'btn btn-primary', TEXT.classifyTitle);
-  confirm.type = 'button';
   const parts: HTMLElement[] = [
     heading,
     about,
@@ -729,7 +774,7 @@ function openExpense(
     update();
   });
   flat.node.addEventListener('change', update);
-  confirm.addEventListener('click', () => {
+  const run = (): void => {
     const tax = f24.node.checked;
     const choice = {
       kind: kind.node.value as OutgoingKind,
@@ -755,14 +800,14 @@ function openExpense(
       },
       () => again(TEXT.confirmFailed),
     );
-  });
+  };
   const cancel = el('button', 'btn btn-secondary', TEXT.cancel);
   cancel.type = 'button';
   cancel.addEventListener('click', close);
   const buttons = el('div', 'review-actions');
   buttons.append(cancel, confirm);
   parts.push(el('p', 'field-help', TEXT.requiredField), problem, buttons);
-  effect.replaceChildren(...parts);
+  effect.replaceChildren(formOf(confirm, run, parts));
   update();
   title.focus();
 }
@@ -802,7 +847,6 @@ function openTenantPayment(
   fieldInfo(kind, TEXT.what, 'pagamento-tipo-info', meanings(Object.values(TENANT_KINDS)));
   const month = select('pagamento-mese', TEXT.month, [], '');
   const confirm = el('button', 'btn btn-primary', TEXT.recordPayment);
-  confirm.type = 'button';
   let busy = false;
   const fill = (
     node: HTMLSelectElement,
@@ -886,7 +930,7 @@ function openTenantPayment(
     });
   }
   month.node.addEventListener('change', update);
-  confirm.addEventListener('click', () => {
+  const run = (): void => {
     const now = chosen();
     if (now === '') return;
     let split: TenantPaymentChoice['split'];
@@ -934,26 +978,28 @@ function openTenantPayment(
       },
       () => again(TEXT.confirmFailed),
     );
-  });
+  };
   const cancel = el('button', 'btn btn-secondary', TEXT.cancel);
   cancel.type = 'button';
   cancel.addEventListener('click', close);
   const buttons = el('div', 'review-actions');
   buttons.append(cancel, confirm);
   effect.replaceChildren(
-    heading,
-    about,
-    way,
-    who.wrap,
-    kind.wrap,
-    deposit.wrap,
-    settlement.wrap,
-    month.wrap,
-    warning,
-    note.wrap,
-    el('p', 'field-help', TEXT.requiredField),
-    problem,
-    buttons,
+    formOf(confirm, run, [
+      heading,
+      about,
+      way,
+      who.wrap,
+      kind.wrap,
+      deposit.wrap,
+      settlement.wrap,
+      month.wrap,
+      warning,
+      note.wrap,
+      el('p', 'field-help', TEXT.requiredField),
+      problem,
+      buttons,
+    ]),
   );
   update();
   title.focus();
@@ -1055,7 +1101,6 @@ function openTransfer(
     );
   }
   const confirm = el('button', 'btn btn-primary', TEXT.transferTitle);
-  confirm.type = 'button';
   if (p.manual.length > 0) {
     // The core does not tie a repayment typed by hand to its movement: said, never decided here.
     const warning = el('p', 'giro-warning', TEXT.manualWarning(p.manual.map(day)));
@@ -1083,7 +1128,7 @@ function openTransfer(
   purpose.node.addEventListener('change', update);
   leg?.node.addEventListener('change', update);
   late?.node.addEventListener('change', update);
-  confirm.addEventListener('click', () => {
+  const run = (): void => {
     const otherLegId = leg?.node.value;
     busy = true;
     update();
@@ -1110,14 +1155,14 @@ function openTransfer(
         },
         () => again(TEXT.confirmFailed),
       );
-  });
+  };
   const cancel = el('button', 'btn btn-secondary', TEXT.cancel);
   cancel.type = 'button';
   cancel.addEventListener('click', close);
   const buttons = el('div', 'review-actions');
   buttons.append(cancel, confirm);
   parts.push(rememberRow, el('p', 'field-help', TEXT.requiredField), problem, buttons);
-  effect.replaceChildren(...parts);
+  effect.replaceChildren(formOf(confirm, run, parts));
   update();
   title.focus();
 }
@@ -1146,25 +1191,22 @@ async function openMonths(
 
   // The choice of the person survives a redraw (another tenant, months read again).
   let rememberPayer = !proposal.noGuess;
-  const tenantSelect = (): HTMLSelectElement => {
-    const select = el('select', 'field-input');
-    select.setAttribute('aria-label', TEXT.tenant);
-    if (tenantId === '') {
-      const none = el('option', '', TEXT.chooseTenant);
-      none.value = '';
-      select.append(none);
-    }
-    for (const t of proposal.tenants) {
-      const option = el('option', '', t.name);
-      option.value = t.id;
-      select.append(option);
-    }
-    select.value = tenantId;
-    select.addEventListener('change', () => {
-      tenantId = select.value;
+  // A required choice with its label in sight, as in the other panels.
+  const tenantSelect = (): { wrap: HTMLElement; node: HTMLSelectElement } => {
+    const field = select(
+      'mesi-inquilino',
+      TEXT.tenant,
+      [
+        ...(tenantId === '' ? [['', TEXT.chooseTenant] as const] : []),
+        ...proposal.tenants.map((t) => [t.id, t.name] as const),
+      ],
+      tenantId,
+    );
+    field.node.addEventListener('change', () => {
+      tenantId = field.node.value;
       void draw();
     });
-    return select;
+    return field;
   };
   const draw = async (): Promise<void> => {
     // A redraw after a change of tenant keeps the focus on the tenant list.
@@ -1181,9 +1223,16 @@ async function openMonths(
         el('span', 'list-detail', TEXT.unknownPayer),
         infoTip(TEXT.aboutPayer, 'pagante-da-scegliere', [TEXT.payerInfo]),
       );
-      const select = tenantSelect();
-      select.setAttribute('aria-describedby', 'pagante-da-scegliere');
-      effect.replaceChildren(title, about, why, select, buttons);
+      const tenant = tenantSelect();
+      tenant.node.setAttribute('aria-describedby', 'pagante-da-scegliere');
+      effect.replaceChildren(
+        title,
+        about,
+        why,
+        tenant.wrap,
+        el('p', 'field-help', TEXT.requiredField),
+        buttons,
+      );
       title.focus();
       return;
     }
@@ -1208,7 +1257,6 @@ async function openMonths(
     summary.setAttribute('aria-live', 'polite');
     const heading = withInfo(title, 'mesi-info', [TEXT.monthsInfo]);
     const confirm = el('button', 'btn btn-primary', TEXT.confirmProposal);
-    confirm.type = 'button';
     const update = (): void => {
       const { parts, leftover, ignored } = input.partsOf(data.months, [...chosen], row.amount);
       // A month after the amount is all taken would be confirmed with nothing in it: `ignored`.
@@ -1246,14 +1294,14 @@ async function openMonths(
       chips.append(chip);
     }
     const parts: HTMLElement[] = [heading, about];
-    if (proposal.tenants.length > 1 || proposal.noGuess) parts.push(tenantSelect());
+    if (proposal.tenants.length > 1 || proposal.noGuess) parts.push(tenantSelect().wrap);
     const payer = checkRow('ricorda-pagante', TEXT.rememberPayerFor(tenantName), rememberPayer);
     boxInfo(payer, TEXT.rememberPayer, 'ricorda-pagante-aiuto', [TEXT.rememberPayerInfo]);
     const { row: rememberRow, node: remember } = payer;
     remember.addEventListener('change', () => {
       rememberPayer = remember.checked;
     });
-    confirm.addEventListener('click', () => {
+    const run = (): void => {
       confirm.disabled = true;
       problem.textContent = '';
       input
@@ -1296,7 +1344,7 @@ async function openMonths(
             problem.textContent = TEXT.confirmFailed;
           },
         );
-    });
+    };
     parts.push(summary, chips);
     if (proposal.newPayer) parts.push(rememberRow);
     const cancel = el('button', 'btn btn-secondary', TEXT.cancel);
@@ -1305,7 +1353,7 @@ async function openMonths(
     const buttons = el('div', 'review-actions');
     buttons.append(cancel, confirm);
     parts.push(problem, buttons);
-    effect.replaceChildren(...parts);
+    effect.replaceChildren(formOf(confirm, run, parts));
     update();
     const select = effect.querySelector('select');
     if (hadSelect && select !== null) select.focus();

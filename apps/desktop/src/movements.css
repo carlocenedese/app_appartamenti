@@ -174,3 +174,7 @@
 .missing-note ul {
   margin: 0;
 }
+/* A panel is a form (Enter confirms), laid out as the panel itself. */
+.effect-form {
+  display: contents;
+}
