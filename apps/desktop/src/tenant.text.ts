@@ -94,6 +94,7 @@ export const TEXT = texts<{
   atExit: string;
   atExitOn: (date: string) => string;
   exitSentence: (owed: boolean, name: string) => string;
+  exitInStatement: (owed: boolean, name: string) => string;
   seeStatement: string;
   documentsClosed: string;
 }>({
@@ -206,6 +207,8 @@ export const TEXT = texts<{
     atExitOn: (date) => `All'uscita, il ${date}`,
     exitSentence: (owed, name) =>
       `${owed ? `da ricevere da ${name}` : `da bonificare ${toWhom(name)}`}, secondo il prospetto della caparra a oggi.`,
+    exitInStatement: (owed, name) =>
+      `Il saldo ${owed ? `da ricevere da ${name}` : `da bonificare ${toWhom(name)}`} è nel prospetto della caparra.`,
     seeStatement: 'Vedi il prospetto',
     documentsClosed: 'I documenti si vedono con la cartella di Robin aperta.',
   },
@@ -316,6 +319,8 @@ export const TEXT = texts<{
     atExitOn: (date) => `At the exit, on ${date}`,
     exitSentence: (owed, name) =>
       `${owed ? `to receive from ${name}` : `to transfer to ${name}`}, according to the deposit statement as of today.`,
+    exitInStatement: (owed, name) =>
+      `The balance ${owed ? `to receive from ${name}` : `to transfer to ${name}`} is in the deposit statement.`,
     seeStatement: 'See the statement',
     documentsClosed: 'The documents can be seen with the Robin folder open.',
   },

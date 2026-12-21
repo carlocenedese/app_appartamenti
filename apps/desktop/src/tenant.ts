@@ -902,13 +902,19 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
     // The whole name: two tenants of a house may share the first one.
     const first = page.name;
     // The total of the core holds more than deposit and settlements (rents, recoveries): the
-    // sentence says where it comes from, not what is in it.
+    // sentence says where it comes from, not what is in it. With the statement on the page the
+    // figure is there only (choice 6): the box says which way it goes and leads to it.
+    const statement = takeover.find((card) => card.classList.contains('deposit'));
+    const owed = page.exitTotal < 0;
     box.append(
       el('span', 'figure-label', TEXT.atExitOn(day(page.exit))),
-      money(Math.abs(page.exitTotal) as Cents, 'figure-value'),
-      el('span', 'list-detail', TEXT.exitSentence(page.exitTotal < 0, first)),
+      ...(statement === undefined
+        ? [
+            money(Math.abs(page.exitTotal) as Cents, 'figure-value'),
+            el('span', 'list-detail', TEXT.exitSentence(owed, first)),
+          ]
+        : [el('span', 'list-detail', TEXT.exitInStatement(owed, first))]),
     );
-    const statement = takeover.find((card) => card.classList.contains('deposit'));
     if (statement !== undefined) {
       const see = button(TEXT.seeStatement, () => {
         toTab.select?.('pagamenti');

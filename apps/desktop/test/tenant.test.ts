@@ -628,6 +628,13 @@ describe('renderTenant', () => {
       },
     };
     renderTenant(outlet, { kind: 'ready', page: page('t4'), takeover });
+    // The figure is in the statement only (choice 6): the box says where it is.
+    const exit = outlet.querySelector('.tenant-exit');
+    expect(exit?.querySelector('.figure-label')?.textContent).toBe("All'uscita, il 31/12/2026");
+    expect(exit?.querySelector('.figure-value')).toBeNull();
+    expect(exit?.textContent).toContain(
+      'Il saldo da bonificare ad Anna V. è nel prospetto della caparra.',
+    );
     [...outlet.querySelectorAll<HTMLButtonElement>('[role=tab]')][1]?.click();
     [...outlet.querySelectorAll('button')]
       .find((b) => b.textContent === 'Vedi il prospetto')
