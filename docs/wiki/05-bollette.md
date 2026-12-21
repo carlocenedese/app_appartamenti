@@ -159,7 +159,7 @@ Quando l'addebito di un avviso TARI è nell'estratto conto, in «Bollette» acca
 
 Se l'avviso è di più appartamenti c'è anche una tabella, con la parte di ognuno nell'avviso e la sua quota dell'addebito.
 
-Se ha pagato il conto di un altro appartamento, c'è una riga per ogni appartamento che deve, con quanto deve e a chi. La cifra è quella di «Saldo tra conti»: se la banca ha preso una commissione, la riga dice quanta ne comprende.
+Se ha pagato il conto di un altro appartamento, c'è una riga per ogni appartamento che deve, con quanto deve e a chi. La cifra è quella che «Saldo tra conti» conta per quell'avviso: se la banca ha preso una commissione, la riga dice quanta ne comprende.
 
 La «i» non c'è se manca un dato: l'addebito non è ancora nell'estratto conto, l'abbinamento con l'addebito è solo proposto e non ancora confermato, di un avviso condiviso manca la parte di un altro appartamento o non è abbinata, l'avviso è confermato a mano per un anno passato, è pagato con più addebiti, oppure l'addebito paga anche altre voci. Il numero dell'avviso non compare, perché Robin non lo conserva: lo trovi sul PDF.
 
