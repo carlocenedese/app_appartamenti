@@ -12,7 +12,7 @@ export const TEXT = texts({
     download: 'Esporta',
     add: 'Aggiungi',
     close: 'Chiudi',
-    more: 'Altre azioni',
+    more: 'Azioni',
   },
   en: {
     edit: 'Edit',
@@ -24,6 +24,6 @@ export const TEXT = texts({
     download: 'Export',
     add: 'Add',
     close: 'Close',
-    more: 'More actions',
+    more: 'Actions',
   },
 });

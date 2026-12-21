@@ -34,8 +34,14 @@ export function rowMenu(
     button.setAttribute('aria-expanded', 'false');
     window.removeEventListener('scroll', close, true);
     window.removeEventListener('resize', close);
+    window.removeEventListener('keydown', escape, true);
     // Never left on an item that is no longer shown.
     if (menu.contains(document.activeElement)) button.focus();
+  };
+  // The tooltip of «⋯» takes an Esc on the way down while the pointer is on it, and the list is
+  // inside its host: caught there too, so one Esc closes the list.
+  const escape = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') close();
   };
   const open = (last = false): void => {
     const at = button.getBoundingClientRect();
@@ -48,6 +54,7 @@ export function rowMenu(
     menu.style.right = `${String(document.documentElement.clientWidth - at.right)}px`;
     button.setAttribute('aria-expanded', 'true');
     host.classList.add('row-menu-open');
+    window.addEventListener('keydown', escape, true);
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
     [...menu.querySelectorAll('button')].at(last ? -1 : 0)?.focus();

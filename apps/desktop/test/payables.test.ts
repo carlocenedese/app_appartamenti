@@ -238,7 +238,7 @@ describe('renderPayables', () => {
         '',
         // What the sign asks for is in the cell; the rest in the menu (plan 44).
         'Segna pagata',
-        '⋯Altre azioniModifica',
+        '⋯AzioniModifica',
       ],
       [
         'IMU · rata 2/2 2026Via dei Tigli 4 e Corte degli Olmi 2 · a nome di Elena',
@@ -246,7 +246,7 @@ describe('renderPayables', () => {
         '€ 800,00',
         '',
         '—',
-        '⋯Altre azioniModifica l’IMU',
+        '⋯AzioniModifica l’IMU',
       ],
       [
         'Condominio · rata 2/3 2026-27Via dei Tigli 4 · a nome di Elena',
@@ -262,7 +262,7 @@ describe('renderPayables', () => {
         '—',
         '',
         'Inserisci importo',
-        '⋯Altre azioniSegna pagataModificaRipeti',
+        '⋯AzioniSegna pagataModificaRipeti',
       ],
     ]);
     expect(

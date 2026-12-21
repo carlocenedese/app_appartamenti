@@ -411,7 +411,7 @@ secondo il «Tono».
 | Italiano                            | English                                                            | Nota                                                                                                   |
 | ----------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
 | Informazioni su …                   | About …                                                            | Il nome della «i» (`infoTip`).                                                                         |
-| Azioni                              | Actions                                                            | Il nome del «⋯» di una riga; il suo suggerimento è «Altre azioni» (R601).                              |
+| Azioni                              | Actions                                                            | Il «⋯» di una riga: nome e suggerimento (R601).                                                        |
 | Percorso                            | Breadcrumb                                                         | Solo per i lettori di schermo.                                                                         |
 | Navigazione principale              | Main navigation                                                    | Solo per i lettori di schermo.                                                                         |
 | Nascondi la barra / Mostra la barra | Hide the bar / Show the bar                                        | La barra laterale.                                                                                     |
@@ -546,7 +546,7 @@ lettura di Da_smistare e delle importazioni che il glossario non aveva, scelte s
 
 | Italiano                                       | English                                                 | Note                                                                                   |
 | ---------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Altre azioni                                   | More actions                                            | La barra di «Da rivedere»; il suggerimento del «⋯» (R601).                             |
+| Altre azioni                                   | More actions                                            | La barra di «Da rivedere».                                                             |
 | Non è una bolletta                             | Not a bill                                              |                                                                                        |
 | Controlla Da_smistare                          | Check Da_smistare                                       | La cartella resta col suo nome.                                                        |
 | Letti con sicurezza                            | Read with certainty                                     | I campi che la lettura non mette in dubbio.                                            |
@@ -698,7 +698,7 @@ nomi dei file restano italiani come sono salvati.
 ## Suggerimenti delle icone (R601)
 
 Le parole che compaiono al passaggio del mouse sulle icone d'azione (`iconAction`). Le altre
-(«Modifica», «Togli», «Annulla» nel senso 2, «Segna pagata», «Aggiungi», «Chiudi», «Altre azioni»)
+(«Modifica», «Togli», «Annulla» nel senso 2, «Segna pagata», «Aggiungi», «Chiudi», «Azioni»)
 sono già sopra.
 
 | Italiano         | English         | Nota                                  |

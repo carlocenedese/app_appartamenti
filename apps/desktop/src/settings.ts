@@ -16,7 +16,7 @@ import { signOf } from './signs';
 import { screenDate } from './review-model';
 import { withInfo } from './info-tip';
 import { el, formatPercent } from './view-util';
-import { iconAction } from './icon-action';
+import { iconAction, iconActions } from './icon-action';
 import { rowMenu } from './row-menu';
 
 export interface SettingsActions {
@@ -539,17 +539,17 @@ function thresholdsCard(state: Ready): HTMLElement {
       settingRow(
         row.name,
         thresholdText(row),
-        button,
         // Plan 85: back to the common ones; the common ones are emptied with «Modifica».
-        ...(apartmentId === undefined || row.limits === undefined
-          ? []
-          : [
+        apartmentId === undefined || row.limits === undefined
+          ? button
+          : iconActions(
+              button,
               rowMenu(row.name, [
                 removeItem(state, 'soglie', TEXT.removeOwn, () =>
                   state.actions.removeThresholds(apartmentId),
                 ),
               ]),
-            ]),
+            ),
       ),
     );
   }
@@ -601,10 +601,12 @@ function ratesCard(state: Ready): HTMLElement {
       settingRow(
         row.year,
         TEXT.rateUse(formatPercent(row.bp)),
-        opener(TEXT.edit, TEXT.rateName(row.year), slot, (close) => panel(close, row), true),
-        rowMenu(TEXT.rateName(row.year), [
-          removeItem(state, 'tassi', TEXT.remove, () => state.actions.removeRate(row.year)),
-        ]),
+        iconActions(
+          opener(TEXT.edit, TEXT.rateName(row.year), slot, (close) => panel(close, row), true),
+          rowMenu(TEXT.rateName(row.year), [
+            removeItem(state, 'tassi', TEXT.remove, () => state.actions.removeRate(row.year)),
+          ]),
+        ),
       ),
     );
   }

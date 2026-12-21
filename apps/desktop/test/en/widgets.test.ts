@@ -22,7 +22,7 @@ describe('the shared pieces in English', () => {
     expect(button?.getAttribute('aria-label')).toBe('Actions: Bill 12');
     // The house tooltip, not `title` (R601).
     expect(button?.hasAttribute('title')).toBe(false);
-    expect(menu.querySelector('[role="tooltip"]')?.textContent).toBe('More actions');
+    expect(menu.querySelector('[role="tooltip"]')?.textContent).toBe('Actions');
     expect(menu.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe(
       'Actions: Bill 12',
     );

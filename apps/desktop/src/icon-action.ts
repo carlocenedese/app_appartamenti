@@ -47,7 +47,9 @@ let made = 0;
 /**
  * A button of one icon. `label` is its whole name for a screen reader («Modifica: tasso del
  * 2026»); the tooltip, the fixed word of `kind`, shows on hover and on keyboard focus (`infoTip`,
- * never `title`). Returns the host to place; the button is its `button` child.
+ * never `title`). Returns the host to place; the button is its `button` child. Two or more side
+ * by side go in `iconActions`. Only in an action cell or a row of actions: its 32 px target would
+ * make a line of prose taller.
  */
 export function iconAction(kind: IconKind, label: string, onClick: () => void): HTMLElement {
   made += 1;
@@ -67,4 +69,11 @@ export function iconAction(kind: IconKind, label: string, onClick: () => void): 
     button.addEventListener('click', onClick);
   }
   return host;
+}
+
+/** Icon actions side by side, 8 px apart. */
+export function iconActions(...actions: readonly HTMLElement[]): HTMLElement {
+  const group = el('span', 'icon-actions');
+  group.append(...actions);
+  return group;
 }

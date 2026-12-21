@@ -1082,9 +1082,11 @@ body:has(.shell) {
 .legend-host.icon-action-host {
   margin-left: 0;
 }
-.icon-action-host + :is(.icon-action-host, .row-menu),
-.row-menu + .icon-action-host {
-  margin-left: var(--spazio-8);
+/* Icon actions side by side: their group owns the 8 px between them. */
+.icon-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spazio-8);
 }
 .shell .icon-action {
   display: inline-grid;
@@ -1100,6 +1102,10 @@ body:has(.shell) {
   font-size: calc(20px * var(--scala-testo));
   line-height: 1;
   cursor: pointer;
+}
+/* «⋯» stays grey, as before R601: it opens a list, it is not an action itself. */
+.shell .icon-action.row-menu-button {
+  color: var(--testo-secondario);
 }
 .shell .icon-action:hover {
   background: var(--neutri-incavo);

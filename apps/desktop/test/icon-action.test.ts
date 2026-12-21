@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ICON_KINDS, iconAction } from '../src/icon-action';
+import { ICON_KINDS, iconAction, iconActions } from '../src/icon-action';
 import { rowMenu } from '../src/row-menu';
 import shellCss from '../src/shell.css?raw';
 import payablesCss from '../src/payables.css?raw';
@@ -46,7 +46,7 @@ describe('iconAction', () => {
       ['download', 'icon icon-download', '', 'Esporta'],
       ['add', 'icon icon-plus', '', 'Aggiungi'],
       ['close', 'icon-glyph', '×', 'Chiudi'],
-      ['more', 'icon-glyph', '⋯', 'Altre azioni'],
+      ['more', 'icon-glyph', '⋯', 'Azioni'],
     ]);
   });
 
@@ -61,9 +61,13 @@ describe('iconAction', () => {
     expect(shellCss).toMatch(
       /\.shell \.icon-action \{[^}]*width: var\(--bersaglio-riga\);[^}]*height: var\(--bersaglio-riga\);/,
     );
-    expect(shellCss).toMatch(
-      /\.icon-action-host \+ :is\(\.icon-action-host, \.row-menu\)[^{]*\{[^}]*margin-left: var\(--spazio-8\);/,
+    expect(shellCss).toMatch(/\.icon-actions \{[^}]*gap: var\(--spazio-8\);/);
+    const group = iconActions(
+      iconAction('edit', 'a', () => undefined),
+      iconAction('more', 'b', () => undefined),
     );
+    expect(group.className).toBe('icon-actions');
+    expect(group.children).toHaveLength(2);
   });
 });
 
@@ -84,7 +88,7 @@ describe('rowMenu with the icon action (R601)', () => {
     expect(button?.getAttribute('aria-label')).toBe('Azioni: tasso del 2026');
     expect(button?.hasAttribute('title')).toBe(false);
     expect(button?.textContent).toBe('⋯');
-    expect(node.querySelector('[role=tooltip]')?.textContent).toBe('Altre azioni');
+    expect(node.querySelector('[role=tooltip]')?.textContent).toBe('Azioni');
   });
 
   it('an item may carry the icon of its action', () => {
@@ -98,6 +102,19 @@ describe('rowMenu with the icon action (R601)', () => {
       ['Togli', 'icon icon-trash'],
     ]);
     expect(items[1]?.querySelector('.icon')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('one Esc closes a list opened with the pointer over «⋯»', () => {
+    const node = rowMenu('x', [['Togli', () => undefined]]);
+    document.body.replaceChildren(node);
+    node.dispatchEvent(new MouseEvent('mouseenter'));
+    node.querySelector<HTMLButtonElement>('.row-menu-button')?.click();
+    const list = node.querySelector<HTMLElement>('[role=menu]');
+    expect(list?.hidden).toBe(false);
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    expect(list?.hidden).toBe(true);
   });
 
   it('hides the tooltip while the list is open', () => {
