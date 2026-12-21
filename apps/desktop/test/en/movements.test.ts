@@ -148,7 +148,13 @@ describe('«Da rivedere · Movimenti» in English', () => {
 
   it('shows each row with its proposal, reason and action in English', () => {
     draw();
-    expect([...outlet.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual([
+    // The state words are in the legend of «Robin’s proposal» (choice 19, R603).
+    expect(outlet.querySelector('thead th.state [role=tooltip]')?.textContent).toContain(
+      'To confirm',
+    );
+    expect(
+      [...outlet.querySelectorAll('thead th')].map((th) => th.firstChild?.textContent),
+    ).toEqual([
       'Select',
       'Date',
       'Transaction',
@@ -261,7 +267,7 @@ describe('«Da rivedere · Movimenti» in English', () => {
     );
     button('Classify the transaction').click();
     await flush();
-    expect(effect().querySelector('[role=alert]')?.textContent).toBe(
+    expect(effect().querySelector('.banner-error')?.textContent).toBe(
       'This apartment is no longer in the group: choose another one.',
     );
   });

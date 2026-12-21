@@ -183,3 +183,7 @@
   width: var(--bersaglio-riga);
   text-align: right;
 }
+/* Choice 21 (R603): the bar of the selection only with a tick. */
+.selection-bar[hidden] {
+  display: none;
+}

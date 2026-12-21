@@ -199,10 +199,11 @@ describe('renderMovements', () => {
     expect(rows[0]?.querySelector('.date')?.textContent).toBe('05/11/2026');
     expect(rows[0]?.textContent).toContain('Conto Appartamento Uno');
     expect([seen(0), why(0)]).toEqual(['Giulia R.', 'pagante mai visto']);
-    // The state is the button of the reason, named by the state, hidden in no other way.
+    // The state is the button of the reason, named by the state; its word is in the legend
+    // (choice 19, R603).
     const state = proposalCell(0).querySelector('button.info-button');
     expect(state?.getAttribute('aria-label')).toBe('Da confermare');
-    expect(state?.textContent).toBe('Da confermare');
+    expect(state?.textContent).toBe('');
     expect(proposalCell(0).querySelector('[role=tooltip]')?.id).toBe(
       state?.getAttribute('aria-describedby'),
     );
@@ -340,7 +341,9 @@ describe('renderMovements', () => {
     expect(button('Conferma la proposta')).toBeUndefined();
     const select = outlet.querySelector<HTMLSelectElement>('.effect select');
     expect(select?.value).toBe('');
-    expect(select?.getAttribute('aria-describedby')).toBe('pagante-da-scegliere');
+    expect(select?.getAttribute('aria-describedby')).toBe(
+      'pagante-da-scegliere mesi-inquilino-errore',
+    );
     // Short in sight, the reason behind its «i» (R592).
     expect(outlet.querySelector('.effect .list-detail')?.textContent).toBe(
       'Robin non sa chi ha pagato.',
@@ -651,13 +654,13 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
       '«Restituzione tra conti»: conta in «Saldo tra conti» come restituzione dal primo conto al secondo. «Mutuo»: non tocca il saldo tra conti. «Altro»: non tocca il saldo tra conti.',
     );
     expect(field('giro-scopo').getAttribute('aria-describedby')).toBe(
-      'giro-scopo-effetto giro-scopo-info',
+      'giro-scopo-effetto giro-scopo-info giro-scopo-errore',
     );
     expect(button('Conferma').closest('tr')?.getAttribute('aria-current')).toBe('true');
-    // No purpose is Robin's to choose.
+    // No purpose is Robin's to choose; the button stays on (choice 10, R603).
     expect([field('giro-scopo').value, button('Conferma il giroconto').disabled]).toEqual([
       '',
-      true,
+      false,
     ]);
     expect(effect().querySelector('label[for=giro-scopo]')?.textContent).toBe('Scopo *');
     expect(effect().textContent).toContain('* Campo obbligatorio');
@@ -706,7 +709,7 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     // The purpose the pair already has is there; the movement is the person's to say.
     expect([field('giro-scopo').value, button('Conferma il giroconto').disabled]).toEqual([
       'mutuo',
-      true,
+      false,
     ]);
     expect([...field('giro-gamba').querySelectorAll('option')].map((o) => o.textContent)).toEqual([
       'Scegli il movimento',
@@ -716,7 +719,9 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     expect(effect().querySelector('#giro-gamba-aiuto')?.textContent).toBe(
       'Se nessuno è l’altro movimento, sistema prima quei movimenti nelle loro righe: poi qui non saranno più proposti.',
     );
-    expect(field('giro-gamba').getAttribute('aria-describedby')).toBe('giro-gamba-aiuto');
+    expect(field('giro-gamba').getAttribute('aria-describedby')).toBe(
+      'giro-gamba-aiuto giro-gamba-errore',
+    );
     expect(
       effect().querySelector('[aria-describedby=giro-gamba-aiuto].info-button'),
     ).not.toBeNull();
@@ -740,14 +745,16 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
         completes: { id: 'tr-1', date: '2026-10-01' },
       }),
     );
-    expect(button('Conferma il giroconto').disabled).toBe(true);
+    expect(button('Conferma il giroconto').disabled).toBe(false);
     expect([...field('giro-tardivo').querySelectorAll('option')].map((o) => o.textContent)).toEqual(
       ['Scegli', 'È l’altro movimento del giroconto del 01/10/2026', 'È un altro giroconto'],
     );
     expect(effect().querySelector('#giro-tardivo-aiuto')?.textContent).toBe(
       'Tra questi due conti c’è un giroconto dello stesso importo a cui manca l’altro movimento. Se è quello, lo stesso denaro si conta una volta sola, con lo scopo scelto qui.',
     );
-    expect(field('giro-tardivo').getAttribute('aria-describedby')).toBe('giro-tardivo-aiuto');
+    expect(field('giro-tardivo').getAttribute('aria-describedby')).toBe(
+      'giro-tardivo-aiuto giro-tardivo-errore',
+    );
     choose('giro-tardivo', 'nuovo');
     button('Conferma il giroconto').click();
     await flush();
@@ -787,7 +794,7 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
     open();
     choose('giro-scopo', 'saldo');
     const confirm = button('Conferma il giroconto');
-    const said = () => effect().querySelector('[role=alert]')?.textContent;
+    const said = () => effect().querySelector('.banner-error')?.textContent;
     confirm.click();
     await flush();
     expect(said()).toBe('La proposta non c’è più: ricarica la pagina.');
@@ -923,7 +930,7 @@ describe('an outgoing to classify (plan 48)', () => {
       field('spesa-tipo').value,
       field('spesa-appartamento').value,
       button('Classifica il movimento').disabled,
-    ]).toEqual(['', 'a1', true]);
+    ]).toEqual(['', 'a1', false]);
     // Nothing to warn about with the apartment of the account.
     expect(does()).toBe('');
     choose('spesa-appartamento', 'a2');
@@ -1004,7 +1011,7 @@ describe('an outgoing to classify (plan 48)', () => {
       field('spesa-tipo').disabled,
       field('spesa-tipo').value,
       button('Classifica il movimento').disabled,
-    ]).toEqual([false, '', true]);
+    ]).toEqual([false, '', false]);
     choose('spesa-tipo', 'altro');
     button('Classifica il movimento').click();
     await flush();
@@ -1091,7 +1098,7 @@ describe('an outgoing to classify (plan 48)', () => {
       field('spesa-appartamento').querySelector('option')?.textContent,
     ]).toEqual(['', 'Scegli l’appartamento']);
     choose('spesa-tipo', 'altro');
-    expect([does(), button('Classifica il movimento').disabled]).toEqual(['', true]);
+    expect([does(), button('Classifica il movimento').disabled]).toEqual(['', false]);
     choose('spesa-appartamento', 'a2');
     // Nobody to name as the one who is owed.
     expect([does(), button('Classifica il movimento').disabled]).toEqual([
@@ -1113,7 +1120,7 @@ describe('an outgoing to classify (plan 48)', () => {
       }),
     );
     expect(effect().querySelector('.giro-warning')?.textContent).toContain(
-      'usa «È un pagamento a un inquilino». Ci trovi solo',
+      'scegli «Pagamento a inquilino». Ci trovi solo',
     );
     expect(button('Classifica il movimento').getAttribute('aria-describedby')).toBe('spesa-avviso');
     open();
@@ -1133,7 +1140,7 @@ describe('an outgoing to classify (plan 48)', () => {
     open();
     choose('spesa-tipo', 'altro');
     const confirm = button('Classifica il movimento');
-    const said = () => effect().querySelector('[role=alert]')?.textContent;
+    const said = () => effect().querySelector('.banner-error')?.textContent;
     confirm.click();
     expect([confirm.disabled, field('spesa-tipo').disabled, field('spesa-f24').disabled]).toEqual([
       true,
@@ -1202,8 +1209,11 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     input.rows = [expenseWith({ tenants })];
     draw();
     button('Classifica').click();
-    button('È un pagamento a un inquilino').click();
+    toWay('tenant');
   };
+  // «Spesa · Pagamento a inquilino» (choice 23, R603).
+  const toWay = (value: string) =>
+    outlet.querySelector<HTMLInputElement>(`.segmented input[value="${value}"]`)?.click();
   const options = (id: string) => [...field(id).options].map((o) => o.textContent);
   const confirm = () => button('Registra il pagamento');
   const monthShown = () => !(field('pagamento-mese').closest('.field') as HTMLElement).hidden;
@@ -1212,7 +1222,7 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     input.rows = [expense];
     draw();
     button('Classifica').click();
-    expect(button('È un pagamento a un inquilino')).toBeUndefined();
+    expect(outlet.querySelector('.segmented')).toBeNull();
     input.rows = [expenseWith({ tenants })];
     draw();
     button('Classifica').click();
@@ -1222,28 +1232,29 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     expect([
       children[0]?.querySelector('h2')?.textContent,
       children[1]?.textContent,
-      children[2]?.querySelector('button')?.textContent,
+      children[2]?.querySelector('legend')?.textContent,
       children[3]?.querySelector('input')?.id,
     ]).toEqual([
       'Classifica il movimento',
       '13/11/2026 · - € 120,00 · conto di Appartamento Uno',
-      'È un pagamento a un inquilino',
+      'Che cos’è',
       'spesa-f24',
     ]);
     open();
     expect(effect().querySelector('h2')?.textContent).toBe('Pagamento a un inquilino');
-    expect(document.activeElement).toBe(effect().querySelector('h2'));
+    // The keyboard stays on the switch.
+    expect(document.activeElement).toBe(effect().querySelector('input[value="tenant"]'));
     // Data in sight, the explanation behind the «i» of the title (R592).
     expect(effect().textContent).toContain('13/11/2026 · - € 120,00 · conto di Appartamento Uno');
     expect(effect().querySelector('#pagamento-info')?.textContent).toBe(
-      'Registra tutto il movimento come pagamento a un inquilino di questo appartamento. Non si ricorda: si conferma ogni volta. Va nel registro delle modifiche: si annulla da Cronologia.',
+      'Registra tutto il movimento come pagamento a un inquilino di questo appartamento. Non si ricorda: si conferma ogni volta.',
     );
     expect(effect().querySelector('.list-detail')).toBeNull();
     expect(outlet.querySelectorAll('tr.current')).toHaveLength(1);
-    button('È una spesa').click();
+    toWay('expense');
     expect(effect().querySelector('h2')?.textContent).toBe('Classifica il movimento');
     // Esc closes the second panel too, and the keyboard goes back to the row.
-    button('È un pagamento a un inquilino').click();
+    toWay('tenant');
     effect().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect([effect().textContent, document.activeElement]).toEqual(['', button('Classifica')]);
   });
@@ -1251,7 +1262,7 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
   it('chooses nobody and nothing, asks the month only where it counts, and sends the choice', async () => {
     open();
     expect([field('pagamento-inquilino').value, field('pagamento-tipo').value]).toEqual(['', '']);
-    expect([confirm().disabled, monthShown()]).toEqual([true, false]);
+    expect([confirm().disabled, monthShown()]).toEqual([false, false]);
     choose('pagamento-inquilino', 't2');
     // No open credit: no refund of rent to choose.
     expect(options('pagamento-tipo')).toEqual([
@@ -1265,7 +1276,9 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     expect([confirm().disabled, monthShown()]).toEqual([false, false]);
     // What each choice does is behind the «i» of «Che cosa» (R592).
     expect(effect().querySelector('#pagamento-effetto')).toBeNull();
-    expect(field('pagamento-tipo').getAttribute('aria-describedby')).toBe('pagamento-tipo-info');
+    expect(field('pagamento-tipo').getAttribute('aria-describedby')).toBe(
+      'pagamento-tipo-info pagamento-tipo-errore',
+    );
     const meaning = effect().querySelector('#pagamento-tipo-info')?.textContent ?? '';
     expect(meaning).toContain(
       '«Caparra restituita»: se il versamento della caparra è registrato, Robin la conta restituita',
@@ -1279,7 +1292,7 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     expect(paragraphs.map((p) => p.split('. ').length)).toEqual([1, 2, 1, 1, 1]);
     expect(paragraphs[1]).toContain('il saldo va segnato anche in «Conguaglio»');
     choose('pagamento-tipo', 'conguaglio');
-    expect([confirm().disabled, monthShown()]).toEqual([true, true]);
+    expect([confirm().disabled, monthShown()]).toEqual([false, true]);
     // No month of presence: no settlement to choose.
     choose('pagamento-inquilino', 't3');
     expect([options('pagamento-tipo'), monthShown()]).toEqual([
@@ -1300,7 +1313,12 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     expect(field('pagamento-mese').value).toBe('');
     // Only the months with a credit, with how much.
     expect(options('pagamento-mese')).toEqual(['Scegli il mese', 'ottobre 2026 · € 40,00']);
-    expect(confirm().disabled).toBe(true);
+    // On, and pressed it says the month is missing (choice 10).
+    confirm().click();
+    expect(input.onConfirmTenant).not.toHaveBeenCalled();
+    expect(effect().querySelector('#pagamento-mese-errore')?.textContent).toBe(
+      'Scegli una voce dell’elenco.',
+    );
     choose('pagamento-mese', '2026-10');
     // Above the credit: said, and a note is asked (plan 67).
     expect(effect().querySelector('.giro-warning')?.textContent).toContain('€ 40,00');
@@ -1374,7 +1392,7 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
     choose('pagamento-inquilino', 't2');
     expect([field('pagamento-tipo').value, confirm().disabled, monthShown()]).toEqual([
       '',
-      true,
+      false,
       false,
     ]);
     input.onConfirmTenant
@@ -1497,7 +1515,7 @@ describe('the rows and panels as the rest of the app (UI audit B)', () => {
     expect(form).not.toBeNull();
     const purpose = outlet.querySelector<HTMLSelectElement>('#giro-scopo');
     if (purpose === null || form === null) throw new Error('no panel');
-    // Disabled until the purpose is chosen: a submit sends nothing.
+    // Without a purpose a submit sends nothing: it says what is missing (choice 10).
     form.requestSubmit();
     await flush();
     expect(input.onConfirmTransfer).not.toHaveBeenCalled();
@@ -1518,5 +1536,154 @@ describe('the rows and panels as the rest of the app (UI audit B)', () => {
     const select = outlet.querySelector<HTMLSelectElement>('.effect select');
     expect(select?.labels?.[0]?.textContent).toBe('Inquilino *');
     expect(select?.getAttribute('aria-required')).toBe('true');
+  });
+});
+
+describe('wave 2 of the UI review (R603)', () => {
+  const field = (id: string) => {
+    const node = outlet.querySelector<HTMLSelectElement>(`#${id}`);
+    if (node === null) throw new Error(`no ${id}`);
+    return node;
+  };
+  const choose = (id: string, value: string) => {
+    field(id).value = value;
+    field(id).dispatchEvent(new Event('change'));
+  };
+  const errorOf = (id: string) => outlet.querySelector(`#${id}-errore`)?.textContent;
+  const stale: MovementRow = {
+    ...income,
+    transactionId: 'tx-5',
+    proposal: { kind: 'exclude', suggested: 'privato' } as MovementRow['proposal'],
+  };
+
+  it('choice 10: Classifica stays on and says under the field what is missing', async () => {
+    input.rows = [expense];
+    draw();
+    button('Classifica').click();
+    const confirm = button('Classifica il movimento');
+    expect(confirm.disabled).toBe(false);
+    confirm.click();
+    await flush();
+    expect(input.onConfirmExpense).not.toHaveBeenCalled();
+    expect(errorOf('spesa-tipo')).toBe('Scegli una voce dell’elenco.');
+    expect(field('spesa-tipo').getAttribute('aria-invalid')).toBe('true');
+    expect(field('spesa-tipo').getAttribute('aria-describedby')).toContain('spesa-tipo-errore');
+    expect(document.activeElement).toBe(field('spesa-tipo'));
+    choose('spesa-tipo', 'altro');
+    expect([errorOf('spesa-tipo'), field('spesa-tipo').hasAttribute('aria-invalid')]).toEqual([
+      '',
+      false,
+    ]);
+    // The help of the apartment still describes it, with its error.
+    expect(field('spesa-appartamento').getAttribute('aria-describedby')).toContain(
+      'spesa-appartamento-effetto',
+    );
+    confirm.click();
+    await flush();
+    expect(input.onConfirmExpense).toHaveBeenCalledExactlyOnceWith(expense, {
+      kind: 'altro',
+      apartmentId: 'a1',
+      rememberRule: true,
+      f24: false,
+    });
+  });
+
+  it('choice 10: a transfer and a payment to a tenant say the missing choice too', async () => {
+    input.rows = [giro];
+    draw();
+    button('Conferma').click();
+    button('Conferma il giroconto').click();
+    await flush();
+    expect(input.onConfirmTransfer).not.toHaveBeenCalled();
+    expect(errorOf('giro-scopo')).toBe('Scegli una voce dell’elenco.');
+    expect(document.activeElement).toBe(field('giro-scopo'));
+    expect(field('giro-scopo').getAttribute('aria-describedby')).toContain('giro-scopo-effetto');
+
+    input.rows = [
+      expenseWith({ tenants: [{ id: 't1', name: 'Anna V.', months: [], credits: [] }] }),
+    ];
+    draw();
+    button('Classifica').click();
+    outlet.querySelector<HTMLInputElement>('input[value="tenant"]')?.click();
+    button('Registra il pagamento').click();
+    await flush();
+    expect(input.onConfirmTenant).not.toHaveBeenCalled();
+    expect(errorOf('pagamento-inquilino')).toBe('Scegli una voce dell’elenco.');
+    expect(document.activeElement).toBe(field('pagamento-inquilino'));
+  });
+
+  it('choice 19: the proposal shows the sign and its text, the state word is in the legend', () => {
+    draw();
+    const state = proposalCell(0).querySelector('button.info-button');
+    // Named by its state for a screen reader, with no word in sight.
+    expect(state?.getAttribute('aria-label')).toBe('Da confermare');
+    expect(state?.textContent).toBe('');
+    expect(seen(0)).toBe('Giulia R.');
+    const legend = outlet.querySelector('thead th.state [role=tooltip]')?.textContent ?? '';
+    for (const word of ['Da confermare', 'Da classificare', 'Da escludere', 'Importo diverso']) {
+      expect(legend).toContain(word);
+    }
+    input.rows = [stale];
+    draw();
+    // The row to exclude has a named sign too.
+    expect(proposalCell(0).querySelector('[aria-label="Da escludere"]')).not.toBeNull();
+    expect(proposalCell(0).querySelector('.status')?.textContent).toBe('');
+  });
+
+  it('choice 21: «Escludi» on the row writes as the bar with that row ticked', async () => {
+    input.rows = [stale, income];
+    draw();
+    // No tick, no bar.
+    const bar = outlet.querySelector('.selection-bar') as HTMLElement;
+    expect(bar.hidden).toBe(true);
+    const row = outlet.querySelectorAll('tbody tr')[0] as HTMLElement;
+    const exclude = row.querySelector<HTMLButtonElement>('td.action .row-action');
+    expect(exclude?.textContent).toBe('Escludi');
+    exclude?.click();
+    const reason = field('escludi-motivo');
+    // The suggested reason is chosen, under the row.
+    expect(reason.value).toBe('privato');
+    expect(row.nextElementSibling?.contains(reason)).toBe(true);
+    expect(document.activeElement).toBe(outlet.querySelector('.effect h2'));
+    button('Escludi il movimento').click();
+    await flush();
+    const fromRow = input.onExclude.mock.calls[0];
+
+    input.onExclude.mockClear();
+    draw();
+    const box = outlet.querySelector<HTMLInputElement>('tbody input[type="checkbox"]');
+    if (box === null) throw new Error('no box');
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    expect((outlet.querySelector('.selection-bar') as HTMLElement).hidden).toBe(false);
+    button('Escludi con motivo').click();
+    await flush();
+    expect(input.onExclude.mock.calls[0]).toEqual(fromRow);
+    expect(fromRow?.slice(0, 2)).toEqual([['tx-5'], 'privato']);
+  });
+
+  it('choice 23: «Spesa · Pagamento a inquilino» swaps the two panels', () => {
+    input.rows = [
+      expenseWith({ tenants: [{ id: 't1', name: 'Anna V.', months: [], credits: [] }] }),
+    ];
+    draw();
+    button('Classifica').click();
+    const radios = () => [...outlet.querySelectorAll<HTMLInputElement>('.effect .segmented input')];
+    expect(radios().map((r) => [r.labels?.[0]?.textContent, r.checked])).toEqual([
+      ['Spesa', true],
+      ['Pagamento a inquilino', false],
+    ]);
+    radios()[1]?.click();
+    expect(outlet.querySelector('.effect h2')?.textContent).toBe('Pagamento a un inquilino');
+    expect(radios().map((r) => r.checked)).toEqual([false, true]);
+    expect(document.activeElement).toBe(radios()[1]);
+    radios()[0]?.click();
+    expect(outlet.querySelector('.effect h2')?.textContent).toBe('Classifica il movimento');
+    expect(document.activeElement).toBe(radios()[0]);
+    // No tenant to pay: no switch.
+    input.rows = [expense];
+    draw();
+    button('Classifica').click();
+    expect(radios()).toHaveLength(0);
   });
 });

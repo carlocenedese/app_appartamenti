@@ -36,6 +36,8 @@ import type { Refusal } from './movements.text';
 import { TEXT as INFO } from './info-tip.text';
 import { TEXT as REVIEW } from './review.text';
 import { rowMenu } from './row-menu';
+import { legendHeader } from './apartments';
+import { legendOf } from './signs';
 
 export interface MovementsInput {
   rows: readonly MovementRow[];
@@ -113,11 +115,19 @@ function amountCell(amount: Cents): HTMLElement {
   return el('span', amount < 0 ? 'amount negative' : 'amount', formatEuro(amount));
 }
 
-function status(label: string, kind: Exclude<SignKind, 'dash'> = 'todo'): HTMLElement {
+/**
+ * The sign of a state, its word in the legend of the column (choice 19, R603); `label` names it
+ * when it is not inside a button that does.
+ */
+function status(kind: Exclude<SignKind, 'dash'> = 'todo', label?: string): HTMLElement {
   const node = el('span', 'status status-todo');
   const mark = el('span', `sign sign-${kind}`);
   mark.setAttribute('aria-hidden', 'true');
-  node.append(mark, label);
+  node.append(mark);
+  if (label !== undefined) {
+    node.setAttribute('role', 'img');
+    node.setAttribute('aria-label', label);
+  }
   return node;
 }
 
@@ -128,7 +138,7 @@ function statusWhy(
   reasons: readonly string[],
   kind: Exclude<SignKind, 'dash'> = 'todo',
 ): HTMLElement {
-  return infoTip(label, id, reasons, 'below', status(label, kind));
+  return infoTip(label, id, reasons, 'below', status(kind));
 }
 
 /** A list of movements to read, its name in sight and what it means behind «i»; nothing to do. */
@@ -200,6 +210,8 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
     if (proposal?.kind === 'exclude') reason.value = proposal.suggested;
     count.textContent = TEXT.selected(selected.size);
     exclude.disabled = excluding || selected.size === 0;
+    // Choice 21 (R603): the bar only with a tick.
+    bar.hidden = selected.size === 0;
   };
   // While an exclusion is on its way the boxes still answer: the button does not, and what comes
   // back is read against what was sent.
@@ -236,6 +248,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
     );
   });
   bar.append(count, el('span', 'spacer'), reason, exclude);
+  bar.hidden = true;
 
   const effect = el('section', 'effect');
 
@@ -248,11 +261,27 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
     [dateHead, ''],
     [movementHead, ''],
     [amountHead, 'num'],
-    [proposalHead, ''],
+    [proposalHead, 'state'],
     [actionHead, 'visually-hidden-th'],
     // «⋯» in a column of its own, as in «Scadenze e pagamenti»: the links line up.
     [REVIEW.moreActions, 'visually-hidden-th more'],
   ] as const) {
+    // Choice 19 (R603): the state is a sign; its words are in the legend of the column.
+    if (cls === 'state') {
+      headRow.append(
+        legendHeader(
+          label,
+          'movements-legend',
+          legendOf([
+            ['todo', TEXT.toConfirm],
+            ['todo', TEXT.toClassify],
+            ['todo', TEXT.toExclude],
+            ['partial', TEXT.differentAmount],
+          ]),
+        ),
+      );
+      continue;
+    }
     const th = el('th', cls);
     th.scope = 'col';
     th.append(cls.startsWith('visually-hidden-th') ? el('span', 'visually-hidden', label) : label);
@@ -463,9 +492,18 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
       ]);
     } else if (p.kind === 'exclude') {
       proposal.append(
-        status(TEXT.toExclude),
+        status('todo', TEXT.toExclude),
         el('span', 'list-detail', TEXT.staleRow(EXCLUDE_REASONS[p.suggested])),
       );
+      // Choice 21 (R603): the row has its own way out, the same write as the bar.
+      acts.push([
+        TEXT.excludeRow,
+        TEXT.excludeRowOf(day(row.date), formatEuro(row.amount)),
+        (opener) => {
+          problem.textContent = '';
+          openExclude(row, effect, input, tr, opener);
+        },
+      ]);
     }
     const [first, ...rest] = acts;
     if (first !== undefined) {
@@ -559,7 +597,7 @@ function select(
   label: string,
   options: readonly (readonly [string, string])[],
   value: string,
-): { wrap: HTMLElement; node: HTMLSelectElement } {
+): Choice {
   const node = el('select', 'field-input');
   node.id = id;
   node.setAttribute('aria-required', 'true');
@@ -571,9 +609,71 @@ function select(
   node.value = value;
   const name = el('label', 'field-label', TEXT.required(label));
   name.htmlFor = id;
+  // Choice 10 (R603): what is missing is said under the field, as in `formPanel`.
+  const error = el('p', 'field-error');
+  error.id = `${id}-errore`;
+  error.setAttribute('role', 'alert');
+  node.setAttribute('aria-describedby', error.id);
   const wrap = el('div', 'field');
-  wrap.append(name, node);
-  return { wrap, node };
+  wrap.append(name, node, error);
+  const say = (text: string): void => {
+    error.textContent = text;
+    if (text === '') node.removeAttribute('aria-invalid');
+    else node.setAttribute('aria-invalid', 'true');
+  };
+  node.addEventListener('change', () => say(''));
+  return { wrap, node, say };
+}
+
+/** A required choice of a panel: its box, its list, and what says under it what is missing. */
+interface Choice {
+  wrap: HTMLElement;
+  node: HTMLSelectElement;
+  say: (text: string) => void;
+}
+
+/**
+ * Choice 10 (R603): the confirmation stays on; pressed with a choice left empty, each empty one
+ * says so under it, the first gets the keyboard, and nothing is sent. `true`: something misses.
+ */
+function missingChoices(fields: readonly (readonly [Choice | undefined, boolean])[]): boolean {
+  let first: Choice | undefined;
+  for (const [field, missing] of fields) {
+    field?.say(missing ? TEXT.missingChoice : '');
+    if (missing && first === undefined) first = field;
+  }
+  first?.node.focus();
+  return first !== undefined;
+}
+
+/**
+ * Choice 23 (R603): «Spesa · Pagamento a inquilino», at the top of both panels of an outgoing;
+ * the other choice swaps the panel. Its radios, to switch off while a confirmation is on its way.
+ */
+function outgoingWay(
+  current: 'expense' | 'tenant',
+  go: () => void,
+): { node: HTMLElement; radios: HTMLInputElement[] } {
+  const node = el('fieldset', 'segmented');
+  node.append(el('legend', 'visually-hidden', TEXT.outgoingWay));
+  const radios = (
+    [
+      ['expense', TEXT.isExpense],
+      ['tenant', TEXT.toTenant],
+    ] as const
+  ).map(([value, words]) => {
+    const radio = el('input');
+    radio.type = 'radio';
+    radio.name = 'uscita-modo';
+    radio.value = value;
+    radio.checked = value === current;
+    if (value !== current) radio.addEventListener('change', go);
+    const option = el('label');
+    option.append(radio, el('span', '', words));
+    node.append(option);
+    return radio;
+  });
+  return { node, radios };
 }
 
 /** The panel as a form, as every other panel: Enter in a field confirms, when it can (REGOLE). */
@@ -616,8 +716,14 @@ const movementLine = (row: MovementRow): string =>
 
 /** Adds `id` to what describes `node`, after what is already there. */
 function describedBy(node: HTMLElement, id: string): void {
-  const before = node.getAttribute('aria-describedby');
-  node.setAttribute('aria-describedby', before === null ? id : `${before} ${id}`);
+  const before = (node.getAttribute('aria-describedby') ?? '').split(' ').filter((x) => x !== '');
+  // The error of a choice (choice 10) stays last, as in `fieldOf`.
+  const error = `${node.id}-errore`;
+  const rest = before.filter((x) => x !== error);
+  node.setAttribute(
+    'aria-describedby',
+    [...rest, id, ...(before.includes(error) ? [error] : [])].join(' '),
+  );
 }
 
 /** The «i» of a field beside its label (R543, R592): what it means, out of sight. */
@@ -660,6 +766,8 @@ function openExpense(
   input: MovementsInput,
   tr: HTMLElement,
   opener: HTMLElement,
+  /** Opened from the switch of the other panel: the keyboard stays on it. */
+  fromSwitch = false,
 ): void {
   if (row.proposal.kind !== 'outgoing') return;
   const p = row.proposal;
@@ -704,8 +812,8 @@ function openExpense(
   const does = el('p', 'field-help');
   does.id = 'spesa-appartamento-effetto';
   does.setAttribute('aria-live', 'polite');
-  flat.node.setAttribute('aria-describedby', does.id);
-  flat.wrap.append(does);
+  describedBy(flat.node, does.id);
+  flat.node.after(does);
   const remember = p.canRemember
     ? checkRow(
         'spesa-ricorda',
@@ -730,14 +838,8 @@ function openExpense(
     kind.wrap,
     flat.wrap,
   ];
-  const toTenant = el('button', 'btn btn-small btn-secondary', TEXT.toTenant);
-  toTenant.type = 'button';
-  toTenant.addEventListener('click', () => openTenantPayment(row, effect, input, tr, opener));
-  if (p.tenants.length > 0) {
-    const way = el('div');
-    way.append(toTenant);
-    parts.splice(2, 0, way);
-  }
+  const way = outgoingWay('expense', () => openTenantPayment(row, effect, input, tr, opener, true));
+  if (p.tenants.length > 0) parts.splice(2, 0, way.node);
   if (p.toTenant) {
     // Only part of these are told (a payer known by its IBAN): the intro says it for the rest.
     const warning = el('p', 'giro-warning', TEXT.tenantWarning(p.tenants.length > 0));
@@ -757,7 +859,8 @@ function openExpense(
     // An F24 is always «Tasse» (the core refuses any other) and never leaves a rule.
     if (tax) kind.node.value = 'tasse';
     kind.node.disabled = busy || tax;
-    f24.node.disabled = flat.node.disabled = toTenant.disabled = busy;
+    f24.node.disabled = flat.node.disabled = busy;
+    for (const radio of way.radios) radio.disabled = busy;
     if (remember !== undefined) {
       remember.row.hidden = tax;
       remember.node.disabled = busy;
@@ -767,7 +870,7 @@ function openExpense(
     // Who is owed: the apartment of the account, when the group still has it.
     does.textContent =
       flat.node.value === '' ? '' : TEXT.expenseEffect(tax, own, incoming, name, row.apartmentName);
-    confirm.disabled = busy || kind.node.value === '' || flat.node.value === '';
+    confirm.disabled = busy;
   };
   kind.node.addEventListener('change', () => {
     chosen = kind.node.value;
@@ -779,6 +882,13 @@ function openExpense(
   });
   flat.node.addEventListener('change', update);
   const run = (): void => {
+    if (
+      missingChoices([
+        [kind, kind.node.value === ''],
+        [flat, flat.node.value === ''],
+      ])
+    )
+      return;
     const tax = f24.node.checked;
     const choice = {
       kind: kind.node.value as OutgoingKind,
@@ -813,7 +923,8 @@ function openExpense(
   parts.push(el('p', 'field-help', TEXT.requiredField), problem, buttons);
   effect.replaceChildren(formOf(confirm, run, parts));
   update();
-  title.focus();
+  if (fromSwitch) way.radios[0]?.focus();
+  else title.focus();
 }
 
 /** An outgoing paid to a tenant (plan 54): to whom, what it is, the month where it counts. */
@@ -823,6 +934,8 @@ function openTenantPayment(
   input: MovementsInput,
   tr: HTMLElement,
   opener: HTMLElement,
+  /** Opened from the switch of the other panel: the keyboard stays on it. */
+  fromSwitch = false,
 ): void {
   if (row.proposal.kind !== 'outgoing') return;
   const p = row.proposal;
@@ -835,11 +948,7 @@ function openTenantPayment(
   );
   // Data in sight, explanations behind an «i» (R592, user1).
   const heading = withInfo(title, 'pagamento-info', [TEXT.tenantInfo]);
-  const back = el('button', 'btn btn-small btn-secondary', TEXT.isExpense);
-  back.type = 'button';
-  back.addEventListener('click', () => openExpense(row, effect, input, tr, opener));
-  const way = el('div');
-  way.append(back);
+  const way = outgoingWay('tenant', () => openExpense(row, effect, input, tr, opener, true));
   // Nobody and nothing is chosen for the person, even when there is one tenant only.
   const who = select(
     'pagamento-inquilino',
@@ -918,13 +1027,12 @@ function openTenantPayment(
     warning.textContent = over && credit !== undefined ? TEXT.overCredit(formatEuro(credit)) : '';
     warning.hidden = !over;
     note.wrap.hidden = !over;
-    for (const node of [who.node, kind.node, month.node, back, why]) node.disabled = busy;
+    for (const node of [who.node, kind.node, month.node, ...way.radios, why]) node.disabled = busy;
     for (const f of [deposit, settlement]) {
       const field = f.wrap.querySelector('input');
       if (field !== null) field.disabled = busy;
     }
-    confirm.disabled =
-      busy || who.node.value === '' || now === '' || (asked && month.node.value === '');
+    confirm.disabled = busy;
   };
   // The month means another thing with another tenant or kind: chosen again.
   for (const node of [who.node, kind.node]) {
@@ -936,7 +1044,16 @@ function openTenantPayment(
   month.node.addEventListener('change', update);
   const run = (): void => {
     const now = chosen();
-    if (now === '') return;
+    const asked = settles(now) || now === 'rimborso';
+    if (
+      missingChoices([
+        [who, who.node.value === ''],
+        [kind, now === ''],
+        [month, asked && month.node.value === ''],
+      ]) ||
+      now === ''
+    )
+      return;
     let split: TenantPaymentChoice['split'];
     if (now === 'insieme') {
       const caparra = deposit.read();
@@ -956,7 +1073,7 @@ function openTenantPayment(
       kind: now,
       ...(split === undefined ? {} : { split }),
       ...(over ? { note: text } : {}),
-      ...(settles(now) || now === 'rimborso' ? { month: month.node.value as YearMonth } : {}),
+      ...(asked ? { month: month.node.value as YearMonth } : {}),
     };
     busy = true;
     update();
@@ -992,7 +1109,7 @@ function openTenantPayment(
     formOf(confirm, run, [
       heading,
       about,
-      way,
+      way.node,
       who.wrap,
       kind.wrap,
       deposit.wrap,
@@ -1006,7 +1123,8 @@ function openTenantPayment(
     ]),
   );
   update();
-  title.focus();
+  if (fromSwitch) way.radios[1]?.focus();
+  else title.focus();
 }
 
 /** A transfer between two accounts: its purpose, its other movement, the pair remembered. */
@@ -1039,8 +1157,8 @@ function openTransfer(
   const does = el('p', 'field-help');
   does.id = 'giro-scopo-effetto';
   does.setAttribute('aria-live', 'polite');
-  purpose.node.setAttribute('aria-describedby', does.id);
-  purpose.wrap.append(does);
+  describedBy(purpose.node, does.id);
+  purpose.node.after(does);
   // Only what touches the balance is said in sight; what each purpose does, behind the «i» (R592).
   fieldInfo(
     purpose,
@@ -1123,7 +1241,7 @@ function openTransfer(
   const update = (): void => {
     const chosen = purpose.node.value as TransferPurpose | '';
     does.textContent = chosen === 'saldo' && !p.sameFlat ? PURPOSES.saldo[1] : '';
-    confirm.disabled = busy || chosen === '' || leg?.node.value === '' || late?.node.value === '';
+    confirm.disabled = busy;
     // What is on its way is what the panel shows.
     purpose.node.disabled = busy;
     if (leg !== undefined) leg.node.disabled = busy;
@@ -1133,6 +1251,14 @@ function openTransfer(
   leg?.node.addEventListener('change', update);
   late?.node.addEventListener('change', update);
   const run = (): void => {
+    if (
+      missingChoices([
+        [purpose, purpose.node.value === ''],
+        [leg, leg?.node.value === ''],
+        [late, late?.node.value === ''],
+      ])
+    )
+      return;
     const otherLegId = leg?.node.value;
     busy = true;
     update();
@@ -1171,6 +1297,71 @@ function openTransfer(
   title.focus();
 }
 
+/**
+ * Choice 21 (R603): «Escludi» of a row «Da escludere», under it: the reason, the one proposed
+ * chosen, and the same write as the bar with that row alone ticked.
+ */
+function openExclude(
+  row: MovementRow,
+  effect: HTMLElement,
+  input: MovementsInput,
+  tr: HTMLElement,
+  opener: HTMLElement,
+): void {
+  if (row.proposal.kind !== 'exclude') return;
+  const { title, about, problem, close } = openEffect(
+    effect,
+    tr,
+    opener,
+    TEXT.excludeTitle,
+    movementLine(row),
+  );
+  const reason = select(
+    'escludi-motivo',
+    TEXT.reason,
+    Object.entries(EXCLUDE_REASONS),
+    row.proposal.suggested,
+  );
+  const confirm = el('button', 'btn btn-primary', TEXT.excludeTitle);
+  const run = (): void => {
+    confirm.disabled = reason.node.disabled = true;
+    problem.textContent = '';
+    const again = (text: string): void => {
+      confirm.disabled = reason.node.disabled = false;
+      confirm.focus();
+      problem.textContent = text;
+    };
+    const wrote: string[] = [];
+    input.onExclude([row.transactionId], reason.node.value as ExcludeReason, wrote).then(
+      (left) => {
+        if (left.length > 0) {
+          again(TEXT.notExcluded(left.length));
+          return;
+        }
+        told(input.toast, TEXT.excluded(1), wrote);
+        input.onDone();
+      },
+      () => again(TEXT.excludeFailed),
+    );
+  };
+  const cancel = el('button', 'btn btn-secondary', TEXT.cancel);
+  cancel.type = 'button';
+  cancel.addEventListener('click', close);
+  const buttons = el('div', 'review-actions');
+  buttons.append(cancel, confirm);
+  effect.replaceChildren(
+    formOf(confirm, run, [
+      title,
+      about,
+      reason.wrap,
+      el('p', 'field-help', TEXT.requiredField),
+      problem,
+      buttons,
+    ]),
+  );
+  title.focus();
+}
+
 /** The effect of confirming a transfer: tenant, months to choose, payer, «Conferma la proposta». */
 async function openMonths(
   row: MovementRow,
@@ -1196,7 +1387,7 @@ async function openMonths(
   // The choice of the person survives a redraw (another tenant, months read again).
   let rememberPayer = !proposal.noGuess;
   // A required choice with its label in sight, as in the other panels.
-  const tenantSelect = (): { wrap: HTMLElement; node: HTMLSelectElement } => {
+  const tenantSelect = (): Choice => {
     const field = select(
       'mesi-inquilino',
       TEXT.tenant,
@@ -1228,7 +1419,7 @@ async function openMonths(
         infoTip(TEXT.aboutPayer, 'pagante-da-scegliere', [TEXT.payerInfo]),
       );
       const tenant = tenantSelect();
-      tenant.node.setAttribute('aria-describedby', 'pagante-da-scegliere');
+      describedBy(tenant.node, 'pagante-da-scegliere');
       effect.replaceChildren(
         title,
         about,

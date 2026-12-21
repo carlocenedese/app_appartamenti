@@ -59,6 +59,14 @@ export const TEXT = texts<{
   selected: (n: number) => string;
   reason: string;
   exclude: string;
+  /** Choice 21 (R603): «Escludi» on a row «Da escludere», its full name, its panel. */
+  excludeRow: string;
+  excludeRowOf: (date: string, amount: string) => string;
+  excludeTitle: string;
+  /** Choice 10 (R603): a required choice left empty, said under it. */
+  missingChoice: string;
+  /** Choice 23 (R603): the two-way switch of an outgoing. */
+  outgoingWay: string;
   notExcluded: (n: number) => string;
   excluded: (n: number) => string;
   excludeFailed: string;
@@ -333,6 +341,11 @@ export const TEXT = texts<{
           : `${String(n)} movimenti selezionati`,
     reason: 'Motivo',
     exclude: 'Escludi con motivo',
+    excludeRow: 'Escludi',
+    excludeRowOf: (date, amount) => `Escludi il movimento del ${date} di ${amount}`,
+    excludeTitle: 'Escludi il movimento',
+    missingChoice: 'Scegli una voce dell’elenco.',
+    outgoingWay: 'Che cos’è',
     notExcluded: (n) =>
       n === 1
         ? 'Un movimento non si può escludere: forse è già usato altrove, o la cartella va controllata.'
@@ -386,11 +399,11 @@ export const TEXT = texts<{
           ? ' Se prima era ricordata una regola diversa, finisce il giorno prima di questo movimento e la nuova vale da lì in poi.'
           : ''
       }`,
-    toTenant: 'È un pagamento a un inquilino',
+    toTenant: 'Pagamento a inquilino',
     tenantWarning: (hasTenants) =>
       `Attenzione: la controparte è un conto da cui paga un inquilino. Se è una restituzione di caparra o di conguaglio, non classificarla qui: ${
         hasTenants
-          ? 'usa «È un pagamento a un inquilino». Ci trovi solo gli inquilini dell’appartamento di questo conto.'
+          ? 'scegli «Pagamento a inquilino». Ci trovi solo gli inquilini dell’appartamento di questo conto.'
           : 'Robin non la registra da questo conto.'
       }`,
     expenseEffect: (f24, own, incoming, apartment, account) => {
@@ -416,8 +429,8 @@ export const TEXT = texts<{
     requiredField: '* Campo obbligatorio',
     tenantTitle: 'Pagamento a un inquilino',
     tenantInfo:
-      'Registra tutto il movimento come pagamento a un inquilino di questo appartamento. Non si ricorda: si conferma ogni volta. Va nel registro delle modifiche: si annulla da Cronologia.',
-    isExpense: 'È una spesa',
+      'Registra tutto il movimento come pagamento a un inquilino di questo appartamento. Non si ricorda: si conferma ogni volta.',
+    isExpense: 'Spesa',
     tenant: 'Inquilino',
     chooseTenant: 'Scegli l’inquilino',
     what: 'Che cosa',
@@ -634,6 +647,11 @@ export const TEXT = texts<{
           : `${String(n)} transactions selected`,
     reason: 'Reason',
     exclude: 'Exclude with reason',
+    excludeRow: 'Exclude',
+    excludeRowOf: (date, amount) => `Exclude the transaction of ${date} for ${amount}`,
+    excludeTitle: 'Exclude the transaction',
+    missingChoice: 'Choose one from the list.',
+    outgoingWay: 'What it is',
     notExcluded: (n) =>
       n === 1
         ? 'One transaction cannot be excluded: maybe it is already used elsewhere, or the folder needs checking.'
@@ -692,11 +710,11 @@ export const TEXT = texts<{
           ? ' If a different rule was remembered before, it ends the day before this transaction and the new one applies from then on.'
           : ''
       }`,
-    toTenant: 'It is a payment to a tenant',
+    toTenant: 'Payment to a tenant',
     tenantWarning: (hasTenants) =>
       `Note: the counterparty is an account a tenant pays from. If it is the return of a deposit or a settlement refund, do not classify it here: ${
         hasTenants
-          ? 'use «It is a payment to a tenant». There you only find the tenants of the apartment of this account.'
+          ? 'choose «Payment to a tenant». There you only find the tenants of the apartment of this account.'
           : 'Robin does not record it from this account.'
       }`,
     expenseEffect: (f24, own, incoming, apartment, account) => {
@@ -722,8 +740,8 @@ export const TEXT = texts<{
     requiredField: '* Required field',
     tenantTitle: 'Payment to a tenant',
     tenantInfo:
-      'It records the whole transaction as a payment to a tenant of this apartment. It is not remembered: it is confirmed every time. It goes into the change log: it can be undone from History.',
-    isExpense: 'It is an expense',
+      'It records the whole transaction as a payment to a tenant of this apartment. It is not remembered: it is confirmed every time.',
+    isExpense: 'Expense',
     tenant: 'Tenant',
     chooseTenant: 'Choose the tenant',
     what: 'What',
