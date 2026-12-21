@@ -921,12 +921,7 @@ export async function showShellDemo(
       ...(userId === undefined ? {} : { userId }),
       avatarOf,
       onSearch: search,
-      ...(settlementIo === undefined
-        ? {}
-        : {
-            onEdit: (id) => editApartment(outlet, id),
-            onNewContract: (id) => newContract(outlet, id),
-          }),
+      ...(settlementIo === undefined ? {} : { onEdit: (id) => editApartment(outlet, id) }),
       sidebar,
       autoIcons,
       onSidebar: (mode) => {
@@ -998,7 +993,7 @@ export async function showShellDemo(
       status.after(strip.box);
       if (setupShown === 'done') strip.done();
       else if (setupShown !== undefined)
-        strip.show(setupShown.step, setupShown.view, location.hash);
+        strip.show(setupShown.step, setupShown.view, location.hash, stepRun(setupShown.step));
     }
     if (!onDisk) {
       // Invented data, said once over every page, with the way to the other kind: a refused
@@ -2342,6 +2337,9 @@ export async function showShellDemo(
           apartmentId,
           focusPeriod,
           ...(settlementIo === undefined ? {} : { onAdd: () => addTenantTo(outlet, apartmentId) }),
+          ...(settlementIo === undefined
+            ? {}
+            : { onNewContract: () => newContract(outlet, apartmentId) }),
           onPeriod: (label) => {
             tenantsPeriod.set(apartmentId, label);
             showTenants(outlet, apartmentId, true);
@@ -3112,7 +3110,15 @@ export async function showShellDemo(
     if (next.step !== setupStep) saveStep(next.step);
     setupStep = next.step;
     setupShown = next;
-    strip.show(next.step, next.view, location.hash);
+    strip.show(next.step, next.view, location.hash, stepRun(next.step));
+  };
+  // The bills step imports from the strip itself, on the Home and with one apartment to import
+  // into; `importInto` reloads by itself (R602 (16)).
+  const stepRun = (step: number): (() => void) | undefined => {
+    if (step !== 5 || firstStart.size !== 1) return undefined;
+    if (parseRoute(location.hash).page !== 'home') return undefined;
+    const [only] = [...firstStart];
+    return only === undefined ? undefined : importInto(only, () => undefined);
   };
   const strip = setupStrip({
     later: () => {
