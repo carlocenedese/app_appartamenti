@@ -220,7 +220,7 @@ describe('renderMovements', () => {
     ]);
     // The match row has «Abbina» in sight and «Non è questa bolletta» in «⋯» (#39).
     expect(rows.map((r) => r.querySelectorAll('td.action .row-action').length)).toEqual([1, 1]);
-    expect(rows.map((r) => r.querySelectorAll('td.action [role=menuitem]').length)).toEqual([0, 1]);
+    expect(rows.map((r) => r.querySelectorAll('td.more [role=menuitem]').length)).toEqual([0, 1]);
   });
 
   it('names up to two tenants, past two says to choose and names them in the tip (R543)', () => {
@@ -478,7 +478,7 @@ describe('renderMovements', () => {
     const panel = outlet.querySelectorAll('.effect-row');
     expect(panel).toHaveLength(1);
     expect(second?.closest('tr')?.nextElementSibling).toBe(panel[0]);
-    expect(panel[0]?.querySelector('td')?.colSpan).toBe(6);
+    expect(panel[0]?.querySelector('td')?.colSpan).toBe(7);
   });
 
   it('names the transfer of the panel, marks its row and closes with Annulla or Escape', async () => {
@@ -1399,8 +1399,10 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
 
 describe('the rows and panels as the rest of the app (UI audit B)', () => {
   const cell = (n: number) => outlet.querySelectorAll('tbody tr')[n]?.querySelector('td.action');
+  // «⋯» in a column of its own, as in Scadenze: the links line up (review B 5).
+  const moreCell = (n: number) => outlet.querySelectorAll('tbody tr')[n]?.querySelector('td.more');
   const menuItems = (n: number) =>
-    [...(cell(n)?.querySelectorAll('[role=menuitem]') ?? [])].map((b) => b.textContent);
+    [...(moreCell(n)?.querySelectorAll('[role=menuitem]') ?? [])].map((b) => b.textContent);
 
   it('has a title in the empty state, as «Documenti» (finding 28)', () => {
     input.rows = [];
@@ -1444,6 +1446,8 @@ describe('the rows and panels as the rest of the app (UI audit B)', () => {
     for (const n of [0, 1, 2, 3]) {
       expect(cell(n)?.querySelectorAll('.row-action')).toHaveLength(1);
       expect(cell(n)?.querySelectorAll('.btn-secondary')).toHaveLength(0);
+      expect(cell(n)?.querySelector('.row-menu')).toBeNull();
+      expect(moreCell(n)).not.toBeNull();
     }
     expect([0, 1, 2, 3].map((n) => cell(n)?.querySelector('.row-action')?.textContent)).toEqual([
       'Scegli i mesi',
@@ -1459,15 +1463,15 @@ describe('the rows and panels as the rest of the app (UI audit B)', () => {
     ]);
     // A refusal gives the keyboard back to «⋯», the item is gone with its list.
     input.onRejectBill.mockResolvedValueOnce({ ok: false, text: 'La proposta non c’è più.' });
-    const more = cell(1)?.querySelector<HTMLButtonElement>('.row-menu-button');
+    const more = moreCell(1)?.querySelector<HTMLButtonElement>('.row-menu-button');
     more?.click();
-    cell(1)?.querySelector<HTMLButtonElement>('[role=menuitem]')?.click();
+    moreCell(1)?.querySelector<HTMLButtonElement>('[role=menuitem]')?.click();
     await flush();
     expect(document.activeElement).toBe(more);
     expect(outlet.querySelector('[role="alert"]')?.textContent).toBe('La proposta non c’è più.');
     // From the menu the panel of «Classifica» opens, and gives the keyboard back to «⋯».
-    const moreIncome = cell(0)?.querySelector<HTMLButtonElement>('.row-menu-button');
-    cell(0)?.querySelector<HTMLButtonElement>('[role=menuitem]')?.click();
+    const moreIncome = moreCell(0)?.querySelector<HTMLButtonElement>('.row-menu-button');
+    moreCell(0)?.querySelector<HTMLButtonElement>('[role=menuitem]')?.click();
     expect(outlet.querySelector('.effect h2')?.textContent).toBe('Classifica il movimento');
     button('Annulla').click();
     expect(document.activeElement).toBe(moreIncome);
@@ -1480,7 +1484,9 @@ describe('the rows and panels as the rest of the app (UI audit B)', () => {
     ];
     draw();
     expect(cell(0)?.querySelector('.row-action')?.textContent).toBe('Non è questa bolletta');
-    expect(cell(0)?.querySelector('.row-menu')).toBeNull();
+    expect(moreCell(0)?.querySelector('.row-menu')).toBeNull();
+    // The head names the column of «⋯» for a screen reader.
+    expect([...outlet.querySelectorAll('thead th')].at(-1)?.classList.contains('more')).toBe(true);
   });
 
   it('confirms a panel with Enter, as a form (finding 17)', async () => {

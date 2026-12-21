@@ -178,3 +178,8 @@
 .effect-form {
   display: contents;
 }
+/* «⋯» of a row in a column of its own (as `.payables-table .more`): the links line up. */
+.shell .movements-table .more {
+  width: var(--bersaglio-riga);
+  text-align: right;
+}

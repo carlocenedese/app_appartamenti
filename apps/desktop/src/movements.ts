@@ -250,10 +250,12 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
     [amountHead, 'num'],
     [proposalHead, ''],
     [actionHead, 'visually-hidden-th'],
+    // «⋯» in a column of its own, as in «Scadenze e pagamenti»: the links line up.
+    [REVIEW.moreActions, 'visually-hidden-th more'],
   ] as const) {
     const th = el('th', cls);
     th.scope = 'col';
-    th.append(cls === 'visually-hidden-th' ? el('span', 'visually-hidden', label) : label);
+    th.append(cls.startsWith('visually-hidden-th') ? el('span', 'visually-hidden', label) : label);
     headRow.append(th);
   }
   head.append(headRow);
@@ -474,8 +476,9 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
       link.addEventListener('click', () => run(link));
       action.append(link);
     }
+    const more = el('td', 'more');
     if (rest.length > 0) {
-      action.append(
+      more.append(
         rowMenu(
           movementLine(row),
           rest.map(([label, , run]) => [label, (opener) => run(opener as HTMLButtonElement)]),
@@ -489,6 +492,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
       el('td', 'num'),
       proposal,
       action,
+      more,
     ];
     cells[0]?.append(target);
     cells[3]?.append(amountCell(row.amount));

@@ -155,6 +155,7 @@ describe('«Da rivedere · Movimenti» in English', () => {
       'Amount',
       'Robin’s proposal',
       'Action',
+      'More actions',
     ]);
     expect(outlet.querySelector('tbody tr')?.textContent).toContain('Flat One account');
     expect([seen(0), why(0)]).toEqual(['Tenant One', 'payer never seen before']);
