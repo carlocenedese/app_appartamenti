@@ -563,6 +563,26 @@ describe('setPayablePaid', () => {
     expect(summaries.at(-1)).toBe('Segnata pagata una scadenza.');
   });
 
+  it('R607: «Modifica» keeps the payment with its note', async () => {
+    const { store } = await setup();
+    await savePayable(store, input, 'user1', clock, ids('n'));
+    await setPayablePaid(
+      store,
+      { payableId: 'scad-n-1', date: isoDate('2026-11-11'), note: 'in posta' },
+      'user1',
+      clock,
+      ids('q'),
+    );
+    await savePayable(
+      store,
+      { ...input, id: 'scad-n-1', expected: cents(6700) },
+      'user1',
+      clock,
+      ids('m'),
+    );
+    expect((await payables(store))[0]?.paid).toEqual({ date: '2026-11-11', note: 'in posta' });
+  });
+
   it('refuses both a date and a movement, writing nothing', async () => {
     const { store } = await setup();
     await savePayable(store, input, 'user1', clock, ids('n'));

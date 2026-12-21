@@ -431,6 +431,43 @@ describe('showShellDemo: «Nuovo contratto» (choice 5, R602)', () => {
     expect(draws).toBe(2);
     watch.disconnect();
   });
+
+  it('a panel inside something hidden does not hold the reading; a shown one does (R605, review round 1)', async () => {
+    let release = (): void => undefined;
+    hoisted.inbox = () =>
+      new Promise((resolve) => {
+        release = () => resolve({ status: 'read', registered: [], waiting: 1, skipped: [] });
+      });
+    history.replaceState(null, '', '/?prova#/appartamenti/demo-1/inquilini');
+    await showShellDemo(true);
+    await vi.waitFor(() =>
+      expect(document.querySelector('.settlement-bar > button')).not.toBeNull(),
+    );
+    const frame = document.body.firstElementChild;
+    if (frame === null) throw new Error('no frame');
+    let draws = 0;
+    const watch = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof HTMLElement && node.classList.contains('skip')) draws += 1;
+        }
+      }
+    });
+    watch.observe(frame, { childList: true });
+    // The panel of a tab that was left: in the page, not in sight.
+    const left = document.createElement('div');
+    left.hidden = true;
+    left.append(Object.assign(document.createElement('div'), { className: 'settle-panel' }));
+    // One in sight, which holds the reading until it goes.
+    const shown = Object.assign(document.createElement('div'), { className: 'settle-panel' });
+    frame.append(left, shown);
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(draws).toBe(0);
+    shown.remove();
+    await vi.waitFor(() => expect(draws).toBeGreaterThan(0));
+    watch.disconnect();
+  });
 });
 
 describe('showShellDemo: the filters of Cronologia (R560)', () => {
