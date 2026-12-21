@@ -1,4 +1,5 @@
-import { ClosedPeriodError, ClosingUndoError } from '@bollette/core';
+import { ClosedPeriodError, ClosingUndoError, formatEuro } from '@bollette/core';
+import type { Cents } from '@bollette/core';
 import { language } from './i18n';
 import { TEXT } from './view-util.text';
 
@@ -53,6 +54,17 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   if (text !== '') node.textContent = text;
   return node;
 }
+
+/** A column header cell of a table. */
+export function th(label: string, className = ''): HTMLElement {
+  const cell = el('th', className, label);
+  cell.scope = 'col';
+  return cell;
+}
+
+/** An amount in euro, red when negative. */
+export const money = (amount: Cents, className = 'amount'): HTMLElement =>
+  el('span', amount < 0 ? `${className} negative` : className, formatEuro(amount));
 
 /** A house button (audit L12): secondary, or primary; a caller may still set its own classes. */
 export function button(label: string, onClick: () => void, primary = false): HTMLButtonElement {

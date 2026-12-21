@@ -25,7 +25,7 @@ import { routeHash } from './shell';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import { tabInfo, withInfo } from './info-tip';
-import { button, day, el, italian, monthName, monthRange } from './view-util';
+import { button, day, el, italian, monthName, monthRange, th } from './view-util';
 import { TEXT } from './history.text';
 
 /** `view` absent: the core cannot compute that period now. */
@@ -360,11 +360,6 @@ function table(
   load: ((label: string) => Promise<BillsData>) | undefined,
   actions: Actions,
 ): HTMLElement {
-  const th = (label: string, className = ''): HTMLElement => {
-    const cell = el('th', className, label);
-    cell.scope = 'col';
-    return cell;
-  };
   const headRow = el('tr');
   headRow.append(
     th(TEXT.period),
@@ -501,11 +496,6 @@ function outside(bills: readonly OutOfPeriodBill[] = [], actions: Actions = {}):
  */
 function pastSection(past: readonly PastRow[] = []): HTMLElement[] {
   if (past.length === 0) return [];
-  const th = (label: string, className = ''): HTMLElement => {
-    const cell = el('th', className, label);
-    cell.scope = 'col';
-    return cell;
-  };
   const head = el('tr');
   head.append(
     th(TEXT.year),
