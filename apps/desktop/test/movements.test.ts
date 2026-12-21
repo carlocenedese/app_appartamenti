@@ -4,6 +4,7 @@ import type { RentMonth, YearMonth } from '@bollette/core';
 import { renderMovements } from '../src/movements';
 import type { MovementsInput } from '../src/movements';
 import type { MovementRow } from '../src/movements-data';
+import movementsCss from '../src/movements.css?raw';
 
 /** The cell «Proposta di Robin» of row `n`: what is in sight, and the reason in its tip (R543). */
 const proposalCell = (n = 0): HTMLElement =>
@@ -1649,6 +1650,20 @@ describe('wave 2 of the UI review (R603)', () => {
     // No tick, no bar.
     const bar = outlet.querySelector('.selection-bar') as HTMLElement;
     expect(bar.hidden).toBe(true);
+    // R606: hidden it takes no room (no band kept above the table); it comes after the table, so
+    // no row moves and the keyboard reaches it right after the rows; held at the bottom of the
+    // window while the list is longer. Its count is said when it changes.
+    expect(movementsCss).toMatch(/\.selection-bar\[hidden\] \{\n  display: none;\n\}/);
+    expect(movementsCss).not.toContain('visibility: hidden');
+    expect(movementsCss).toMatch(/\.movements-selection \{\n  position: sticky;\n  bottom: /);
+    expect(bar.classList.contains('movements-selection')).toBe(true);
+    expect(outlet.querySelector('.table-wrap')?.nextElementSibling).toBe(bar);
+    expect(bar.querySelector('.selection-count')?.getAttribute('aria-live')).toBe('polite');
+    expect(
+      [...bar.querySelectorAll('select, button')].map(
+        (c) => c.getAttribute('aria-label') ?? c.textContent,
+      ),
+    ).toEqual(['Motivo', 'Escludi con motivo']);
     const row = outlet.querySelectorAll('tbody tr')[0] as HTMLElement;
     const exclude = row.querySelector<HTMLButtonElement>('td.action .row-action');
     expect(exclude?.textContent).toBe('Escludi');

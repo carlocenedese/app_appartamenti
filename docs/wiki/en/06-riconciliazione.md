@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 7bf56572587fd26f -->
+<!-- FONTE: 78148165eb3cae93 -->
 
 # Reconciliation
 
@@ -70,7 +70,7 @@ When: a transaction must not be counted, for example a private withdrawal or a d
 On a «To exclude» row press «Exclude»: the panel opens under the row with the proposed «Reason» already chosen; press «Exclude the transaction». For the other transactions, or for several rows together:
 
 1. Tick the box at the start of the row (also more than one row).
-2. At the top, above the list, the bar appears: the text says how many transactions you have chosen. With no ticks there is no bar. Choose the «Reason»: «Duplicate», «Not booked», «Not real» or «Private». If the row has the «To exclude» status, the reason proposed is already chosen.
+2. Under the list the bar appears: the text says how many transactions you have chosen. If the list is longer than the window the bar stays at the bottom, over the rows, and the rows do not move. With no ticks there is no bar. Choose the «Reason»: «Duplicate», «Not booked», «Not real» or «Private». If the row has the «To exclude» status, the reason proposed is already chosen.
 3. Press «Exclude with reason».
 
 What happens next: the message is «Transaction excluded.» (or «3 transactions excluded.») with «Undo». If some transaction cannot be excluded (maybe it is already used elsewhere), it stays in the list and the message says so. An excluded transaction does not count in the data. To bring it back: «Undo» in the message, or from History, or open the transaction with Search (⌘K on Mac, Ctrl K on Windows), where there is the «Send back for review» button.

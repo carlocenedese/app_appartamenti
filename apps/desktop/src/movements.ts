@@ -190,8 +190,10 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
   }
 
   // The bar of the selection: «Escludi con motivo».
-  const bar = el('div', 'selection-bar');
+  // R606: it comes with the first tick and takes no room before (movements.css).
+  const bar = el('div', 'selection-bar movements-selection');
   const count = el('span', 'selection-count', TEXT.selected(0));
+  count.setAttribute('aria-live', 'polite');
   const reason = el('select', 'field-input select-small');
   reason.setAttribute('aria-label', TEXT.reason);
   for (const [value, label] of Object.entries(EXCLUDE_REASONS)) {
@@ -541,7 +543,8 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
   const wrap = el('div', 'table-wrap');
   wrap.append(table);
 
-  outlet.replaceChildren(...notice, bar, problem, wrap, effect);
+  // The bar after the table: showing it moves no row, and the keyboard finds it after the rows.
+  outlet.replaceChildren(...notice, problem, wrap, bar, effect);
 }
 
 /**

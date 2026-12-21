@@ -69,7 +69,7 @@ Quando serve: un movimento non va contato, per esempio un prelievo privato o un 
 Su una riga «Da escludere» premi «Escludi»: sotto la riga si apre il pannello con il «Motivo» proposto già scelto; premi «Escludi il movimento». Per gli altri movimenti, o per più righe insieme:
 
 1. Spunta la casella all'inizio della riga (anche più righe).
-2. In alto, sopra l'elenco, compare la barra: il testo dice quanti movimenti hai scelto. Senza spunte la barra non c'è. Scegli il «Motivo»: «Doppione», «Non contabilizzato», «Non reale» o «Privato». Se la riga ha lo stato «Da escludere», il motivo proposto è già scelto.
+2. Sotto l'elenco compare la barra: il testo dice quanti movimenti hai scelto. Se l'elenco è più lungo della finestra la barra resta in basso, sopra le righe, e le righe non si spostano. Senza spunte la barra non c'è. Scegli il «Motivo»: «Doppione», «Non contabilizzato», «Non reale» o «Privato». Se la riga ha lo stato «Da escludere», il motivo proposto è già scelto.
 3. Premi «Escludi con motivo».
 
 Cosa succede dopo: il messaggio è «Movimento escluso.» (o «3 movimenti esclusi.») con «Annulla». Se qualche movimento non si può escludere (forse è già usato altrove), resta nell'elenco e il messaggio lo dice. Un movimento escluso non conta nei dati. Per riportarlo indietro: «Annulla» nel messaggio, oppure da Cronologia, oppure apri il movimento con Cerca (⌘K su Mac, Ctrl K su Windows), dove c'è il pulsante «Riporta in Da rivedere».
