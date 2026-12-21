@@ -711,8 +711,7 @@ function reminderPanel(
     const copy = button(TEXT.copy, () => {
       actions.copy(text).then(
         (out) => {
-          if (out.ok) copy.textContent = TEXT.copied;
-          else actions.toast(out.text);
+          actions.toast(out.text);
         },
         () => actions.toast(TEXT.notCopied),
       );

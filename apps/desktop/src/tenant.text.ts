@@ -70,7 +70,6 @@ export const TEXT = texts<{
   reminderTitle: (month: string | undefined) => string;
   reminderText: string;
   copy: string;
-  copied: string;
   notCopied: string;
   close: string;
   youSend: string;
@@ -174,7 +173,6 @@ export const TEXT = texts<{
       `Sollecito · ${month !== undefined ? `affitto di ${month}` : 'affitti non incassati'}`,
     reminderText: 'Testo del sollecito',
     copy: 'Copia il testo',
-    copied: 'Testo copiato',
     notCopied: 'Non è stato possibile copiare il testo.',
     close: 'Chiudi',
     youSend: 'Robin prepara solo il testo: l’invio lo fai tu.',
@@ -287,7 +285,6 @@ export const TEXT = texts<{
       `Reminder · ${month !== undefined ? `rent of ${month}` : 'rents not received'}`,
     reminderText: 'Text of the reminder',
     copy: 'Copy the text',
-    copied: 'Text copied',
     notCopied: 'The text could not be copied.',
     close: 'Close',
     youSend: 'Robin only prepares the text: you send it.',

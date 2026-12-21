@@ -67,7 +67,7 @@ export const TEXT = texts({
     groupName: 'Nome del gruppo',
     yourName: 'Il tuo nome',
     yourNameHelp: 'Lo vedono gli altri nel registro delle modifiche.',
-    groupFolder: 'Cartella del gruppo *',
+    groupFolder: 'Cartella del gruppo',
     choose: 'Scegli',
     change: 'Cambia',
     emptyFolderHelp:
@@ -188,7 +188,7 @@ export const TEXT = texts({
     groupName: 'Group name',
     yourName: 'Your name',
     yourNameHelp: 'The others see it in the change log.',
-    groupFolder: 'Group folder *',
+    groupFolder: 'Group folder',
     choose: 'Choose',
     change: 'Change',
     emptyFolderHelp:

@@ -555,7 +555,9 @@ describe('renderTenant', () => {
     );
     copyButton?.click();
     expect(copy).toHaveBeenCalledWith(text);
-    await vi.waitFor(() => expect(copyButton?.textContent).toBe('Testo copiato'));
+    // Said in a message, as everywhere else; the button keeps its word (L-3).
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('Testo copiato.'));
+    expect(copyButton?.textContent).toBe('Copia il testo');
     [...(panel?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Chiudi')?.click();
     expect(outlet.querySelector('.tenant-reminder')).toBeNull();
     expect(document.activeElement).toBe(open);

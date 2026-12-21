@@ -585,7 +585,7 @@ export function renderFirstRun<S extends Store>(
     const me = field('me', TEXT.yourName, TEXT.yourNameHelp);
     let folder: string | undefined;
     const where = folderField(
-      TEXT.groupFolder,
+      TEXT.required(TEXT.groupFolder),
       TEXT.choose,
       () => {
         input.pickFolder().then(

@@ -314,7 +314,7 @@ describe('«Registra restituzione» (plan 46)', () => {
       'Un giroconto letto da un estratto si conferma in Da rivedere: registrato anche qui conterebbe due volte.',
     );
     expect(infoText(panel, 'Informazioni su Registra restituzione')).toBe(
-      'Per una restituzione che non passa da un estratto conto: dal conto di chi deve riduce subito il saldo. Va nel registro delle modifiche: si annulla da Cronologia.',
+      'Per una restituzione che non passa da un estratto conto: dal conto di chi deve riduce subito il saldo.',
     );
   });
 
