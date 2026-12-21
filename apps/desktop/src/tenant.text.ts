@@ -86,7 +86,6 @@ export const TEXT = texts<{
   residence: string;
   document: string;
   documentLine: (number: string, issuer?: string, issuedOn?: string, expiresOn?: string) => string;
-  changedWithEdit: string;
   tenantDetails: string;
   loading: string;
   goToTenants: string;
@@ -199,7 +198,6 @@ export const TEXT = texts<{
       ]
         .filter((part) => part !== undefined)
         .join(', '),
-    changedWithEdit: 'Si cambiano con «Modifica».',
     tenantDetails: 'Scheda inquilino',
     loading: 'Caricamento dei dati…',
     goToTenants: 'Vai agli inquilini',
@@ -209,7 +207,7 @@ export const TEXT = texts<{
     atExit: "All'uscita",
     atExitOn: (date) => `All'uscita, il ${date}`,
     exitSentence: (owed, name) =>
-      `${owed ? `da ricevere da ${name}` : `da bonificare ${toWhom(name)}`}, secondo il prospetto della caparra a oggi. Altre trattenute si aggiungono nel prospetto.`,
+      `${owed ? `da ricevere da ${name}` : `da bonificare ${toWhom(name)}`}, secondo il prospetto della caparra a oggi.`,
     seeStatement: 'Vedi il prospetto',
     documentsClosed: 'I documenti si vedono con la cartella di Robin aperta.',
   },
@@ -311,7 +309,6 @@ export const TEXT = texts<{
       ]
         .filter((part) => part !== undefined)
         .join(', '),
-    changedWithEdit: 'They are changed with «Edit».',
     tenantDetails: 'Tenant details',
     loading: 'Loading the data…',
     goToTenants: 'Go to the tenants',
@@ -321,7 +318,7 @@ export const TEXT = texts<{
     atExit: 'At the exit',
     atExitOn: (date) => `At the exit, on ${date}`,
     exitSentence: (owed, name) =>
-      `${owed ? `to receive from ${name}` : `to transfer to ${name}`}, according to the deposit statement as of today. Other deductions are added in the statement.`,
+      `${owed ? `to receive from ${name}` : `to transfer to ${name}`}, according to the deposit statement as of today.`,
     seeStatement: 'See the statement',
     documentsClosed: 'The documents can be seen with the Robin folder open.',
   },

@@ -6,6 +6,7 @@ import { forgetChosenTabs, renderTenant } from '../src/tenant';
 import type { FileFixActions } from '../src/tenant';
 import type { FormLine } from '../src/folder-files-data';
 import type { TenantPage } from '../src/tenant-data';
+import type { RentPayment } from '../src/payment-data';
 import { infoText } from './helpers/info';
 
 let outlet: HTMLElement;
@@ -47,6 +48,8 @@ describe('renderTenant', () => {
     expect(exit?.textContent).toContain(
       'da bonificare ad Anna V., secondo il prospetto della caparra a oggi.',
     );
+    // The way to add deductions is the statement's own (audit A17).
+    expect(exit?.textContent).not.toContain('Altre trattenute');
     // Owed by the tenant: said, with the figure without its sign.
     renderTenant(outlet, { kind: 'ready', page: { ...page('t4'), exitTotal: -1250 as Cents } });
     expect(outlet.querySelector('.tenant-exit .figure-value')?.textContent).toBe('€ 12,50');
@@ -525,12 +528,24 @@ describe('renderTenant', () => {
       },
       reminder: { copy, toast },
     });
-    const open = [...outlet.querySelectorAll('button')].find(
+    // In the months it is about, as a secondary action (audit A14).
+    const open = [...outlet.querySelectorAll('.tenant-months button')].find(
       (b) => b.textContent === 'Prepara messaggio',
-    );
+    ) as HTMLButtonElement | undefined;
+    expect(open?.className).toBe('btn btn-secondary');
+    expect(outlet.querySelector('.tenant-head button.btn-small')).toBeNull();
     open?.click();
     const panel = outlet.querySelector('.tenant-reminder');
     expect(panel?.getAttribute('role')).toBe('dialog');
+    // «×» in its head, «Chiudi» before the action, what Robin does in the «i» (audit A11, A17).
+    expect(panel?.querySelector('.settle-head button[aria-label="Chiudi"]')).not.toBeNull();
+    expect(
+      [...(panel?.querySelectorAll('.deposit-actions button') ?? [])].map((b) => b.textContent),
+    ).toEqual(['Chiudi', 'Copia il testo']);
+    expect(panel?.querySelector(':scope > p.muted')).toBeNull();
+    expect(infoText(panel ?? outlet, 'Informazioni su Sollecito · affitti non incassati')).toBe(
+      'Robin prepara solo il testo: l’invio lo fai tu.',
+    );
     const text = panel?.querySelector('textarea')?.value ?? '';
     expect(text).toContain('ottobre 2026 (€ 480,00) e novembre 2026 (€ 480,00)');
     expect(text).toContain('in tutto € 960,00');
@@ -580,6 +595,8 @@ describe('renderTenant', () => {
     const data = outlet.querySelector('[aria-labelledby=scheda-dati]');
     expect(data?.textContent).toContain('Lingua dei moduliInglese');
     expect(data?.textContent).toContain('Luogo di nascitaCittà di prova');
+    // «Modifica» is in the head already (audit A17).
+    expect(data?.textContent).not.toContain('Si cambiano');
     // Arrow keys move along the tabs.
     document.activeElement?.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
@@ -673,7 +690,7 @@ describe('quick confirmation of a month not paid (R556)', () => {
       ],
     };
   };
-  const draw = (): TenantPage => {
+  const draw = (more: RentPayment[] = []): TenantPage => {
     const p = grid();
     register.mockClear();
     renderTenant(outlet, {
@@ -700,6 +717,7 @@ describe('quick confirmation of a month not paid (R556)', () => {
             amount: 46000 as Cents,
             onMovement: false,
           },
+          ...more,
         ],
         today: '2026-11-30' as ISODate,
         actions: {
@@ -761,6 +779,27 @@ describe('quick confirmation of a month not paid (R556)', () => {
       date: '2026-09-05',
       amount: 40000,
     });
+  });
+
+  it('«Quale pagamento?» has «×» in its head (audit A11)', () => {
+    const p = draw();
+    draw([
+      {
+        id: 'p2',
+        tenantId: p.tenantId,
+        month: '2026-10' as YearMonth,
+        date: '2026-10-20' as ISODate,
+        amount: 2000 as Cents,
+        onMovement: false,
+      },
+    ]);
+    const oct = tileOf('ott');
+    oct?.click();
+    const panel = outlet.querySelector('[aria-labelledby=quale-pagamento]');
+    expect(panel?.querySelector('h2')?.textContent).toBe('Quale pagamento?');
+    panel?.querySelector<HTMLButtonElement>('.settle-head button[aria-label="Chiudi"]')?.click();
+    expect(outlet.querySelector('[aria-labelledby=quale-pagamento]')).toBeNull();
+    expect(document.activeElement).toBe(oct);
   });
 
   it('a paid month still opens the correction; «—» and a month with no rent known do nothing', () => {
