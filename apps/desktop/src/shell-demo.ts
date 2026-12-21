@@ -746,7 +746,7 @@ export async function showShellDemo(
       reconcile = async () => {
         if (movementsIo === undefined) return { refused: false };
         const report = await movementsData.autoReconcile(movementsIo);
-        if (report !== 'refused' && report.matched + report.paid + report.other > 0) load();
+        if (report !== 'refused' && report.matched + report.paid + report.other > 0) loadWhenFree();
         const text = movementsData.reconcileMessage(report);
         return { ...(text === undefined ? {} : { text }), refused: report === 'refused' };
       };
@@ -1484,7 +1484,7 @@ export async function showShellDemo(
         const said = read === undefined ? '' : scanSaid(read);
         const pointer = read === undefined ? '' : warn(inboxWarnings(read));
         toast([importMessage(report, picked.unreadable), said, pointer].join(' ').trim());
-        load();
+        loadWhenFree();
         after();
       })()
         .catch(() => {
@@ -1539,7 +1539,7 @@ export async function showShellDemo(
       if (result === undefined) return;
       const found = result.registered.length + result.waiting;
       // As at the start: the data again only when something changed.
-      if (found > 0 || result.status === 'refused') load();
+      if (found > 0 || result.status === 'refused') loadWhenFree();
       // The count in the message; what to look at, in the strip (choice 3, R603).
       const said = [scanSaid(result), warn(inboxWarnings(result))].join(' ').trim();
       if (said !== '') toast(said);
@@ -3166,7 +3166,37 @@ export async function showShellDemo(
   // True while the data are being read again: the drawings of «Da rivedere» in between keep
   // the intent of the last action (see `afterAction`).
   let loading = false;
+  // R605: a panel open inside the page holds what the person is typing, and a drawing of the
+  // frame takes it away. So what Robin does alone (a reading that ends, the data read again
+  // after it, a new version found) waits for the panel to go, by «Annulla», a save or another
+  // page, and runs once then. Read from the page, never from a flag that could stay up: a
+  // panel of the house (`formPanel` and the like), one over a tab, the row with a panel under it.
+  const PANEL_OPEN = '.over-panel, .settle-panel, tr[aria-current="true"]';
+  let held: { run: () => void; load: boolean } | undefined;
+  const release = (): void => {
+    held = undefined;
+    freed.disconnect();
+  };
+  const freed = new MutationObserver(() => {
+    if (held === undefined || root.querySelector(PANEL_OPEN) !== null) return;
+    const { run } = held;
+    release();
+    run();
+  });
+  /** Runs `run` now, or when no panel is open; a load waiting covers a drawing, never the reverse. */
+  const whenFree = (run: () => void, isLoad = false): void => {
+    if (root.querySelector(PANEL_OPEN) === null) {
+      run();
+      return;
+    }
+    if (held === undefined) freed.observe(root, { childList: true, subtree: true });
+    if (held?.load !== true) held = { run, load: isLoad };
+  };
+  /** The data again after something the person did not ask for now. */
+  const loadWhenFree = (): void => whenFree(() => load(), true);
   const load = (retry = false): void => {
+    // Any reading of the data covers what was waiting (the person's own save included).
+    release();
     const turn = (loads += 1);
     const failed = (reason: Extract<HomeState, { kind: 'error' }>['reason']): void => {
       home = {
@@ -3215,7 +3245,7 @@ export async function showShellDemo(
         if (turn !== loads) return;
         const same = none.size === firstStart.size && [...none].every((id) => firstStart.has(id));
         firstStart = none;
-        if (!same && parseRoute(location.hash).page === 'home') redraw();
+        if (!same && parseRoute(location.hash).page === 'home') whenFree(redraw);
       });
     // Whatever the folder threw counts as unreachable; no detail is shown or logged, it may hold
     // paths.
@@ -3238,17 +3268,24 @@ export async function showShellDemo(
           lastLoaded = new Date().toISOString();
           readSetup(turn);
         } else failed(result.status);
-        redraw();
       } catch {
-        // A mistake of the app: said as such, never as a problem of the folder. If even the
-        // error screen cannot be drawn there is nothing left to show.
+        // A mistake of the app: said as such, never as a problem of the folder.
         failed('failed');
+      }
+      // With a panel opened while the folder was read, drawn when it closes (R605).
+      whenFree(() => {
         try {
           redraw();
         } catch {
-          // Nothing to add.
+          // If even the error screen cannot be drawn there is nothing left to show.
+          failed('failed');
+          try {
+            redraw();
+          } catch {
+            // Nothing to add.
+          }
         }
-      }
+      });
     });
   };
   window.addEventListener('hashchange', () => {
@@ -3270,7 +3307,7 @@ export async function showShellDemo(
       .then((result) => {
         if (result.kind !== 'available') return;
         updateVersion = result.update.version;
-        redraw();
+        whenFree(redraw);
       })
       .catch(() => undefined);
   }
@@ -3283,7 +3320,7 @@ export async function showShellDemo(
         scanned = [inboxMessage(result), warn(inboxWarnings(result))].join(' ').trim() || undefined;
         blocked = result.status === 'refused';
         const n = result.registered.length;
-        if (n > 0 || result.waiting > 0 || result.status === 'refused') load();
+        if (n > 0 || result.waiting > 0 || result.status === 'refused') loadWhenFree();
       },
       () => {
         // A mistake of the app, not of the folder (no detail: it may hold paths).

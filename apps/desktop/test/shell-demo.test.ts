@@ -15,6 +15,8 @@ const hoisted = vi.hoisted(() => ({
   inbox: undefined as (() => Promise<unknown>) | undefined,
   /** The Home data stop loading (a folder detached), from the next reading on. */
   homeFails: false,
+  /** How many times the whole folder was read for the frame. */
+  homeLoads: 0,
   tauri: false,
   /** The folder the dialog gives, or null when it is cancelled (plan 104). */
   pick: null as string | null,
@@ -106,8 +108,12 @@ vi.mock('../src/home-data', async (importOriginal) => {
   const real = await importOriginal<typeof import('../src/home-data')>();
   return {
     ...real,
-    loadHomeData: (...args: Parameters<typeof real.loadHomeData>) =>
-      hoisted.homeFails ? Promise.resolve({ status: 'unreachable' }) : real.loadHomeData(...args),
+    loadHomeData: (...args: Parameters<typeof real.loadHomeData>) => {
+      hoisted.homeLoads += 1;
+      return hoisted.homeFails
+        ? Promise.resolve({ status: 'unreachable' })
+        : real.loadHomeData(...args);
+    },
   };
 });
 vi.mock('../src/pdf-view', () => ({
@@ -150,6 +156,7 @@ beforeEach(async () => {
   hoisted.check = vi.fn(() => Promise.resolve(null));
   hoisted.inbox = undefined;
   hoisted.homeFails = false;
+  hoisted.homeLoads = 0;
   hoisted.reviewDocs = undefined;
   hoisted.movementsFail = false;
   hoisted.pdfs = null;
@@ -365,16 +372,56 @@ describe('showShellDemo: «Nuovo contratto» (choice 5, R602)', () => {
     await vi.waitFor(() => expect(bar()).toEqual(['Aggiungi inquilino', 'Nuovo contratto']));
     const head = document.querySelector('.apartment-head') as HTMLElement;
     expect(head.textContent).not.toContain('Nuovo contratto');
-    // After the reading of Da_smistare at start, which draws the page again.
-    await vi.waitFor(() =>
-      expect(document.querySelector('.toast-region')?.textContent).toContain('Cronologia'),
-    );
     [...document.querySelectorAll<HTMLButtonElement>('.settlement-bar > button')]
       .find((b) => b.textContent === 'Nuovo contratto')
       ?.click();
     await vi.waitFor(() =>
       expect(document.querySelector('.over-panel h2')?.textContent).toMatch(/^Nuovo contratto · /),
     );
+  });
+
+  it('opened before the reading of Da_smistare ends, it keeps what was typed; the data are read again once when it closes (R605)', async () => {
+    let release = (): void => undefined;
+    hoisted.inbox = () =>
+      new Promise((resolve) => {
+        release = () => resolve({ status: 'read', registered: [], waiting: 1, skipped: [] });
+      });
+    history.replaceState(null, '', '/?prova#/appartamenti/demo-1/inquilini');
+    await showShellDemo(true);
+    const open = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('.settlement-bar > button')].find(
+        (b) => b.textContent === 'Nuovo contratto',
+      );
+    await vi.waitFor(() => expect(open()).toBeDefined());
+    const opener = open();
+    opener?.click();
+    await vi.waitFor(() => expect(document.querySelector('.over-panel h2')).not.toBeNull());
+    const panel = document.querySelector('.over-panel');
+    const field = panel?.querySelector<HTMLInputElement>('input:not([type=checkbox])');
+    if (field == null) throw new Error('no field');
+    field.value = 'scritto a metà';
+    const before = hoisted.homeLoads;
+    // The reading ends and finds something (without the fix the frame is drawn again within
+    // this wait, and the panel is gone): the page is not drawn again.
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(document.querySelector('.over-panel')).toBe(panel);
+    expect([field.isConnected, field.value]).toEqual([true, 'scritto a metà']);
+    expect(open()).toBe(opener);
+    expect(hoisted.homeLoads).toBe(before);
+    // «Annulla»: the reading that waited runs now, once.
+    [...(panel?.querySelectorAll('button') ?? [])]
+      .find((b) => b.textContent === 'Annulla')
+      ?.click();
+    expect(document.querySelector('.over-panel')).toBeNull();
+    // Drawn again with the data read: the button is a new one.
+    await vi.waitFor(() => {
+      expect(hoisted.homeLoads).toBe(before + 1);
+      expect(open()).toBeDefined();
+      expect(open()).not.toBe(opener);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(hoisted.homeLoads).toBe(before + 1);
   });
 });
 
