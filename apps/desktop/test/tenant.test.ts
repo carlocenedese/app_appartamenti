@@ -799,7 +799,9 @@ describe('quick confirmation of a month not paid (R556)', () => {
     expect(panel?.querySelector('h2')?.textContent).toBe('Quale pagamento?');
     // Inline: «Annulla», no «×» (choice 9, R601).
     expect(panel?.querySelector('.settle-head button')).toBeNull();
-    [...(panel?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Annulla')?.click();
+    [...(panel?.querySelectorAll('button') ?? [])]
+      .find((b) => b.textContent === 'Annulla')
+      ?.click();
     expect(outlet.querySelector('[aria-labelledby=quale-pagamento]')).toBeNull();
     expect(document.activeElement).toBe(oct);
   });
