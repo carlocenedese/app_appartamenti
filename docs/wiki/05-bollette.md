@@ -11,7 +11,7 @@ Quando serve: per vedere tutte le bollette di un appartamento.
 1. Nel menu a sinistra apri «Appartamenti» e scegli l'appartamento.
 2. Apri la scheda «Bollette».
 
-La scheda mostra tre riquadri («Bollette dell'annualità», oppure «Bollette del periodo» se il conguaglio non è annuale; «Contano nel conguaglio»; «In attesa di pagamento») e l'elenco, dalla più recente. Ogni riga ha il fornitore con l'icona del suo PDF, i mesi coperti, lo stato, l'importo e l'addebito. Il significato dei riquadri è nella «i» accanto a «Bollette». Lo stato è una «€» colorata: verde «Pagata»; gialla «In attesa di pagamento», «Da verificare» o «Da controllare»; arancione «Importo diverso»; grigia «Fuori conguaglio» o «Nota di credito». Passa il mouse sulla «€» per leggere lo stato, o sulla «i» della colonna «Stato» per la legenda. Con i filtri «Tipologia» e «Stato» restringi l'elenco. Se l'appartamento ha più periodi, il selettore «Periodo» sceglie quello da guardare: le annualità passate le trovi anche in [Storico](15-home-ricerca-storico.md). Con un conguaglio ogni 3 o ogni 6 mesi il selettore offre anche l'annualità intera («Annualità 2024-25», prima dei suoi trimestri o semestri): l'elenco mette insieme le bollette dei suoi periodi, una volta sola anche quelle a cavallo, e i riquadri le sommano una volta sola, sotto il nome «Bollette dell'annualità».
+La scheda mostra tre riquadri («Bollette dell'annualità», oppure «Bollette del periodo» se il conguaglio non è annuale; «Contano nel conguaglio»; «In attesa di pagamento») e l'elenco, dalla più recente. Ogni riga ha il fornitore con l'icona del suo PDF, i mesi coperti, lo stato, l'importo e l'addebito. Sotto «In attesa di pagamento» c'è quante voci aspettano; che cosa contano i riquadri è nella «i» accanto a «Bollette». Un periodo senza bollette mostra Robin che dorme. Lo stato è una «€» colorata: verde «Pagata»; gialla «In attesa di pagamento», «Da verificare» o «Da controllare»; arancione «Importo diverso»; grigia «Fuori conguaglio» o «Nota di credito». Passa il mouse sulla «€» per leggere lo stato, o sulla «i» della colonna «Stato» per la legenda. Con i filtri «Tipologia» e «Stato» restringi l'elenco. Se l'appartamento ha più periodi, il selettore «Periodo» sceglie quello da guardare: le annualità passate le trovi anche in [Storico](15-home-ricerca-storico.md). Con un conguaglio ogni 3 o ogni 6 mesi il selettore offre anche l'annualità intera («Annualità 2024-25», prima dei suoi trimestri o semestri): l'elenco mette insieme le bollette dei suoi periodi, una volta sola anche quelle a cavallo, e i riquadri le sommano una volta sola, sotto il nome «Bollette dell'annualità».
 
 Un importo negativo, in rosso, è una nota di credito.
 
@@ -30,7 +30,7 @@ Appartamento-A/
 2. Aspetta che Dropbox finisca di sincronizzare.
 3. Apri Robin. Robin legge i PDF nuovi di ogni `Da_smistare` ogni volta che si apre. Se Robin è già aperto, vai in «Da rivedere» e premi il tondo con il vassoio e la freccia accanto al titolo (vedi «Controllare Da_smistare» sotto).
 
-Per aprire la cartella, nella scheda «Bollette» di un appartamento premi «⋯» accanto ad «Aggiungi bolletta» e scegli «Apri la cartella Da_smistare». Il pulsante c'è solo nell'app, e solo se la cartella esiste già.
+Per aprire la cartella, nella scheda «Bollette» di un appartamento premi «⋯» accanto ad «Aggiungi bolletta» e scegli «Apri la cartella Da_smistare». La voce c'è solo nell'app, e solo se la cartella esiste già.
 
 Cosa succede dopo, due casi:
 
@@ -46,7 +46,7 @@ Quando serve: hai messo un PDF in `Da_smistare` mentre Robin era aperto.
 1. Nel menu a sinistra apri «Da rivedere».
 2. Accanto al titolo premi il pulsante tondo con il vassoio e la freccia («Controlla Da_smistare» passandoci sopra con il mouse o arrivandoci con il tasto Tab).
 
-Cosa succede dopo: Robin legge di nuovo le `Da_smistare` di tutti gli appartamenti, come quando si apre; mentre legge la freccia scende nel vassoio senza fermarsi e il pulsante non si può premere di nuovo. Alla fine un messaggio dice «Nessun documento nuovo.», oppure «1 documento nuovo.» o «3 documenti nuovi.», e la lista si aggiorna. Le bollette che Robin registra da solo sono dette nello stesso messaggio, come all'apertura. Gli avvisi della lettura (un file vuoto da togliere a mano, una bolletta dello stesso tipo e periodo di un'altra, una lettura che si è fermata) non sono nel messaggio: restano in una striscia gialla in cima a «Da rivedere», in tutte e due le schede, finché non la chiudi con «×». Una lettura o un'importazione dopo aggiunge i suoi avvisi alla striscia. Quando chiudi Robin la striscia non c'è più. Quando in nessuna `Da_smistare` c'è un PDF il pulsante è spento e dice «Da_smistare è vuota»: si riaccende da solo quando arriva un PDF e torni su Robin. Il pulsante è occupato, con la freccia che scende, anche mentre Robin legge all'apertura o dopo «Importa da un'altra cartella». Con la cartella in sola lettura il pulsante è spento e dice «Sola lettura».
+Cosa succede dopo: Robin legge di nuovo le `Da_smistare` di tutti gli appartamenti, come quando si apre; mentre legge la freccia scende nel vassoio senza fermarsi e il pulsante non si può premere di nuovo. Alla fine un messaggio dice «Nessun documento nuovo.», oppure «1 documento nuovo.» o «3 documenti nuovi.», e la lista si aggiorna. Le bollette che Robin registra da solo sono dette nello stesso messaggio, come all'apertura. Gli avvisi della lettura (un file vuoto da togliere a mano, una bolletta dello stesso tipo e periodo di un'altra, una lettura che si è fermata) non sono nel messaggio: restano in una striscia gialla in cima a «Da rivedere», in tutte e due le schede, finché non la chiudi con «×». Una lettura o un'importazione dopo aggiunge i suoi avvisi alla striscia. Ogni volta che arrivano avvisi, il messaggio in basso dice quanti sono e che sono in «Da rivedere», così lo sai anche da un'altra pagina. Quando chiudi Robin la striscia non c'è più. Quando in nessuna `Da_smistare` c'è un PDF il pulsante è spento e dice «Da_smistare è vuota»: si riaccende da solo quando arriva un PDF e torni su Robin. Il pulsante è occupato, con la freccia che scende, anche mentre Robin legge all'apertura o dopo «Importa da un'altra cartella». Con la cartella in sola lettura il pulsante è spento e dice «Sola lettura».
 
 ## Rivedere un documento
 
@@ -108,7 +108,7 @@ Quando serve: hai pagato una bolletta ma l'addebito non è nell'estratto conto (
 3. Se vuoi, scrivi una «Nota».
 4. Premi «Segna pagata».
 
-Cosa succede dopo: il messaggio è «Bolletta segnata pagata a mano. Si annulla da Cronologia.»; la riga è «Pagata», nella colonna dell'addebito c'è «Pagata a mano il» e la data, e la nota è sotto il nome. Una bolletta contata da un periodo chiuso non si segna: la sua «€» ha il lucchetto e dice perché.
+Cosa succede dopo: il messaggio è «Bolletta segnata pagata a mano. Si annulla da Cronologia.»; la riga è «Pagata», nella colonna dell'addebito c'è «Pagata a mano il» e la data, e la nota è sotto il nome. Una bolletta contata da un periodo chiuso non si segna: la sua «€» ha il lucchetto e, al passaggio del mouse o con Tab, dice perché.
 
 ### Più bollette insieme
 

@@ -19,7 +19,7 @@ Quando serve: hai importato un estratto (vedi [Conti ed estratti conto](04-conti
 1. Nel menu a sinistra apri «Da rivedere» e poi la scheda «Movimenti». Accanto al titolo un numero dice quanti movimenti aspettano la tua conferma: finché non li confermi, non entrano nei dati.
 2. Leggi l'elenco. Le colonne sono «Data», «Movimento», «Importo» e «Proposta di Robin». Sotto il nome c'è il conto («Conto Appartamento A»).
 
-Ogni riga ha uno stato, un segno nella colonna «Proposta di Robin» (le parole dei segni sono nella legenda, la «i» del titolo della colonna), e di solito un'azione scritta come un collegamento; se ce n'è una seconda, è nel menu «⋯» della riga:
+Ogni riga ha un segno di stato nella colonna «Proposta di Robin» (le parole dei segni sono nella legenda, la «i» del titolo della colonna), e di solito un'azione scritta come un collegamento; se ce n'è una seconda, è nel menu «⋯» della riga:
 
 | Stato             | Che cosa vuol dire                                                                           | Azione                                |
 | ----------------- | -------------------------------------------------------------------------------------------- | ------------------------------------- |
@@ -28,7 +28,7 @@ Ogni riga ha uno stato, un segno nella colonna «Proposta di Robin» (le parole 
 | «Da classificare» | Un'uscita o un'entrata di cui Robin non sa che cos'è                                         | «Classifica»                          |
 | «Da escludere»    | Un estratto più recente non riporta il movimento                                             | «Escludi»                             |
 
-Sotto lo stato Robin scrive la proposta, per esempio l'inquilino, «Uscita» o «Giroconto da … a …»; con più di due inquilini possibili scrive «Inquilino da scegliere». Perché la riga aspetta lo leggi passando il mouse sul segno, o arrivandoci con Tab: per esempio «pagante mai visto», «il mese è già pagato» oppure «il fornitore non è nella causale», e i nomi degli inquilini possibili. Se non ci sono movimenti, la pagina dice «Nessun movimento da rivedere qui.» Robin non guarda le categorie della banca («Affitti incassati», «Bonifici ricevuti»): conta solo quello che confermi tu (lo ricorda la «i» accanto al titolo).
+Accanto al segno Robin scrive la proposta, per esempio l'inquilino, «Uscita» o «Giroconto da … a …»; con più di due inquilini possibili scrive «Inquilino da scegliere». Perché la riga aspetta lo leggi passando il mouse sul segno, o arrivandoci con Tab: per esempio «pagante mai visto», «il mese è già pagato» oppure «il fornitore non è nella causale», e i nomi degli inquilini possibili. Se non ci sono movimenti, la pagina dice «Nessun movimento da rivedere qui.» Robin non guarda le categorie della banca («Affitti incassati», «Bonifici ricevuti»): conta solo quello che confermi tu (lo ricorda la «i» accanto al titolo).
 
 In cima possono comparire due avvisi senza pulsanti; che cosa vogliono dire lo dice la «i» accanto al loro titolo. «Documento mancante» elenca le uscite classificate «Utenze» o «Condominio» che non hanno ancora la loro bolletta o rata: non contano nel conguaglio finché il documento non arriva ed è abbinato. «Commissioni di periodi chiusi» elenca le commissioni di bollette di un periodo chiuso, che non sono contate.
 

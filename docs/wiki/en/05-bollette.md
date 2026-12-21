@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 9ae5cfcfff6c2fdd -->
+<!-- FONTE: 39bc4d489069226e -->
 
 # Bills
 
@@ -12,7 +12,7 @@ When: to see all the bills of an apartment.
 1. In the menu on the left open «Apartments» and choose the apartment.
 2. Open the «Bills» tab.
 
-The tab shows three boxes («Bills of the lease year», or «Bills of the period» if the settlement is not yearly; «Count in the settlement»; «Awaiting payment») and the list, most recent first. Each row has the supplier with the icon of its PDF, the months covered, the status, the amount and the debit. What the boxes mean is in the «i» beside «Bills». The status is a coloured «€»: green «Paid»; yellow «Awaiting payment», «To verify» or «To check»; orange «Different amount»; grey «Outside the settlement» or «Credit note». Move the mouse over the «€» to read the status, or over the «i» of the «Status» column for the legend. With the «Type» and «Status» filters you narrow the list. If the apartment has more than one period, the «Period» selector chooses which one to look at: you also find the past lease years in [Past periods](15-home-ricerca-storico.md). With a settlement every 3 or every 6 months the selector also offers the whole lease year («Lease year 2024-25», before its quarters or half-years): the list puts together the bills of its periods, those spanning two periods only once too, and the boxes add them up only once, under the name «Bills of the lease year».
+The tab shows three boxes («Bills of the lease year», or «Bills of the period» if the settlement is not yearly; «Count in the settlement»; «Awaiting payment») and the list, most recent first. Each row has the supplier with the icon of its PDF, the months covered, the status, the amount and the debit. Under «Awaiting payment» there is how many items are waiting; what the boxes count is in the «i» beside «Bills». A period with no bills shows Robin asleep. The status is a coloured «€»: green «Paid»; yellow «Awaiting payment», «To verify» or «To check»; orange «Different amount»; grey «Outside the settlement» or «Credit note». Move the mouse over the «€» to read the status, or over the «i» of the «Status» column for the legend. With the «Type» and «Status» filters you narrow the list. If the apartment has more than one period, the «Period» selector chooses which one to look at: you also find the past lease years in [Past periods](15-home-ricerca-storico.md). With a settlement every 3 or every 6 months the selector also offers the whole lease year («Lease year 2024-25», before its quarters or half-years): the list puts together the bills of its periods, those spanning two periods only once too, and the boxes add them up only once, under the name «Bills of the lease year».
 
 A negative amount, in red, is a credit note.
 
@@ -31,7 +31,7 @@ Appartamento-A/
 2. Wait for Dropbox to finish syncing.
 3. Open Robin. Robin reads the new PDFs of every `Da_smistare` each time it opens. If Robin is already open, go to «To review» and press the round button with the tray and the arrow next to the title (see «Check Da_smistare» below).
 
-To open the folder, in an apartment's «Bills» tab press «⋯» beside «Add bill» and choose «Open the Da_smistare folder». The button is only in the app, and only if the folder already exists.
+To open the folder, in an apartment's «Bills» tab press «⋯» beside «Add bill» and choose «Open the Da_smistare folder». The item is only in the app, and only if the folder already exists.
 
 What happens next, two cases:
 
@@ -47,7 +47,7 @@ When: you put a PDF in `Da_smistare` while Robin was open.
 1. In the menu on the left open «To review».
 2. Next to the title press the round button with the tray and the arrow («Check Da_smistare» when you move the mouse over it or reach it with the Tab key).
 
-What happens next: Robin reads the `Da_smistare` folders of all the apartments again, as when it opens; while it reads, the arrow keeps going down into the tray and the button cannot be pressed again. At the end a message says «No new documents.», or «1 new document.» or «3 new documents.», and the list is updated. The bills Robin records by itself are named in the same message, as at opening. The warnings of the reading (an empty file to remove by hand, a bill of the same type and period as another, a reading that stopped) are not in the message: they stay in a yellow strip at the top of «To review», in both tabs, until you close it with «×». A later reading or import adds its warnings to the strip. When you close Robin the strip is gone. When there is no PDF in any `Da_smistare` the button is off and says «Da_smistare is empty»: it comes on again by itself when a PDF arrives and you go back to Robin. The button is busy, with the arrow going down, also while Robin reads at opening or after «Import from another folder». With the folder read-only the button is off and says «Read-only».
+What happens next: Robin reads the `Da_smistare` folders of all the apartments again, as when it opens; while it reads, the arrow keeps going down into the tray and the button cannot be pressed again. At the end a message says «No new documents.», or «1 new document.» or «3 new documents.», and the list is updated. The bills Robin records by itself are named in the same message, as at opening. The warnings of the reading (an empty file to remove by hand, a bill of the same type and period as another, a reading that stopped) are not in the message: they stay in a yellow strip at the top of «To review», in both tabs, until you close it with «×». A later reading or import adds its warnings to the strip. Each time warnings arrive, the message at the bottom says how many there are and that they are in «To review», so you know it from another page too. When you close Robin the strip is gone. When there is no PDF in any `Da_smistare` the button is off and says «Da_smistare is empty»: it comes on again by itself when a PDF arrives and you go back to Robin. The button is busy, with the arrow going down, also while Robin reads at opening or after «Import from another folder». With the folder read-only the button is off and says «Read-only».
 
 ## Review a document
 
@@ -109,7 +109,7 @@ When: you paid a bill but the debit is not in the bank statement (for example yo
 3. If you like, write a «Note».
 4. Press «Mark as paid».
 
-What happens next: the message is «Bill marked as paid by hand. It can be undone from History.»; the row is «Paid», in the debit column there is «Paid by hand on» and the date, and the note is under the name. A bill counted by a closed period cannot be marked: its «€» has the padlock and says why.
+What happens next: the message is «Bill marked as paid by hand. It can be undone from History.»; the row is «Paid», in the debit column there is «Paid by hand on» and the date, and the note is under the name. A bill counted by a closed period cannot be marked: its «€» has the padlock and, when you move the mouse over it or reach it with Tab, says why.
 
 ### Several bills together
 
