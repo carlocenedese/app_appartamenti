@@ -84,6 +84,8 @@ export const TEXT = texts<{
   utility: (label: string, amount: string) => string;
   choose: string;
   chooseApartment: string;
+  notInRobin: string;
+  oneInRobin: string;
   apartmentTaken: string;
   linksChanged: string;
   required: string;
@@ -191,10 +193,12 @@ export const TEXT = texts<{
     apartmentHelp: 'Quello della cartella Da_smistare in cui era il PDF.',
     utilities: 'Di chi è ogni utenza',
     utilitiesHelp:
-      'Robin lo ricorda per i prossimi avvisi. Se manca un appartamento, aggiungilo prima da «Appartamenti».',
+      'Robin lo ricorda per i prossimi avvisi. La quota di un appartamento che non è in Robin non va ai tuoi inquilini.',
     utility: (label, amount) => `Utenza ${label} · ${amount}`,
     choose: 'Scegli…',
     chooseApartment: "Scegli l'appartamento.",
+    notInRobin: 'Non è in Robin',
+    oneInRobin: "Almeno un'utenza deve essere di un appartamento in Robin.",
     apartmentTaken: "Questo appartamento è già scelto per un'altra utenza.",
     linksChanged: 'I dati sono cambiati nel frattempo: esci da «Da rivedere», riaprila e riprova.',
     required: '* Campo obbligatorio',
@@ -310,10 +314,12 @@ export const TEXT = texts<{
     apartmentHelp: 'The one whose Da_smistare folder the PDF was in.',
     utilities: 'Which apartment each utility belongs to',
     utilitiesHelp:
-      'Robin remembers it for the next notices. If an apartment is missing, add it first from «Apartments».',
+      'Robin remembers it for the next notices. The share of an apartment that is not in Robin is not charged to your tenants.',
     utility: (label, amount) => `Utility ${label} · ${amount}`,
     choose: 'Choose…',
     chooseApartment: 'Choose the apartment.',
+    notInRobin: 'Not in Robin',
+    oneInRobin: 'At least one utility must belong to an apartment in Robin.',
     apartmentTaken: 'This apartment is already chosen for another utility.',
     linksChanged: 'The data changed in the meantime: leave «To review», open it again and retry.',
     required: '* Required field',

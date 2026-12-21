@@ -73,7 +73,10 @@ export const OPEN_STAY_CALC_VERSIONS: readonly string[] = ['0.1.0', '0.2.0'];
 // 21: R609 (user1, 21 Dec 2026: «Sì, salvali»): number and declared period of a TARI instalment.
 // Additive: an app of format 20 would drop them when it writes the instalment again; it reads the
 // folder and goes read-only.
-export const DATA_FORMAT = 21;
+// 22: R611 (user1, 21 Dec 2026: «Sì, formato 22»): utilities of a TARI notice that are not in Robin.
+// Additive, not in meaning: an app of format 21 would leave such a notice unmatched; it reads the
+// folder and goes read-only.
+export const DATA_FORMAT = 22;
 
 /**
  * A plain `MAJOR.MINOR.PATCH` version: three numbers without leading zeros, digits `0-9` only

@@ -900,6 +900,51 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
       expect(fs.files.has(`${INBOX}/tari.pdf`)).toBe(true);
     });
 
+    it('registers only the apartment in Robin and remembers the other utility', async () => {
+      const doc = await waiting();
+      const mine = [{ label: '00000000000001', apartmentId: 'apt-1' }, { label: '00000000000002' }];
+      const choice = { apartmentId: 'apt-1', corrections: {}, links: mine };
+      const result = await confirmDoc(io(), doc, choice);
+      expect(result).toMatchObject({ status: 'saved', moved: true });
+      const rates = async () => (await loadAll(store, 'instalment', InstalmentSchema)).records;
+      expect(await rates()).toMatchObject([
+        {
+          apartmentId: 'apt-1',
+          rata: 3000,
+          shared: {
+            groupTotal: 4620,
+            weight: 3000,
+            outside: [{ label: '00000000000002', amount: 1620 }],
+          },
+        },
+      ]);
+      expect(await supplies()).toHaveLength(1);
+
+      // The next notice of the same utilities asks nothing: both are known.
+      await putPdf('tari-2.pdf', '%PDF secondo avviso', 'da-confermare');
+      const path = `${INBOX}/tari-2.pdf`;
+      const read = readings.get(path) as ExtractionResult;
+      const { parts } = doc.reading as ExtractionResult;
+      const fields = { ...read.fields, dueDate: field('2027-03-16') };
+      readings.set(path, {
+        ...read,
+        fields,
+        kind: 'tari',
+        documentKind: 'tari',
+        category: null,
+        parts,
+      } as ExtractionResult);
+      await run();
+      const [next] = await loadReviewDocs(io());
+      expect(next?.checks.flatMap((c) => (c.about?.what === 'unknown-part' ? c : []))).toEqual([]);
+
+      // «Annulla» forgets the answer with the notice.
+      const undo = result.status === 'saved' ? (result.undo ?? []) : [];
+      await undoAll((id) => undoAutomatic(store, id, who), undo);
+      expect(await rates()).toEqual([]);
+      expect(await supplies()).toEqual([]);
+    });
+
     it('says that the PDF did not go back, though the links are undone after it', async () => {
       const said: Record<string, 'undone' | 'undone-not-moved'> = { r: 'undone-not-moved' };
       const { text } = await undoAll((id) => Promise.resolve(said[id] ?? 'undone'), ['l', 'r']);

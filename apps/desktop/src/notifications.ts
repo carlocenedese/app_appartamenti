@@ -1150,7 +1150,10 @@ export async function undoAll(
     said = await undo(id);
     if (!undoWrote(said)) {
       // Review M4: the newest went back, an older one did not; the page has changed anyway.
-      if (wrote) return { text: TEXT.partly(undoText(said)), wrote };
+      if (wrote) {
+        const pdf = left === undefined ? '' : ` ${undoText(left)}`;
+        return { text: `${TEXT.partly(undoText(said))}${pdf}`, wrote };
+      }
       break;
     }
     if (said === 'undone-not-moved' || said === 'undone-empty-left') left = said;

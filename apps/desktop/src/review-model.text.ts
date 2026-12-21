@@ -91,6 +91,8 @@ function checkText(check: ProposalCheck, consumption?: ConsumptionAlarm): string
       return `Two utilities have the same label «${about.label}». Open Settings, Utilities and correct it: while there are two, neither is used.`;
     case 'unknown-part':
       return `The utility «${about.label}» is not linked to an apartment. Link it below.`;
+    case 'outside-part':
+      return `The utility «${about.label}» is not of an apartment in Robin.`;
     case 'part-amount':
       return `The utility «${about.label}» has no positive amount.`;
     case 'part-share':

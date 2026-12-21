@@ -210,10 +210,10 @@ export type ConfirmResult =
   | { status: 'apartment-taken' | 'stale' }
   | { status: 'refused' };
 
-/** R611: whose a utility of a shared TARI notice is, as the person chose. */
+/** R611: whose a utility of a shared TARI notice is, as the person chose; none: not in Robin. */
 export interface SupplyLink {
   label: string;
-  apartmentId: string;
+  apartmentId?: string;
 }
 
 /** «Conferma la bolletta»: registers it with the corrections, then moves its PDF (R315). */
@@ -242,7 +242,10 @@ export async function confirmDoc(
       await undoByHand(store, id, io.profileId, io.clock, io.newId).catch(() => undefined);
     }
   };
-  const links = input.links ?? [];
+  const links = (input.links ?? []).flatMap(({ label, apartmentId }) =>
+    apartmentId === undefined ? [] : [{ label, apartmentId }],
+  );
+  const outside = (input.links ?? []).flatMap((l) => (l.apartmentId === undefined ? l.label : []));
   if (links.length > 0) {
     // An apartment another utility of this notice already has: it would be charged twice.
     const asked = new Set(links.map((l) => foldText(l.label)));
@@ -280,6 +283,7 @@ export async function confirmDoc(
         apartmentId: input.apartmentId,
         mode: 'manual',
         ...(corrections === undefined ? {} : { corrections }),
+        ...(outside.length === 0 ? {} : { outside }),
       },
       io.profileId,
       io.clock,

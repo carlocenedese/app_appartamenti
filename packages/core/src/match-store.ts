@@ -412,6 +412,7 @@ function expectedOf(item: Bill | Instalment, instalments: Instalment[]): Cents |
       itemId: i.id,
       weight: (i.shared as NonNullable<Instalment['shared']>).weight,
     })),
+    shared.outside,
   );
   return shares.find((s) => s.itemId === item.id)?.amount as Cents;
 }
@@ -757,6 +758,7 @@ export async function confirmPastYear(
     const parts = splitSharedDebit(
       cents(-i.shared.groupTotal),
       group.map((m) => ({ itemId: m.id, weight: m.shared?.weight ?? cents(0) })),
+      i.shared.outside,
     );
     return cents(-(parts.find((p) => p.itemId === i.id)?.amount ?? 0));
   };

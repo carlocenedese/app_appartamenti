@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 84a56ca15ef1afcb -->
+<!-- FONTE: 1495a38f73363a9b -->
 
 # Bills
 
@@ -156,7 +156,7 @@ When a bill has the same type and the same start and end months as another, Robi
 
 ## Shared TARI notice
 
-A TARI notice for two apartments goes into the `Da_smistare` of one of the two. The first time, in «To review», under «Which apartment each utility belongs to», choose the apartment of each utility: Robin remembers it for the next notices. The apartments must already be in Robin. Robin creates an instalment for each apartment, with its share (more instalments if the notice is split into stretches of months). In «Apartment» choose the one that pays the notice, one of the two, then press «Confirm». The PDF goes, like the other bills, into `Bollette/Rifiuti/` of the apartment you put it in (or chose in «To review»), in the folder of the year: it is one file only, there is no copy in the other apartment. The notices recorded when the PDF stayed in `Da_smistare` are filed at the first reading.
+A TARI notice for two apartments goes into the `Da_smistare` of one of the two. The first time, in «To review», under «Which apartment each utility belongs to», choose the apartment of each utility: Robin remembers it for the next notices. If a utility belongs to an apartment you do not have in Robin, choose «Not in Robin»: Robin records only the share of your apartments, still matches the debit of the whole notice, and the share of the other utility goes to no tenant (you read it in «How the share is calculated» as «Not in Robin»). If you add that apartment later, choose it on the next notice. Robin creates an instalment for each apartment, with its share (more instalments if the notice is split into stretches of months). In «Apartment» choose the one that pays the notice, one of the two, then press «Confirm». The PDF goes, like the other bills, into `Bollette/Rifiuti/` of the apartment you put it in (or chose in «To review»), in the folder of the year: it is one file only, there is no copy in the other apartment. The notices recorded when the PDF stayed in `Da_smistare` are filed at the first reading.
 
 **Example.** A notice for January–April 2026 of € 186,00, with `UTENZA-A` at € 100,75 and `UTENZA-B` at € 85,25. It gives one instalment for Appartamento A and one for Appartamento B.
 

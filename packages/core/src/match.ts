@@ -151,13 +151,18 @@ const shared = (instalment: Instalment) => instalment.shared as NonNullable<Inst
  */
 export function sharedGroupProblem(group: Instalment[]): InvalidGroup['reason'] | undefined {
   const [first] = group;
-  if (first === undefined || group.length < 2) return 'incomplete';
+  if (first === undefined) return 'incomplete';
+  const { outside } = shared(first);
+  // R611: one apartment is a whole notice when the other utilities are known not to be in Robin.
+  if (group.length < 2 && outside === undefined) return 'incomplete';
   const consistent = group.every(
     (member) =>
       payingAccount(member) === payingAccount(first) &&
       member.dueDate === first.dueDate &&
       shared(member).groupTotal === shared(first).groupTotal &&
-      shared(member).weight > 0,
+      JSON.stringify(shared(member).outside) === JSON.stringify(outside) &&
+      shared(member).weight > 0 &&
+      (outside ?? []).every((o) => o.amount > 0),
   );
   return consistent ? undefined : 'inconsistent';
 }
@@ -171,6 +176,7 @@ function groupNode(groupId: string, group: Instalment[]): ItemNode | InvalidGrou
   const parts = splitSharedDebit(
     cents(-total),
     members.map((member) => ({ itemId: member.id, weight: shared(member).weight })),
+    shared(first).outside,
   );
   return {
     key: `group\u0000${groupId}`,

@@ -291,6 +291,9 @@ let batch = false;
 /** The latest drawing, to give «Registra» back when a batch fails. */
 let drawn: { outlet: HTMLElement; input: ReviewInput } | undefined;
 
+/** R611: the choice «Non è in Robin» of a utility; no apartment has this id. */
+const OUTSIDE = 'fuori';
+
 /** R568: the button over the list, when some document would be registered by Robin itself. */
 function trustedBar(input: ReviewInput): HTMLElement | undefined {
   const { onRegisterTrusted } = input;
@@ -792,12 +795,16 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     form.append(apartment);
 
     // R611: the utilities of a shared TARI notice without an apartment. Once chosen, Robin knows
-    // them on the next notices.
+    // them on the next notices; one said not in Robin is asked again, already answered, since its
+    // apartment may have been added.
     const unknown = new Map(
       doc.checks.flatMap((c) =>
-        c.about?.what === 'unknown-part' ? [[foldText(c.about.label), c.about.label] as const] : [],
+        c.about?.what === 'unknown-part' || c.about?.what === 'outside-part'
+          ? [[foldText(c.about.label), c.about.label] as const]
+          : [],
       ),
     );
+    const labels = new Set(reading.parts.map((p) => foldText(p.label)));
     const links = [...unknown].map(([key, label], i) => {
       const id = `campo-utenza-${String(i)}`;
       // A label read twice is one utility, with both amounts.
@@ -816,6 +823,10 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       select.setAttribute('aria-required', 'true');
       addOption(select, TEXT.choose, '');
       for (const a of input.apartments) addOption(select, a.name, a.id);
+      addOption(select, TEXT.notInRobin, OUTSIDE);
+      if (doc.checks.some((c) => c.about?.what === 'outside-part' && c.about.label === label)) {
+        select.value = OUTSIDE;
+      }
       keep(`utility-${label}`, select);
       const error = el('p', 'field-error');
       error.id = `${id}-errore`;
@@ -828,7 +839,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       return { label, select, error, wrap };
     });
     if (links.length > 0) {
-      const group = el('div');
+      const group = el('div', 'review-form');
       group.setAttribute('role', 'group');
       group.setAttribute('aria-labelledby', 'campo-utenze');
       const title = el('p', 'overline', TEXT.utilities);
@@ -850,6 +861,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     const actions = actionBar(input, doc, problem, confirm);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
+      problem.textContent = '';
       const typed: Partial<Record<FieldName, string>> = {};
       for (const [name, control] of inputs) typed[name] = control.value;
       // A TARI notice is confirmed as read: nothing to check or correct here.
@@ -869,11 +881,20 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         [...inputs].find(([name]) => found.some((e) => e.name === name))?.[1].focus();
         return;
       }
-      // One apartment for each utility: the same twice is a slip of the list.
+      // One apartment for each utility: the same twice is a slip of the list. Every utility out of
+      // Robin leaves nothing to register.
+      const none = links.length === labels.size && links.every((l) => l.select.value === OUTSIDE);
       const wrong = links.filter(({ select, error }, i) => {
-        const taken = links.slice(0, i).some((l) => l.select.value === select.value);
+        const { value } = select;
+        const taken = value !== OUTSIDE && links.slice(0, i).some((l) => l.select.value === value);
         const said =
-          select.value === '' ? TEXT.chooseApartment : taken ? TEXT.apartmentTaken : undefined;
+          value === ''
+            ? TEXT.chooseApartment
+            : taken
+              ? TEXT.apartmentTaken
+              : none && i === 0
+                ? TEXT.oneInRobin
+                : undefined;
         sayError(error, said);
         markInvalid(select, said !== undefined);
         return said !== undefined;
@@ -883,13 +904,17 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         return;
       }
       actions.busy(true);
-      problem.textContent = '';
       const choice = {
         apartmentId: apartmentSelect.value,
         corrections,
         ...(links.length === 0
           ? {}
-          : { links: links.map((l) => ({ label: l.label, apartmentId: l.select.value })) }),
+          : {
+              links: links.map(({ label, select }) => ({
+                label,
+                ...(select.value === OUTSIDE ? {} : { apartmentId: select.value }),
+              })),
+            }),
       };
       input.onConfirm(doc, choice).then(
         (result) => {

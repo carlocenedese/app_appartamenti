@@ -5,9 +5,11 @@
  */
 import { sharedGroupProblem } from './match';
 import type { Account, Apartment, BankTransaction, BillMatch, Instalment } from './model';
+import { cents } from './money';
 import type { Cents } from './money';
 import { MONTH_NAMES, lastDayOfMonth } from './period';
 import type { ISODate, YearMonth } from './period';
+import { splitSharedDebit } from './split';
 import { compareText } from './text';
 
 export { MONTH_NAMES };
@@ -80,12 +82,15 @@ export function tariNotice({ parts, from, to }: TariDebit): {
  */
 export function tariNote(debit: TariDebit): string {
   const { from, to, apartments } = tariNotice(debit);
+  const rows = [
+    ...apartments,
+    ...(debit.outside === undefined ? [] : [{ name: 'non in Robin', ...debit.outside }]),
+  ];
   const list = (of: 'inNotice' | 'share'): string =>
-    apartments.map((a) => `${a.name} ${noteEuro(a[of])}`).join(', ');
+    rows.map((a) => `${a.name} ${noteEuro(a[of])}`).join(', ');
   const issued = debit.issueDate === undefined ? '' : ` del ${noteDate(debit.issueDate)}`;
   const period = debit.period === undefined ? '' : `, ${periodText(debit.period)}`;
-  const split =
-    apartments.length === 1 ? '' : `; riparto dell'addebito in proporzione: ${list('share')}`;
+  const split = rows.length === 1 ? '' : `; riparto dell'addebito in proporzione: ${list('share')}`;
   return [
     `Avviso ${debit.number ?? 'TARI'}${issued}${period}, mesi assegnati ${monthRangeLabel(from, to)}.`,
     `Addebito ${noteEuro(debit.total)} il ${noteDate(debit.date)} sul conto di ${debit.payer.name}.`,
@@ -125,6 +130,8 @@ export interface TariDebit {
     inNotice: Cents;
     share: Cents;
   }[];
+  /** R611: the utilities not in Robin: their part of the notice and of the debit, of nobody here. */
+  outside?: { inNotice: Cents; share: Cents };
   /** What each other apartment owes the payer for this notice, as `accountBalances` counts it. */
   debts: {
     apartmentId: string;
@@ -138,7 +145,8 @@ export interface TariDebit {
 /**
  * The debit of each TARI instalment by its id (R609), from the confirmed matches: nothing is
  * computed again. An instalment is left out, never guessed, unless each one of its notice has one
- * match, all on the same live movement, and the matches make up the whole debit. The payer is the
+ * match, all on the same live movement, and the matches make up the whole debit, less the part of
+ * the utilities not in Robin (R611). The payer is the
  * apartment of the movement's account, as in `accountBalances`.
  */
 export function tariDebits(input: {
@@ -176,12 +184,18 @@ export function tariDebits(input: {
     if (notice[0]?.shared !== undefined && sharedGroupProblem(notice) !== undefined) continue;
     const paid = notice.flatMap((i) => matches.get(i.id) ?? []);
     const tx = transactions.get(paid[0]?.transactionId ?? '');
+    const outside = notice[0]?.shared?.outside;
+    const mine = splitSharedDebit(
+      tx?.amount ?? cents(0),
+      notice.map((i) => ({ itemId: i.id, weight: i.shared?.weight ?? cents(1) })),
+      outside,
+    ).reduce((sum, p) => sum + p.amount, 0);
     if (
       tx === undefined ||
       tx.amount >= 0 ||
       notice.some((i) => matches.get(i.id)?.length !== 1) ||
       paid.some((m) => m.transactionId !== tx.id) ||
-      paid.reduce((sum, m) => sum + m.amount, 0) !== -tx.amount
+      paid.reduce((sum, m) => sum + m.amount, 0) !== mine
     ) {
       continue;
     }
@@ -241,6 +255,14 @@ export function tariDebits(input: {
         share: shareOf(i),
         payer: { id: payerId, name: payerName },
         parts,
+        ...(outside === undefined
+          ? {}
+          : {
+              outside: {
+                inNotice: cents(outside.reduce((sum, o) => sum + o.amount, 0)),
+                share: cents(-tx.amount - mine),
+              },
+            }),
         debts: debtRows,
       });
     }
@@ -257,7 +279,7 @@ export function tariTenantNote(debit: TariDebit): string {
   const number = debit.number === undefined ? '' : ` ${debit.number}`;
   const issued = debit.issueDate === undefined ? '' : ` del ${noteDate(debit.issueDate)}`;
   const share =
-    debit.parts.length === 1
+    debit.parts.length === 1 && debit.outside === undefined
       ? ''
       : ` per l'intero avviso; quota di questo appartamento per questi mesi ${noteEuro(debit.share)}`;
   return (

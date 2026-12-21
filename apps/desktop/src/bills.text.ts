@@ -42,6 +42,7 @@ export const TEXT = texts<{
   lockedMark: (bill: string, state: string) => string;
   /** R609: the «i» of a TARI notice and its detail; `shareOf` names the button. */
   share: string;
+  notInRobin: string;
   shareOf: (title: string) => string;
   notice: string;
   issuedOn: (date: string) => string;
@@ -132,6 +133,7 @@ export const TEXT = texts<{
     markHint: (state) => `${state} · Segna pagata`,
     lockedMark: (bill, state) => `${bill}: ${state}`,
     share: 'Come è calcolata la quota',
+    notInRobin: 'Non in Robin',
     shareOf: (title) => `Come è calcolata la quota: ${title}`,
     notice: 'Avviso',
     issuedOn: (date) => `emesso il ${date}`,
@@ -227,6 +229,7 @@ export const TEXT = texts<{
     markHint: (state) => `${state} · Mark as paid`,
     lockedMark: (bill, state) => `${bill}: ${state}`,
     share: 'How the share is calculated',
+    notInRobin: 'Not in Robin',
     shareOf: (title) => `How the share is calculated: ${title}`,
     notice: 'Notice',
     issuedOn: (date) => `issued on ${date}`,

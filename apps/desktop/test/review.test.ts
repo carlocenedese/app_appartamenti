@@ -669,6 +669,47 @@ describe('renderReview', () => {
     });
   });
 
+  it('R611: takes «Non è in Robin» for a utility, not for all of them', async () => {
+    const part = (label: string, amount: number) => ({ label, amount, source: source(2) });
+    const about = (what: 'unknown-part' | 'outside-part', label: string) => ({
+      code: what,
+      severity: what === 'unknown-part' ? ('fail' as const) : ('ok' as const),
+      message: '',
+      about: { what, label },
+    });
+    const parts = [part('00000000000001', 3000), part('00000000000002', 1620)];
+    input.docs = [
+      doc({
+        reading: {
+          ...reading(),
+          kind: 'tari',
+          documentKind: 'tari',
+          category: null,
+          parts,
+        } as ExtractionResult,
+        // The second was said not in Robin on an earlier notice.
+        checks: [about('unknown-part', '00000000000001'), about('outside-part', '00000000000002')],
+      }),
+    ];
+    draw();
+    const [one, two] = [
+      ...outlet.querySelectorAll<HTMLSelectElement>('select[id^="campo-utenza-"]'),
+    ] as [HTMLSelectElement, HTMLSelectElement];
+    expect(two.selectedOptions[0]?.textContent).toBe('Non è in Robin');
+    one.value = two.value;
+    button("Conferma l'avviso").click();
+    expect(input.onConfirm).not.toHaveBeenCalled();
+    expect(outlet.querySelector('#campo-utenza-0-errore')?.textContent).toBe(
+      "Almeno un'utenza deve essere di un appartamento in Robin.",
+    );
+    one.value = 'a1';
+    button("Conferma l'avviso").click();
+    await flush();
+    expect(input.onConfirm.mock.calls[0]?.[1]).toMatchObject({
+      links: [{ label: '00000000000001', apartmentId: 'a1' }, { label: '00000000000002' }],
+    });
+  });
+
   it('keeps the preview of the field in focus when an older one arrives late', async () => {
     let late: () => void = () => undefined;
     pdf.render.mockImplementationOnce(

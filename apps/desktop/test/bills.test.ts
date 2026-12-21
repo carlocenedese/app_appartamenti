@@ -229,6 +229,18 @@ describe('the note of a TARI notice (R609)', () => {
     });
   });
 
+  it('R611: shows the part of a utility not in Robin beside the one apartment', () => {
+    const [part] = withTari().rows[2]?.tari?.parts ?? [];
+    if (part === undefined) throw new Error('no part');
+    drawTari({
+      parts: [part],
+      debts: [],
+      outside: { inNotice: c(8471), share: c(8496) },
+    }).click();
+    const text = outlet.querySelector('#tari-quota tbody')?.textContent?.replace(/\u00a0/g, ' ');
+    expect(text).toBe('Appartamento Uno€ 100,75€ 101,04Non in Robin€ 84,71€ 84,96');
+  });
+
   it('says the number of the notice when it is known', () => {
     const notice = (over: Partial<TariDebit>) => {
       drawTari(over).click();
