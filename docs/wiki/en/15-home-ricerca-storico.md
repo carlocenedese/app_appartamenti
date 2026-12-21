@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Tools -->
-<!-- FONTE: f94a6737c7b903d8 -->
+<!-- FONTE: 4a61d1895fb6fefa -->
 
 # Home, Search, Past periods and Settings
 
@@ -13,7 +13,7 @@ At the top you find the date, a greeting with your name («Good morning, user1.�
 
 ### To do
 
-The «To do» list is not there when only something to review is left. It shows at most four rows, the late ones first. Each row has a sign («late» or «to do»), a title, a detail and a button that takes you where it is fixed:
+The «To do» list is not there when there is nothing to do or only something to review is left. It shows at most four rows, the late ones first. Each row has a sign («late» or «to do»), a title, a detail and a button that takes you where it is fixed:
 
 | Row                                      | Button                |
 | ---------------------------------------- | --------------------- |
@@ -28,7 +28,7 @@ A thing is «late» only when its date has passed; the rest is «to do». If the
 
 ### The apartments
 
-Under «To do» there is a card for each apartment, with «All in order», or the number of things to do («2 things to do», «Late · 2 things to do»). If you hold the pointer over this text, Robin tells you which they are, one per row, for example «Due dates: 1 late» and «To review: 2 documents». The same applies to the cards and the table of the «Apartments» page. Each card also has the «Cash balance» (see [Apartments and utilities](02-appartamenti-e-utenze.md)). The whole card is a link: press it to open the apartment. Above the cards, if there are rents, you find «Rents: 3 of 4 up to date»: it is a link: with a single apartment it takes you to its «Rents and payments» section, otherwise to the «Apartments» page.
+Under «To do» there is a card for each apartment, with «All in order», or the number of things to do («2 things to do», «Late · 2 things to do»). If you hold the pointer over this text, Robin tells you which they are, one per row, for example «Due dates: 1 late» and «To review: 2 documents». The same applies to the cards and the table of the «Apartments» page. Each card also has the «Cash balance» (see [Apartments and utilities](02-appartamenti-e-utenze.md)). The whole card is a link: press it to open the apartment. Above the cards, if there are rents, you find «Rents: 3 of 4 up to date»: it is a link: with a single apartment it takes you to its «Rents and payments» section, otherwise to the «Apartments» page. The «i» above the cards explains what up to date means and the «Cash balance».
 
 ### This year's bills
 
@@ -163,7 +163,7 @@ What happens next: the choice is saved at once, the box closes and the message h
 
 ### Tolerance for the IMU F24
 
-How far an F24 may differ from the expected instalment (or from the total of the year, if there is only that) and still count. The row says the value and, if you have not changed it, «(starting value)».
+How far an F24 may differ from the expected instalment (or from the total of the year, if there is only that) and still count: the «i» next to «Rules and checks» reminds you. The row says the value and, if you have not changed it, «(starting value)».
 
 1. Press «Edit» next to «Tolerance for the IMU F24».
 2. Write the percentage, such as 1,00. Empty: the starting value.

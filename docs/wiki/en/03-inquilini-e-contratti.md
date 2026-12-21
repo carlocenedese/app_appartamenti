@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: First steps -->
-<!-- FONTE: 0c8ad52b7cd22aed -->
+<!-- FONTE: 3eb4ec1ee9f435b2 -->
 
 # Tenants and contracts
 
@@ -13,11 +13,11 @@ When: you want to see at a glance whether the tenants of an apartment are up to 
 2. Stay in the **Rents and payments** section.
 3. To look at another lease year choose it in the **Lease year** selector at the top: there are all those of the apartment's contracts, from the first month of the first contract to the last month of the last one (a 3+2 has five). Robin opens on today's and remembers the choice while it stays open.
 
-You see the lease year, the title **Are the tenants up to date?**, four figures (**Received since …**, **Expected up to …**, **To receive**, **Deposits**) and a table with one tenant per row and one month per column. Each month has a sign: **Received**, **Partial**, **Not received**, **To verify** or **Not due yet**. The legend is behind the «i» of the titles: the deposit's next to **Deposit**, the months' next to the title **Are the tenants up to date?**. It opens when you move the mouse over the title of the column, press the «i» or click a sign of the column. A deposit paid has the empty green sign; when the tenant's folder also has the deposit form and the signed form, the sign is solid green (**Deposit paid, documents in order**).
+You see the lease year, the title **Are the tenants up to date?**, three figures (**Expected up to …**, **To receive**, **Deposits**; what was received is in the **Total** row of the table) and a table with one tenant per row and one month per column. Each month has a sign: **Received**, **Partial**, **Not received**, **To verify** or **Not due yet**. The legend is behind the «i» of the titles: the deposit's next to **Deposit**, the months' next to the title **Are the tenants up to date?**. It opens when you move the mouse over the title of the column, press the «i» or click a sign of the column. A deposit paid has the empty green sign; when the tenant's folder also has the deposit form and the signed form, the sign is solid green (**Deposit paid, documents in order**).
 
 In a past lease year **Expected up to …** reaches the last month of the lease year; in a future one nothing is expected yet.
 
-What happens next: a month becomes **Received** when Robin finds the rent in the bank statement (see [Reconciliation](06-riconciliazione.md)). At the bottom of the page **Record a payment** is for one or more rents the bank statements do not show (here all of this tenant): if the bank transfer comes with a bank statement, confirm it in To review instead, because recording it here as well would count it twice.
+What happens next: a month becomes **Received** when Robin finds the rent in the bank statement (see [Reconciliation](06-riconciliazione.md)). At the top, next to the lease year, **Record a payment** is for one or more rents the bank statements do not show (here all of this tenant): if the bank transfer comes with a bank statement, confirm it in To review instead, because recording it here as well would count it twice.
 
 ## The list of tenants
 
@@ -78,7 +78,7 @@ When: another person takes the place of a tenant before the end of the contract.
 
 What happens next: Robin closes the stay of the tenant who leaves and opens the one of the tenant moving in, in the same contract, in a single operation. «Tenant change recorded. It can be undone from History.» appears. If you undo it, the tenant who leaves is present again as before, and the new person written together with the tenant change is removed too (a person chosen from the list stays). It cannot be undone if the new person already has payments. Robin refuses the tenant change if the tenant moving in already has a place in the same period or if an expense to recover is also shared with the tenant who leaves.
 
-In the list, the **Deposit** column of a tenant who left the whole deposit to you says **withheld**, with the sign «—» instead of the amount (see [Deposit and Word forms](11-caparra-e-moduli.md)).
+In the list, the **Deposit** column of a tenant who left the whole deposit to you has the sign «—» instead of the amount (**Deposit withheld** in the legend) (see [Deposit and Word forms](11-caparra-e-moduli.md)).
 
 ## When the settlement periods change
 
@@ -93,7 +93,7 @@ When: a tenant has not paid the rent of one or more months yet.
 The button appears only if Robin finds months not received for that tenant.
 
 1. Open the tenant's page.
-2. At the top press **Prepare message**. The **Reminder · rent of …** panel opens, with the text already written.
+2. In the **Payments** tab, under the months, press **Prepare message**. The **Reminder · rent of …** panel opens, with the text already written.
 3. Read the text: for each month there is the amount, and if there is more than one month there is also the total.
 4. Press **Copy the text**: the button becomes **Text copied**.
 5. Paste the text where you want to send it. Then press **Close** (or Esc).

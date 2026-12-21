@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: First steps -->
-<!-- FONTE: 461d55349d28ee25 -->
+<!-- FONTE: d1922aa4543c484c -->
 
 # Apartments and utilities
 
@@ -17,7 +17,7 @@ Each apartment has its own image: the robin in a colour or a photo. You change i
 
 For each apartment you see the current period, how many tenants there are out of the places available (for example «2/3»), the landlord and a status sign. In the table the **Status** column has the button with the legend of the signs.
 
-Each apartment also shows the **Cash balance**, in the card and in the table (and in its card on the Home page). It is what came in minus what went out on the apartment's account, since the start, counting only the bank statement transactions you have confirmed: rents, deposits, bills, taxes, building fees and internal transfers. Excluded transactions (also «Private»), those still waiting and the payments you marked by hand without a transaction do not count. It is not the bank balance: what was there before the first bank statement is missing. If it is negative it is in red. Without a linked account there is «—». Moving the mouse over the figure in the card, or over the title of the «Cash balance» column in the table, Robin reminds you.
+Each apartment also shows the **Cash balance**, in the card and in the table (and in its card on the Home page). It is what came in minus what went out on the apartment's account, since the start, counting only the bank statement transactions you have confirmed: rents, deposits, bills, taxes, building fees and internal transfers. Excluded transactions (also «Private»), those still waiting and the payments you marked by hand without a transaction do not count. It is not the bank balance: what was there before the first bank statement is missing. If it is negative it is in red. Without a linked account there is «—». The «i» next to the title **Apartments** reminds you (on the Home page, the one above the cards).
 
 What happens next: inside the apartment you find the sections **Rents and payments**, **Bills**, **Settlement**, **Tenants**, **Building fees**, **Forms**, **Excel** and **Past periods**. If the group is new, the page says «There are no apartments in the group yet.».
 
