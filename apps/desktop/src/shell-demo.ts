@@ -675,7 +675,6 @@ export async function showShellDemo(
     if (trial === undefined && userId !== undefined) {
       // «Who else is using Robin», as at the first start: every minute, until the window goes.
       const { everyInterval, presenceText, startPresence } = await import('./first-run');
-      const { liveUsers } = await import('@bollette/core');
       const stop = startPresence({
         store,
         userId,
