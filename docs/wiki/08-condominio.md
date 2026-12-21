@@ -34,7 +34,7 @@ Le colonne «di cui proprietà» e «Conguaglio» compaiono solo se almeno una r
 
 Gli stati di una rata sono: «Pagata», «Importo diverso», «Da verificare», «Addebitata due volte», «Scaduta senza addebito» e «In programma». Una rata entra nel conguaglio quando il suo addebito è nell'estratto conto.
 
-Sotto la tabella, «Dettagli voce per voce» elenca le voci del documento, ciascuna con la sua quota conduttore. In fondo ci sono due riquadri: «Amministratore» (nome e recapiti, se sono nella rubrica) e «Consuntivo» dell'esercizio.
+Sotto la tabella, «Dettagli voce per voce» elenca le voci del documento, ciascuna con la sua quota conduttore. In fondo ci sono due riquadri, uno sotto l'altro: «Amministratore» (nome e recapiti, se sono nella rubrica) e «Consuntivo» dell'esercizio.
 
 In fondo alla scheda c'è la parte «Fornitori» (vedi sotto).
 

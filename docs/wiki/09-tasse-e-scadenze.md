@@ -79,14 +79,14 @@ In alto scegli l'«Anno». Se i contribuenti sono più d'uno, scegli il «Contri
 
 La tabella ha una riga per voce: «Cedolare secca», «IMU», «Imposta di registro e proroghe», «TARI», «Condominio, quota proprietario». Le colonne sono «Voce», «Stima di inizio anno», «Pagato finora», «Ancora previsto», «Differenza» e «Stato». La differenza si legge così: pagato più ancora previsto, meno la stima. Sotto le righe c'è la riga **Totale**: somma, colonna per colonna, le voci che hanno un importo. Se per qualche voce un importo manca, sotto la cifra Robin scrive «manca 1 importo» oppure «mancano 3 importi»; se non ce n'è nessuno, la cella ha «—». La «Differenza» del Totale è la somma delle differenze delle righe che ce l'hanno. Il pagato viene dall'estratto conto e da quello che hai segnato pagato a mano; l'ancora previsto da «Scadenze e pagamenti». Sotto la stima di ogni riga Robin dice da dove viene: «stima tua», «copiata dal 2025» (presa con «Copia») oppure «in parte copiata dal 2025» se solo alcuni appartamenti vengono dall'anno prima. Un limite: se scrivi a mano una stima uguale a quella dell'anno prima, resta «stima tua» anche dopo «Copia», perché Robin non riscrive una cifra che non cambia.
 
-Gli stati sono «In linea», «Discrepanza», «Differenza confermata» e «Da verificare». Per sapere perché Robin non può confrontare una voce «Da verificare», passa il mouse sul suo segno nella colonna «Stato», o arrivaci con Tab: compare un motivo per riga (per esempio «manca la stima di inizio anno di almeno un appartamento»). Sotto il nome della voce restano le righe con un importo e, per una «Differenza confermata», la tua nota («Nota: …») con «Cambia la nota».
+Gli stati sono «In linea», «Discrepanza», «Differenza confermata» e «Da verificare». Per sapere perché Robin non può confrontare una voce «Da verificare», passa il mouse sul suo segno nella colonna «Stato», o arrivaci con Tab: compare un motivo per riga (per esempio «manca la stima di inizio anno di almeno un appartamento»). Sotto il nome della voce restano le righe con un importo e, per una «Differenza confermata», la tua nota («Nota: …»); «Cambia la nota» è nel «⋯» della riga.
 
 ### Scrivere la stima di inizio anno
 
 Quando serve: a inizio anno, per ogni voce.
 
 1. Apri «Tasse e stime» e scegli l'«Anno» e il «Contribuente».
-2. Nella riga della voce premi «Stima».
+2. Nella riga della voce premi «⋯» e scegli «Stima».
 3. Per ogni appartamento scrivi quanto pensi di pagare nell'anno (anche 0,00: zero è una stima). Vuoto vuol dire nessuna stima. A volte i contratti propongono una cifra: la scrivi tu, se ti torna.
 4. Premi «Salva».
 
@@ -105,7 +105,7 @@ Cosa succede dopo: le stime dell'anno prima prendono il posto di quelle dell'ann
 
 Quando una voce è in «Discrepanza», sopra la tabella compare un riquadro che mette in fila stima, pagato e ancora previsto, e chiede: «Va bene così, o c’è da cambiare qualcosa?» Hai tre strade:
 
-- «Va bene così»: scrivi una nota che spiega perché la differenza ti torna e premi «Conferma la differenza». La riga diventa «Differenza confermata» e l'avviso sparisce. Se la differenza cambia, Robin avvisa di nuovo. Con «Cambia la nota» correggi la nota.
+- «Va bene così»: scrivi una nota che spiega perché la differenza ti torna e premi «Conferma la differenza». La riga diventa «Differenza confermata» e l'avviso sparisce. Se la differenza cambia, Robin avvisa di nuovo. Con «Cambia la nota», nel «⋯» della riga, correggi la nota.
 - «Cambia la stima»: apre lo stesso pannello di «Stima».
 - «Cambia l’IMU dell’anno»: porta a «Scadenze e pagamenti», dove si scrivono le rate dell'IMU.
 

@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Settlement and documents -->
-<!-- FONTE: 7adbd7439de9154b -->
+<!-- FONTE: fc4c96b4ed744b29 -->
 
 # Settlement and Excel
 
@@ -14,9 +14,9 @@ When: you want to know how much each tenant owes.
 1. Open «Apartments», choose the apartment and press «Settlement».
 2. Choose the «Period».
 3. Read the boxes at the top: «Costs of the period» (or «Costs of the lease year»), «Flat-rate contribution received», «Difference» (costs minus flat-rate contribution received), «To receive» and «To refund».
-4. Below, the «Tenants» table has one row for each of them: «Due», «Paid», «Remaining» and «Status». Press a row to open the details: months of stay, «Share of costs», «Flat-rate contribution received» and the «See the bills» link.
+4. Below, the «Tenants» table has one row for each of them: «Due», «Paid», «Remaining» and «Status». Press a row to open the details: months of stay, «Share of costs», «Flat-rate contribution received», the «See the bills» link and, if the tenant still has something to record, the € icon («Mark as paid in full»), which opens «Record a balance payment» already on that tenant.
 
-The statuses are «Paid in full», «Partial», «To receive» (the tenant still has to pay), «Overpaid», «To refund» and «To refund with the deposit». The «—» in the total of the remaining amounts is intended: remaining amounts are not added up.
+The statuses are «Paid in full», «Partial», «To receive» (the tenant still has to pay), «Overpaid», «To refund» and «To refund with the deposit». The «—» in the total of the remaining amounts is intended: remaining amounts are not added up. The total of «Due» is «—» too: the same figure is already in the «Difference» box.
 
 Further down you find «Bills included, by type» and the «Message to the tenants», ready to send: «Copy the text» copies it, «Save as .txt» saves it. The text of the message stays in Italian, because the tenants read it. You do the sending yourself.
 
@@ -74,7 +74,7 @@ What happens next: the step becomes «Sent on …» and the message says «Settl
 
 When: a tenant has paid what they owed (all or part of it), or you have refunded what was due to them (all at once or in instalments).
 
-1. In the closed period press «Record a balance payment».
+1. In the closed period press «Record a balance payment». Or open the tenant's row in the table and press the € icon: the panel opens already on that tenant.
 2. Choose the «Tenant». The list says how much is still to be paid or refunded and, if there is already a partial balance payment, also how much is «recorded».
 3. In «Amount» Robin writes everything that is left, and below it says «Left to record € 550,00». For a partial balance payment write the amount received or refunded.
 4. Write the «Date» (dd/mm/yyyy, not after today).
@@ -128,7 +128,7 @@ When: you want the file to send to the tenants or the one for the owners only.
 
 Each card shows the name of the file; the folder it is in is behind the «i» next to the name.
 
-The file for the tenants is also behind the «Export Excel» button of the «Settlement» tab. The file for the owners only is in `Riservato_proprietari` (owners only) and never goes to the tenants.
+From the «Settlement» tab, the «Go to the Excel tab» link leads here, on the same period. The file for the owners only is in `Riservato_proprietari` (owners only) and never goes to the tenants.
 
 While there are items waiting, the first row of each sheet says «Conguaglio provvisorio: voci in attesa 2». When the period is closed it says «Conguaglio chiuso il 05/12/2026», followed by sending and balance payments. At the bottom of each sheet there is «Generato il» with today's date.
 
@@ -138,7 +138,7 @@ The file for the accountant, with the year's taxes, is something else: it is cre
 
 ## Make an Excel again: the versions
 
-If you make an Excel that already exists, the button becomes «Create again». Robin keeps the earlier file in `_app/excel_versioni` and writes the new one in its place. The message says «Excel saved in …. The one before is in _app/excel_versioni. If the Excel was open, close it without saving and open it again.» The versions are never deleted.
+If you make an Excel that already exists, the button becomes «Create again», more discreet, after «Open». Robin keeps the earlier file in `_app/excel_versioni` and writes the new one in its place. The message says «Excel saved in …. The one before is in _app/excel_versioni. If the Excel was open, close it without saving and open it again.» The versions are never deleted.
 
 If there is nothing new, the message says «The Excel in … is already up to date: there was nothing new to save.» and nothing changes.
 
