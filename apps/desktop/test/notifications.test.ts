@@ -846,6 +846,11 @@ describe('renderNotifications', () => {
     expect(onUndo).not.toHaveBeenCalled();
     expect(line()?.hidden).toBe(false);
     expect(line()?.textContent).toBe('Annullare 2 modifiche?NoSì, annulla 2');
+    // Named by its question, which a screen reader says on reaching «No».
+    expect(line()?.getAttribute('role')).toBe('group');
+    expect(
+      document.getElementById(line()?.getAttribute('aria-labelledby') ?? '')?.textContent,
+    ).toBe('Annullare 2 modifiche?');
     // The red and the «×» of R563 stay.
     expect(undoChosen().textContent).toBe('Annulla 2');
     const no = outlet.querySelector<HTMLButtonElement>('.log-confirm-no');

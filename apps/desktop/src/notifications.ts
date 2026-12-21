@@ -1486,6 +1486,10 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
   const confirmLine = el('p', 'log-confirm');
   confirmLine.hidden = true;
   const question = el('span', 'log-confirm-text');
+  // Read with its question when the keyboard lands on «No».
+  question.id = 'cronologia-conferma';
+  confirmLine.setAttribute('role', 'group');
+  confirmLine.setAttribute('aria-labelledby', question.id);
   const no = el('button', 'btn btn-small btn-secondary log-confirm-no', TEXT.no);
   const yes = el('button', 'btn btn-small btn-danger log-confirm-yes');
   for (const b of [no, yes]) b.type = 'button';

@@ -297,3 +297,19 @@
   gap: var(--spazio-8);
   margin-top: var(--spazio-8);
 }
+
+/* Storico (history.ts), choice 29: what opens has its chevron, turned while open; a row that is
+   no link opens whole. */
+.shell :is(.history-bills-toggle, .history-bill-open, .out-of-period-row) .icon-chevron-down {
+  display: inline-block;
+  margin-left: var(--spazio-4);
+  vertical-align: middle;
+}
+.shell
+  :is(.history-bills-toggle, .history-bill-open, .out-of-period-row)[aria-expanded='true']
+  .icon-chevron-down {
+  transform: rotate(180deg);
+}
+.shell :is(.history-table, .history-bills) tr.clickable {
+  cursor: pointer;
+}
