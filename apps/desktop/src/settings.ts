@@ -387,6 +387,13 @@ function removeItem(
   return [label, take, 'remove'];
 }
 
+/** An empty place as wide as an icon action. */
+function emptySlot(): HTMLElement {
+  const slot = el('span', 'icon-action-slot');
+  slot.setAttribute('aria-hidden', 'true');
+  return slot;
+}
+
 /** The panel of the page: one at a time; closing it gives the keyboard back to its button. */
 function opener(
   label: string,
@@ -538,7 +545,10 @@ function thresholdsCard(state: Ready): HTMLElement {
         thresholdText(row),
         // Plan 85: back to the common ones; the common ones are emptied with «Modifica».
         apartmentId === undefined || row.limits === undefined
-          ? button
+          ? own
+            ? // The place of «⋯» kept, so the pencils of the card line up (R601 round 1).
+              iconActions(button, emptySlot())
+            : button
           : iconActions(
               button,
               rowMenu(row.name, [

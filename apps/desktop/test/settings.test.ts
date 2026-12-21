@@ -228,6 +228,12 @@ describe('«Impostazioni» (plan 55)', () => {
     expect(outlet.textContent).toContain('Togli le soglie proprie');
     expect(outlet.querySelector('[aria-label="Azioni: Alfa"]')).toBeNull();
     expect(outlet.querySelector('[aria-label="Azioni: Tutti gli appartamenti"]')).toBeNull();
+    // The common row keeps the place of «⋯», so the pencils line up (R601 round 1).
+    const common = button('Modifica: soglie di Tutti gli appartamenti').closest('.icon-actions');
+    expect(common?.lastElementChild?.className).toBe('icon-action-slot');
+    expect(common?.lastElementChild?.getAttribute('aria-hidden')).toBe('true');
+    const own = button('Azioni: Beta').closest('.icon-actions');
+    expect(own?.querySelector('.icon-action-slot')).toBeNull();
     fromMenu('Beta', 'Togli le soglie proprie');
     await new Promise((resolve) => setTimeout(resolve));
     expect(actions.removeThresholds).toHaveBeenLastCalledWith('a-2');

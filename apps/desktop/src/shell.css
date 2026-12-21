@@ -1103,6 +1103,19 @@ body:has(.shell) {
   line-height: 1;
   cursor: pointer;
 }
+/* Each icon at the size it was drawn for, so every line is 1.5 px like the pencil's (R601). */
+.icon-action :is(.icon-euro, .icon-file-pdf) {
+  width: 20px;
+  height: 20px;
+}
+.icon-action .icon-folder {
+  width: 16px;
+  height: 16px;
+}
+/* The place of an icon action a row does not have: icons of a card line up. */
+.icon-action-slot {
+  width: var(--bersaglio-riga);
+}
 /* «⋯» stays grey, as before R601: it opens a list, it is not an action itself. */
 .shell .icon-action.row-menu-button {
   color: var(--testo-secondario);

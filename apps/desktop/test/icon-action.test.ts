@@ -80,6 +80,11 @@ describe('iconAction', () => {
       /\.shell \.icon-action \{[^}]*width: var\(--bersaglio-riga\);[^}]*height: var\(--bersaglio-riga\);/,
     );
     expect(shellCss).toMatch(/\.icon-actions \{[^}]*gap: var\(--spazio-8\);/);
+    // The 20 px and 16 px drawings at their own size: the same 1.5 px line as the 18 px ones.
+    expect(shellCss).toMatch(
+      /\.icon-action :is\(\.icon-euro, \.icon-file-pdf\) \{\s*width: 20px;\s*height: 20px;/,
+    );
+    expect(shellCss).toMatch(/\.icon-action \.icon-folder \{\s*width: 16px;\s*height: 16px;/);
     // A button that is off does not light up under the pointer.
     expect(shellCss).toContain('.shell .icon-action:hover:not(:disabled) {');
     const group = iconActions(
