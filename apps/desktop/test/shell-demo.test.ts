@@ -6,6 +6,7 @@ import {
   createWorkspace,
   recordPath,
 } from '@bollette/core';
+import { DEMO_REVIEW } from '../src/demo-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -32,7 +33,19 @@ const hoisted = vi.hoisted(() => ({
   pdfs: null as unknown,
   /** How many times the PDF dialog opened. */
   picks: 0,
+  /** What the dashboard counts in «Da rivedere», when a test decides it. */
+  review: undefined as { documents: number; movements: number } | undefined,
 }));
+vi.mock('../src/home-model', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/home-model')>();
+  return {
+    ...real,
+    homeModel: (...args: Parameters<typeof real.homeModel>) => {
+      const model = real.homeModel(...args);
+      return hoisted.review === undefined ? model : { ...model, review: hoisted.review };
+    },
+  };
+});
 vi.mock('../src/pdf-pick-tauri', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/pdf-pick-tauri')>()),
   pickPdfs: () => {
@@ -151,6 +164,7 @@ beforeEach(async () => {
   hoisted.inbox = undefined;
   hoisted.homeFails = false;
   hoisted.reviewDocs = undefined;
+  hoisted.review = undefined;
   hoisted.movementsFail = false;
   hoisted.pdfs = null;
   hoisted.picks = 0;
@@ -365,16 +379,108 @@ describe('showShellDemo: «Nuovo contratto» (choice 5, R602)', () => {
     await vi.waitFor(() => expect(bar()).toEqual(['Aggiungi inquilino', 'Nuovo contratto']));
     const head = document.querySelector('.apartment-head') as HTMLElement;
     expect(head.textContent).not.toContain('Nuovo contratto');
-    // After the reading of Da_smistare at start, which draws the page again.
-    await vi.waitFor(() =>
-      expect(document.querySelector('.toast-region')?.textContent).toContain('Cronologia'),
-    );
     [...document.querySelectorAll<HTMLButtonElement>('.settlement-bar > button')]
       .find((b) => b.textContent === 'Nuovo contratto')
       ?.click();
     await vi.waitFor(() =>
       expect(document.querySelector('.over-panel h2')?.textContent).toMatch(/^Nuovo contratto · /),
     );
+  });
+
+  it('opened before the reading of Da_smistare ends, it keeps what was typed; the data are read again once when it closes (R605)', async () => {
+    let release = (): void => undefined;
+    hoisted.inbox = () =>
+      new Promise((resolve) => {
+        release = () => resolve({ status: 'read', registered: [], waiting: 1, skipped: [] });
+      });
+    history.replaceState(null, '', '/?prova#/appartamenti/demo-1/inquilini');
+    await showShellDemo(true);
+    const open = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('.settlement-bar > button')].find(
+        (b) => b.textContent === 'Nuovo contratto',
+      );
+    await vi.waitFor(() => expect(open()).toBeDefined());
+    const opener = open();
+    // The drawings of this frame from now on (each puts a new skip link): a reading of the data
+    // draws it twice, when it starts and when it ends.
+    let draws = 0;
+    const frame = document.body.firstElementChild;
+    if (frame === null) throw new Error('no frame');
+    const watch = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof HTMLElement && node.classList.contains('skip')) draws += 1;
+        }
+      }
+    });
+    watch.observe(frame, { childList: true });
+    opener?.click();
+    // The reading ends while the panel is still reading its choices: the click is not lost.
+    expect(document.querySelector('.over-panel h2')).toBeNull();
+    release();
+    await vi.waitFor(() => expect(document.querySelector('.over-panel h2')).not.toBeNull());
+    const panel = document.querySelector('.over-panel');
+    const field = panel?.querySelector<HTMLInputElement>('input:not([type=checkbox])');
+    if (field == null) throw new Error('no field');
+    field.value = 'scritto a metà';
+    // The reading found something (without the fix the frame is drawn again within this wait,
+    // and the panel is gone): the page is not drawn again.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(document.querySelector('.over-panel')).toBe(panel);
+    expect([field.isConnected, field.value]).toEqual([true, 'scritto a metà']);
+    expect(open()).toBe(opener);
+    expect(draws).toBe(0);
+    // «Annulla»: the reading that waited runs now, once.
+    [...(panel?.querySelectorAll('button') ?? [])]
+      .find((b) => b.textContent === 'Annulla')
+      ?.click();
+    expect(document.querySelector('.over-panel')).toBeNull();
+    // Drawn again with the data read: the button is a new one.
+    await vi.waitFor(() => {
+      expect(draws).toBe(2);
+      expect(open()).toBeDefined();
+      expect(open()).not.toBe(opener);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(draws).toBe(2);
+    watch.disconnect();
+  });
+
+  it('a panel inside something hidden does not hold the reading; a shown one does (R605, review round 1)', async () => {
+    let release = (): void => undefined;
+    hoisted.inbox = () =>
+      new Promise((resolve) => {
+        release = () => resolve({ status: 'read', registered: [], waiting: 1, skipped: [] });
+      });
+    history.replaceState(null, '', '/?prova#/appartamenti/demo-1/inquilini');
+    await showShellDemo(true);
+    await vi.waitFor(() =>
+      expect(document.querySelector('.settlement-bar > button')).not.toBeNull(),
+    );
+    const frame = document.body.firstElementChild;
+    if (frame === null) throw new Error('no frame');
+    let draws = 0;
+    const watch = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof HTMLElement && node.classList.contains('skip')) draws += 1;
+        }
+      }
+    });
+    watch.observe(frame, { childList: true });
+    // The panel of a tab that was left: in the page, not in sight.
+    const left = document.createElement('div');
+    left.hidden = true;
+    left.append(Object.assign(document.createElement('div'), { className: 'settle-panel' }));
+    // One in sight, which holds the reading until it goes.
+    const shown = Object.assign(document.createElement('div'), { className: 'settle-panel' });
+    frame.append(left, shown);
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(draws).toBe(0);
+    shown.remove();
+    await vi.waitFor(() => expect(draws).toBeGreaterThan(0));
+    watch.disconnect();
   });
 });
 
@@ -1272,7 +1378,8 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     location.hash = '#/da-rivedere';
     await vi.waitFor(() => expect(rescan()).not.toBeNull());
     expect(strip()).toBeNull();
-  });
+    // Five pages drawn: about 1 s here, over the 5 s limit on a loaded Linux runner.
+  }, 20_000);
 
   it('is busy during the reading at start, and stops with it', async () => {
     fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
@@ -1320,8 +1427,65 @@ describe('«Da rivedere» while it loads, and when the movements fail (UI audit 
   it('keeps the tabs of «Da rivedere» while the documents are read', async () => {
     hoisted.reviewDocs = () => new Promise(() => undefined);
     await at('/#/da-rivedere');
-    await vi.waitFor(() => expect(document.querySelector('.loading-robin')).not.toBeNull());
+    // R606: the grey shapes of the document (preview and fields), the sentence for screen readers.
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('.review-body > .placeholder')).toHaveLength(2),
+    );
+    expect(
+      [...document.querySelectorAll('main p.visually-hidden[role=status]')].map(
+        (p) => p.textContent,
+      ),
+    ).toEqual(['Carico i documenti…']);
+    expect(document.querySelector('.loading-robin')).toBeNull();
     expect(document.querySelector('nav.tabs [aria-current="page"]')?.textContent).toBe('Documenti');
+  });
+
+  it('the chip of the other tab is the count of its list once read, not the one of the dashboard (R606 F, review round 2)', async () => {
+    // The list shows what the dashboard does not count (here: three documents, none counted).
+    hoisted.reviewDocs = () => Promise.resolve(DEMO_REVIEW);
+    await at('/#/da-rivedere');
+    const chip = () =>
+      document.querySelector('nav.tabs a[data-tab="documenti"] .review-count')?.textContent;
+    await vi.waitFor(() => expect(chip()).toBe(String(DEMO_REVIEW.length)));
+    location.hash = '#/movimenti';
+    await vi.waitFor(() =>
+      expect(document.querySelector('nav.tabs [aria-current="page"]')?.textContent).toContain(
+        'Movimenti',
+      ),
+    );
+    expect(chip()).toBe(String(DEMO_REVIEW.length));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(chip()).toBe(String(DEMO_REVIEW.length));
+  });
+
+  it('a dashboard that changed after a list was read wins for the other tab: new work is not hidden (R606 F)', async () => {
+    hoisted.review = { documents: 0, movements: 0 };
+    let found = (): void => undefined;
+    await group();
+    hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
+    hoisted.tauri = true;
+    // The reading of Da_smistare at start, which this test ends later.
+    hoisted.inbox = () =>
+      new Promise((resolve) => {
+        found = () => resolve({ status: 'read', registered: [], waiting: 1, skipped: [] });
+      });
+    history.replaceState(null, '', '/#/movimenti');
+    await showShellDemo(false);
+    const chip = () =>
+      document.querySelector('nav.tabs a[data-tab="movimenti"] .review-count')?.textContent;
+    // The list of «Movimenti» is read: nothing waits.
+    await vi.waitFor(() => {
+      expect(document.querySelector('nav.tabs')).not.toBeNull();
+      expect(document.querySelector('main .placeholder')).toBeNull();
+    });
+    expect(chip()).toBeUndefined();
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(document.querySelector('.rescan-button')).not.toBeNull());
+    expect(chip()).toBeUndefined();
+    // Something arrives meanwhile: the data read again count five movements.
+    hoisted.review = { documents: 0, movements: 5 };
+    found();
+    await vi.waitFor(() => expect(chip()).toBe('5'));
   });
 
   it('says a movement list that cannot be read with «Riprova», as the other pages', async () => {

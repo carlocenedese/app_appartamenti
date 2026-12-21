@@ -155,7 +155,7 @@ describe('renderBills', () => {
     expect(
       rows.map((r) => r.querySelector('.state [role=img]')?.getAttribute('aria-label')),
     ).toEqual(['In attesa di pagamento', 'Importo diverso', 'Pagata', 'Fuori conguaglio']);
-    // R585: a € coloured by the state; the columns Bolletta, Stato, Importo, Addebito.
+    // R585: a € coloured by the state. R605: the columns Bolletta, Importo, Stato, Addebito.
     expect(rows.map((r) => r.querySelector('.state .bill-euro')?.classList[2])).toEqual([
       'bill-euro-todo',
       'bill-euro-different',
@@ -164,14 +164,14 @@ describe('renderBills', () => {
     ]);
     expect([...(rows[0]?.children ?? [])].map((c) => c.className)).toEqual([
       '',
-      'state',
       'num',
+      'state',
       'debit',
     ]);
     expect([...outlet.querySelectorAll('thead th')].map((t) => t.firstChild?.textContent)).toEqual([
       'Bolletta',
-      'Stato',
       'Importo',
+      'Stato',
       'Addebito',
     ]);
     expect(rows[3]?.querySelector('.amount.negative')?.textContent).toBe('- € 5,00');

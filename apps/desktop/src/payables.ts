@@ -27,6 +27,7 @@ import type { Signed } from './signs';
 import { infoTip, withInfo } from './info-tip';
 import { day, el, list, robinBox } from './view-util';
 import { rowMenu } from './row-menu';
+import { iconAction } from './icon-action';
 import type { IconKind } from './icon-action';
 import { TEXT } from './payables.text';
 import { TEXT as INFO } from './info-tip.text';
@@ -43,7 +44,8 @@ export interface PayableActions {
   add: (fields: PayableFields) => Promise<ActionOutcome>;
   edit: (id: string, fields: PayableFields) => Promise<ActionOutcome>;
   amount: (id: string, expected: Cents) => Promise<ActionOutcome>;
-  paid: (id: string, on: ISODate) => Promise<ActionOutcome>;
+  /** `note`: what the person wrote, if anything (R607). */
+  paid: (id: string, on: ISODate, note?: string) => Promise<ActionOutcome>;
   repeat: (
     id: string,
     next: { dueDate: ISODate; expected?: Cents; taxYear?: number },
@@ -245,6 +247,39 @@ export function dateField(
   const { wrap, say } = fieldOf(id, label, input, { required: true });
   return { wrap, read, say };
 }
+
+/** R547: the day proposed for what is paid by hand: its due date, never after today. */
+export const proposedDay = (dueDate: ISODate | undefined, today: ISODate): ISODate =>
+  dueDate !== undefined && dueDate <= today ? dueDate : today;
+
+/**
+ * «Data del pagamento» of «Segna pagata», one for «Bollette» and «Scadenze e pagamenti» (R605):
+ * the same word, the same day proposed, never after today.
+ */
+export const paidDateField = (id: string, dueDate: ISODate | undefined, today: ISODate) =>
+  dateField(id, TEXT.paymentDate, screenDate(proposedDay(dueDate, today)), today);
+
+/** A line of text; with `missing`, the error of a line left empty (then it is required). */
+export function lineField(id: string, label: string, missing?: string, help?: string) {
+  const required = missing !== undefined;
+  const read = (): string | undefined | null => {
+    const text = input.value.trim();
+    if (text === '') return say(missing ?? '') ? undefined : null;
+    return say('') ? text : null;
+  };
+  const input = textInput('', read);
+  const { wrap, say } = fieldOf(id, label, input, {
+    required,
+    ...(help === undefined ? {} : { help }),
+  });
+  return { wrap, read };
+}
+
+/**
+ * «Nota» of «Segna pagata», one for «Bollette» and «Scadenze e pagamenti» (R607): optional, kept
+ * with the payment.
+ */
+export const paidNoteField = (id: string) => lineField(id, TEXT.note);
 
 export function amountField(
   id: string,
@@ -961,15 +996,19 @@ const amountPanel: PanelOf = (state, row, onClose) => {
 
 const paidPanel: PanelOf = (state, row, onClose) => {
   if (row === undefined) throw new Error('no item');
-  const on = dateField('voce-data', TEXT.paymentDate, screenDate(state.today), state.today);
+  const on = paidDateField('voce-data', row.dueDate, state.today);
+  const note = paidNoteField('voce-nota');
   return formPanel({
     title: TEXT.markPaidOf(payableTitle(row)),
     intro: `${where(row)}.`,
-    fields: [on.wrap],
+    fields: [on.wrap, note.wrap],
     submit: TEXT.markPaid,
     run: () => {
-      const date = on.read();
-      return date === null ? undefined : state.actions.paid(row.id, date);
+      const [date, text] = [on.read(), note.read()];
+      if (date === null || text === null) return undefined;
+      return text === undefined
+        ? state.actions.paid(row.id, date)
+        : state.actions.paid(row.id, date, text);
     },
     actions: state.actions,
     onClose,
@@ -1030,6 +1069,10 @@ function rowOf(row: PayableRow, open: Open, f24s: readonly F24View[]): HTMLEleme
         .join(' · '),
     ),
   );
+  // R607: the note of the payment under the name, as a bill paid by hand («Bollette»).
+  if (row.paidNote !== undefined) {
+    text.append(el('span', 'list-detail bill-hand-note', row.paidNote));
+  }
   cell.append(categoryTile(category, tile), text);
   what.append(cell);
   const due = el('td', 'due');
@@ -1053,7 +1096,15 @@ function rowOf(row: PayableRow, open: Open, f24s: readonly F24View[]): HTMLEleme
   const name = [title, where(row), row.dueDate === undefined ? '' : TEXT.due(day(row.dueDate))]
     .filter((part) => part !== '')
     .join(', ');
-  const ask = (label: string, panelOf: PanelOf): HTMLElement => {
+  const ask = (label: string, panelOf: PanelOf, icon?: IconKind): HTMLElement => {
+    if (icon !== undefined) {
+      // An action with a clear icon (R601; «Segna pagata» is the € of «Bollette», R605).
+      const host = iconAction(icon, `${label}: ${name}`, () => {
+        const opener = host.querySelector('button');
+        if (opener !== null) open(panelOf, row, opener);
+      });
+      return host;
+    }
     const button = el('button', 'btn-link row-action', label);
     button.type = 'button';
     button.setAttribute('aria-label', `${label}: ${name}`);
@@ -1064,12 +1115,12 @@ function rowOf(row: PayableRow, open: Open, f24s: readonly F24View[]): HTMLEleme
   const said = paymentText(row);
   // In the cell the one action the sign asks for; the others in the menu, none twice (REGOLE
   // «Tabelle»).
-  const inCell: [string, PanelOf] | undefined = !unpaid
+  const inCell: MenuItem | undefined = !unpaid
     ? undefined
     : row.expected === undefined && here
       ? [TEXT.enterAmount, amountPanel]
       : row.state === 'in-ritardo' || row.state === 'in-scadenza'
-        ? [TEXT.markPaid, paidPanel]
+        ? [TEXT.markPaid, paidPanel, 'markPaid']
         : undefined;
   if (inCell !== undefined) payment.append(ask(...inCell));
   else payment.append(said === '' ? dash(TEXT.noPayment) : said);
@@ -1077,7 +1128,7 @@ function rowOf(row: PayableRow, open: Open, f24s: readonly F24View[]): HTMLEleme
   const more = el('td', 'more');
   if (row.edit !== undefined) {
     const items: MenuItem[] = [];
-    if (unpaid && inCell?.[1] !== paidPanel) items.push([TEXT.markPaid, paidPanel]);
+    if (unpaid && inCell?.[1] !== paidPanel) items.push([TEXT.markPaid, paidPanel, 'markPaid']);
     // «Modifica» with its pencil, as everywhere (owner rule, R601, R603).
     if (here) items.push([TEXT.edit, itemPanel, 'edit']);
     if (row.edit.repeatable) items.push([TEXT.repeat, repeatPanel]);

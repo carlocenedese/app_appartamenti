@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 7bf56572587fd26f -->
+<!-- FONTE: a9bbe68d69053028 -->
 
 # Reconciliation
 
@@ -17,7 +17,7 @@ What Robin does by itself can be undone (see below). What is not certain waits f
 
 When: you have imported a bank statement (see [Accounts and bank statements](04-conti-ed-estratti.md)) and want to know what is waiting.
 
-1. In the menu on the left open «To review» and then the «Transactions» tab. Next to the title a number says how many transactions are waiting for your confirmation: until you confirm them, they do not go into the data.
+1. In the menu on the left open «To review» and then the «Transactions» tab. Next to the word «Transactions» a number says how many transactions are waiting for your confirmation: until you confirm them, they do not go into the data.
 2. Read the list. The columns are «Date», «Transaction», «Amount» and «Robin’s proposal». Under the name there is the account («Appartamento A account»).
 
 Each row has a status sign in the «Robin’s proposal» column (the words of the signs are in the legend, the «i» of the column heading), and usually an action written as a link; if there is a second one, it is in the «⋯» menu of the row:
@@ -70,7 +70,7 @@ When: a transaction must not be counted, for example a private withdrawal or a d
 On a «To exclude» row press «Exclude»: the panel opens under the row with the proposed «Reason» already chosen; press «Exclude the transaction». For the other transactions, or for several rows together:
 
 1. Tick the box at the start of the row (also more than one row).
-2. At the top, above the list, the bar appears: the text says how many transactions you have chosen. With no ticks there is no bar. Choose the «Reason»: «Duplicate», «Not booked», «Not real» or «Private». If the row has the «To exclude» status, the reason proposed is already chosen.
+2. Under the list the bar appears: the text says how many transactions you have chosen. If the list is longer than the window the bar stays at the bottom, over the rows; if it covers the row just ticked, the list scrolls the little that is needed to show it. With no ticks there is no bar. Choose the «Reason»: «Duplicate», «Not booked», «Not real» or «Private». If the row has the «To exclude» status, the reason proposed is already chosen.
 3. Press «Exclude with reason».
 
 What happens next: the message is «Transaction excluded.» (or «3 transactions excluded.») with «Undo». If some transaction cannot be excluded (maybe it is already used elsewhere), it stays in the list and the message says so. An excluded transaction does not count in the data. To bring it back: «Undo» in the message, or from History, or open the transaction with Search (⌘K on Mac, Ctrl K on Windows), where there is the «Send back for review» button.

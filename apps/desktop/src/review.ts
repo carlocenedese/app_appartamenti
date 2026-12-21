@@ -20,6 +20,7 @@ import importIcon from './assets/inbox-import.svg?raw';
 import { TEXT as READ_ONLY_TEXT } from './first-run.text';
 import { TEXT as MODEL_TEXT } from './review-model.text';
 import { TEXT } from './review.text';
+import { TEXT as SHELL } from './shell-demo.text';
 import { told } from './toast';
 import type { Toast } from './toast';
 import { el, italian, robinBox } from './view-util';
@@ -80,18 +81,52 @@ export interface ReviewInput {
   onDone: () => void;
 }
 
+/** The two lists of «Da rivedere», by the name of their tab. */
+export type ReviewTab = 'documenti' | 'movimenti';
+const TABS: readonly (readonly [ReviewTab, string, string, (count: number) => string])[] = [
+  ['documenti', SHELL.documents, '#/da-rivedere', TEXT.waiting],
+  ['movimenti', SHELL.movements, '#/movimenti', TEXT.movementsWaiting],
+];
+
 /**
- * The chip beside the title (R573): how many wait, in the look of the counter of the sidebar (shell.css). Its
- * sentence shows on hover and is what a screen reader reads (a `title` is not read from the
- * keyboard); the digits alone are hidden from it.
+ * R606 (F; owner, 21 Dec 2026): how many wait in the list of a tab, as a chip right of its word,
+ * in the look of the counter of the sidebar (shell.css); none waiting, no chip. The chip is not
+ * read: the name of the tab says the count in words; its sentence (R573) shows on hover. The tab
+ * itself stays, so the keyboard does too.
  */
-function countChip(count: number, sentence: string): HTMLElement {
-  const chip = el('span', 'review-count');
-  chip.title = sentence;
-  const digits = el('span', '', String(count));
-  digits.setAttribute('aria-hidden', 'true');
-  chip.append(digits, el('span', 'visually-hidden', sentence));
-  return chip;
+export function setTabCount(nav: HTMLElement, id: ReviewTab, count: number): void {
+  const tab = nav.querySelector<HTMLElement>(`a[data-tab="${id}"]`);
+  const entry = TABS.find(([tabId]) => tabId === id);
+  if (tab === null || entry === undefined) return;
+  tab.querySelector('.review-count')?.remove();
+  if (count === 0) {
+    tab.removeAttribute('aria-label');
+    return;
+  }
+  const chip = el('span', 'review-count', String(count));
+  chip.setAttribute('aria-hidden', 'true');
+  chip.title = entry[3](count);
+  tab.append(chip);
+  tab.setAttribute('aria-label', TEXT.tabWaiting(entry[1], count));
+}
+
+/** The two tabs of «Da rivedere» (Figma 03, 04), each with the count of what waits in it. */
+export function reviewTabs(
+  current: ReviewTab,
+  counts: Readonly<Record<ReviewTab, number>>,
+): HTMLElement {
+  const nav = el('nav', 'tabs');
+  nav.setAttribute('aria-label', TEXT.title);
+  for (const [id, word, hash] of TABS) {
+    const a = el('a');
+    a.href = hash;
+    a.dataset.tab = id;
+    a.append(el('span', '', word));
+    if (id === current) a.setAttribute('aria-current', 'page');
+    nav.append(a);
+    setTabCount(nav, id, counts[id]);
+  }
+  return nav;
 }
 
 const RESCAN = TEXT.rescan;
@@ -153,17 +188,13 @@ function rescanButton(rescan: NonNullable<ReviewInput['rescan']>, writable: bool
   return host;
 }
 
-function heading(count: number, rescan?: ReviewInput['rescan'], writable = true): HTMLElement {
+function heading(rescan?: ReviewInput['rescan'], writable = true): HTMLElement {
   // The height of the head of «Movimenti» too (review-head): the tabs do not move (R542).
   const head = el('header', 'page-head review-head');
   const text = el('div', 'page-head-text');
   const title = el('div', 'title-info');
   title.append(el('h1', '', TEXT.title));
   if (rescan !== undefined) title.append(rescanButton(rescan, writable));
-  // Nothing waits: no chip, the card under the tabs says it.
-  if (count > 0) {
-    title.append(countChip(count, TEXT.waiting(count)));
-  }
   text.append(title);
   head.append(text);
   return head;
@@ -171,8 +202,7 @@ function heading(count: number, rescan?: ReviewInput['rescan'], writable = true)
 
 /**
  * The head of «Da rivedere · Movimenti»: its title with the «i» of the page (R542), as high as the
- * head of «Documenti», so the tabs under them do not move. The chip of what waits comes with
- * `setMovementsCount`, when the list is read.
+ * head of «Documenti», so the tabs under them do not move. What waits is on the tabs (`reviewTabs`).
  */
 export function movementsHead(title: HTMLElement): HTMLElement {
   const head = el('header', 'page-head review-head');
@@ -181,13 +211,6 @@ export function movementsHead(title: HTMLElement): HTMLElement {
   text.append(withInfo(title, 'movimenti-info', [TEXT.movementsInfo]));
   head.append(text);
   return head;
-}
-
-/** The chip of a head of «Movimenti» (R573): the movements waiting in the list; none, no chip. */
-export function setMovementsCount(head: HTMLElement, count: number): void {
-  head.querySelector('.review-count')?.remove();
-  if (count === 0) return;
-  head.querySelector('.title-info')?.append(countChip(count, TEXT.movementsWaiting(count)));
 }
 
 /**
@@ -425,7 +448,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   outlet.classList.add('review');
   if (docs.length === 0) {
     held = undefined;
-    const head = heading(0, input.rescan, input.writable !== false);
+    const head = heading(input.rescan, input.writable !== false);
     outlet.replaceChildren(head, empty());
     const title = head.querySelector('h1');
     if (input.focusOnDraw === true && title !== null) {
@@ -836,7 +859,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
   // keyboard continues from the position of the document now shown.
   const bar = trustedBar(input);
   outlet.replaceChildren(
-    heading(docs.length, input.rescan, input.writable !== false),
+    heading(input.rescan, input.writable !== false),
     ...(bar === undefined ? [] : [bar]),
     nav,
     body,

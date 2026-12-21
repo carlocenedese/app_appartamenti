@@ -16,7 +16,6 @@ import './taxes.css';
 import './search.css';
 import './settings.css';
 import './guide.css';
-import './loading.css';
 // «Robin è pronto» (01d) after the steps of «Inizia da zero» is drawn from here.
 import './first-run.css';
 import { liveUsers, rentParts, setupCounts } from '@bollette/core';
@@ -24,7 +23,7 @@ import type { Cents, ExtractionResult } from '@bollette/core';
 import type { ISODate, ModuleKind, Store, TransferPurpose, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
-import { afterRobin, loadingRobin } from './loading';
+import { skeleton } from './skeleton';
 import { assessFolder, folderActions } from './folder-data';
 import { renderFolderStatus } from './folder-status';
 import type { FolderActions } from './folder-status';
@@ -206,7 +205,8 @@ import type { RentData } from './rent-data';
 import {
   movementsHead,
   renderReview,
-  setMovementsCount,
+  reviewTabs as reviewTabsOf,
+  setTabCount,
   setRescanBusy,
   setRescanEmpty,
   warningStrip,
@@ -746,7 +746,7 @@ export async function showShellDemo(
       reconcile = async () => {
         if (movementsIo === undefined) return { refused: false };
         const report = await movementsData.autoReconcile(movementsIo);
-        if (report !== 'refused' && report.matched + report.paid + report.other > 0) load();
+        if (report !== 'refused' && report.matched + report.paid + report.other > 0) loadWhenFree();
         const text = movementsData.reconcileMessage(report);
         return { ...(text === undefined ? {} : { text }), refused: report === 'refused' };
       };
@@ -1139,20 +1139,34 @@ export async function showShellDemo(
     return main;
   };
 
-  // The two tabs of «Da rivedere» (Figma 03, 04), with the counts of the dashboard.
-  const reviewTabs = (current: 'documenti' | 'movimenti'): HTMLElement => {
-    const nav = el('nav', 'tabs');
-    nav.setAttribute('aria-label', pageTitle('da-rivedere'));
-    for (const [id, label, hash] of [
-      ['documenti', TEXT.documents, '#/da-rivedere'],
-      ['movimenti', TEXT.movements, '#/movimenti'],
-    ] as const) {
-      const a = el('a', '', label);
-      a.href = hash;
-      if (id === current) a.setAttribute('aria-current', 'page');
-      nav.append(a);
+  // The two tabs of «Da rivedere» (Figma 03, 04), each with the chip of what waits in it (R606 F).
+  // Each tab counts its own list, as last read in this session (`listed`; `own` when the list of
+  // the tab shown has just been read): the chip says what the tab will show. Before a list has
+  // been read once, the count of the dashboard, which can differ (it skips a movement not booked
+  // that the list gives as «Da escludere», and what belongs to an apartment no longer there).
+  // A dashboard count that changed is newer than the list of the tab not shown, which is
+  // forgotten: new work is never hidden (the tab shown reads its list again at every drawing).
+  // While the data are read again, the dashboard of before (`lastReview`): no chip goes and comes.
+  const listed: { documenti?: number; movimenti?: number } = {};
+  let lastReview: { documents: number; movements: number } | undefined;
+  const reviewTabs = (current: 'documenti' | 'movimenti', own?: number): HTMLElement => {
+    const now = home.kind === 'ready' ? home.model.review : undefined;
+    if (now !== undefined) {
+      if (lastReview !== undefined) {
+        if (current !== 'documenti' && now.documents !== lastReview.documents) {
+          delete listed.documenti;
+        }
+        if (current !== 'movimenti' && now.movements !== lastReview.movements) {
+          delete listed.movimenti;
+        }
+      }
+      lastReview = now;
     }
-    return nav;
+    if (own !== undefined) listed[current] = own;
+    return reviewTabsOf(current, {
+      documenti: listed.documenti ?? lastReview?.documents ?? 0,
+      movimenti: listed.movimenti ?? lastReview?.movements ?? 0,
+    });
   };
 
   // Plan 104: the group folders of this computer. The list is read fresh at each use and written
@@ -1484,7 +1498,7 @@ export async function showShellDemo(
         const said = read === undefined ? '' : scanSaid(read);
         const pointer = read === undefined ? '' : warn(inboxWarnings(read));
         toast([importMessage(report, picked.unreadable), said, pointer].join(' ').trim());
-        load();
+        loadWhenFree();
         after();
       })()
         .catch(() => {
@@ -1539,7 +1553,7 @@ export async function showShellDemo(
       if (result === undefined) return;
       const found = result.registered.length + result.waiting;
       // As at the start: the data again only when something changed.
-      if (found > 0 || result.status === 'refused') load();
+      if (found > 0 || result.status === 'refused') loadWhenFree();
       // The count in the message; what to look at, in the strip (choice 3, R603).
       const said = [scanSaid(result), warn(inboxWarnings(result))].join(' ').trim();
       if (said !== '') toast(said);
@@ -2210,8 +2224,14 @@ export async function showShellDemo(
   ): void => {
     const io = settlementIo;
     if (io === undefined) return;
+    // R605: the panel counts as open from the click (`panelOpen`), so a reading that ends while
+    // its choices are read does not draw the page again and lose the click.
+    const pending = el('span', 'over-pending');
+    pending.hidden = true;
+    outlet.before(pending);
     read(io.store).then(
       (choices) => {
+        pending.remove();
         if (!outlet.isConnected) return;
         if (choices === undefined) {
           toast(gone);
@@ -2227,7 +2247,10 @@ export async function showShellDemo(
         outlet.before(panel);
         panel.querySelector<HTMLElement>('h2')?.focus();
       },
-      () => toast(unread),
+      () => {
+        pending.remove();
+        toast(unread);
+      },
     );
   };
   const editApartment = (outlet: HTMLElement, apartmentId: string): void =>
@@ -2405,7 +2428,7 @@ export async function showShellDemo(
             add: io === undefined ? none : (fields) => addPayable(io, fields),
             edit: io === undefined ? none : (id, fields) => editPayable(io, id, fields),
             amount: io === undefined ? none : (id, expected) => setPayableAmount(io, id, expected),
-            paid: io === undefined ? none : (id, on) => markPayablePaid(io, id, on),
+            paid: io === undefined ? none : (id, on, note) => markPayablePaid(io, id, on, note),
             repeat: io === undefined ? none : (id, next) => repeatPayableItem(io, id, next),
             imu: io === undefined ? none : (fields) => saveImuYear(io, fields),
             ...(io === undefined ? {} : { imuEffects: (fields) => previewImuYear(io, fields) }),
@@ -2581,7 +2604,6 @@ export async function showShellDemo(
   // again) keeps the list on screen and the view where it was, until the new list is read.
   let movementsShown: HTMLElement | undefined;
   let movementsScroll = 0;
-  let movementsCount = 0;
   const showMovements = (outlet: HTMLElement, movement?: string): void => {
     const mine = (movementsTurn += 1);
     const kept = movementsShown !== undefined;
@@ -2591,11 +2613,12 @@ export async function showShellDemo(
     heading.tabIndex = -1;
     // The same height as the head of «Documenti»: the tabs do not jump from one to the other.
     const head = movementsHead(heading);
-    // R573: the chip of what waits; while the list is read again, the count of before.
-    setMovementsCount(head, kept ? movementsCount : 0);
+    // R606 (F): the chip of what waits is on the tab; while the list is read again, the count of
+    // before.
+    const tabs = reviewTabs('movimenti');
     const counted = (rows: readonly unknown[]): void => {
-      movementsCount = rows.length;
-      setMovementsCount(head, movementsCount);
+      listed.movimenti = rows.length;
+      setTabCount(tabs, 'movimenti', rows.length);
     };
     const slot = el('div', 'payables-slot');
     const names = el('div', 'names-fill');
@@ -2700,17 +2723,8 @@ export async function showShellDemo(
         );
       });
     }
-    outlet.replaceChildren(
-      head,
-      ...warningsShown(),
-      names,
-      slot,
-      excluded,
-      reviewTabs('movimenti'),
-      content,
-    );
-    const robin = loadingRobin(TEXT.loadingMovements);
-    if (!kept) content.append(robin);
+    outlet.replaceChildren(head, ...warningsShown(), names, slot, excluded, tabs, content);
+    if (!kept) content.append(...skeleton('table', TEXT.loadingMovements));
     // The old list cannot be used while the new one is read: its rows may be confirmed already.
     content.inert = kept;
     const scroller = content.closest('.shell-content');
@@ -2734,10 +2748,7 @@ export async function showShellDemo(
       return;
     }
     void import('./movements-data').then(async (m) => {
-      const page = await afterRobin(
-        robin,
-        m.loadMovementsPage(io).catch((): 'failed' => 'failed'),
-      );
+      const page = await m.loadMovementsPage(io).catch((): 'failed' => 'failed');
       if (mine !== movementsTurn || !content.isConnected) return;
       content.inert = false;
       // Only the last drawing of a reload takes the focus (as `afterAction`).
@@ -2792,10 +2803,13 @@ export async function showShellDemo(
   let reviewTurn = 0;
   const showReview = (outlet: HTMLElement): void => {
     const mine = (reviewTurn += 1);
-    const robin = loadingRobin(TEXT.loadingDocuments);
     // The tabs already there while it reads, as in «Movimenti»: nothing moves when it arrives.
-    outlet.replaceChildren(el('h1', '', pageTitle('da-rivedere')), reviewTabs('documenti'), robin);
-    afterRobin(robin, reviewDocs()).then(
+    outlet.replaceChildren(
+      el('h1', '', pageTitle('da-rivedere')),
+      reviewTabs('documenti'),
+      ...skeleton('document', TEXT.loadingDocuments),
+    );
+    reviewDocs().then(
       (docs) => {
         // A newer reading is on its way, or the person left the page meanwhile.
         if (mine !== reviewTurn) return;
@@ -2831,7 +2845,9 @@ export async function showShellDemo(
             },
           });
           // The tabs under the heading of the page (Figma 03).
-          outlet.querySelector('.page-head')?.after(...warningsShown(), reviewTabs('documenti'));
+          outlet
+            .querySelector('.page-head')
+            ?.after(...warningsShown(), reviewTabs('documenti', docs.length));
         };
         draw(Math.min(reviewIndex, Math.max(docs.length - 1, 0)), afterAction);
         checkInbox();
@@ -2855,10 +2871,12 @@ export async function showShellDemo(
   let logFilter: LogFilter = NO_FILTER;
   // «Guida» (R528): the pages of docs/wiki, loaded the first time the guide is opened.
   const showGuide = (outlet: HTMLElement, slug: string | undefined): void => {
-    const robin = loadingRobin(TEXT.loadingGuide);
-    outlet.replaceChildren(el('h1', '', pageTitle('guida')), robin);
+    outlet.replaceChildren(
+      el('h1', '', pageTitle('guida')),
+      ...skeleton('text', TEXT.loadingGuide),
+    );
     const hash = location.hash;
-    afterRobin(robin, guidePages()).then(
+    guidePages().then(
       (pages) => {
         // Another page opened meanwhile: this one is not drawn over it.
         if (location.hash === hash) renderGuide(outlet, slug, pages);
@@ -2875,8 +2893,10 @@ export async function showShellDemo(
   };
   // «Cronologia»: the journal, read each time the page is shown.
   const showNotifications = (outlet: HTMLElement): void => {
-    const robin = loadingRobin(TEXT.loadingLog);
-    outlet.replaceChildren(el('h1', '', pageTitle('cronologia')), robin);
+    outlet.replaceChildren(
+      el('h1', '', pageTitle('cronologia')),
+      ...skeleton('list', TEXT.loadingLog),
+    );
     const filterControls = (): Element[] => [
       ...outlet.querySelectorAll('.log-filters button, .log-filters select'),
     ];
@@ -2907,7 +2927,7 @@ export async function showShellDemo(
           if (found !== undefined) knownPeople = found;
           const users = knownPeople;
           // One more than shown, to know whether there are others.
-          return afterRobin(robin, operations(logShown + 1, logFilter)).then((list) => ({
+          return operations(logShown + 1, logFilter).then((list) => ({
             list,
             users,
           }));
@@ -3166,7 +3186,50 @@ export async function showShellDemo(
   // True while the data are being read again: the drawings of «Da rivedere» in between keep
   // the intent of the last action (see `afterAction`).
   let loading = false;
+  // R605: a panel open inside the page holds what the person is typing, and a drawing of the
+  // frame takes it away. So what Robin does alone (a reading that ends, the data read again
+  // after it, a new version found) waits for the panel to go, by «Annulla», a save or another
+  // page, and runs once then. Read from the page, never from a flag that could stay up: a
+  // panel of the house (`formPanel` and the like), one over a tab, the row with a panel under it.
+  // One inside something hidden (the tab of an inquilino left for another) does not count; a
+  // panel over a tab still reading its choices (`over-pending`, hidden itself) does.
+  const PANEL_OPEN = '.over-panel, .settle-panel, tr[aria-current="true"]';
+  const panelOpen = (): boolean =>
+    root.querySelector('.over-pending') !== null ||
+    [...root.querySelectorAll(PANEL_OPEN)].some((panel) => panel.closest('[hidden]') === null);
+  let held: { run: () => void; load: boolean } | undefined;
+  const release = (): void => {
+    held = undefined;
+    freed.disconnect();
+  };
+  const freed = new MutationObserver(() => {
+    if (held === undefined || panelOpen()) return;
+    const { run } = held;
+    release();
+    run();
+  });
+  // The frame goes (R583): nothing is left waiting on it.
+  window.addEventListener('pagehide', release, { once: true });
+  /** Runs `run` now, or when no panel is open; a load waiting covers a drawing, never the reverse. */
+  const whenFree = (run: () => void, isLoad = false): void => {
+    if (!panelOpen()) {
+      run();
+      return;
+    }
+    if (held === undefined) {
+      freed.observe(root, {
+        childList: true,
+        subtree: true,
+        attributeFilter: ['hidden', 'aria-current'],
+      });
+    }
+    if (held?.load !== true) held = { run, load: isLoad };
+  };
+  /** The data again after something the person did not ask for now. */
+  const loadWhenFree = (): void => whenFree(() => load(), true);
   const load = (retry = false): void => {
+    // Any reading of the data covers what was waiting (the person's own save included).
+    release();
     const turn = (loads += 1);
     const failed = (reason: Extract<HomeState, { kind: 'error' }>['reason']): void => {
       home = {
@@ -3215,7 +3278,7 @@ export async function showShellDemo(
         if (turn !== loads) return;
         const same = none.size === firstStart.size && [...none].every((id) => firstStart.has(id));
         firstStart = none;
-        if (!same && parseRoute(location.hash).page === 'home') redraw();
+        if (!same && parseRoute(location.hash).page === 'home') whenFree(redraw);
       });
     // Whatever the folder threw counts as unreachable; no detail is shown or logged, it may hold
     // paths.
@@ -3238,17 +3301,24 @@ export async function showShellDemo(
           lastLoaded = new Date().toISOString();
           readSetup(turn);
         } else failed(result.status);
-        redraw();
       } catch {
-        // A mistake of the app: said as such, never as a problem of the folder. If even the
-        // error screen cannot be drawn there is nothing left to show.
+        // A mistake of the app: said as such, never as a problem of the folder.
         failed('failed');
+      }
+      // With a panel opened while the folder was read, drawn when it closes (R605).
+      whenFree(() => {
         try {
           redraw();
         } catch {
-          // Nothing to add.
+          // If even the error screen cannot be drawn there is nothing left to show.
+          failed('failed');
+          try {
+            redraw();
+          } catch {
+            // Nothing to add.
+          }
         }
-      }
+      });
     });
   };
   window.addEventListener('hashchange', () => {
@@ -3270,7 +3340,7 @@ export async function showShellDemo(
       .then((result) => {
         if (result.kind !== 'available') return;
         updateVersion = result.update.version;
-        redraw();
+        whenFree(redraw);
       })
       .catch(() => undefined);
   }
@@ -3283,7 +3353,7 @@ export async function showShellDemo(
         scanned = [inboxMessage(result), warn(inboxWarnings(result))].join(' ').trim() || undefined;
         blocked = result.status === 'refused';
         const n = result.registered.length;
-        if (n > 0 || result.waiting > 0 || result.status === 'refused') load();
+        if (n > 0 || result.waiting > 0 || result.status === 'refused') loadWhenFree();
       },
       () => {
         // A mistake of the app, not of the folder (no detail: it may hold paths).

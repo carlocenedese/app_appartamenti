@@ -302,7 +302,7 @@ describe('«Da rivedere · Movimenti» in English', () => {
     expect(outlet.querySelector('.selection-count')?.textContent).toBe('1 transaction selected');
     button('Exclude with reason').click();
     await flush();
-    expect(outlet.querySelector('[role="alert"]')?.textContent).toBe(
+    expect(outlet.querySelector('.movements-selection [role="alert"]')?.textContent).toBe(
       'One transaction cannot be excluded: maybe it is already used elsewhere, or the folder needs checking.',
     );
   });

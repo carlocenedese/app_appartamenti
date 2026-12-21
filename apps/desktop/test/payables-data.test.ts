@@ -367,11 +367,23 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
       undo: [expect.any(String)],
     });
     const [paid] = (await rowsOf()).rows;
-    expect([paid?.state, paid?.paidOn]).toEqual(['pagata', '2026-11-20']);
+    expect([paid?.state, paid?.paidOn, paid?.paidNote]).toEqual([
+      'pagata',
+      '2026-11-20',
+      undefined,
+    ]);
     expect(await markPayablePaid(io, row.id, isoDate('2026-11-21'))).toEqual({
       ok: false,
       text: 'Questa voce è già segnata pagata.',
     });
+  });
+
+  it('R607: keeps the note typed when marking an item paid, for its row', async () => {
+    await addPayable(io, { ...FIELDS, dueDate: isoDate('2026-10-30'), expected: 6700 as Cents });
+    const [row] = (await rowsOf()).rows;
+    if (row === undefined) throw new Error('no row');
+    await markPayablePaid(io, row.id, isoDate('2026-11-20'), 'In posta');
+    expect((await rowsOf()).rows[0]?.paidNote).toBe('In posta');
   });
 
   it('repeats an item marked for it, once: then «Ripeti» is no longer offered', async () => {

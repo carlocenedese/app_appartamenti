@@ -128,7 +128,7 @@ Su macOS esce SF Pro, su Windows Segoe UI: l'app si vede un po' diversa sui due 
 - **Stato: solo icona**, centrata nella colonna. Il titolo della colonna ha una «i» che apre la legenda al passaggio del mouse e al fuoco da tastiera (componenti «Info legenda» e «Suggerimento legenda»). L'icona ha sempre il nome dello stato per i lettori di schermo.
 - Una sola azione per riga; le altre nei tre puntini. Niente bollino di stato che ripete quello che dice l'azione.
 - Una riga che si apre ha la freccia a destra in fondo alla riga.
-- **Azioni di riga** (Scadenze, piano 44): nella cella solo l'azione che il segno chiede, come icona d'azione se ce n'è una chiara, altrimenti come parola (`row-action`, R601 (4); «Segna pagata» resta parola finché user1 non decide la scelta 2); le altre nel menu «⋯» in fondo alla riga (`rowMenu` in `payables.ts`: Esc chiude, frecce su e giù, l'elenco è `fixed` perché il riquadro della tabella scorre). Una riga senza azioni non ha «⋯».
+- **Azioni di riga** (Scadenze, piano 44): nella cella solo l'azione che il segno chiede, come icona d'azione se ce n'è una chiara, altrimenti come parola (`row-action`, R601 (4); «Segna pagata» è la «€» di `iconAction('markPaid')`, come in «Bollette»: R605); le altre nel menu «⋯» in fondo alla riga (`rowMenu` in `payables.ts`: Esc chiude, frecce su e giù, l'elenco è `fixed` perché il riquadro della tabella scorre). Una riga senza azioni non ha «⋯».
 
 ### Stati
 
@@ -180,6 +180,14 @@ Una forma per significato, mai il colore da solo, e lo stesso significato in tut
 - Con la barra dei passi (subentro 14, nuovo appartamento 20): niente «Passo x di y» scritto. Passando il mouse su un passo compare cosa succede lì (componente «Suggerimento passo · subentro»). Si va avanti e indietro con «Indietro» (secondario) e «Avanti» (primario) a parole, come nel primo avvio, e «Annulla» in ogni passo (R601 (2), al posto delle frecce tonde). Al primo passo «Indietro» non c'è.
 - Primo avvio 01a–01c (piano 97, R525): «PASSO x DI y · NOME» scritto sopra una barra a segmenti (uno per passo, indaco quelli raggiunti, nascosta ai lettori di schermo perché il testo dice già tutto) e pulsanti «Indietro» e «Avanti» a parole. Il benvenuto (01-1…01-5) ha i pallini, «Salta», «Indietro» e «Avanti».
 - «Salva ed esci» sta in alto a destra: un percorso interrotto si riprende dallo stesso passo.
+
+### Caricamento
+
+Una pagina che legge mostra sagome grigie con la forma di quello che arriverà (`placeholder` di home.css; `skeleton` in skeleton.ts per tabella, documento, elenco e testo), subito e ferme: nessuna animazione, nessuna attesa aggiunta prima di disegnare la pagina (R606, scelta di user1 del 21 dicembre 2026, al posto di R577). La frase di caricamento è solo per i lettori di schermo (`role="status"`, nascosta alla vista).
+
+### Barra della selezione
+
+Compare con la prima spunta e prima non occupa spazio. In «Movimenti» sta dopo la tabella e resta sul bordo in basso della finestra, sopra le righe, finché l'elenco continua: la riga appena spuntata, se la barra le compare sopra, viene portata sopra la barra, le altre non si muovono; in fondo all'elenco la barra è sotto l'ultima riga. Il conto è detto da uno stato che c'è già prima della barra, l'errore di un'esclusione sta nella barra, e il messaggio a comparsa sale sopra la barra finché c'è (R606).
 
 ### Sezioni che si aprono
 

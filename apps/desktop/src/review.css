@@ -226,10 +226,11 @@
 .review-head {
   min-height: var(--pulsante-altezza);
 }
-/* The chip of what waits (R573) keeps a space from the title, also after the «i». */
-.review-count {
-  margin-left: var(--spazio-4);
-  cursor: default;
+/* The chip of what waits (R573), right of the word of its tab (R606 F), on the line of the word. */
+.tabs a > .review-count {
+  display: inline-grid;
+  margin-left: var(--spazio-6);
+  vertical-align: middle;
 }
 /* «Perché va confermata» (R543): a quiet link under the lines, as wide as its words. */
 .banner-text .btn-link {

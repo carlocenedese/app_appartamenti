@@ -40,6 +40,8 @@ export interface HomeModel {
   cards: HomeCard[];
   /** Documents and movements waiting in «Da rivedere», over all apartments. */
   reviewCount: number;
+  /** The two parts of `reviewCount`, for the tabs of «Da rivedere» (R606 F). */
+  review?: { documents: number; movements: number };
   /**
    * R518 (R510 d, user1: «Inquilini»): «Affitti: n su m in regola», as «Affitti» counts it,
    * summed; absent when nobody has a month up to today.
@@ -246,6 +248,7 @@ export function homeModel(input: {
     rows,
     cards,
     reviewCount,
+    review: { documents, movements },
     ...(rents === undefined || rents.of === 0
       ? {}
       : {

@@ -39,7 +39,6 @@ export const TEXT = texts<{
   /** One bill of several that could not be marked: its title and why. */
   notMarked: (title: string, why: string) => string;
   marked: (n: number) => string;
-  note: string;
   markTitle: (title: string) => string;
   markAbout: string;
   mark: string;
@@ -90,7 +89,6 @@ export const TEXT = texts<{
       n === 1
         ? 'Bolletta segnata pagata a mano. Si annulla da Cronologia.'
         : `${String(n)} bollette segnate pagate a mano. Si annulla da Cronologia.`,
-    note: 'Nota',
     markTitle: (title) => `Segna pagata · ${title}`,
     markAbout: 'Conta nel conguaglio finché non si abbina un addebito. Si annulla da Cronologia.',
     mark: 'Segna pagata',
@@ -135,7 +133,6 @@ export const TEXT = texts<{
       n === 1
         ? 'Bill marked as paid by hand. It can be undone from History.'
         : `${String(n)} bills marked as paid by hand. They can be undone from History.`,
-    note: 'Note',
     markTitle: (title) => `Mark as paid · ${title}`,
     markAbout:
       'It counts in the settlement until a debit is matched to it. It can be undone from History.',

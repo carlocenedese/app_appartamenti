@@ -58,6 +58,8 @@ export interface PayableItem {
   expected?: Cents;
   state: PayableState;
   paidOn?: ISODate;
+  /** R607: the note written when a payable was marked paid. */
+  paidNote?: string;
   transactionId?: string;
   /** A debit is there but its amount does not check: the item stays unpaid (section 42). */
   check?:
@@ -270,6 +272,7 @@ export function scadenzario(input: ScadenzarioInput): {
         dueDate: p.dueDate,
         ...(p.expected === undefined ? {} : { expected: p.expected }),
         ...(paid && p.paid !== undefined ? { paidOn: p.paid.date } : {}),
+        ...(paid && p.paid?.note !== undefined ? { paidNote: p.paid.note } : {}),
         ...(paid && txId !== undefined ? { transactionId: txId } : {}),
         ...(p.repeatYearly === true ? { repeatYearly: true as const } : {}),
         ...(p.taxYear === undefined ? {} : { taxYear: p.taxYear }),
