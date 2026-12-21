@@ -26,7 +26,7 @@ import { el, italian, robinBox } from './view-util';
 import { infoTip, withInfo } from './info-tip';
 import { TEXT as INFO } from './info-tip.text';
 import { rowMenu } from './row-menu';
-import { iconAction } from './icon-action';
+import { iconAction, tipAction } from './icon-action';
 import { routeHash } from './shell';
 import { TEXT as FIELDS } from './payables.text';
 import { TEXT as SETTINGS } from './settings.text';
@@ -455,20 +455,27 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       .filter((p) => p !== '')
       .join(' · '),
   );
-  const step = (glyph: string, label: string, to: number): HTMLButtonElement => {
-    // Round arrows between documents: the only outlined buttons (R601).
-    const b = el('button', 'btn btn-outline btn-step', glyph);
-    b.type = 'button';
-    b.setAttribute('aria-label', label);
-    b.title = label;
-    b.disabled = to < 0 || to >= docs.length;
-    b.addEventListener('click', () => input.onShow(to));
-    return b;
+  const step = (glyph: string, label: string, to: number, off: boolean): HTMLElement => {
+    // Round arrows between documents: the only outlined buttons (R601); their word in the house
+    // tooltip, not `title` (R603 round 1, m6).
+    const host = tipAction(
+      el('span', '', glyph),
+      label,
+      label,
+      () => input.onShow(to),
+      'btn btn-outline btn-step',
+    );
+    const b = host.querySelector('button');
+    if (b !== null) b.disabled = off;
+    return host;
   };
   // Choice 22 (R603): «›» goes from the last back to the first; alone there is nowhere to go.
-  const next = step('›', TEXT.next, (index + 1) % docs.length);
-  next.disabled = docs.length === 1;
-  nav.append(step('‹', TEXT.previous, index - 1), position, next, what);
+  nav.append(
+    step('‹', TEXT.previous, index - 1, index === 0),
+    position,
+    step('›', TEXT.next, (index + 1) % docs.length, docs.length === 1),
+    what,
+  );
 
   const body = el('div', 'review-body');
   const left = el('section', 'review-pdf');
@@ -490,10 +497,15 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     const { path } = doc;
     // R584: inside the app the name opens the PDF with the system app (plan 79).
     if (onOpenPdf !== undefined && path !== undefined && named(doc)) {
-      const name = el('button', 'btn-link', doc.fileName);
-      name.type = 'button';
-      name.title = TEXT.openWith;
-      name.addEventListener('click', () => onOpenPdf(path));
+      // What it does in the house tooltip, read after the name (R603 round 1, m6).
+      const name = tipAction(
+        el('span', '', doc.fileName),
+        doc.fileName ?? '',
+        TEXT.openWith,
+        () => onOpenPdf(path),
+        'btn-link',
+        true,
+      );
       file.replaceChildren(name, ` · ${count}`);
     }
     const page = el('div', 'pdf-page');

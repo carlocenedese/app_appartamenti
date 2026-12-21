@@ -339,8 +339,14 @@ describe('renderReview', () => {
     const name = outlet.querySelector<HTMLButtonElement>('.review-pdf p button.btn-link');
     expect(name?.textContent).toBe('gas.pdf');
     expect(name?.type).toBe('button');
-    expect(name?.title).toBe('Apri con il lettore del computer');
-    expect(outlet.querySelector('.review-pdf p')?.textContent).toBe('gas.pdf · 2 pagine');
+    // What it does in the house tooltip, read after the name (R603 round 1, m6).
+    const tip = name?.parentElement?.querySelector('[role=tooltip]');
+    expect([
+      name?.getAttribute('aria-label'),
+      name?.hasAttribute('title'),
+      tip?.textContent,
+      name?.getAttribute('aria-describedby'),
+    ]).toEqual(['gas.pdf', false, 'Apri con il lettore del computer', tip?.id]);
     name?.click();
     expect(onOpenPdf).toHaveBeenCalledWith('AppartamentoUno/Da_smistare/gas.pdf');
     // No name to show: no empty button.
@@ -728,10 +734,17 @@ describe('R569: the document view in one bar', () => {
   it('puts the round arrows on each side of where it is, then what it is', () => {
     draw();
     const nav = outlet.querySelector('.review-nav') as HTMLElement;
-    const parts = [...nav.children].map((c) => c.getAttribute('aria-label') ?? c.textContent ?? '');
+    const parts = [...nav.children].map(
+      (c) => (c.querySelector('button') ?? c).getAttribute('aria-label') ?? c.textContent ?? '',
+    );
     expect(parts).toEqual(['Precedente', '1/2', 'Successivo', 'Bolletta gas · Appartamento Uno']);
     expect(button('Successivo').classList.contains('btn-step')).toBe(true);
     expect(button('Successivo').textContent).toBe('›');
+    // Their word in the house tooltip, not `title` (R603 round 1, m6).
+    expect(button('Successivo').hasAttribute('title')).toBe(false);
+    expect(button('Successivo').parentElement?.querySelector('[role=tooltip]')?.textContent).toBe(
+      'Successivo',
+    );
   });
 
   it('says why it waits in one line, with no title and no bird', () => {

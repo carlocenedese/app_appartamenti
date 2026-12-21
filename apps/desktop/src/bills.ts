@@ -17,10 +17,10 @@ import type { BillRow, BillState, BillsList } from './bills-data';
 import { LEASE_YEAR, leaseYears } from './bills-data';
 import type { PeriodChoice } from './settlement-data';
 import type { FiledDocument } from './open-file';
-import { closedNote, closedNotes as lockNotes, lockedButton, lockedSign } from './closed-note';
+import { closedNote, closedNotes as lockNotes, lockedSign, lockInPlace } from './closed-note';
 import { tabInfo } from './info-tip';
 import { button, day, el, monthName, monthOnly, monthRange, robinBox } from './view-util';
-import { iconAction } from './icon-action';
+import { iconAction, tipAction } from './icon-action';
 import { rowMenu } from './row-menu';
 import { closeUnderRow, underRow } from './payables';
 import { TEXT } from './bills.text';
@@ -240,11 +240,16 @@ function rowOf(
   }
   const link = add?.link;
   if (row.linkable === true && link !== undefined) {
-    const pick = iconButton('icon-file-plus', TEXT.linkPdf(billTitle(row)), TEXT.link, () =>
-      link(row),
-    );
     // Plan 88 (answer 7), review M2: what a closing counted is read only until it is reopened.
-    title.append(row.locked === undefined ? pick : lockedButton(pick, row.locked));
+    const { locked } = row;
+    const glyph = el('span', 'icon icon-file-plus');
+    // Its word in the house tooltip, as the PDF beside it (R603 round 1, m6).
+    const pick = tipAction(glyph, TEXT.linkPdf(billTitle(row)), TEXT.link, () => {
+      if (locked === undefined) link(row);
+    });
+    const node = pick.querySelector('button');
+    if (locked !== undefined && node !== null) lockInPlace(node, locked);
+    title.append(pick);
   }
   const detail = el('span', 'list-detail', monthRange(row.from, row.to));
   const crossing = crossingText(row);

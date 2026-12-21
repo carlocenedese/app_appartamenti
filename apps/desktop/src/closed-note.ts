@@ -91,10 +91,18 @@ export function lockedButton<T extends HTMLElement>(
   label: string,
   apartmentId?: string,
 ): T {
-  const off = node.cloneNode(true) as T;
-  off.setAttribute('aria-disabled', 'true');
-  off.setAttribute('aria-describedby', lockId(label, apartmentId));
-  off.classList.add('is-locked');
-  if (off instanceof HTMLButtonElement) off.append(lockGlyph());
-  return off;
+  return lockInPlace(node.cloneNode(true) as T, label, apartmentId);
+}
+
+/** `node` itself turned off as `lockedButton` does, for a node whose actions do nothing already. */
+export function lockInPlace<T extends HTMLElement>(
+  node: T,
+  label: string,
+  apartmentId?: string,
+): T {
+  node.setAttribute('aria-disabled', 'true');
+  node.setAttribute('aria-describedby', lockId(label, apartmentId));
+  node.classList.add('is-locked');
+  if (node instanceof HTMLButtonElement) node.append(lockGlyph());
+  return node;
 }

@@ -259,13 +259,16 @@ describe('«Collega il PDF»', () => {
         b.getAttribute('aria-label'),
       ),
     ).toEqual(['Collega il PDF: Fornitore Luce']);
-    // An icon, a file with «+», named on hover (user1, 20 Dec 2026).
+    // An icon, a file with «+», named on hover (user1, 20 Dec 2026) by the house tooltip, as the
+    // PDF beside it (R603 round 1, m6).
     const link = buttons('Collega il PDF')[0];
-    expect([link?.textContent, link?.title, !!link?.querySelector('.icon-file-plus')]).toEqual([
-      '',
-      'Collega il PDF',
-      true,
-    ]);
+    expect([
+      link?.textContent,
+      link?.hasAttribute('title'),
+      link?.className,
+      !!link?.querySelector('.icon-file-plus'),
+      link?.parentElement?.querySelector('[role=tooltip]')?.textContent,
+    ]).toEqual(['', false, 'icon-action', true, 'Collega il PDF']);
   });
 
   it('links the PDF picked, and does nothing when none is picked', async () => {
