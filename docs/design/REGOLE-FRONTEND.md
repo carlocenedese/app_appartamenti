@@ -181,6 +181,14 @@ Una forma per significato, mai il colore da solo, e lo stesso significato in tut
 - Primo avvio 01a–01c (piano 97, R525): «PASSO x DI y · NOME» scritto sopra una barra a segmenti (uno per passo, indaco quelli raggiunti, nascosta ai lettori di schermo perché il testo dice già tutto) e pulsanti «Indietro» e «Avanti» a parole. Il benvenuto (01-1…01-5) ha i pallini, «Salta», «Indietro» e «Avanti».
 - «Salva ed esci» sta in alto a destra: un percorso interrotto si riprende dallo stesso passo.
 
+### Caricamento
+
+Una pagina che legge mostra sagome grigie con la forma di quello che arriverà (`placeholder` di home.css; `skeleton` in skeleton.ts per tabella, documento, elenco e testo), subito e ferme: nessuna animazione, nessuna attesa aggiunta prima di disegnare la pagina (R606, scelta di user1 del 21 dicembre 2026, al posto di R577). La frase di caricamento è solo per i lettori di schermo (`role="status"`, nascosta alla vista).
+
+### Barra della selezione
+
+Compare con la prima spunta e prima non occupa spazio. In «Movimenti» sta dopo la tabella e resta sul bordo in basso della finestra, sopra le righe, finché l'elenco continua: nessuna riga si sposta sotto il puntatore e in fondo all'elenco la barra è sotto l'ultima riga (R606).
+
 ### Sezioni che si aprono
 
 Le cose vecchie stanno chiuse: nell'Excel (13) le versioni precedenti sono nella riga «Archivio · N versioni precedenti» e la tabella compare solo aprendola.
