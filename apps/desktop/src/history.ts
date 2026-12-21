@@ -143,12 +143,17 @@ function chevron(): HTMLElement {
 
 /**
  * Choice 29: the whole row opens what `button` opens, as in «Conguaglio»; `button` stays the one
- * the keyboard reaches. A click on another control of the row, or a selection, is not one.
+ * the keyboard reaches. A click on another control of the row, on the box it opened, or a
+ * selection is not one.
  */
 function wholeRowOpens(tr: HTMLElement, button: HTMLButtonElement): void {
   tr.classList.add('clickable');
   tr.addEventListener('click', (event) => {
-    if (event.target instanceof Element && event.target.closest('button, a') !== null) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest('button, a, .history-bill-actions') !== null
+    )
+      return;
     if (getSelection()?.toString()) return;
     button.click();
   });

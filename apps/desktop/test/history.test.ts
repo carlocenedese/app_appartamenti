@@ -463,6 +463,9 @@ describe('Storico, the bills of each period (plan 96)', () => {
     expect(billRow?.classList.contains('clickable')).toBe(true);
     billRow?.querySelector('td')?.click();
     expect(opens[0]?.getAttribute('aria-expanded')).toBe('true');
+    // A click beside its buttons, in the box it opened, leaves it open.
+    billRow?.querySelector<HTMLElement>('.history-bill-actions')?.click();
+    expect(opens[0]?.getAttribute('aria-expanded')).toBe('true');
     billRow?.querySelector('td')?.click();
     expect(opens[0]?.getAttribute('aria-expanded')).toBe('false');
     for (const o of opens) o.click();

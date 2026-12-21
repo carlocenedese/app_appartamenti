@@ -581,6 +581,9 @@ describe('«Tasse e stime» (plan 49)', () => {
     renderTaxes(outlet, ready({ actions: act }));
     // Choice 8: in the «⋯» of the row, no link under the name (R604).
     expect(outlet.querySelectorAll('tbody th button')).toHaveLength(0);
+    // The pencil only on «Stima», the value that is edited (R604).
+    expect(item('TARI', 'Stima')?.querySelector('.icon-pencil')).not.toBeNull();
+    expect(item('TARI', 'Cambia la nota')?.querySelector('.icon')).toBeNull();
     item('TARI', 'Cambia la nota')?.click();
     expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(
       'Cambia la nota: TARI, 2026',

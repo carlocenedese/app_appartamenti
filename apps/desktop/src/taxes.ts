@@ -667,13 +667,15 @@ function rowOf(
     );
   }
   // Choice 8 (R604): a discrepancy is acted on from its notice; the row keeps its actions in
-  // its «⋯», «Cambia la nota» too (no longer under the name), the same on every row.
+  // its «⋯», «Cambia la nota» too (no longer under the name). A «⋯» with only «Stima» too, so
+  // every row looks the same.
   const action = el('td', 'action');
-  const items: [string, (opener: HTMLElement) => void, 'edit'][] = [
+  // The pencil only on «Stima», the value that is edited; the note is read by its words.
+  const items: [string, (opener: HTMLElement) => void, 'edit'?][] = [
     [TEXT.estimate, onEstimate, 'edit'],
   ];
   if (row.state === 'confermata' && row.note !== undefined) {
-    items.push([TEXT.changeNote, onNote, 'edit']);
+    items.push([TEXT.changeNote, onNote]);
   }
   action.append(rowMenu(VOCI[row.voce], items));
   tr.append(what, estimate, paid, expected, difference, state, action);
