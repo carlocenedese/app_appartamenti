@@ -450,6 +450,18 @@ describe('registration box (plan 77)', () => {
     expect(box()).toBeNull();
   });
 
+  it('the box arriving late on an empty period goes above Robin (review A1)', () => {
+    ready({ ...base, view: { ...VIEW, rows: [] } });
+    document.body.append(outlet);
+    addRegistration(outlet, {
+      lines: [{ contractId: 'c3', months: 'ott 2027 – set 2028' }],
+      save: vi.fn(),
+      toast: vi.fn(),
+      reload: vi.fn(),
+    });
+    expect(box()?.nextElementSibling?.classList.contains('empty-state')).toBe(true);
+  });
+
   it('has no box without contracts in the period, nor before the lines arrive', () => {
     ready({
       ...base,

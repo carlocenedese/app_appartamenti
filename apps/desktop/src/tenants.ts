@@ -286,7 +286,7 @@ function table(view: TenantsView, period: string, apartmentId: string): HTMLElem
  */
 export function addRegistration(outlet: HTMLElement, box: RegistrationBox): void {
   const list = outlet.querySelector(
-    ':scope > .settlement-bar ~ .table-wrap, :scope > .settlement-bar ~ p.muted',
+    ':scope > .settlement-bar ~ .table-wrap, :scope > .settlement-bar ~ .empty-state',
   );
   if (!outlet.isConnected || list === null || box.lines.length === 0) return;
   outlet.querySelector('.tenants-registration')?.remove();
