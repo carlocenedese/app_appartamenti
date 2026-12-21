@@ -937,7 +937,7 @@ describe('an outgoing to classify (plan 48)', () => {
     );
     expect(field('spesa-ricorda').getAttribute('aria-describedby')).toBe('spesa-ricorda-aiuto');
     expect(effect().querySelector('#spesa-ricorda-aiuto')?.textContent).toBe(
-      'Le altre uscite uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Annullando da Cronologia questa classificazione, tornano da classificare anche quelle.',
+      'Le altre uscite uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica.',
     );
     button('Classifica il movimento').click();
     await flush();
@@ -1271,11 +1271,13 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
       '«Caparra restituita»: se il versamento della caparra è registrato, Robin la conta restituita',
     );
     expect(meaning).toContain('«Altro»: resta tra i pagamenti dell’inquilino');
-    // One sentence per choice; the closed periods are in the Guida (finding 22).
+    // One sentence per choice (finding 22), and for a settlement what is still to do by hand when
+    // its period is closed: no message says it afterwards (review B 1).
     const paragraphs = [...effect().querySelectorAll('#pagamento-tipo-info .legend-paragraph')].map(
       (p) => p.textContent ?? '',
     );
-    expect(paragraphs.map((p) => p.split('. ').length)).toEqual([1, 1, 1, 1, 1]);
+    expect(paragraphs.map((p) => p.split('. ').length)).toEqual([1, 2, 1, 1, 1]);
+    expect(paragraphs[1]).toContain('il saldo va segnato anche in «Conguaglio»');
     choose('pagamento-tipo', 'conguaglio');
     expect([confirm().disabled, monthShown()]).toEqual([true, true]);
     // No month of presence: no settlement to choose.

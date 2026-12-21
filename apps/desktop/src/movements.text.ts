@@ -268,7 +268,7 @@ export const TEXT = texts<{
       ],
       conguaglio: [
         'Conguaglio restituito',
-        'Conta nel conguaglio del periodo che comprende il mese scelto.',
+        'Conta nel conguaglio del periodo che comprende il mese scelto. Se quel periodo è già chiuso, il saldo va segnato anche in «Conguaglio».',
       ],
       insieme: [
         'Caparra e conguaglio insieme',
@@ -381,7 +381,7 @@ export const TEXT = texts<{
     chooseApartment: 'Scegli l’appartamento',
     rememberCounterparty: 'Ricorda questa controparte',
     rememberInfo: (incoming, conflict) =>
-      `Le altre ${incoming ? 'entrate' : 'uscite'} uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Annullando da Cronologia questa classificazione, tornano da classificare anche quelle.${
+      `Le altre ${incoming ? 'entrate' : 'uscite'} uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica.${
         conflict
           ? ' Se prima era ricordata una regola diversa, finisce il giorno prima di questo movimento e la nuova vale da lì in poi.'
           : ''
@@ -570,7 +570,7 @@ export const TEXT = texts<{
       ],
       conguaglio: [
         'Settlement refunded',
-        'Counts in the settlement of the period that includes the chosen month.',
+        'Counts in the settlement of the period that includes the chosen month. If that period is already closed, the balance payment must also be recorded in «Settlement».',
       ],
       insieme: [
         'Deposit and settlement together',
@@ -687,7 +687,7 @@ export const TEXT = texts<{
     chooseApartment: 'Choose the apartment',
     rememberCounterparty: 'Remember this counterparty',
     rememberInfo: (incoming, conflict) =>
-      `The other identical ${incoming ? 'credits' : 'outgoings'} on this account (those already in the list, the next time Robin opens, and the next ones) are classified like this by themselves, except those whose automatic classification was undone. Undoing this classification from History sends those back to be classified too.${
+      `The other identical ${incoming ? 'credits' : 'outgoings'} on this account (those already in the list, the next time Robin opens, and the next ones) are classified like this by themselves, except those whose automatic classification was undone.${
         conflict
           ? ' If a different rule was remembered before, it ends the day before this transaction and the new one applies from then on.'
           : ''
