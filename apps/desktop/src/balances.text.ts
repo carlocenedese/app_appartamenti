@@ -51,7 +51,7 @@ export const TEXT = texts<{
     repayIntro:
       'Un giroconto letto da un estratto si conferma in Da rivedere: registrato anche qui conterebbe due volte.',
     repayAbout:
-      'Per una restituzione che non passa da un estratto conto: dal conto di chi deve riduce subito il saldo. Va nel registro delle modifiche: si annulla da Cronologia.',
+      'Per una restituzione che non passa da un estratto conto: dal conto di chi deve riduce subito il saldo.',
     title: 'Saldo tra conti',
     about: [
       'Quando un conto paga una spesa di un altro appartamento, qui vedi quanto deve tornare e da quali voci nasce.',
@@ -87,7 +87,7 @@ export const TEXT = texts<{
     repayIntro:
       'An internal transfer read from a bank statement is confirmed in To review: recorded here too, it would count twice.',
     repayAbout:
-      'For a repayment that does not go through a bank statement: from the account of the person who owes, it lowers the balance at once. It goes in the change log: it can be undone from History.',
+      'For a repayment that does not go through a bank statement: from the account of the person who owes, it lowers the balance at once.',
     title: 'Balance between accounts',
     about: [
       'When an account pays an expense of another apartment, here you see how much must go back and which items it comes from.',

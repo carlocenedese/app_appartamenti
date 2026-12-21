@@ -125,6 +125,14 @@ const texts = (selector: string) =>
   [...root.querySelectorAll(selector)].map((node) => node.textContent ?? '');
 /** Every message under a field or a form, in the order of the screen. */
 const errors = () => texts('.field-error').filter(Boolean).join(' ');
+/** The intro of a screen: in the tooltip of the «i» beside its title, and in no paragraph. */
+const intro = (title: string) => {
+  const info = root.querySelector(`.first-run-titles [aria-label="Informazioni su ${title}"]`);
+  const tip = document.getElementById(info?.getAttribute('aria-describedby') ?? '');
+  const text = tip?.textContent ?? '';
+  expect(texts('p').includes(text)).toBe(false);
+  return text;
+};
 const folderShown = () => root.querySelector('.folder-path')?.textContent;
 const found = () => root.querySelector('.banner-ok')?.textContent ?? '';
 function type(name: string, text: string): void {
@@ -197,7 +205,8 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
     expect(texts('.steps-label')).toEqual(['PASSO 1 DI 5 · GRUPPO E CARTELLA']);
     expect(root.querySelectorAll('.step')).toHaveLength(5);
     expect(root.querySelectorAll('.step-done')).toHaveLength(1);
-    expect(root.textContent).toContain(
+    // Choice 33: the intro is behind the «i» of the title, not in sight.
+    expect(intro('Crea il gruppo')).toBe(
       'Il gruppo è la cartella dove Robin salva tutto. Chi la condivide con te ne fa parte e vede gli stessi dati.',
     );
     expect(texts('.field-label')).toEqual([
@@ -211,7 +220,7 @@ describe('renderFirstRun: «Crea il gruppo» (01a)', () => {
       '* Campo obbligatorio',
     ]);
     expect(folderShown()).toBe('Nessuna cartella scelta');
-    expect(texts('button')).toEqual(['Scegli', 'Avanti', 'Aprila']);
+    expect(texts('button:not(.info-button)')).toEqual(['Scegli', 'Avanti', 'Aprila']);
     expect(texts('.first-run-footer')).toEqual(['Hai già una cartella di Robin? Aprila']);
     expect(document.documentElement.dataset.theme).toBe('light');
   });
@@ -740,11 +749,11 @@ describe('renderFirstRun: «Apri una cartella di Robin» (01b)', () => {
     ]);
     expect(texts('.steps-label')).toEqual(['PASSO 1 DI 2 · CARTELLA']);
     expect(root.querySelectorAll('.step')).toHaveLength(2);
-    expect(root.textContent).toContain(
+    expect(intro(JOIN)).toBe(
       'Indica la cartella di Robin, anche se è condivisa su Dropbox. Robin la riconosce da sola.',
     );
     expect(texts('.field-label')).toEqual(['Cartella']);
-    expect(texts('button')).toEqual(['Scegli', 'Indietro', 'Avanti']);
+    expect(texts('button:not(.info-button)')).toEqual(['Scegli', 'Indietro', 'Avanti']);
     // «Avanti» before a folder: the same message as on 01a.
     buttonNamed('Avanti').click();
     expect(errors()).toBe('Scegli la cartella del gruppo.');
@@ -757,7 +766,7 @@ describe('renderFirstRun: «Apri una cartella di Robin» (01b)', () => {
     ]);
     expect(errors()).toBe('');
     // «Cambia» opens the choice again.
-    expect(texts('button')).toEqual(['Cambia', 'Indietro', 'Avanti']);
+    expect(texts('button:not(.info-button)')).toEqual(['Cambia', 'Indietro', 'Avanti']);
     await pickJoin('Cambia');
     expect(pickFolder).toHaveBeenCalledTimes(2);
     expect(found()).toContain('Trovato il gruppo «Gruppo»');
@@ -848,13 +857,13 @@ describe('renderFirstRun: «Chi sei?» (01c)', () => {
     expect(texts('.first-run-subtitle')).toEqual(['Gruppo «Gruppo»']);
     expect(texts('.steps-label')).toEqual(['PASSO 2 DI 2 · CHI SEI']);
     expect(root.querySelectorAll('.step-done')).toHaveLength(2);
-    expect(root.textContent).toContain(
+    expect(intro('Chi sei?')).toBe(
       "Serve per firmare le modifiche nel registro. Non è un account e non c'è password.",
     );
     expect(texts('.person-name')).toEqual(['Mario', "Sono un'altra persona"]);
     expect(texts('.person-last')).toEqual([`ultima modifica ${localTime(NOW)}`]);
     expect(texts('.avatar')).toEqual(['M']);
-    expect(texts('button')).toEqual(['Indietro', 'Apri Robin']);
+    expect(texts('button:not(.info-button)')).toEqual(['Indietro', 'Apri Robin']);
     // The name field only for another person.
     const name = () => root.querySelector('input[name="me"]')?.closest('.field') as HTMLElement;
     expect(name().hidden).toBe(true);

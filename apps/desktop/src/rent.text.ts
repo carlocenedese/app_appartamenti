@@ -27,6 +27,7 @@ export const TEXT = texts<{
   upToDate: string;
   noTenants: (label: string) => string;
   regular: (n: number, of: number) => string;
+  regularHint: string;
 }>({
   it: {
     months: {
@@ -62,8 +63,8 @@ export const TEXT = texts<{
     leaseYearOf: (label) => `Annualità ${label}`,
     upToDate: 'Gli inquilini sono in regola?',
     noTenants: (label) => `Nessun inquilino nell'annualità ${label}.`,
-    regular: (n, of) =>
-      `${String(n)} su ${String(of)} in regola: ogni mese fino a oggi pagato per intero.`,
+    regular: (n, of) => `${String(n)}/${String(of)} in regola`,
+    regularHint: 'In regola: ogni mese fino a oggi pagato per intero.',
   },
   en: {
     months: {
@@ -99,7 +100,7 @@ export const TEXT = texts<{
     leaseYearOf: (label) => `Lease year ${label}`,
     upToDate: 'Are the tenants up to date?',
     noTenants: (label) => `No tenants in the lease year ${label}.`,
-    regular: (n, of) =>
-      `${String(n)} of ${String(of)} up to date: every month up to today paid in full.`,
+    regular: (n, of) => `${String(n)}/${String(of)} up to date`,
+    regularHint: 'Up to date: every month up to today paid in full.',
   },
 });

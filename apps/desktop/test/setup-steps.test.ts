@@ -152,3 +152,66 @@ describe('setupStrip', () => {
     );
   });
 });
+
+describe('the strip of step 5 (choice 16, R602)', () => {
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const fifth = () => {
+    const view = setupStepView(5, flat);
+    if (view === 'next') throw new Error('step 5 with an apartment');
+    return view;
+  };
+  const shown = (box: HTMLElement) =>
+    [...box.querySelectorAll<HTMLElement>('.setup-strip-actions > *')]
+      .filter((b) => !b.hidden)
+      .map((b) => `${b.tagName.toLowerCase()} ${b.textContent ?? ''}`);
+
+  it('with one apartment waiting, its button runs the import, as the card of the Home does', async () => {
+    const strip = setupStrip({ later: vi.fn(), summary: vi.fn(), close: vi.fn() });
+    document.body.replaceChildren(strip.box);
+    const run = vi.fn();
+    strip.show(5, fifth(), '#/home', run);
+    await tick();
+    expect(shown(strip.box)).toEqual(['button Importa le bollette', 'button Lo faccio dopo']);
+    const go = [...strip.box.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Importa le bollette',
+    );
+    expect(go?.className).toBe('btn btn-secondary btn-small');
+    go?.click();
+    expect(run).toHaveBeenCalledOnce();
+    // A double click is one import.
+    go?.dispatchEvent(new MouseEvent('click', { detail: 2 }));
+    expect(run).toHaveBeenCalledOnce();
+    // Done: the import goes with the other buttons of the step.
+    strip.done();
+    expect(go?.hidden).toBe(true);
+  });
+
+  it('with several apartments, no button on the Home, however its address is written', async () => {
+    const strip = setupStrip({ later: vi.fn(), summary: vi.fn(), close: vi.fn() });
+    document.body.replaceChildren(strip.box);
+    for (const hash of ['', '#', '#/', '#/home', '#/home/', '#/nowhere']) {
+      strip.show(5, fifth(), hash);
+      await tick();
+      expect(shown(strip.box)).toEqual(['button Lo faccio dopo']);
+    }
+    // Elsewhere, the way to the Home stays.
+    strip.show(5, fifth(), '#/scadenze');
+    expect(shown(strip.box)).toEqual(['a Vai alla Home', 'button Lo faccio dopo']);
+  });
+
+  it('never links to the page on screen, read by page', async () => {
+    const strip = setupStrip({ later: vi.fn(), summary: vi.fn(), close: vi.fn() });
+    document.body.replaceChildren(strip.box);
+    const movements = setupStepView(4, flat);
+    const tenants = setupStepView(3, flat);
+    if (movements === 'next' || tenants === 'next') throw new Error('steps 3 and 4 to do');
+    strip.show(4, movements, '#/movimenti/m%201');
+    await tick();
+    expect(shown(strip.box)).toEqual(['button Lo faccio dopo']);
+    strip.show(3, tenants, '#/appartamenti/apt%201/inquilini/');
+    expect(shown(strip.box)).toEqual(['button Lo faccio dopo']);
+    // The page of one tenant is not the list where «Aggiungi inquilino» is.
+    strip.show(3, tenants, '#/appartamenti/apt%201/inquilini/t1');
+    expect(shown(strip.box)).toEqual(['a Vai agli inquilini', 'button Lo faccio dopo']);
+  });
+});

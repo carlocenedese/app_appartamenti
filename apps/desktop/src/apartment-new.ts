@@ -27,6 +27,7 @@ import { parseDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
 import { periodChangeGuard } from './period-change-box';
 import type { Toast } from './toast';
+import { iconAction } from './icon-action';
 import { button, day, el, italian, list, monthName, monthOnly } from './view-util';
 
 export interface ApartmentNewActions {
@@ -476,15 +477,13 @@ function roomFields(at: number, people: NewApartmentChoices['people']): RoomFiel
   const edit = el('div', 'new-room-edit');
   const done = el('div', 'new-room-done');
   const said = el('span', 'new-room-said');
-  const reopen = button(TEXT.edit, () => {
+  // The pencil with its tooltip (R602); named after the room below.
+  const reopenHost = iconAction('edit', TEXT.edit, () => {
     open();
     tenantBox.querySelector<HTMLElement>(`#${id('chi')}`)?.focus();
   });
-  reopen.className = 'btn btn-secondary btn-small';
-  const pencil = el('span', 'icon icon-pencil');
-  pencil.setAttribute('aria-hidden', 'true');
-  reopen.prepend(pencil);
-  done.append(said, reopen);
+  const reopen = reopenHost.querySelector('button') as HTMLButtonElement;
+  done.append(said, reopenHost);
   done.hidden = true;
   const close = button(TEXT.done, () => {
     const stay = tenant.read();
@@ -1079,7 +1078,7 @@ export function apartmentEditPanel(
     codes.replaceChildren(
       ...kept.map((code) => {
         const row = el('li', '', code);
-        const off = button(TEXT.remove, () => {
+        const off = iconAction('remove', TEXT.removeCode(code), () => {
           const at = kept.indexOf(code);
           kept = kept.filter((c) => c !== code);
           drawCodes();
@@ -1088,8 +1087,6 @@ export function apartmentEditPanel(
           if (next instanceof HTMLButtonElement) next.focus();
           else codesHelp.focus();
         });
-        off.className = 'btn btn-secondary btn-small';
-        off.setAttribute('aria-label', TEXT.removeCode(code));
         row.append(off);
         return row;
       }),

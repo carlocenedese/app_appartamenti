@@ -278,7 +278,7 @@ describe('«Affitti: n su m in regola» (R518, R510 d: «Inquilini»)', () => {
       rents: { n: 2, of: 3 },
     });
     expect(one.rents).toEqual({
-      text: 'Affitti: 2 su 3 in regola',
+      text: 'Affitti: 2/3 in regola',
       href: '#/appartamenti/a1/affitti',
     });
     const both = homeModel({
@@ -286,7 +286,7 @@ describe('«Affitti: n su m in regola» (R518, R510 d: «Inquilini»)', () => {
       dashboard: { apartments: [], settlements: [] },
       rents: { n: 4, of: 4 },
     });
-    expect(both.rents).toEqual({ text: 'Affitti: 4 su 4 in regola', href: '#/appartamenti' });
+    expect(both.rents).toEqual({ text: 'Affitti: 4/4 in regola', href: '#/appartamenti' });
     // Nobody with a month up to today, or not read: not said.
     expect(model([]).rents).toBeUndefined();
     expect(

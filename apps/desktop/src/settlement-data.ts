@@ -59,7 +59,6 @@ import { billsList } from './bills-data';
 import { excelPlace } from './bills-folder-data';
 import { day, list, monthName } from './view-util';
 import { MESSAGE, TEXT } from './settlement-data.text';
-import { localStamp, writeConguaglioExcel } from './documents';
 import type { DocumentResult } from './documents';
 import type { TauriStore } from './tauri-store';
 
@@ -815,25 +814,6 @@ export function excelText(result: DocumentResult): ActionOutcome {
       ? TEXT.excel[reason as keyof typeof TEXT.excel]
       : undefined;
   return { ok: false, text: text ?? TEXT.excelFailed };
-}
-
-/**
- * «Esporta Excel»: the tenants' file of the period in Robin's own folder (plan 94); one already
- * there is kept in `_app/excel_versioni` before the new one takes its place (plan 90).
- */
-export async function exportExcel(
-  io: SettlementIo,
-  input: { apartmentId: string; period: { label: string; from: YearMonth }; today: ISODate },
-): Promise<ActionOutcome> {
-  const { apartmentId, period, today } = input;
-  return excelText(
-    await writeConguaglioExcel(io.store, {
-      apartmentId,
-      periodLabel: period.label,
-      today,
-      at: localStamp(io.clock()),
-    }),
-  );
 }
 
 /**

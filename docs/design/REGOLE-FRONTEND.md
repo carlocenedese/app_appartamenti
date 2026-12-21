@@ -114,11 +114,12 @@ Su macOS esce SF Pro, su Windows Segoe UI: l'app si vede un po' diversa sui due 
 ### Pulsanti
 
 - **Primario** (pieno indaco): uno solo per schermata. Una finestra aperta sopra la pagina conta per sé.
-- **Secondario** (fondo `secondario/tenue`, testo `testo/collegamento`): azioni di pari peso accanto al Primario o dentro le card.
-- **Contorno**: azioni neutre nell'intestazione della pagina. **Testo**: azioni minori nelle righe. **Pericolo**: solo per cancellare.
+- **Secondario** (fondo `secondario/tenue`, testo `testo/collegamento`): azioni di pari peso accanto al Primario o dentro le card. È l'unico stile secondario (R601 (1)): niente pulsanti a contorno al suo posto.
+- **Contorno**: solo le frecce tonde ‹ › tra i documenti di «Da rivedere» (R601 (1)). **Testo**: azioni minori nelle righe. **Pericolo**: solo per cancellare.
 - **Tono** (Attenzione, Problema, Tutto bene): solo per Secondario e Testo piccoli dentro un avviso a fascia dello stesso colore. Testo `stato/…/testo`; fondo del Secondario `stato/…/pieno` al 16% (26% col mouse sopra, 32% premuto); il Testo ha fondo solo col mouse sopra (14%) e premuto (20%).
 - Stati di ogni pulsante: normale, mouse sopra, premuto (scala 0,98), fuoco da tastiera (anello 2 px `fuoco` a 2 px di distanza), disattivato (opacità 42%).
-- **Pulsante icona** (componente): Semplice piccolo (32 px, icona 18 px, `testo/secondario`) per tre puntini, cartella, chiudi; Contorno e Primario grandi (44 px, tondi) per indietro e avanti. Ogni pulsante a sola icona ha un nome per i lettori di schermo e un suggerimento al passaggio del mouse.
+- **Pulsante icona** (componente): Semplice piccolo (32 px, icona 18 px, `testo/secondario`). Ogni pulsante a sola icona ha un nome per i lettori di schermo e un suggerimento al passaggio del mouse.
+- **Icone d'azione** (R601 (4)): quando c'è un'icona chiara, un'azione è un'icona con il suggerimento della casa (`iconAction`: matita «Modifica», cestino «Togli», PDF, cartella, annulla, €, esporta, più, chiudi, «⋯»), non una parola cliccabile; stessa icona per la stessa azione ovunque. Resta una parola dove l'icona non direbbe che cosa fa (R602, R603, R604 elencano i casi).
 
 ### Tabelle
 
@@ -127,7 +128,7 @@ Su macOS esce SF Pro, su Windows Segoe UI: l'app si vede un po' diversa sui due 
 - **Stato: solo icona**, centrata nella colonna. Il titolo della colonna ha una «i» che apre la legenda al passaggio del mouse e al fuoco da tastiera (componenti «Info legenda» e «Suggerimento legenda»). L'icona ha sempre il nome dello stato per i lettori di schermo.
 - Una sola azione per riga; le altre nei tre puntini. Niente bollino di stato che ripete quello che dice l'azione.
 - Una riga che si apre ha la freccia a destra in fondo alla riga.
-- **Azioni di riga** (Scadenze, piano 44): nella cella solo l'azione che il segno chiede, come collegamento; le altre nel menu «⋯» in fondo alla riga (`rowMenu` in `payables.ts`: Esc chiude, frecce su e giù, l'elenco è `fixed` perché il riquadro della tabella scorre). Una riga senza azioni non ha «⋯».
+- **Azioni di riga** (Scadenze, piano 44): nella cella solo l'azione che il segno chiede, come icona d'azione se ce n'è una chiara, altrimenti come parola (`row-action`, R601 (4); «Segna pagata» resta parola finché user1 non decide la scelta 2); le altre nel menu «⋯» in fondo alla riga (`rowMenu` in `payables.ts`: Esc chiude, frecce su e giù, l'elenco è `fixed` perché il riquadro della tabella scorre). Una riga senza azioni non ha «⋯».
 
 ### Stati
 
@@ -176,7 +177,7 @@ Una forma per significato, mai il colore da solo, e lo stesso significato in tut
 
 ### Percorsi a passi
 
-- Con la barra dei passi (subentro 14, nuovo appartamento 20): niente «Passo x di y» scritto. Passando il mouse su un passo compare cosa succede lì (componente «Suggerimento passo · subentro»). Si va avanti e indietro con due pulsanti icona grandi: ‹ a contorno a sinistra, › primario a destra, senza barra dietro. Al primo passo la freccia indietro non c'è.
+- Con la barra dei passi (subentro 14, nuovo appartamento 20): niente «Passo x di y» scritto. Passando il mouse su un passo compare cosa succede lì (componente «Suggerimento passo · subentro»). Si va avanti e indietro con «Indietro» (secondario) e «Avanti» (primario) a parole, come nel primo avvio, e «Annulla» in ogni passo (R601 (2), al posto delle frecce tonde). Al primo passo «Indietro» non c'è.
 - Primo avvio 01a–01c (piano 97, R525): «PASSO x DI y · NOME» scritto sopra una barra a segmenti (uno per passo, indaco quelli raggiunti, nascosta ai lettori di schermo perché il testo dice già tutto) e pulsanti «Indietro» e «Avanti» a parole. Il benvenuto (01-1…01-5) ha i pallini, «Salta», «Indietro» e «Avanti».
 - «Salva ed esci» sta in alto a destra: un percorso interrotto si riprende dallo stesso passo.
 

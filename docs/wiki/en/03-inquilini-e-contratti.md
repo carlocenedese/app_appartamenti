@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: First steps -->
-<!-- FONTE: 3eb4ec1ee9f435b2 -->
+<!-- FONTE: d559990744530c2a -->
 
 # Tenants and contracts
 
@@ -13,7 +13,7 @@ When: you want to see at a glance whether the tenants of an apartment are up to 
 2. Stay in the **Rents and payments** section.
 3. To look at another lease year choose it in the **Lease year** selector at the top: there are all those of the apartment's contracts, from the first month of the first contract to the last month of the last one (a 3+2 has five). Robin opens on today's and remembers the choice while it stays open.
 
-You see the lease year, the title **Are the tenants up to date?**, three figures (**Expected up to …**, **To receive**, **Deposits**; what was received is in the **Total** row of the table) and a table with one tenant per row and one month per column. Each month has a sign: **Received**, **Partial**, **Not received**, **To verify** or **Not due yet**. The legend is behind the «i» of the titles: the deposit's next to **Deposit**, the months' next to the title **Are the tenants up to date?**. It opens when you move the mouse over the title of the column, press the «i» or click a sign of the column. A deposit paid has the empty green sign; when the tenant's folder also has the deposit form and the signed form, the sign is solid green (**Deposit paid, documents in order**).
+You see the lease year, the title **Are the tenants up to date?**, three figures (**Expected up to …**, **To receive**, **Deposits**; what was received is in the **Total** row of the table) and a table with one tenant per row and one month per column. Each month has a sign: **Received**, **Partial**, **Not received**, **To verify** or **Not due yet**. The legend is behind the «i» of the titles: the deposit's next to **Deposit**, the months' next to the title **Are the tenants up to date?**, which also says what up to date means: every month up to today paid in full. Under the title there is the count, for example «3/5 up to date». The legend opens when you move the mouse over the title of the column, press the «i» or click a sign of the column. A deposit paid has the empty green sign; when the tenant's folder also has the deposit form and the signed form, the sign is solid green (**Deposit paid, documents in order**).
 
 In a past lease year **Expected up to …** reaches the last month of the lease year; in a future one nothing is expected yet.
 
@@ -38,7 +38,7 @@ What happens next: press the name or the arrow at the end of the row to open the
 
 When: a person moves into a room of the apartment, for example after the first start or because you left a room empty.
 
-1. Open the apartment, press **Tenants** and then **Add tenant**. The **Add tenant** panel opens.
+1. Open the apartment, press **Tenants** and then **Add tenant**. The **Add tenant** panel opens. To the right of **Add tenant** there is **New contract**, for the contract that comes after the end of the previous one (see [Apartments and utilities](02-appartamenti-e-utenze.md)).
 2. Choose the **Room**.
 3. Choose the **Tenant**: a person already in the group or **A new person…**. For a new person write the **Tenant’s name**.
 4. Write the **First month** and, if you know it, the **Last month** (empty: they stay until the end of the contract). Months are written like `10/2026`: the month must be inside a contract.
@@ -56,7 +56,7 @@ What happens next: the person appears in the list, and a message says for exampl
 When: you got a name or an amount wrong, or you want to say when the stay ends.
 
 1. Open the tenant's page.
-2. At the top, to the right of the name, press **Edit**. The **Edit** panel opens with the tenant's name.
+2. At the top, to the right of the name, press the **Edit** pencil (the word shows when you hover over it). The **Edit** panel opens with the tenant's name.
 3. Change what you need. **Tenant**: **Name**, **Room**, **First month** and **Last month**. **Rent**: **Rent per month**, **Flat-rate contribution per month** and **Expected deposit**. **Personal data**: tax code, place and date of birth, residence, document (all optional).
 4. Press **Save changes**.
 
@@ -84,7 +84,7 @@ In the list, the **Deposit** column of a tenant who left the whole deposit to yo
 
 At a change of contract the lease year stays one if the tenants are the same, otherwise it is split (for example «2026-27, until March» and «2026-27, from April»). So **Add tenant**, **Edit**, **Record a tenant change** and **New contract** (with **Who stays**) can split or join a period. When that happens and an expense to recover is in the period that changes, at the first save the panel shows what depends on the earlier periods, as in the apartment's **Edit** (see [Apartments and utilities](02-appartamenti-e-utenze.md)): choose the new period of the expense and save again. Expense and stay are saved together and undone with a single **Undo**. A closed settlement, even reopened, keeps its period: in that case the change cannot be made, except when one of the parts has exactly its months (see [Settlement and Excel](10-conguaglio-ed-excel.md)). Then the closing moves to the part, the panel says so («The closing of … becomes …: same months.»), and its expenses to recover follow it without a choice («follows the closing into …»).
 
-The page of the tenant who leaves also shows **At the exit, on …** with the total between deposit and settlements, and **See the statement**, which leads to the deposit statement (see [Deposit and Word forms](11-caparra-e-moduli.md)).
+The page of the tenant who leaves also shows **At the exit, on …**, which says that the balance is in the statement, and **See the statement**, which leads to the deposit statement, where the figure is (see [Deposit and Word forms](11-caparra-e-moduli.md)).
 
 ## Prepare a reminder
 
@@ -95,7 +95,7 @@ The button appears only if Robin finds months not received for that tenant.
 1. Open the tenant's page.
 2. In the **Payments** tab, under the months, press **Prepare message**. The **Reminder · rent of …** panel opens, with the text already written.
 3. Read the text: for each month there is the amount, and if there is more than one month there is also the total.
-4. Press **Copy the text**: the button becomes **Text copied**.
+4. Press **Copy the text**: the message «Text copied.» appears.
 5. Paste the text where you want to send it. Then press **Close** (or Esc).
 
 What happens next: Robin sends nothing: it only prepares the text, you do the sending. A month paid only in part is not in the message.
@@ -106,7 +106,7 @@ Before sending a reminder check whether a notice like «A bank transfer of € 9
 
 When: you want to see everything about a person in an apartment.
 
-From the list of tenants press a name. At the top you see the name, the situation, the period («from October 2025»), the rent with the flat-rate contribution and the **Edit** button. If there is something to fix, **Page to complete** appears: a signature is missing, a document is missing, there is a file to fix in the folder or the deposit has not been set. Below there are four tabs. You switch them with a click or with the right and left arrows, and Robin remembers which one you had open.
+From the list of tenants press a name. At the top you see the name, the situation, the period («from October 2025»), the rent with the flat-rate contribution and the **Edit** pencil. If there is something to fix, **Page to complete** appears: a signature is missing, a document is missing, there is a file to fix in the folder or the deposit has not been set. Below there are four tabs. You switch them with a click or with the right and left arrows, and Robin remembers which one you had open.
 
 | Tab           | What is there                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

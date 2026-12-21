@@ -38,14 +38,14 @@ Ad ogni **Avanti** Robin controlla il passo: se qualcosa non va, lo scrive sotto
 
 Cosa succede dopo: compare un messaggio con il nome dell'appartamento. Robin crea nella sua cartella tre cartelle, `Bollette`, `Contratti` e `Da_smistare`, solo se mancano, e non toglie mai niente. Se una cartella non si riesce a creare, il messaggio la nomina: creala tu. Il messaggio ha il pulsante **Annulla**, che toglie l'appartamento appena aggiunto (le sue cartelle restano). Si può annullare anche da Cronologia, finché niente di nuovo ha usato quello che hai creato (vedi [Annullare e riparare](13-annullare-e-riparare.md)).
 
-Esempio: aggiungi «Appartamento A» con 2 posti letto, camere «Camera 1» e «Camera 2», conguaglio **Ogni anno**, annualità da ottobre, contratto **4+4** da `10/2025` a `09/2033`. Nel passo **Inquilini** metti «Inquilino Uno» nella Camera 1 e lasci la Camera 2 senza nessuno. Il riepilogo dirà «1 su 2 camere».
+Esempio: aggiungi «Appartamento A» con 2 posti letto, camere «Camera 1» e «Camera 2», conguaglio **Ogni anno**, annualità da ottobre, contratto **4+4** da `10/2025` a `09/2033`. Nel passo **Inquilini** metti «Inquilino Uno» nella Camera 1 e lasci la Camera 2 senza nessuno. Il riepilogo dirà «1/2 camere».
 
 ## Correggere un appartamento
 
 Quando serve: hai sbagliato qualcosa, oppure è cambiato il contratto o una regola.
 
 1. Apri l'appartamento da **Appartamenti**.
-2. In alto, accanto al nome, premi **Modifica**. Si apre il pannello **Modifica appartamento**.
+2. In alto, accanto al nome, premi la matita **Modifica** (la parola compare al passaggio del mouse). Si apre il pannello **Modifica appartamento**.
 3. Cambia quello che serve. Il pannello ha sei parti. **Appartamento**: **Indirizzo**, **Foglio**, **Particella**, **Subalterno** e **Posti letto**. **Locatore**. **Contratto**: **Tipo di contratto**, **Primo mese del contratto** e **Ultimo mese del contratto**. **Regole**: **Periodo di conguaglio**, **L'annualità comincia a**, **L'esercizio del condominio comincia a** e **Differenza del condominio a carico di**. **Camere**: il nome di ogni camera. **Codici delle utenze**: i codici POD e PDR che Robin ha imparato (vedi sotto).
 4. Premi **Salva le modifiche**.
 
@@ -62,7 +62,7 @@ Cosa succede dopo: compare «Modifiche salvate. Si annullano da Cronologia.». S
 Quando serve: il contratto è finito e ne fai un altro, anche di un tipo diverso (per esempio un 4+4 dopo un 3+2).
 
 1. Apri l'appartamento da **Appartamenti**.
-2. In alto, accanto al nome, premi **Nuovo contratto**. Si apre il pannello **Nuovo contratto**, con il nome dell'appartamento.
+2. Apri la sezione **Inquilini** e premi **Nuovo contratto**, a destra di **Aggiungi inquilino**. Si apre il pannello **Nuovo contratto**, con il nome dell'appartamento.
 3. Scegli il **Tipo di contratto** (1+1, 3+2, 4+4 o Altro).
 4. Controlla il **Primo mese del contratto**: Robin propone il mese dopo la fine dell'ultimo contratto.
 5. Scrivi l'**Ultimo mese del contratto**.
@@ -89,9 +89,9 @@ I codici non si scrivono: Robin li impara. Quando confermi una bolletta in «Da 
 
 Per vederli o toglierli:
 
-1. Apri l'appartamento da **Appartamenti** e premi **Modifica**.
+1. Apri l'appartamento da **Appartamenti** e premi la matita **Modifica**.
 2. In fondo al pannello, sotto **Codici delle utenze**, c'è un codice per riga. Se non ce n'è nessuno, Robin lo dice.
-3. Premi **Togli** accanto al codice che non vale più (per esempio dopo un cambio di contatore), poi **Salva le modifiche**.
+3. Premi il cestino **Togli** accanto al codice che non vale più (per esempio dopo un cambio di contatore), poi **Salva le modifiche**.
 
 Cosa succede dopo: compare «Modifiche salvate. Si annullano da Cronologia.», con **Annulla**. Un codice di un'utenza collegata all'appartamento (come una TARI condivisa) non si toglie: Robin lo nomina, per esempio «Il codice IT001E00000000 è di un’utenza collegata all’appartamento: resta finché l’utenza lo usa.», e il codice torna nell'elenco. Se la cartella è in sola lettura, la modifica non si salva. Una «Modifica appartamento» fatta prima si annulla da Cronologia solo insieme ai cambi dei codici venuti dopo sullo stesso appartamento (codici imparati o tolti).
 

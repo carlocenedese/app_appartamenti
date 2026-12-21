@@ -58,11 +58,12 @@ describe('renderTenant', () => {
 
   it('has «Modifica» only with a folder to write to (plan 72)', () => {
     renderTenant(outlet, { kind: 'ready', page: page('t4') });
-    expect(outlet.querySelector('.apartment-edit')).toBeNull();
+    expect(outlet.querySelector('.tenant-head .icon-action')).toBeNull();
     const onEdit = vi.fn();
     renderTenant(outlet, { kind: 'ready', page: page('t4'), onEdit });
-    const edit = outlet.querySelector<HTMLButtonElement>('.tenant-head .apartment-edit');
-    expect(edit?.textContent).toBe('Modifica');
+    // The pencil, as for an apartment (R602).
+    const edit = outlet.querySelector<HTMLButtonElement>('.tenant-head .icon-action');
+    expect(edit?.querySelector('.icon-pencil')).not.toBeNull();
     expect(edit?.getAttribute('aria-label')).toBe('Modifica Anna V.');
     edit?.click();
     expect(onEdit).toHaveBeenCalledOnce();
@@ -555,7 +556,9 @@ describe('renderTenant', () => {
     );
     copyButton?.click();
     expect(copy).toHaveBeenCalledWith(text);
-    await vi.waitFor(() => expect(copyButton?.textContent).toBe('Testo copiato'));
+    // Said in a message, as everywhere else; the button keeps its word (L-3).
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('Testo copiato.'));
+    expect(copyButton?.textContent).toBe('Copia il testo');
     [...(panel?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Chiudi')?.click();
     expect(outlet.querySelector('.tenant-reminder')).toBeNull();
     expect(document.activeElement).toBe(open);
@@ -625,6 +628,25 @@ describe('renderTenant', () => {
         reload: vi.fn(),
       },
     };
+    renderTenant(outlet, { kind: 'ready', page: page('t4'), takeover });
+    // The figure is in the statement only (choice 6): the box says where it is.
+    const exit = outlet.querySelector('.tenant-exit');
+    expect(exit?.querySelector('.figure-label')?.textContent).toBe("All'uscita, il 31/12/2026");
+    expect(exit?.querySelector('.figure-value')).toBeNull();
+    // No direction: deductions added in the statement may turn it (R602 round 1).
+    expect(exit?.querySelector('.list-detail')?.textContent).toBe(
+      'Il saldo è nel prospetto della caparra.',
+    );
+    // A statement refused draws no total: the box keeps the figure (R602 round 1).
+    renderTenant(outlet, {
+      kind: 'ready',
+      page: page('t4'),
+      takeover: {
+        ...takeover,
+        data: { statement: { state: 'refused' as const, text: 'No.', toRequest: [] } },
+      },
+    });
+    expect(outlet.querySelector('.tenant-exit .figure-value')).not.toBeNull();
     renderTenant(outlet, { kind: 'ready', page: page('t4'), takeover });
     [...outlet.querySelectorAll<HTMLButtonElement>('[role=tab]')][1]?.click();
     [...outlet.querySelectorAll('button')]

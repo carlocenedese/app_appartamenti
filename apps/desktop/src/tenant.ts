@@ -25,6 +25,7 @@ import type { PaymentsInput } from './payment-panel';
 import { reminderText } from './tenant-data';
 import { PAGE_TODO } from './tenants';
 import type { MonthTile, SettlementLine, TenantPage } from './tenant-data';
+import { iconAction } from './icon-action';
 import { button, day, el, italian, monthName, monthOnly } from './view-util';
 import { TEXT as MODULES } from './modules-data.text';
 import { TEXT } from './tenant.text';
@@ -354,13 +355,9 @@ function head(page: TenantPage, onEdit?: () => void): HTMLElement {
   );
   box.append(face, text);
   if (onEdit !== undefined) {
-    // As «Modifica» of an apartment (R479): the pencil before the word, at the end of the head.
-    const edit = button(TEXT.edit, onEdit);
-    edit.className = 'btn btn-secondary btn-small apartment-edit';
-    edit.setAttribute('aria-label', TEXT.editOf(page.name));
-    const pencil = el('span', 'icon icon-pencil');
-    pencil.setAttribute('aria-hidden', 'true');
-    edit.prepend(pencil);
+    // As «Modifica» of an apartment: the pencil with its tooltip, at the end of the head (R602).
+    const edit = iconAction('edit', TEXT.editOf(page.name), onEdit);
+    edit.classList.add('head-edit');
     box.append(edit);
   }
   return box;
@@ -711,8 +708,7 @@ function reminderPanel(
     const copy = button(TEXT.copy, () => {
       actions.copy(text).then(
         (out) => {
-          if (out.ok) copy.textContent = TEXT.copied;
-          else actions.toast(out.text);
+          actions.toast(out.text);
         },
         () => actions.toast(TEXT.notCopied),
       );
@@ -903,13 +899,21 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
     // The whole name: two tenants of a house may share the first one.
     const first = page.name;
     // The total of the core holds more than deposit and settlements (rents, recoveries): the
-    // sentence says where it comes from, not what is in it.
+    // sentence says where it comes from, not what is in it. With the statement on the page the
+    // figure is there only (choice 6), when it shows a total (not refused): the box leads to it,
+    // with no direction, which a deduction added there may turn (R602 round 1).
+    const statement = takeover.find((card) => card.classList.contains('deposit'));
+    const shown = statement?.querySelector('.statement-total') != null;
+    const owed = page.exitTotal < 0;
     box.append(
       el('span', 'figure-label', TEXT.atExitOn(day(page.exit))),
-      money(Math.abs(page.exitTotal) as Cents, 'figure-value'),
-      el('span', 'list-detail', TEXT.exitSentence(page.exitTotal < 0, first)),
+      ...(!shown
+        ? [
+            money(Math.abs(page.exitTotal) as Cents, 'figure-value'),
+            el('span', 'list-detail', TEXT.exitSentence(owed, first)),
+          ]
+        : [el('span', 'list-detail', TEXT.exitInStatement)]),
     );
-    const statement = takeover.find((card) => card.classList.contains('deposit'));
     if (statement !== undefined) {
       const see = button(TEXT.seeStatement, () => {
         toTab.select?.('pagamenti');

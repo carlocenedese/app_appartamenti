@@ -107,7 +107,7 @@ describe('«Aggiungi appartamento» in English', () => {
       'New flat, 2 beds',
       'No account for now',
       'other type, from October 2026 to September 2029, settlement every 6 months',
-      '1 of 2 rooms',
+      '1/2 rooms',
       'New-flat: Bollette, Contratti and Da_smistare',
     ]);
   });

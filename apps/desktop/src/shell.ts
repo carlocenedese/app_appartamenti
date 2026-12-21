@@ -5,6 +5,7 @@
  * a count, a name or a search the caller does not have are left out, never invented.
  */
 import type { AvatarOf } from './avatar';
+import { iconAction } from './icon-action';
 import { button, el } from './view-util';
 import { GUIDE_SLUG } from './guide-markdown';
 import { KEYS, TEXT } from './shell.text';
@@ -95,14 +96,14 @@ export function routeHash(route: Route): string {
     : `#/${route.page}`;
 }
 
-/** #67: where the top-bar selector leads. Inside an apartment, the same tab of the one chosen (no tenant, no period); elsewhere its «Affitti» (proposta); `null` the list. */
+/**
+ * #67: where the top-bar selector leads: the same tab of the apartment chosen (no tenant, no
+ * period); `null` the list. The selector is only on the pages of an apartment (m-A28): from any
+ * other route, the list.
+ */
 export function selectorTarget(route: Route, apartmentId: string | null): Route {
-  if (apartmentId === null) return { page: 'appartamenti' };
-  return {
-    page: 'appartamento',
-    apartmentId,
-    tab: route.page === 'appartamento' ? route.tab : 'affitti',
-  };
+  if (apartmentId === null || route.page !== 'appartamento') return { page: 'appartamenti' };
+  return { page: 'appartamento', apartmentId, tab: route.tab };
 }
 
 /**
@@ -153,8 +154,6 @@ export interface ShellInput {
   autoIcons?: boolean;
   /** «Modifica» in the head of an apartment (R479); absent: no button. */
   onEdit?: (apartmentId: string) => void;
-  /** «Nuovo contratto» beside «Modifica» (R549); absent: no button. */
-  onNewContract?: (apartmentId: string) => void;
   /** The known groups (R541): with two or more, a selector under the brand. */
   groups?: readonly { folder: string; label: string; current: boolean }[];
   /** Another group chosen in the selector. */
@@ -232,10 +231,14 @@ function sidebar(input: ShellInput): HTMLElement {
   }
   const symbol = el('span', 'symbol');
   symbol.setAttribute('aria-hidden', 'true');
+  // m-A29: the brand leads to «Appartamenti»; named here, as its words hide with the icons only.
+  const home = link('brand-link', { page: 'appartamenti' }, false);
+  home.setAttribute('aria-label', TEXT.brandLink(count));
+  home.append(symbol, brandText);
   const toggle = el('button', 'sidebar-toggle');
   toggle.type = 'button';
   toggle.append(icon('sidebar'));
-  brand.append(symbol, brandText, toggle);
+  brand.append(home, toggle);
 
   const item = (page: Page, iconName: string): HTMLAnchorElement => {
     const a = link('nav-item', { page }, currentPage === page);
@@ -316,6 +319,7 @@ function sidebarSize(
     b.setAttribute('aria-keyshortcuts', onMac() ? SIDEBAR_KEYS.mac : SIDEBAR_KEYS.other);
   }
   const named = [...nav.querySelectorAll<HTMLElement>('.nav-item, .account')];
+  const brand = nav.querySelector<HTMLElement>('.brand-link');
   const apply = (mode: SidebarMode): void => {
     root.dataset.sidebar = mode;
     const label = SIDEBAR_NEXT[mode === 'hidden' ? 'icons' : mode];
@@ -330,6 +334,9 @@ function sidebarSize(
       if (mode === 'icons' || item.querySelector('.avatar') !== null) item.title = name;
       else item.removeAttribute('title');
     }
+    // The brand too, its words hidden (R602 round 1).
+    if (mode === 'icons') brand?.setAttribute('title', brand.getAttribute('aria-label') ?? '');
+    else brand?.removeAttribute('title');
   };
   let chosen = input.sidebar ?? 'full';
   let auto = input.autoIcons === true;
@@ -388,8 +395,8 @@ function topbar(input: ShellInput): HTMLElement {
     input.onApartment(select.value === '' ? null : select.value),
   );
   pill.append(select, icon('chevron-down'));
-  // R560: on Cronologia it would open an apartment; the history has its own filter.
-  if (route.page !== 'cronologia') bar.append(pill);
+  // m-A28: only on the pages of an apartment, where it switches to another one (R527 (3)).
+  if (route.page === 'appartamento') bar.append(pill);
   const { onSearch } = input;
   if (onSearch !== undefined) {
     const search = el('button', 'search-open');
@@ -409,7 +416,6 @@ function apartmentHead(
   apartment: { id: string; name: string },
   tab: ApartmentTab,
   onEdit?: (apartmentId: string) => void,
-  onNewContract?: (apartmentId: string) => void,
   avatarOf?: AvatarOf,
 ): HTMLElement[] {
   const crumbs = el('nav', 'breadcrumbs');
@@ -426,17 +432,10 @@ function apartmentHead(
     avatarOf?.({ kind: 'apartment', id: apartment.id }, apartment.name, { editable: true }) ??
     avatar(apartment.name);
   head.append(face, el('h1', '', apartment.name));
-  if (onNewContract !== undefined) {
-    const add = button(TEXT.newContract, () => onNewContract(apartment.id));
-    add.className = 'btn btn-secondary btn-small apartment-edit';
-    add.setAttribute('aria-label', TEXT.newContractOf(apartment.name));
-    head.append(add);
-  }
   if (onEdit !== undefined) {
-    const edit = button(TEXT.edit, () => onEdit(apartment.id));
-    edit.className = 'btn btn-secondary btn-small apartment-edit';
-    edit.setAttribute('aria-label', TEXT.editOf(apartment.name));
-    edit.prepend(icon('pencil'));
+    // The pencil with its tooltip (owner rule of 21 Dec 2026, R602), at the end of the head.
+    const edit = iconAction('edit', TEXT.editOf(apartment.name), () => onEdit(apartment.id));
+    edit.classList.add('head-edit');
     head.append(edit);
   }
 
@@ -470,9 +469,7 @@ export function renderShell(
   if (apartment !== undefined && route.page === 'appartamento') {
     // The page of a tenant has its own breadcrumbs and head (Figma 10).
     if (route.tenant === undefined)
-      main.append(
-        ...apartmentHead(apartment, route.tab, input.onEdit, input.onNewContract, input.avatarOf),
-      );
+      main.append(...apartmentHead(apartment, route.tab, input.onEdit, input.avatarOf));
   } else if (route.page === 'appartamento' && input.apartments.length > 0) {
     // An address of an apartment the group does not have (removed, or typed by hand).
     const back = link('', { page: 'appartamenti' }, false);

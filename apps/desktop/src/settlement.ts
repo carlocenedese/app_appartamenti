@@ -34,11 +34,6 @@ import { TEXT } from './settlement.text';
 export interface SettlementActions {
   /** Shows another period of the apartment. */
   period: (label: string) => void;
-  /**
-   * Unused since choice 7 (R604): the file is made in the «Excel» tab. Optional until the frame
-   * stops passing it; then it goes.
-   */
-  exportExcel?: () => Promise<ActionOutcome>;
   markSent: () => Promise<ActionOutcome>;
   /** #29: `amount` (cents) only for a part; absent, all that is left. */
   markSettled: (row: TenantRow, on: ISODate, amount?: Cents) => Promise<ActionOutcome>;

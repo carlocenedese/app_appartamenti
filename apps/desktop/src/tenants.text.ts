@@ -46,6 +46,7 @@ export const TEXT = texts<{
   tenants: string;
   about: string;
   add: string;
+  newContract: string;
   handover: (out: string, lastDay: string, incoming: string, firstDay: string) => string;
   none: (period: string) => string;
 }>({
@@ -110,12 +111,14 @@ export const TEXT = texts<{
     tableOf: (period) => `Inquilini, ${period}`,
     loading: 'Caricamento dei dati…',
     notInGroup: 'Questo appartamento non è nel gruppo.',
-    noPeriod: 'Questo appartamento non ha ancora un periodo: serve un contratto.',
+    noPeriod:
+      'Questo appartamento non ha ancora un periodo: serve un contratto, aggiungilo da «Modifica».',
     period: 'Periodo',
     tenants: 'Inquilini',
     about:
       'Dati personali (documento, codice fiscale, residenza) restano nella parte riservata ai proprietari: non finiscono negli Excel né nei messaggi.',
     add: 'Aggiungi inquilino',
+    newContract: 'Nuovo contratto',
     handover: (out, lastDay, incoming, firstDay) =>
       `${out} esce il ${lastDay}: ${incoming} subentra dal ${firstDay}.`,
     none: (period) => `Nessun inquilino nel periodo ${period}.`,
@@ -183,12 +186,13 @@ export const TEXT = texts<{
     tableOf: (period) => `Tenants, ${period}`,
     loading: 'Loading the data…',
     notInGroup: 'This apartment is not in the group.',
-    noPeriod: 'This apartment has no period yet: it needs a contract.',
+    noPeriod: 'This apartment has no period yet: it needs a contract, add it from «Edit».',
     period: 'Period',
     tenants: 'Tenants',
     about:
       'Personal data (document, tax code, residence) stay in the part reserved for the owners: they never go into the Excel files or the messages.',
     add: 'Add tenant',
+    newContract: 'New contract',
     handover: (out, lastDay, incoming, firstDay) =>
       `${out} leaves on ${lastDay}: ${incoming} takes over from ${firstDay}.`,
     none: (period) => `No tenants in the period ${period}.`,

@@ -308,6 +308,38 @@ describe('renderTenants', () => {
     for (const d of dashes) expect(d.getAttribute('title')).toBe(d.getAttribute('aria-label'));
   });
 
+  it('has «Nuovo contratto» right of «Aggiungi inquilino», both secondary (choice 5)', () => {
+    const onAdd = vi.fn();
+    const onNewContract = vi.fn();
+    renderTenants(outlet, {
+      kind: 'ready',
+      view: VIEW,
+      periods: PERIODS,
+      apartmentId: 'a1',
+      onPeriod: vi.fn(),
+      onAdd,
+      onNewContract,
+    });
+    const buttons = [...outlet.querySelectorAll<HTMLButtonElement>('.settlement-bar > button')];
+    expect(buttons.map((b) => b.textContent)).toEqual(['Aggiungi inquilino', 'Nuovo contratto']);
+    expect(buttons.map((b) => b.className)).toEqual([
+      'btn btn-secondary btn-small',
+      'btn btn-secondary btn-small',
+    ]);
+    buttons[1]?.click();
+    expect(onNewContract).toHaveBeenCalledOnce();
+    expect(onAdd).not.toHaveBeenCalled();
+    // Without the action, no button.
+    renderTenants(outlet, {
+      kind: 'ready',
+      view: VIEW,
+      periods: PERIODS,
+      apartmentId: 'a1',
+      onPeriod: vi.fn(),
+    });
+    expect(outlet.querySelectorAll('.settlement-bar > button')).toHaveLength(0);
+  });
+
   it('gives the focus back to the period after a change of period', () => {
     renderTenants(outlet, {
       kind: 'ready',
@@ -332,7 +364,7 @@ describe('renderTenants', () => {
     expect(texts('p.muted')).toEqual(['Questo appartamento non è nel gruppo.']);
     renderTenants(outlet, { kind: 'no-period' });
     expect(texts('p.muted')).toEqual([
-      'Questo appartamento non ha ancora un periodo: serve un contratto.',
+      'Questo appartamento non ha ancora un periodo: serve un contratto, aggiungilo da «Modifica».',
     ]);
   });
 });

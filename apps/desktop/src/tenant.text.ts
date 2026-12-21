@@ -70,7 +70,6 @@ export const TEXT = texts<{
   reminderTitle: (month: string | undefined) => string;
   reminderText: string;
   copy: string;
-  copied: string;
   notCopied: string;
   close: string;
   youSend: string;
@@ -95,6 +94,7 @@ export const TEXT = texts<{
   atExit: string;
   atExitOn: (date: string) => string;
   exitSentence: (owed: boolean, name: string) => string;
+  exitInStatement: string;
   seeStatement: string;
   documentsClosed: string;
 }>({
@@ -174,7 +174,6 @@ export const TEXT = texts<{
       `Sollecito · ${month !== undefined ? `affitto di ${month}` : 'affitti non incassati'}`,
     reminderText: 'Testo del sollecito',
     copy: 'Copia il testo',
-    copied: 'Testo copiato',
     notCopied: 'Non è stato possibile copiare il testo.',
     close: 'Chiudi',
     youSend: 'Robin prepara solo il testo: l’invio lo fai tu.',
@@ -208,6 +207,7 @@ export const TEXT = texts<{
     atExitOn: (date) => `All'uscita, il ${date}`,
     exitSentence: (owed, name) =>
       `${owed ? `da ricevere da ${name}` : `da bonificare ${toWhom(name)}`}, secondo il prospetto della caparra a oggi.`,
+    exitInStatement: 'Il saldo è nel prospetto della caparra.',
     seeStatement: 'Vedi il prospetto',
     documentsClosed: 'I documenti si vedono con la cartella di Robin aperta.',
   },
@@ -287,7 +287,6 @@ export const TEXT = texts<{
       `Reminder · ${month !== undefined ? `rent of ${month}` : 'rents not received'}`,
     reminderText: 'Text of the reminder',
     copy: 'Copy the text',
-    copied: 'Text copied',
     notCopied: 'The text could not be copied.',
     close: 'Close',
     youSend: 'Robin only prepares the text: you send it.',
@@ -319,6 +318,7 @@ export const TEXT = texts<{
     atExitOn: (date) => `At the exit, on ${date}`,
     exitSentence: (owed, name) =>
       `${owed ? `to receive from ${name}` : `to transfer to ${name}`}, according to the deposit statement as of today.`,
+    exitInStatement: 'The balance is in the deposit statement.',
     seeStatement: 'See the statement',
     documentsClosed: 'The documents can be seen with the Robin folder open.',
   },

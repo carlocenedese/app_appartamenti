@@ -169,8 +169,12 @@ function ready(model: HomeModel, avatarOf?: AvatarOf): HTMLElement[] {
     todo.append(list);
     const more = rows.length - MAX_ROWS;
     if (more > 0) {
-      // The rows left out are in the cards of their apartments, or in «Da rivedere».
-      todo.append(el('p', 'muted', TEXT.more(more)));
+      // Choice 28: the rows left out, as a link to «Scadenze e pagamenti».
+      const line = el('p', 'muted');
+      const go = el('a', '', TEXT.more(more));
+      go.href = routeHash({ page: 'scadenze' });
+      line.append(go);
+      todo.append(line);
     }
   }
 
@@ -272,7 +276,7 @@ export function renderHome(outlet: HTMLElement, input: HomeInput): void {
       const review = el('a', 'btn btn-primary btn-with-icon');
       const glyph = el('span', 'icon icon-review');
       glyph.setAttribute('aria-hidden', 'true');
-      review.append(glyph, TEXT.review(state.model.reviewCount));
+      review.append(glyph, TEXT.review);
       review.href = routeHash({ page: 'da-rivedere' });
       head.append(review);
     }

@@ -130,6 +130,14 @@ describe('renderShell', () => {
     expect(note?.textContent).toBe('2');
     expect(note?.getAttribute('aria-label')).toBe('2 appartamenti');
     expect(note?.querySelector('.icon-home')).not.toBeNull();
+    // m-A29: symbol, name and count are one link to «Appartamenti»; the size button stays apart.
+    const brand = nav.querySelector('.brand > a.brand-link') as HTMLAnchorElement;
+    expect(brand.getAttribute('href')).toBe('#/appartamenti');
+    expect(brand.getAttribute('aria-label')).toBe('Robin · 2 appartamenti');
+    expect(brand.querySelector('.symbol')).not.toBeNull();
+    expect(brand.contains(note)).toBe(true);
+    expect(brand.querySelector('button')).toBeNull();
+    expect(nav.querySelector('.brand > .sidebar-toggle')).not.toBeNull();
     // R562: «Cronologia», with the clock turning back.
     const log = nav.querySelector('a[href="#/cronologia"]');
     expect(log?.textContent).toBe('Cronologia');
@@ -164,6 +172,9 @@ describe('renderShell', () => {
   it('hides what it was not given: apartments count and user', () => {
     render({ page: 'home' }, { apartments: [] });
     expect(root.querySelector('.brand-note')).toBeNull();
+    expect(root.querySelector('.brand-link')?.getAttribute('aria-label')).toBe(
+      'Robin · Appartamenti',
+    );
     const account = root.querySelector('a.account') as HTMLElement;
     expect(account.getAttribute('href')).toBe('#/impostazioni');
     expect(account.textContent).toBe('Impostazioni');
@@ -180,9 +191,20 @@ describe('renderShell', () => {
     expect(current('nav.sidebar .nav-list')).toEqual([]);
   });
 
+  it('has the apartment select only on the pages of an apartment (m-A28)', () => {
+    for (const page of ['home', 'appartamenti', 'scadenze', 'tasse', 'impostazioni'] as const) {
+      render({ page }, { onSearch: () => undefined });
+      expect(root.querySelector('.topbar .select-pill')).toBeNull();
+      expect(root.querySelector('.topbar .search-open')).not.toBeNull();
+    }
+  });
+
   it('lets the top bar choose an apartment or all of them', () => {
     const chosen: (string | null)[] = [];
-    render({ page: 'home' }, { onApartment: (id) => chosen.push(id) });
+    render(
+      { page: 'appartamento', apartmentId: 'zz', tab: 'affitti' },
+      { onApartment: (id) => chosen.push(id) },
+    );
     const select = root.querySelector('.topbar select') as HTMLSelectElement;
     expect(select.getAttribute('aria-label')).toBe('Appartamento');
     expect([...select.options].map((o) => o.textContent)).toEqual([
@@ -285,8 +307,12 @@ describe('renderShell', () => {
       { page: 'appartamento', apartmentId: 'a1', tab: 'bollette' },
       { onEdit: (id) => edited.push(id) },
     );
-    const edit = root.querySelector('.apartment-head button') as HTMLButtonElement;
-    expect(edit.textContent).toBe('Modifica');
+    // The pencil with its tooltip (owner rule of 21 Dec 2026, R602).
+    const edit = root.querySelector('.apartment-head button.icon-action') as HTMLButtonElement;
+    expect(edit.querySelector('.icon-pencil')).not.toBeNull();
+    expect(edit.closest('.icon-action-host')?.querySelector('[role=tooltip]')?.textContent).toBe(
+      'Modifica',
+    );
     expect(edit.getAttribute('aria-label')).toBe('Modifica Appartamento Uno');
     edit.click();
     expect(edited).toEqual(['a1']);
@@ -294,17 +320,13 @@ describe('renderShell', () => {
     expect(root.querySelector('.apartment-head button')).toBeNull();
   });
 
-  it('puts «Nuovo contratto» before «Modifica», when a contract can be added (R549)', () => {
-    const added: string[] = [];
+  it('keeps only «Modifica» in the head: «Nuovo contratto» is in Inquilini (choice 5)', () => {
     render(
       { page: 'appartamento', apartmentId: 'a1', tab: 'affitti' },
-      { onEdit: () => undefined, onNewContract: (id) => added.push(id) },
+      { onEdit: () => undefined },
     );
     const buttons = [...root.querySelectorAll<HTMLButtonElement>('.apartment-head button')];
-    expect(buttons.map((b) => b.textContent)).toEqual(['Nuovo contratto', 'Modifica']);
-    expect(buttons[0]?.getAttribute('aria-label')).toBe('Nuovo contratto di Appartamento Uno');
-    buttons[0]?.click();
-    expect(added).toEqual(['a1']);
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Modifica Appartamento Uno']);
   });
 
   describe('side bar size (R478)', () => {
@@ -329,6 +351,9 @@ describe('renderShell', () => {
       // Only the icons are left: their names come on hover.
       expect(root.querySelector('.nav-item')?.getAttribute('title')).toBe('Home');
       expect(root.querySelector('.account')?.getAttribute('title')).toBe('Impostazioni');
+      expect(root.querySelector('.brand-link')?.getAttribute('title')).toBe(
+        'Robin · 2 appartamenti',
+      );
       toggle().click();
       expect(root.dataset.sidebar).toBe('hidden');
       expect(document.activeElement).toBe(show());
@@ -336,6 +361,7 @@ describe('renderShell', () => {
       expect(root.dataset.sidebar).toBe('full');
       expect(document.activeElement).toBe(toggle());
       expect(root.querySelector('.nav-item')?.hasAttribute('title')).toBe(false);
+      expect(root.querySelector('.brand-link')?.hasAttribute('title')).toBe(false);
       expect(chosen).toEqual(['icons', 'hidden', 'full']);
       root.remove();
     });
@@ -436,7 +462,7 @@ describe('the window does not scroll as a whole', () => {
 });
 
 describe('selectorTarget (#67)', () => {
-  it('keeps the tab inside an apartment, drops tenant and period, falls back to Affitti elsewhere', () => {
+  it('keeps the tab inside an apartment, drops tenant and period; the list off an apartment', () => {
     const at = (route: Route) => selectorTarget(route, 'a2');
     expect(at({ page: 'appartamento', apartmentId: 'a1', tab: 'bollette' })).toEqual({
       page: 'appartamento',
@@ -449,11 +475,8 @@ describe('selectorTarget (#67)', () => {
     expect(at({ page: 'appartamento', apartmentId: 'a1', tab: 'inquilini', tenant: 't1' })).toEqual(
       { page: 'appartamento', apartmentId: 'a2', tab: 'inquilini' },
     );
-    expect(at({ page: 'home' })).toEqual({
-      page: 'appartamento',
-      apartmentId: 'a2',
-      tab: 'affitti',
-    });
+    // The select is only on the pages of an apartment (m-A28): elsewhere, the list.
+    expect(at({ page: 'home' })).toEqual({ page: 'appartamenti' });
     expect(
       selectorTarget({ page: 'appartamento', apartmentId: 'a1', tab: 'bollette' }, null),
     ).toEqual({

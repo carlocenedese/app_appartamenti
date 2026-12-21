@@ -16,6 +16,7 @@ export const TEXT = texts({
     bills:
       'Importa le bollette dell’anno in corso dalla Home, o mettine i PDF nella cartella Da_smistare dell’appartamento.',
     goHome: 'Vai alla Home',
+    importBills: 'Importa le bollette',
     doneTitle: 'PRIMI PASSI COMPLETATI',
     doneText: 'Robin è pronto: il riepilogo dice cosa ha trovato nella cartella.',
     strip: 'Primi passi',
@@ -36,6 +37,7 @@ export const TEXT = texts({
     bills:
       'Import this year’s bills from the Home page, or put their PDFs in the Da_smistare folder of the apartment.',
     goHome: 'Go to Home',
+    importBills: 'Import the bills',
     doneTitle: 'FIRST STEPS DONE',
     doneText: 'Robin is ready: the summary says what it found in the folder.',
     strip: 'First steps',

@@ -41,7 +41,16 @@ describe('the frame in English', () => {
         ?.parentElement?.getAttribute('aria-label'),
     ).toBe('To review, 3 items');
     expect(root.querySelector('.skip')?.textContent).toBe('Skip to content');
-    expect(root.querySelector('select option')?.textContent).toBe('All apartments');
+    expect(root.querySelector('.brand-link')?.getAttribute('aria-label')).toBe(
+      'Robin · 2 apartments',
+    );
+    // The apartment select only on the pages of an apartment (m-A28).
+    expect(root.querySelector('.topbar select')).toBeNull();
+    expect(
+      draw({ page: 'appartamento', apartmentId: 'a1', tab: 'affitti' }).querySelector(
+        '.topbar select option',
+      )?.textContent,
+    ).toBe('All apartments');
   });
 
   it('the head of an apartment and its tabs', () => {
@@ -53,6 +62,8 @@ describe('the frame in English', () => {
     expect([...root.querySelectorAll('[role="tab"], .tabs a')].map((t) => t.textContent)).toEqual(
       expect.arrayContaining(['Rents and payments', 'Bills', 'Settlement', 'Past periods']),
     );
-    expect(root.querySelector('.apartment-edit')?.getAttribute('aria-label')).toBe('Edit Flat One');
+    expect(root.querySelector('.apartment-head .icon-action')?.getAttribute('aria-label')).toBe(
+      'Edit Flat One',
+    );
   });
 });

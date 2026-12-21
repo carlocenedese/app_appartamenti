@@ -36,6 +36,8 @@ export type TenantsState =
       focusPeriod?: boolean;
       /** «Aggiungi inquilino» (plan 69); absent: no button. */
       onAdd?: () => void;
+      /** «Nuovo contratto», right of «Aggiungi inquilino» (choice 5, R602); absent: no button. */
+      onNewContract?: () => void;
       /** The registration of the contracts (plan 77): absent until the receipts are read. */
       registration?: RegistrationBox;
     };
@@ -328,6 +330,11 @@ export function renderTenants(outlet: HTMLElement, state: TenantsState): void {
     const add = button(TEXT.add, state.onAdd);
     add.className = 'btn btn-secondary btn-small';
     bar.append(add);
+  }
+  if (state.onNewContract !== undefined) {
+    const renew = button(TEXT.newContract, state.onNewContract);
+    renew.className = 'btn btn-secondary btn-small';
+    bar.append(renew);
   }
   const current = periods.find((p) => p.label === view.label);
   const period = current === undefined ? view.label : periodName(current);

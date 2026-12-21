@@ -58,11 +58,14 @@ describe('the first start in English', () => {
       'Your name *',
       'Group folder *',
     ]);
-    expect([...root.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
-      'Choose',
-      'Next',
-      'Open it',
-    ]);
+    expect(
+      [...root.querySelectorAll('button:not(.info-button)')].map((b) => b.textContent),
+    ).toEqual(['Choose', 'Next', 'Open it']);
+    // Choice 33: the intro is in the «i» of the title.
+    const info = root.querySelector('.first-run-titles [aria-label="About Create the group"]');
+    expect(document.getElementById(info?.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'The group is the folder where Robin saves everything. Whoever shares it with you is part of it and sees the same data.',
+    );
   });
 
   it('«Apri una cartella di Robin»: the group found, with its counts', async () => {

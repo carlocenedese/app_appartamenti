@@ -343,7 +343,8 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
           },
         );
       });
-      // Lighter than the actions, 32 px target (audit A15).
+      // A word, as its neighbours: a trash would say only «Togli» (R602 round 1). Lighter than
+      // the actions, 32 px target (audit A15).
       remove.className = 'row-action';
       buttons.append(remove);
     }

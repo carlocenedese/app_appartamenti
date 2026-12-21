@@ -16,6 +16,7 @@ describe('the strip of the first steps in English', () => {
     const strip = setupStrip({ later: vi.fn(), summary: vi.fn(), close: vi.fn() });
     expect(strip.box.getAttribute('aria-label')).toBe('First steps');
     expect([...strip.box.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+      'Import the bills',
       "I'll do it later",
       'See the summary',
       'Close',

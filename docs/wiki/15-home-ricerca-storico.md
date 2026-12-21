@@ -8,7 +8,7 @@ Queste sono le pagine che usi ogni giorno per orientarti: la Home dice cosa c'è
 
 È la prima pagina quando apri Robin. Si apre anche con «Home» nella barra laterale.
 
-In alto trovi la data, un saluto con il tuo nome («Buongiorno, user1.»; nel pomeriggio «Buon pomeriggio», la sera «Buonasera») e una frase che riassume la giornata: «Niente da fare: è tutto a posto.» oppure, per esempio, «Tre cose da fare. Una è in ritardo.». Se ci sono documenti o movimenti da guardare, in alto a destra compare il pulsante «Rivedi (3)», con l'icona di «Da rivedere»: porta lì (vedi [Riconciliazione](06-riconciliazione.md)). Quando non c'è niente da rivedere il pulsante non c'è. Le voci da rivedere stanno solo nel pulsante, non anche nella lista sotto, e contano nella frase che riassume la giornata.
+In alto trovi la data, un saluto con il tuo nome («Buongiorno, user1.»; nel pomeriggio «Buon pomeriggio», la sera «Buonasera») e una frase che riassume la giornata: «Niente da fare: è tutto a posto.» oppure, per esempio, «Tre cose da fare. Una è in ritardo.». Se ci sono documenti o movimenti da guardare, in alto a destra compare il pulsante «Rivedi», con l'icona di «Da rivedere»: porta lì. Quante sono le voci lo dice il numero accanto a «Da rivedere» nella barra a sinistra (vedi [Riconciliazione](06-riconciliazione.md)). Quando non c'è niente da rivedere il pulsante non c'è. Le voci da rivedere stanno solo nel pulsante, non anche nella lista sotto, e contano nella frase che riassume la giornata.
 
 ### Cose da fare
 
@@ -23,11 +23,11 @@ La lista «Cose da fare» non c'è quando non c'è niente da fare o resta solo q
 | Tasse e stime di Appartamento A         | «Apri le tasse»      |
 | Consumi di Appartamento A               | «Apri le bollette»   |
 
-Una cosa è «in ritardo» solo quando ha la data passata; il resto è «da fare». Se le righe sono più di quattro, sotto trovi «Ci sono altre 2 cose da fare» e dove cercarle: in «Da rivedere», in «Scadenze e pagamenti» e nelle schede degli appartamenti.
+Una cosa è «in ritardo» solo quando ha la data passata; il resto è «da fare». Se le righe sono più di quattro, sotto trovi «Altre 2 cose da fare», un collegamento a «Scadenze e pagamenti»; le ritrovi anche nelle schede dei loro appartamenti.
 
 ### Gli appartamenti
 
-Sotto «Cose da fare» c'è una scheda per ogni appartamento, con «Tutto a posto», oppure il numero di cose da fare («2 cose da fare», «In ritardo · 2 cose da fare»). Se tieni il puntatore sopra questa scritta, Robin ti dice quali sono, una per riga, per esempio «Scadenze: 1 in ritardo» e «Da rivedere: 2 documenti». Lo stesso vale per le schede e la tabella della pagina «Appartamenti». Su ogni scheda c'è anche il «Saldo di cassa» (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)). Tutta la scheda è un collegamento: premila per aprire l'appartamento. Sopra le schede, se ci sono affitti, trovi «Affitti: 3 su 4 in regola»: è un collegamento: con un solo appartamento porta alla sua sezione «Affitti e pagamenti», altrimenti alla pagina «Appartamenti». La «i» sopra le schede spiega cosa vuol dire in regola e il «Saldo di cassa».
+Sotto «Cose da fare» c'è una scheda per ogni appartamento, con «Tutto a posto», oppure il numero di cose da fare («2 cose da fare», «In ritardo · 2 cose da fare»). Se tieni il puntatore sopra questa scritta, Robin ti dice quali sono, una per riga, per esempio «Scadenze: 1 in ritardo» e «Da rivedere: 2 documenti». Lo stesso vale per le schede e la tabella della pagina «Appartamenti». Su ogni scheda c'è anche il «Saldo di cassa» (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)). Tutta la scheda è un collegamento: premila per aprire l'appartamento. Sopra le schede, se ci sono affitti, trovi «Affitti: 3/4 in regola»: è un collegamento: con un solo appartamento porta alla sua sezione «Affitti e pagamenti», altrimenti alla pagina «Appartamenti». La «i» sopra le schede spiega cosa vuol dire in regola e il «Saldo di cassa».
 
 ### Le bollette dell'anno in corso
 
@@ -43,7 +43,7 @@ Se la cartella non si raggiunge, la Home dice «Non trovo la cartella di Robin»
 
 A sinistra la barra ha, in ordine: «Home», «Da rivedere» (con il numero delle voci), «Appartamenti», «Cronologia», e nel gruppo «Banca e fisco» «Scadenze e pagamenti», «Saldo tra conti» e «Tasse e stime». In basso c'è «Guida», e sotto la riga con la tua immagine e il tuo nome, che apre «Impostazioni».
 
-In alto, il selettore «Appartamento» ti fa passare a un appartamento o a «Tutti gli appartamenti». Se sei già dentro un appartamento, resti nella stessa sezione (per esempio «Conguaglio»). Se sei in un'altra pagina (Home, «Scadenze e pagamenti», «Tasse e stime» e così via), scegliere un appartamento apre i suoi «Affitti e pagamenti». In «Cronologia» il selettore non c'è: lì il registro ha il suo filtro «Appartamento». L'annualità si sceglie invece nel selettore «Periodo» di ogni sezione; in «Affitti e pagamenti» nel selettore «Annualità».
+Nelle pagine di un appartamento, in alto, il selettore «Appartamento» ti fa passare a un altro appartamento, restando nella stessa sezione (per esempio «Conguaglio»), o a «Tutti gli appartamenti». Nelle altre pagine il selettore non c'è: gli appartamenti si aprono da «Appartamenti», o premendo in alto a sinistra il simbolo con «Robin» e il numero degli appartamenti, che porta lì. In «Cronologia» il registro ha il suo filtro «Appartamento». L'annualità si sceglie invece nel selettore «Periodo» di ogni sezione; in «Affitti e pagamenti» nel selettore «Annualità».
 
 Se questo computer conosce due o più gruppi (vedi «Cartelle dei gruppi» in Impostazioni), sotto il marchio c'è il selettore «Gruppo» con il nome del gruppo aperto. Sceglierne un altro è come premere «Apri»: Robin controlla la cartella e, se va bene, si riapre su quel gruppo. Se non va, un messaggio dice perché e il gruppo aperto resta lo stesso. Con la barra a sole icone o nascosta il selettore non si vede: usa Impostazioni.
 

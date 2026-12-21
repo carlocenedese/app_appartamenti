@@ -661,14 +661,6 @@ body:has(.shell) {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* «Modifica» (R479): at the end of the head, the pencil before the word; «Nuovo contratto» (R549)
-   before it, the two together at the end. */
-.shell .apartment-edit {
-  gap: var(--spazio-8);
-}
-.shell .apartment-edit:first-of-type {
-  margin-left: auto;
-}
 .field-check {
   display: flex;
   align-items: center;

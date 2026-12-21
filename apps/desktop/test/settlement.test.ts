@@ -71,7 +71,6 @@ beforeEach(() => {
   document.body.replaceChildren(outlet);
   actions = {
     period: vi.fn(),
-    exportExcel: vi.fn(() => ok("L'Excel salvato in X.")),
     markSent: vi.fn(() => ok('Conguaglio segnato come inviato.')),
     markSettled: vi.fn(() => ok('Saldo di Marco T. segnato.')),
     copy: vi.fn(() => ok('Testo copiato.')),
@@ -222,7 +221,6 @@ describe('renderSettlement', () => {
     const link = outlet.querySelector<HTMLAnchorElement>('.settlement-bar a.link');
     expect(link?.textContent).toBe('Vai alla scheda Excel');
     expect(link?.getAttribute('href')).toBe('#/appartamenti/a1/excel');
-    expect(actions.exportExcel).not.toHaveBeenCalled();
   });
 
   it('choice 30: «Segna saldato» in the details of a row opens the panel on that tenant', async () => {

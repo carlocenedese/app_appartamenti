@@ -13,7 +13,7 @@ La caparra di un inquilino si registra in due modi: confermando il bonifico in �
 Quando serve: un inquilino esce e vuoi sapere quanto restituirgli o quanto chiedergli.
 
 1. Apri «Appartamenti», scegli l'appartamento, poi «Inquilini» e la pagina dell'inquilino che esce.
-2. Se l'uscita è nota, in alto c'è il riquadro «All'uscita, il 30/09/2026» con la cifra e la frase «da ricevere da…» o «da bonificare a…». Premi «Vedi il prospetto».
+2. Se l'uscita è nota, in alto c'è il riquadro «All'uscita, il 30/09/2026»: il saldo, con la cifra e se è da ricevere o da bonificare, è nel prospetto. Premi «Vedi il prospetto».
 3. Nella scheda «Pagamenti» leggi «Prospetto della caparra», riga per riga, con il «Saldo, da bonificare» o «Saldo, da ricevere» in fondo.
 4. Per togliere dalla somma una spesa che non è nei dati (per esempio una pulizia finale) premi «Aggiungi una trattenuta». Scrivi la «Voce» e l'«Importo» e premi «Aggiungi».
 5. Con «Togli le trattenute aggiunte» torni al calcolo di partenza.

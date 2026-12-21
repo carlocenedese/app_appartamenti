@@ -69,7 +69,7 @@ describe('renderRent', () => {
   it('shows the box with the amounts up to today and the deposits', () => {
     renderRent(outlet, { kind: 'ready', grid: grid() });
     expect(text(outlet.querySelector('.period-chip'))).toBe('Annualità 2026-27');
-    expect(outlet.textContent).toContain('0 su 2 in regola');
+    expect(outlet.textContent).toContain('0/2 in regola');
     const figures = [...outlet.querySelectorAll('.rent-box .figure')].map(text);
     // What came in is in the table's total row only (audit A5).
     expect(figures).toEqual([
@@ -137,6 +137,10 @@ describe('renderRent', () => {
     renderRent(outlet, { kind: 'ready', grid: grid() });
     const cells = [...outlet.querySelectorAll('tfoot tr > *')].map((n) => n.textContent);
     expect(cells.slice(0, 5)).toEqual(['Totale', '€ 500,00', '1/2', '0/2', '']);
+    // Shown «1/2», spoken in words (R602 round 1).
+    expect(outlet.querySelector('tfoot td[aria-label]')?.getAttribute('aria-label')).toBe(
+      '1 su 2 incassati',
+    );
     expect(cells.at(-1)).toBe('€ 680,00');
     // No legend in view under the table any more.
     expect(outlet.querySelector('.rent-legend, .rent-legend-groups')).toBeNull();

@@ -166,7 +166,7 @@ export const TEXT = texts<{
     reviewTitle: (documents, movements) =>
       `${count(documents + movements, 'voce', 'voci')} da rivedere: ${itReview(documents, movements)}`,
     review: 'Rivedi',
-    rents: (n, of) => `Affitti: ${String(n)} su ${String(of)} in regola`,
+    rents: (n, of) => `Affitti: ${String(n)}/${String(of)} in regola`,
   },
   en: {
     phrases: {
@@ -266,6 +266,6 @@ export const TEXT = texts<{
     reviewTitle: (documents, movements) =>
       `${count(documents + movements, 'item', 'items')} to review: ${enReview(documents, movements)}`,
     review: 'Review',
-    rents: (n, of) => `Rents: ${String(n)} of ${String(of)} up to date`,
+    rents: (n, of) => `Rents: ${String(n)}/${String(of)} up to date`,
   },
 });
