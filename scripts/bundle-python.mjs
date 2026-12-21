@@ -21,7 +21,8 @@
 //   6. run `python -I -m bollette_pdf --version` and print the final size.
 // Right after the extraction, Tcl/Tk, tkinter, IDLE and turtle are removed (TKINTER_PATHS): the
 // app does not use them and the TCL licence is not in the allowed list. On macOS `bin/python3` is
-// then made the only copy of the interpreter (keepOneLauncher).
+// then made the only copy of the interpreter (keepOneLauncher), and its shared library and headers,
+// which nothing loads, are removed (BUILD_ONLY_PATHS).
 // Run as a script it first checks python/seed-profiles/ and copies it into
 // resources/seed-profiles/ (scripts/seed-profiles.mjs).
 // Then it puts the OCR language data into resources/ocr-data/ (scripts/ocr-data.mjs): downloaded
@@ -131,9 +132,28 @@ function segmentMatcher(segment) {
   return new RegExp(`^${escaped}$`);
 }
 
-/** The paths of TKINTER_PATHS that exist under `directory`, sorted. */
-export function tkinterPaths(directory, platform) {
-  const patterns = TKINTER_PATHS[platform === 'win32' ? 'win32' : 'other'];
+/**
+ * What only a build against the interpreter needs, macOS only: `bin/python3` holds the interpreter
+ * itself and neither it nor any extension module links the shared library (otool, Robin 0.1.11:
+ * 20 MB of the 89 MB of the interpreter; the Python tests pass without them). Windows is left as
+ * it is: `python.exe` loads `python313.dll`.
+ */
+export const BUILD_ONLY_PATHS = ['include', 'lib/libpython3.*'];
+
+/** Removes BUILD_ONLY_PATHS from an extracted macOS interpreter; returns what it removed. */
+export function removeBuildOnly(directory, platform) {
+  if (platform !== 'darwin') return [];
+  const paths = tkinterPaths(directory, platform, BUILD_ONLY_PATHS);
+  for (const path of paths) rmSync(path, { recursive: true, force: true });
+  return paths;
+}
+
+/** The paths of `patterns` (TKINTER_PATHS unless given) that exist under `directory`, sorted. */
+export function tkinterPaths(
+  directory,
+  platform,
+  patterns = TKINTER_PATHS[platform === 'win32' ? 'win32' : 'other'],
+) {
   const found = new Set();
   for (const pattern of patterns) {
     let current = [directory];
@@ -351,6 +371,7 @@ export async function main(options = {}) {
     steps.extract(bytes, destination);
     steps.log(`Tolti Tcl/Tk e tkinter: ${removeTkinter(destination, platform).length} percorsi.`);
     keepOneLauncher(destination, platform);
+    removeBuildOnly(destination, platform);
 
     const python = interpreterPath(destination, platform);
     const sitePackages = steps.install(python, join(root, 'python', 'requirements.txt'));
