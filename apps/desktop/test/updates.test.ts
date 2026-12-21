@@ -122,7 +122,7 @@ describe('renderUpdatesPanel', () => {
     const line = () => root.querySelector('.updates-version')?.parentElement?.textContent;
     // Nothing is said of the newest version before a check answers.
     expect(line()).toBe('Robin 0.1.9');
-    expect(buttonNamed('Controlla ora')?.className).toBe('btn btn-small btn-outline');
+    expect(buttonNamed('Controlla ora')?.className).toBe('btn btn-small btn-secondary');
     click('Controlla ora');
     await flush();
     expect(root.querySelector('.updates-version')?.textContent).toBe('Robin 0.1.9');

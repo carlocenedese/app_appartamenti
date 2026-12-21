@@ -482,13 +482,13 @@ describe('the takeover on the page (plan 56)', () => {
     };
     actions.statement.mockImplementationOnce(slow);
     add('Prima');
-    button('×').click();
+    button('Annulla').click();
     actions.statement.mockImplementationOnce(() => Promise.reject(new Error('letto male')));
     add('Seconda');
     answers[0]?.(computed(1000));
     await vi.waitFor(() => expect(actions.toast).toHaveBeenCalled());
     expect(outlet.textContent).toContain('€ 900,00');
-    button('×').click();
+    button('Annulla').click();
     add('Terza');
     await vi.waitFor(() => expect(outlet.textContent).toContain('€ 890,00'));
     expect(actions.statement).toHaveBeenLastCalledWith([{ label: 'Terza', amount: 1000 }]);

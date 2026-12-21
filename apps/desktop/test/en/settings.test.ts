@@ -47,9 +47,9 @@ describe('«Impostazioni» in English', () => {
     expect(text).toContain('Same as the others');
     expect(text).toContain('1,60% · interest on the deposit');
     const labels = [...outlet.querySelectorAll('button')].map((b) => b.textContent);
-    expect(labels).toEqual(
-      expect.arrayContaining(['Edit', 'Custom thresholds', 'Remove', 'Add a rate']),
-    );
+    expect(labels).toEqual(expect.arrayContaining(['Custom thresholds', 'Remove', 'Add a rate']));
+    // «Edit» is the pencil, its word in the tooltip (R601).
+    expect(outlet.querySelector('.icon-action-host [role=tooltip]')?.textContent).toBe('Edit');
     renderSettings(outlet, state([]), []);
     expect(outlet.textContent).toContain(
       'No rate written: without one, the interest on the deposit is not calculated.',

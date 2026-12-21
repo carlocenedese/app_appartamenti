@@ -54,6 +54,17 @@ const type = (id: string, value: string) => {
 };
 const error = (id: string) => outlet.querySelector(`#${id}-errore`)?.textContent;
 const save = () => button('Salva').click();
+/** «Togli» is in the «⋯» of its row (choice 13, R601): opens it and picks `item`. */
+const fromMenu = (name: string, item: string) => {
+  const more = button(`Azioni: ${name}`);
+  more.click();
+  const pick = [
+    ...(more.closest('.row-menu')?.querySelectorAll<HTMLButtonElement>('.row-menu-item') ?? []),
+  ].find((b) => b.textContent === item);
+  if (pick === undefined) throw new Error(`no item ${item}`);
+  pick.click();
+  return more;
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -181,17 +192,20 @@ describe('«Impostazioni» (plan 55)', () => {
     expect(outlet.textContent).not.toContain('rule-1');
     actions.reload.mockClear();
     actions.removeRule.mockResolvedValueOnce({ ok: false, text: 'No.' });
-    const take = button('Togli la regola: fornitore');
-    take.click();
+    // Even alone, «Togli» is in the «⋯» of the row (choice 13, R601), with the icon of removing.
+    expect(outlet.querySelector('.btn-danger')).toBeNull();
+    const take = fromMenu('fornitore', 'Togli');
+    expect(take.closest('.row-menu')?.querySelector('.row-menu-item .icon-trash')).not.toBeNull();
     await new Promise((resolve) => setTimeout(resolve));
     expect(actions.toast).toHaveBeenCalledWith('No.');
     expect([take.disabled, actions.reload.mock.calls.length]).toEqual([false, 0]);
-    take.click();
+    expect(document.activeElement).toBe(take);
+    fromMenu('fornitore', 'Togli');
     await new Promise((resolve) => setTimeout(resolve));
     expect(actions.removeRule).toHaveBeenLastCalledWith(rules[0]);
     expect(actions.reload).toHaveBeenCalledWith('ricordate');
     actions.removeRule.mockRejectedValueOnce(new Error('x'));
-    button('Togli la regola: F24 senza controparte').click();
+    fromMenu('F24 senza controparte', 'Togli');
     await new Promise((resolve) => setTimeout(resolve));
     expect(actions.toast).toHaveBeenLastCalledWith('Non è stato possibile: riprova.');
   });
@@ -212,17 +226,20 @@ describe('«Impostazioni» (plan 55)', () => {
     );
     // Only an apartment with thresholds of its own; never the common ones.
     expect(outlet.textContent).toContain('Togli le soglie proprie');
-    expect(
-      [...outlet.querySelectorAll('button')].filter((b) =>
-        b.getAttribute('aria-label')?.startsWith('Togli le soglie proprie'),
-      ),
-    ).toHaveLength(1);
-    button('Togli le soglie proprie: Beta').click();
+    expect(outlet.querySelector('[aria-label="Azioni: Alfa"]')).toBeNull();
+    expect(outlet.querySelector('[aria-label="Azioni: Tutti gli appartamenti"]')).toBeNull();
+    // The common row keeps the place of «⋯», so the pencils line up (R601 round 1).
+    const common = button('Modifica: soglie di Tutti gli appartamenti').closest('.icon-actions');
+    expect(common?.lastElementChild?.className).toBe('icon-action-slot');
+    expect(common?.lastElementChild?.getAttribute('aria-hidden')).toBe('true');
+    const own = button('Azioni: Beta').closest('.icon-actions');
+    expect(own?.querySelector('.icon-action-slot')).toBeNull();
+    fromMenu('Beta', 'Togli le soglie proprie');
     await new Promise((resolve) => setTimeout(resolve));
     expect(actions.removeThresholds).toHaveBeenLastCalledWith('a-2');
     expect(actions.toast).toHaveBeenLastCalledWith('Fatto.');
     expect(actions.reload).toHaveBeenLastCalledWith('soglie');
-    button('Togli il tasso del 2026').click();
+    fromMenu('tasso del 2026', 'Togli');
     await new Promise((resolve) => setTimeout(resolve));
     expect(actions.removeRate).toHaveBeenLastCalledWith('2026');
     expect(actions.reload).toHaveBeenLastCalledWith('tassi');
@@ -318,11 +335,17 @@ describe('«Impostazioni» (plan 55)', () => {
     save();
     expect(actions.rate).toHaveBeenLastCalledWith({ year: '2027', bp: 0 });
     draw();
-    button('Modifica: tasso del 2026').click();
+    // «Modifica» is the pencil with its tooltip (R601).
+    const pencil = button('Modifica: tasso del 2026');
+    expect([pencil.className, pencil.textContent]).toEqual(['icon-action', '']);
+    expect(pencil.closest('.icon-action-host')?.querySelector('[role=tooltip]')?.textContent).toBe(
+      'Modifica',
+    );
+    pencil.click();
     type('tasso-valore', '1,75');
     save();
     expect(actions.rate).toHaveBeenLastCalledWith({ year: '2026', bp: 175 });
-    button('Chiudi').click();
+    button('Annulla').click();
     expect(document.activeElement).toBe(button('Modifica: tasso del 2026'));
   });
 });
@@ -373,7 +396,7 @@ describe('«Cartelle dei gruppi» (plan 104)', () => {
     // «Aggiungi cartella» is on the row of the title.
     const add = card().querySelector('h2')?.nextElementSibling;
     expect(add?.textContent).toBe('Aggiungi cartella');
-    expect(add?.className).toBe('btn btn-small btn-outline');
+    expect(add?.className).toBe('btn btn-small btn-secondary');
     expect(card().textContent).not.toContain('Cartella leggibile');
     draw({ ...withGroups(), writable: false } as SettingsState);
     expect(rowOf('Gruppo A').querySelector('.sign')?.className).toBe('sign sign-todo');
@@ -453,7 +476,7 @@ describe('«Cartelle dei gruppi» (plan 104)', () => {
     expect(actions.reload).toHaveBeenCalledWith('cartella');
   });
 
-  it("«Togli dall'elenco» closes with Esc and with «×» (audit A12)", () => {
+  it("«Togli dall'elenco» closes with Esc and with «Annulla», no «×» (audit A12, R601)", () => {
     draw(withGroups());
     const opener = rowOf('Gruppo B').querySelectorAll('button')[2];
     opener?.click();
@@ -464,7 +487,8 @@ describe('«Cartelle dei gruppi» (plan 104)', () => {
     expect(panel.textContent).toBe('');
     expect(document.activeElement).toBe(opener);
     opener?.click();
-    panel.querySelector<HTMLButtonElement>('.settle-head button[aria-label="Chiudi"]')?.click();
+    expect(panel.querySelector('.settle-head button')).toBeNull();
+    [...panel.querySelectorAll('button')].find((b) => b.textContent === 'Annulla')?.click();
     expect(panel.textContent).toBe('');
     expect(groupActions.forget).not.toHaveBeenCalled();
   });

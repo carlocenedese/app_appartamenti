@@ -2636,7 +2636,7 @@ export async function showShellDemo(
       void import('./statement-import-data').then(async (data) => {
         const count = await data.namesToFill(statements.store).catch(() => 0);
         if (count === 0 || mine !== movementsTurn || !names.isConnected) return;
-        const read = el('button', 'btn btn-outline', TEXT.readNames);
+        const read = el('button', 'btn btn-secondary', TEXT.readNames);
         read.type = 'button';
         read.addEventListener('click', () => {
           read.disabled = true;

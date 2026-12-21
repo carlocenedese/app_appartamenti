@@ -9,6 +9,8 @@ import { TEXT } from './info-tip.text';
  * state sign that tells why (R543); then `label` names the state. `hoverOn`: more places whose
  * hover opens it too, such as the title of its column (R548); a click on the «i» focuses it, so it
  * opens where a click does not focus a button (WebKit), and a caller opens it by focusing it.
+ * `visibleFocusOnly` (an icon action, R601): the focus opens it only when the keyboard brought it
+ * (`:focus-visible`), not when code gives the focus back after a mouse click.
  */
 export function infoTip(
   label: string,
@@ -17,6 +19,7 @@ export function infoTip(
   side: 'left' | 'below' = 'below',
   glyph: HTMLElement = el('span', 'icon icon-info'),
   hoverOn: readonly HTMLElement[] = [],
+  visibleFocusOnly = false,
 ): HTMLElement {
   const host = el('span', 'legend-host');
   const info = el('button', 'info-button');
@@ -121,6 +124,7 @@ export function infoTip(
     });
   }
   info.addEventListener('focus', () => {
+    if (visibleFocusOnly && !info.matches(':focus-visible')) return;
     open();
     focused = true;
   });

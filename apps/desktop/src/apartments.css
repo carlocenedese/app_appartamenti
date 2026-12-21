@@ -325,7 +325,6 @@
   color: var(--accento-su);
 }
 /* The arrows back and on: large round icon buttons. */
-.shell .new-apartment .btn-step,
 .shell .review-nav .btn-step {
   width: 44px;
   min-width: 44px;

@@ -340,7 +340,11 @@ export function selectField(
   return { ...fieldOf(id, label, node, more), node };
 }
 
-/** The house panel: a title, «×», the fields, «Annulla» and the write. Esc closes it. */
+/**
+ * The house panel, inside the page: a title, the fields, «Annulla» and the write at the right
+ * (choices 9 and 12, R601). No «×»: that is for a window over the page (the search dialog).
+ * Esc closes it.
+ */
 export function formPanel(input: {
   title: string;
   /** Shown under the title: what the panel acts on, or a warning for the moment of acting. */
@@ -367,12 +371,8 @@ export function formPanel(input: {
   const title = el('h2', '', input.title);
   title.id = `${id}-titolo`;
   title.tabIndex = -1;
-  const close = el('button', 'icon-button', '×');
-  close.type = 'button';
-  close.setAttribute('aria-label', TEXT.close);
-  close.addEventListener('click', input.onClose);
   const top = el('div', 'settle-head');
-  top.append(input.about === undefined ? title : withInfo(title, `${id}-info`, input.about), close);
+  top.append(input.about === undefined ? title : withInfo(title, `${id}-info`, input.about));
   const cancel = el('button', 'btn btn-secondary', TEXT.cancel);
   cancel.type = 'button';
   cancel.addEventListener('click', input.onClose);
@@ -388,9 +388,9 @@ export function formPanel(input: {
     all.unshift(take);
   }
   buttons.append(...all);
-  // «×» stays on: a panel waiting on a read (Moduli «Continua») can still be left (review of R600).
+  // «Annulla» stays on: a panel waiting on a read (Moduli «Continua») can still be left (R600).
   const busy = (on: boolean): void => {
-    for (const button of all) button.disabled = on;
+    for (const button of all) if (button !== cancel) button.disabled = on;
   };
   const carry = (write: Promise<ActionOutcome | undefined>): void => {
     busy(true);
@@ -432,7 +432,7 @@ export function formPanel(input: {
   });
   // Not while the write runs (audit M14): the outcome still has to come back to the panel.
   panel.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !cancel.disabled) input.onClose();
+    if (event.key === 'Escape' && !confirm.disabled) input.onClose();
   });
   const intro: HTMLElement[] = [];
   if (input.intro) {

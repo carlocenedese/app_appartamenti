@@ -281,7 +281,8 @@ describe('renderSettlement', () => {
     expect(infoText(panel, 'Informazioni su Segna un saldo · Annualità 2025-26')).toBe(
       'Robin non segna saldato da solo: lo fai tu quando ricevi o restituisci i soldi.',
     );
-    expect(panel.querySelector('.icon-button')?.textContent).toBe('×');
+    // An inline panel closes with «Annulla», no «×» (choice 9, R601).
+    expect(panel.querySelector('.icon-button')).toBeNull();
     // The notes of the figures are in their «i»; a negative difference is red (audit H8).
     expect(infoText(outlet, 'Informazioni su Forfait incassato')).toBe(
       'Rate mensili degli inquilini.',
@@ -575,8 +576,8 @@ describe('renderSettlement', () => {
     expect(outlet.querySelector('.close-panel .close-panel-warning')?.textContent).toBe(
       'Si annulla con «Riapri il conguaglio».',
     );
-    // The house panel (audit H1): «×» too.
-    expect(texts('.close-panel button')).toEqual(['×', 'Annulla', 'Chiudi il conguaglio']);
+    // The house panel (audit H1), inline: «Annulla», no «×» (choice 9, R601).
+    expect(texts('.close-panel button')).toEqual(['Annulla', 'Chiudi il conguaglio']);
     expect(document.activeElement).toBe(outlet.querySelector('.close-panel h2'));
     outlet
       .querySelector('.close-panel')
@@ -668,6 +669,50 @@ describe('renderSettlement', () => {
     expect(texts('button')).not.toContain('Chiudi il conguaglio');
     draw();
     expect(texts('button')).not.toContain('Chiudi il conguaglio');
+  });
+
+  it('R601: a panel left while the closing runs keeps «Chiudi il conguaglio» off until it settles', async () => {
+    draw(provisional);
+    let settle: (value: { ok: false; text: string }) => void = () => undefined;
+    actions.close.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)));
+    button('Chiudi il conguaglio').click();
+    confirmClose();
+    outlet.querySelector<HTMLButtonElement>('.close-panel .btn-secondary')?.click();
+    expect(outlet.querySelector('.close-panel')).toBeNull();
+    expect(button('Chiudi il conguaglio').disabled).toBe(true);
+    settle({ ok: false, text: 'Il conguaglio è già chiuso.' });
+    await flush();
+    expect(button('Chiudi il conguaglio').disabled).toBe(false);
+  });
+
+  it('R601: leaving the panel while the closing runs puts the focus on the closing, not the page', () => {
+    draw(provisional);
+    actions.close.mockReturnValueOnce(new Promise(() => undefined));
+    button('Chiudi il conguaglio').click();
+    confirmClose();
+    outlet.querySelector<HTMLButtonElement>('.close-panel .btn-secondary')?.click();
+    expect(document.activeElement).toBe(outlet.querySelector('.settlement-close'));
+  });
+
+  it('R601: a panel left while the reopening runs keeps «Riapri» off; a late refusal is a toast', async () => {
+    draw({ step: { state: 'closed', closedOn: '2026-10-12', settled: 0 } });
+    let settle: (value: { ok: false; text: string }) => void = () => undefined;
+    actions.reopen.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)));
+    button('Riapri il conguaglio').click();
+    const reason = outlet.querySelector<HTMLTextAreaElement | HTMLInputElement>(
+      '#riapertura-motivo',
+    );
+    if (reason === null) throw new Error('no reason');
+    reason.value = 'Bolletta tardiva';
+    outlet.querySelector<HTMLButtonElement>('.reopen-panel .btn-primary')?.click();
+    outlet.querySelector<HTMLButtonElement>('.reopen-panel .btn-secondary')?.click();
+    expect(outlet.querySelector('.reopen-panel')).toBeNull();
+    expect(button('Riapri il conguaglio').disabled).toBe(true);
+    expect(document.activeElement).toBe(outlet.querySelector('.settlement-close'));
+    settle({ ok: false, text: 'Il conguaglio non è chiuso.' });
+    await flush();
+    expect(button('Riapri il conguaglio').disabled).toBe(false);
+    expect(actions.toast).toHaveBeenCalledWith('Il conguaglio non è chiuso.');
   });
 
   it('plan 83: a closing that fails says so and gives the button back', async () => {

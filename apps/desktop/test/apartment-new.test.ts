@@ -331,7 +331,7 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     vi.clearAllMocks();
     document.body.replaceChildren((outlet = document.createElement('div')));
   });
-  const next = () => button('›').click();
+  const next = () => button('Avanti').click();
   const shown = () =>
     [...outlet.querySelectorAll<HTMLElement>('.new-section')]
       .filter((s) => !s.hidden && s.closest('[hidden]') === null)
@@ -380,8 +380,9 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
       'Nome, camere e regole del conguaglio.',
     );
     expect([shown(), current()]).toEqual(['Appartamento', 'Appartamento']);
-    expect(button('‹').hidden).toBe(true);
-    expect(button('›').getAttribute('aria-label')).toBe('Passo successivo');
+    expect(button('Indietro').hidden).toBe(true);
+    // Words, as the first run (choice 27, R601).
+    expect(button('Avanti').getAttribute('aria-label')).toBeNull();
     // Every required field of the step says what is missing; the focus goes to the first.
     next();
     for (const id of [
@@ -405,9 +406,10 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     );
     // A step done shows the tick alone: its number would push the tick out of the dot (T5b).
     expect(outlet.querySelector('.new-steps .step-done .step-dot')?.textContent).toBe('');
-    // From the second step the arrow back takes the place of «Annulla», and keeps what was typed.
-    expect(button('Annulla').hidden).toBe(true);
-    button('‹').click();
+    // «Indietro» keeps what was typed; «Annulla» stays, the panel has no «×» (choice 9, R601).
+    expect(button('Annulla').hidden).toBe(false);
+    expect(outlet.querySelector('.new-apartment .icon-button')).toBeNull();
+    button('Indietro').click();
     expect(shown()).toBe('Appartamento');
     expect(outlet.querySelector<HTMLInputElement>('#nuovo-nome')?.value).toBe('Casa nuova');
     expect(outlet.querySelector('.new-steps .step .step-dot')?.textContent).toBe('1');
@@ -554,7 +556,7 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     expect(shown()).toBe('Riepilogo');
   });
 
-  it('review I5 and M5: a refusal of a room goes back to it; ‹ waits for the save', async () => {
+  it('review I5 and M5: a refusal of a room goes back to it; «Indietro» waits for the save', async () => {
     let answer: (outcome: { ok: false; text: string }) => void = () => undefined;
     actions.create.mockImplementationOnce(
       () =>
@@ -575,10 +577,10 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     );
     expect(star?.hidden).toBe(true);
     button('Salva').click();
-    expect(button('‹').disabled).toBe(true);
+    expect(button('Indietro').disabled).toBe(true);
     answer({ ok: false, text: 'camera 2: i posti da ottobre 2026 non bastano.' });
     await vi.waitFor(() => expect(shown()).toBe('Inquilini'));
-    expect(button('‹').disabled).toBe(false);
+    expect(button('Indietro').disabled).toBe(false);
     expect(error('camera-2-chi')).toBe('camera 2: i posti da ottobre 2026 non bastano.');
     expect(document.activeElement?.id).toBe('camera-2-chi');
     expect(star?.hidden).toBe(false);
@@ -602,7 +604,7 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     type('nuovo-particella', '000');
     next();
     expect(outlet.querySelector('.new-steps .step-done')?.textContent).toContain(' (fatto)');
-    button('‹').click();
+    button('Indietro').click();
     expect(outlet.querySelector('.new-steps')?.textContent).not.toContain('(fatto)');
   });
 
@@ -691,7 +693,7 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     next();
     expect(shown()).toBe('Conto');
     // Typed again over 1, the second keeps nothing lost.
-    button('‹').click();
+    button('Indietro').click();
     type('nuovo-pertinenze', '2', 'input');
     expect(outlet.querySelector<HTMLInputElement>('#nuovo-pertinenza-1-foglio')?.value).toBe('01');
     type('nuovo-pertinenze', '', 'input');
@@ -725,17 +727,17 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     expect(outlet.querySelector<HTMLInputElement>('#camera-1-da')?.value).toBe('10/2026');
     // A field typed is kept when the step is entered again.
     type('camera-1-da', '11/2026');
-    button('‹').click();
+    button('Indietro').click();
     next();
     expect(outlet.querySelector<HTMLInputElement>('#camera-1-da')?.value).toBe('11/2026');
     // A proposal left as it is follows a contract changed in the step before.
     expect(outlet.querySelector<HTMLInputElement>('#camera-2-da')?.value).toBe('10/2026');
-    button('‹').click();
+    button('Indietro').click();
     type('nuovo-inizio', '12/2026');
     next();
     expect(outlet.querySelector<HTMLInputElement>('#camera-2-da')?.value).toBe('12/2026');
     expect(outlet.querySelector<HTMLInputElement>('#camera-1-da')?.value).toBe('11/2026');
-    button('‹').click();
+    button('Indietro').click();
     type('nuovo-inizio', '10/2026');
     next();
     const room = outlet.querySelector<HTMLElement>('.new-rooms > fieldset') ?? outlet;

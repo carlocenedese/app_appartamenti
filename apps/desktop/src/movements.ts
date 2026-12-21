@@ -189,7 +189,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
     option.value = value;
     reason.append(option);
   }
-  const exclude = el('button', 'btn btn-small btn-outline', TEXT.exclude);
+  const exclude = el('button', 'btn btn-small btn-secondary', TEXT.exclude);
   exclude.type = 'button';
   exclude.disabled = true;
   const refreshBar = (): void => {

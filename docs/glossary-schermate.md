@@ -411,13 +411,13 @@ secondo il «Tono».
 | Italiano                            | English                                                            | Nota                                                                                                   |
 | ----------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
 | Informazioni su …                   | About …                                                            | Il nome della «i» (`infoTip`).                                                                         |
-| Azioni                              | Actions                                                            | Il «⋯» di una riga.                                                                                    |
+| Azioni                              | Actions                                                            | Il «⋯» di una riga: nome e suggerimento (R601).                                                        |
 | Percorso                            | Breadcrumb                                                         | Solo per i lettori di schermo.                                                                         |
 | Navigazione principale              | Main navigation                                                    | Solo per i lettori di schermo.                                                                         |
 | Nascondi la barra / Mostra la barra | Hide the bar / Show the bar                                        | La barra laterale.                                                                                     |
 | Nuovo contratto                     | New contract                                                       |                                                                                                        |
 | Inizia da zero                      | Start from scratch                                                 | Primo avvio.                                                                                           |
-| Salta, Avanti, Indietro             | Skip, Next, Back                                                   | Primo avvio.                                                                                           |
+| Salta, Avanti, Indietro             | Skip, Next, Back                                                   | Primo avvio e «Aggiungi appartamento» (R601).                                                          |
 | Robin è pronto                      | Robin is ready                                                     |                                                                                                        |
 | Primi passi                         | First steps                                                        | La striscia dei passi 2–5.                                                                             |
 | Lo faccio dopo                      | I'll do it later                                                   |                                                                                                        |
@@ -480,7 +480,6 @@ scelte secondo il «Tono».
 | Dati personali                                                     | Personal data                                              |                                                                                         |
 | Rilasciato da, Data di rilascio, Data di scadenza                  | Issued by, Issue date, Expiry date                         | Del documento d'identità.                                                               |
 | Una persona nuova…                                                 | A new person…                                              |                                                                                         |
-| Passo precedente, Passo successivo                                 | Previous step, Next step                                   | Le frecce di «Add apartment».                                                           |
 | Fatto                                                              | Done                                                       | Chiude la riga di una camera.                                                           |
 | Regole, Camere, Cartelle                                           | Rules, Rooms, Folders                                      | Sezioni e riepilogo.                                                                    |
 | Chi resta, esce                                                    | Who stays, leaves                                          | «Nuovo contratto»: «user2 · camera 1 · leaves 05/2027».                                 |
@@ -695,3 +694,15 @@ nomi dei file restano italiani come sono salvati.
 | avviso (di versione nuova)                           | notice                                              | «Robin … is available».                                                                        |
 | Pulizia finale                                       | Final cleaning                                      | Esempio di trattenuta nel prospetto della caparra.                                             |
 | saldo (pagamento che chiude un conto)                | balance payment                                     | Il secondo senso di «saldo», come in «Record a balance payment».                               |
+
+## Suggerimenti delle icone (R601)
+
+Le parole che compaiono al passaggio del mouse sulle icone d'azione (`iconAction`). Le altre
+(«Modifica», «Togli», «Annulla» nel senso 2, «Segna pagata», «Aggiungi», «Chiudi», «Azioni»)
+sono già sopra.
+
+| Italiano         | English         | Nota                                  |
+| ---------------- | --------------- | ------------------------------------- |
+| Apri il PDF      | Open the PDF    | L'icona del documento.                |
+| Apri la cartella | Open the folder | L'icona della cartella.               |
+| Esporta          | Export          | L'icona della freccia verso il basso. |

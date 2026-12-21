@@ -500,7 +500,7 @@ function roomFields(at: number, people: NewApartmentChoices['people']): RoomFiel
     done.hidden = false;
     reopen.focus();
   });
-  close.className = 'btn btn-outline btn-small new-room-close';
+  close.className = 'btn btn-secondary btn-small new-room-close';
   tenant.more.append(close);
   edit.append(tenant.who, tenant.more);
   const tenantBox = section(TEXT.room(at), done, edit);
@@ -883,7 +883,6 @@ export function apartmentPanel(
     onClose,
   });
   const next = panel.querySelector<HTMLButtonElement>('button[type="submit"]');
-  const cancel = panel.querySelector<HTMLButtonElement>('.review-actions .btn-secondary');
   // The line about «*» of `formPanel`, right before its buttons: found by its place, not its words.
   const beforeButtons = panel.querySelector(
     '.review-form > .review-actions',
@@ -892,10 +891,9 @@ export function apartmentPanel(
     beforeButtons instanceof HTMLElement && beforeButtons.matches('.field-help')
       ? beforeButtons
       : undefined;
-  const back = el('button', 'btn btn-outline btn-step', '‹');
+  // Words, as the first run (choice 27, R601).
+  const back = el('button', 'btn btn-secondary', TEXT.previous);
   back.type = 'button';
-  back.setAttribute('aria-label', TEXT.previous);
-  back.title = TEXT.previous;
   next?.before(back);
   const go = (to: number): void => {
     at = to;
@@ -920,21 +918,11 @@ export function apartmentPanel(
       for (const r of rooms) r.enter(first);
     }
     if (next !== null) {
-      next.textContent = last ? TEXT.save : '›';
-      next.classList.toggle('btn-step', !last);
-      if (last) {
-        next.removeAttribute('aria-label');
-        next.removeAttribute('title');
-      } else {
-        next.setAttribute('aria-label', TEXT.next);
-        next.title = TEXT.next;
-      }
+      next.textContent = last ? TEXT.save : TEXT.next;
     }
     back.hidden = at === 0;
     // «Riepilogo» has no required field (review M5).
     if (required !== undefined) required.hidden = at === steps.length - 1;
-    // From the second step the arrow back takes the place of «Annulla»; «×» still closes.
-    if (cancel !== null) cancel.hidden = at > 0;
   };
   back.addEventListener('click', () => {
     go(at - 1);

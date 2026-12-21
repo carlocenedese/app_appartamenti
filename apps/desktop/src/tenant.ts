@@ -410,14 +410,10 @@ function tile(
   return item;
 }
 
-/** The head of a panel: its title and «×», as `formPanel` draws it (audit A11). */
-function panelHead(title: HTMLElement, close: () => void): HTMLElement {
-  const shut = el('button', 'icon-button', '×');
-  shut.type = 'button';
-  shut.setAttribute('aria-label', TEXT.close);
-  shut.addEventListener('click', close);
+/** The head of a panel inside the page, as `formPanel` draws it: no «×» (choice 9, R601). */
+function panelHead(title: HTMLElement): HTMLElement {
   const top = el('div', 'settle-head');
-  top.append(title, shut);
+  top.append(title);
   return top;
 }
 
@@ -444,12 +440,12 @@ function monthPanel(
       slot.replaceChildren();
       from.focus();
     };
-    box.append(panelHead(title, shut));
+    box.append(panelHead(title));
     for (const p of list) {
       const pick = button(TEXT.correctOne(formatEuro(p.amount), day(p.date)), () =>
         openIn(slot, from, (close) => correctionPanel(input, p, close)),
       );
-      pick.className = 'btn btn-outline';
+      pick.className = 'btn btn-secondary';
       box.append(p.locked === undefined ? pick : lockedButton(pick, p.locked));
     }
     const cancel = button(TEXT.cancel, shut);
@@ -709,7 +705,7 @@ function reminderPanel(
   const row = el('div', 'deposit-actions');
   // Close first, then the action (audit A11).
   const shut = button(TEXT.close, close);
-  shut.className = 'btn btn-outline';
+  shut.className = 'btn btn-secondary';
   row.append(shut);
   if (actions !== undefined) {
     const copy = button(TEXT.copy, () => {
@@ -725,7 +721,7 @@ function reminderPanel(
     row.append(copy);
   }
   // What Robin does, in the «i» of the title (audit A17).
-  box.append(panelHead(withInfo(title, 'sollecito-info', [TEXT.youSend]), close), area, row);
+  box.append(panelHead(withInfo(title, 'sollecito-info', [TEXT.youSend])), area, row);
   box.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') close();
   });
@@ -919,7 +915,7 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
         toTab.select?.('pagamenti');
         statement.querySelector<HTMLElement>('h2')?.focus();
       });
-      see.className = 'btn btn-outline btn-small';
+      see.className = 'btn btn-secondary btn-small';
       box.append(see);
     }
     parts.push(box);

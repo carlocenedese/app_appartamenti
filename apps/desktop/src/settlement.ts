@@ -146,11 +146,13 @@ function closeHref(state: Ready, line: CloseLine): string | undefined {
 function closeButton(state: Ready, note: HTMLElement): HTMLElement {
   const { actions } = state;
   const wrap = el('div', 'settlement-close');
-  const close = btn(TEXT.close, 'btn-small btn-outline');
+  const close = btn(TEXT.close, 'btn-small btn-secondary');
   const slot = el('div', 'settlement-close-slot');
   const why = el('div', 'settlement-refusal');
   why.hidden = true;
   why.tabIndex = -1;
+  // The panel can be left while the closing runs: the button waits for its outcome (R601).
+  let running = false;
   const refused = (outcome: CloseOutcome): void => {
     close.disabled = false;
     if (outcome.lines === undefined) {
@@ -174,9 +176,11 @@ function closeButton(state: Ready, note: HTMLElement): HTMLElement {
     why.hidden = false;
     why.focus();
   };
-  const run = (): Promise<void> =>
-    actions.close().then(
+  const run = (): Promise<void> => {
+    running = true;
+    return actions.close().then(
       (outcome) => {
+        running = false;
         slot.replaceChildren();
         if (outcome.ok) {
           actions.toast(outcome.text);
@@ -184,12 +188,14 @@ function closeButton(state: Ready, note: HTMLElement): HTMLElement {
         } else refused(outcome);
       },
       () => {
+        running = false;
         slot.replaceChildren();
         close.disabled = false;
         close.focus();
         actions.toast(TEXT.failed);
       },
     );
+  };
   close.addEventListener('click', () => {
     const shown = slot.querySelector<HTMLElement>('.close-panel h2');
     if (shown !== null) {
@@ -198,14 +204,19 @@ function closeButton(state: Ready, note: HTMLElement): HTMLElement {
     }
     const panel = closePanel(state, run, () => {
       slot.replaceChildren();
-      close.disabled = false;
-      close.focus();
+      // Still running: the button waits; the keyboard stays on the closing, not the page.
+      if (running) wrap.focus();
+      else {
+        close.disabled = false;
+        close.focus();
+      }
     });
     close.disabled = true;
     why.hidden = true;
     slot.replaceChildren(panel);
     panel.querySelector<HTMLElement>('h2')?.focus();
   });
+  wrap.tabIndex = -1;
   wrap.append(note, close, slot, why);
   return wrap;
 }
@@ -247,15 +258,42 @@ function closePanel(
  */
 function reopenButton(state: Ready): HTMLElement {
   const wrap = el('div', 'settlement-close');
-  const open = btn(TEXT.reopen, 'btn-small btn-outline');
+  const open = btn(TEXT.reopen, 'btn-small btn-secondary');
   const slot = el('div', 'settlement-close-slot');
+  wrap.tabIndex = -1;
+  // The panel can be left while the reopening runs: the button waits for its outcome, and a
+  // refusal with no panel to show it in is a message (R601).
+  let running = false;
   const cancel = (): void => {
     slot.replaceChildren();
+    if (running) wrap.focus();
+    else {
+      open.disabled = false;
+      open.focus();
+    }
+  };
+  const late = (text: string): void => {
     open.disabled = false;
-    open.focus();
+    state.actions.toast(text);
+  };
+  const reopen = (reason: string): Promise<ActionOutcome> => {
+    running = true;
+    const left = (): boolean => slot.querySelector('.reopen-panel') === null;
+    return state.actions.reopen(reason).then(
+      (outcome) => {
+        running = false;
+        if (!outcome.ok && left()) late(outcome.text);
+        return outcome;
+      },
+      (error: unknown) => {
+        running = false;
+        if (left()) late(TEXT.failed);
+        throw error;
+      },
+    );
   };
   open.addEventListener('click', () => {
-    const panel = reopenPanel(state, cancel);
+    const panel = reopenPanel({ ...state, actions: { ...state.actions, reopen } }, cancel);
     open.disabled = true;
     slot.replaceChildren(panel);
     panel.querySelector<HTMLElement>('h2')?.focus();
@@ -344,7 +382,7 @@ function steps(state: Ready): HTMLElement {
     step.sentOn === undefined ? TEXT.toSend : TEXT.sentOn(day(step.sentOn)),
   );
   if (step.sentOn === undefined) {
-    const send = btn(TEXT.markSent, 'btn-small btn-outline');
+    const send = btn(TEXT.markSent, 'btn-small btn-secondary');
     act(send, state.actions, state.actions.markSent, true);
     sent.append(send);
   }
@@ -736,7 +774,7 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
   );
   const chosen = choice.querySelector('select');
   if (chosen !== null) chosen.value = view.label;
-  const excel = btn(TEXT.exportExcel, 'btn-outline');
+  const excel = btn(TEXT.exportExcel, 'btn-secondary');
   act(excel, actions, actions.exportExcel);
   // The «i» of the tab before the period (R542).
   bar.append(

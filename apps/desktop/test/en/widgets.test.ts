@@ -20,7 +20,9 @@ describe('the shared pieces in English', () => {
     const menu = rowMenu('Bill 12', [['Undo', () => undefined]]);
     const button = menu.querySelector('button');
     expect(button?.getAttribute('aria-label')).toBe('Actions: Bill 12');
-    expect(button?.title).toBe('Actions');
+    // The house tooltip, not `title` (R601).
+    expect(button?.hasAttribute('title')).toBe(false);
+    expect(menu.querySelector('[role="tooltip"]')?.textContent).toBe('Actions');
     expect(menu.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe(
       'Actions: Bill 12',
     );

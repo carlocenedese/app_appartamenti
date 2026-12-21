@@ -423,7 +423,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       .join(' · '),
   );
   const step = (glyph: string, label: string, to: number): HTMLButtonElement => {
-    // The round arrows of «Nuovo appartamento» (apartment-new.ts).
+    // Round arrows between documents: the only outlined buttons (R601).
     const b = el('button', 'btn btn-outline btn-step', glyph);
     b.type = 'button';
     b.setAttribute('aria-label', label);
@@ -467,7 +467,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     tools.setAttribute('role', 'toolbar');
     tools.setAttribute('aria-label', TEXT.pagesAndZoom);
     const tool = (text: string, label: string, onClick: () => void): HTMLButtonElement => {
-      const b = el('button', 'btn btn-small btn-outline', text);
+      const b = el('button', 'btn btn-small btn-secondary', text);
       b.type = 'button';
       b.setAttribute('aria-label', label);
       b.addEventListener('click', onClick);

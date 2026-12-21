@@ -537,8 +537,8 @@ describe('renderTenant', () => {
     open?.click();
     const panel = outlet.querySelector('.tenant-reminder');
     expect(panel?.getAttribute('role')).toBe('dialog');
-    // «×» in its head, «Chiudi» before the action, what Robin does in the «i» (audit A11, A17).
-    expect(panel?.querySelector('.settle-head button[aria-label="Chiudi"]')).not.toBeNull();
+    // Inline: no «×» (choice 9, R601); «Chiudi» before the action, what Robin does in the «i».
+    expect(panel?.querySelector('.settle-head button[aria-label="Chiudi"]')).toBeNull();
     expect(
       [...(panel?.querySelectorAll('.deposit-actions button') ?? [])].map((b) => b.textContent),
     ).toEqual(['Chiudi', 'Copia il testo']);
@@ -781,7 +781,7 @@ describe('quick confirmation of a month not paid (R556)', () => {
     });
   });
 
-  it('«Quale pagamento?» has «×» in its head (audit A11)', () => {
+  it('«Quale pagamento?» closes with «Annulla», no «×» (R601)', () => {
     const p = draw();
     draw([
       {
@@ -797,7 +797,11 @@ describe('quick confirmation of a month not paid (R556)', () => {
     oct?.click();
     const panel = outlet.querySelector('[aria-labelledby=quale-pagamento]');
     expect(panel?.querySelector('h2')?.textContent).toBe('Quale pagamento?');
-    panel?.querySelector<HTMLButtonElement>('.settle-head button[aria-label="Chiudi"]')?.click();
+    // Inline: «Annulla», no «×» (choice 9, R601).
+    expect(panel?.querySelector('.settle-head button')).toBeNull();
+    [...(panel?.querySelectorAll('button') ?? [])]
+      .find((b) => b.textContent === 'Annulla')
+      ?.click();
     expect(outlet.querySelector('[aria-labelledby=quale-pagamento]')).toBeNull();
     expect(document.activeElement).toBe(oct);
   });

@@ -170,7 +170,7 @@ export async function renderUpdatesPanel(
   text.append(el('h2', '', TEXT.title), line);
   const actions = el('div', 'setting-actions');
   const checkNow = button(TEXT.checkNow, () => void runCheck());
-  checkNow.className = 'btn btn-small btn-outline';
+  checkNow.className = 'btn btn-small btn-secondary';
   const top = el('div', 'setting');
   top.append(text, actions);
   root.replaceChildren(top, start);

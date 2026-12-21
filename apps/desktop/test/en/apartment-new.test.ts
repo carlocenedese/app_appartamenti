@@ -51,14 +51,14 @@ describe('«Aggiungi appartamento» in English', () => {
       'Tenants',
       'Summary',
     ]);
-    expect(button('›').getAttribute('aria-label')).toBe('Next step');
+    expect(button('Next').getAttribute('aria-label')).toBeNull();
     expect(label('nuovo-differenza')).toContain('Building fees difference charged to');
     expect(label('nuovo-pertinenze')).toContain('Related units');
     // Foglio, particella and subalterno stay Italian, marked for screen readers.
     expect(outlet.querySelector('label[for="nuovo-foglio"]')?.getAttribute('lang')).toBe('it');
     expect(outlet.querySelector('label[for="nuovo-nome"]')?.hasAttribute('lang')).toBe(false);
     type('nuovo-foglio', '00');
-    button('›').click();
+    button('Next').click();
     expect(error('nuovo-nome')).toBe('Write the name of the apartment.');
     expect(error('nuovo-particella')).toBe(
       'Write foglio, particella and subalterno, or none of them.',
@@ -72,17 +72,17 @@ describe('«Aggiungi appartamento» in English', () => {
     type('nuovo-conguaglio', 'semestrale');
     type('nuovo-annualita', '10');
     type('nuovo-differenza', 'tenants');
-    button('›').click();
+    button('Next').click();
     type('nuovo-locatore', 'user1');
-    button('›').click();
+    button('Next').click();
     type('nuovo-contratto', 'altro');
     type('nuovo-inizio', '13/2026');
     type('nuovo-fine', '9/2029');
-    button('›').click();
+    button('Next').click();
     expect(error('nuovo-inizio')).toBe('Write a month, such as 10/2026.');
     expect(outlet.querySelector<HTMLInputElement>('#nuovo-inizio')?.placeholder).toBe('mm/yyyy');
     type('nuovo-inizio', '10/2026');
-    button('›').click();
+    button('Next').click();
     // The fourth step proposes the first month of the contract to each room (not by its title).
     expect(outlet.querySelector('[aria-current="step"] .step-text')?.textContent).toBe('Tenants');
     expect(outlet.querySelector<HTMLInputElement>('#camera-1-da')?.value).toBe('10/2026');
@@ -94,7 +94,7 @@ describe('«Aggiungi appartamento» in English', () => {
     expect(outlet.querySelector('.new-room-said')?.textContent).toBe(
       'Person one · from October 2026 · rent € 400,00, flat-rate contribution € 0,00',
     );
-    button('›').click();
+    button('Next').click();
     const summary = [...outlet.querySelectorAll('.new-summary dd')].map((d) => d.textContent);
     expect([...outlet.querySelectorAll('.new-summary dt')].map((d) => d.textContent)).toEqual([
       'Apartment',

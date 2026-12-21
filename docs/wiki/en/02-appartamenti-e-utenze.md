@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: First steps -->
-<!-- FONTE: f4e5c9f3c0332545 -->
+<!-- FONTE: bab5d9e04857d71b -->
 
 # Apartments and utilities
 
@@ -28,14 +28,14 @@ When: it is the first thing to do in a new group, and every time you let another
 1. In **Apartments** press **Add apartment**. A panel opens with a bar of steps at the top.
 2. Step **Apartment**. Write the **Name**, as you call it: it gives its name to its folder. If you like, write the **Address** as it is written on the notices. If you like, write **Foglio**, **Particella** and **Subalterno** (the land registry data): either all three, or none. If the apartment has related units (an attic, a cellar, a garage), write how many in **Related units**: for each one foglio, particella and subalterno appear, all three to be written. Write the **Beds**: Robin asks you for a name for each room: **Name of room 1**, **Name of room 2** and so on.
 3. Still in the **Apartment** step choose the **Settlement period**: **Every year**, **Every 6 months**, **Every 3 months** or **Whole contract**. Then choose the month in which **The lease year starts in**, the month in which **The financial year of the building fees starts in** (or «No building fees, or I do not know») and **Building fees difference charged to**: **Tenants** or **Owner**. Robin suggests no rule: you choose them.
-4. Press **›** to go to the **Account** step. Write the **Landlord**. If Robin already knows some banks, choose the **Bank of the account** (or «No account for now») and, if you like, write the **IBAN**. If it knows no banks, the step says so: the account is linked later, when you import the first bank statement (see [Accounts and bank statements](04-conti-ed-estratti.md)).
+4. Press **Next** to go to the **Account** step. Write the **Landlord**. If Robin already knows some banks, choose the **Bank of the account** (or «No account for now») and, if you like, write the **IBAN**. If it knows no banks, the step says so: the account is linked later, when you import the first bank statement (see [Accounts and bank statements](04-conti-ed-estratti.md)).
 5. Step **Contract**. Choose the **Contract type** (**1+1**, **3+2**, **4+4** or **Other**), the **First month of the contract** and the **Last month of the contract**. Months are written like `10/2026`.
 6. Step **Tenants**. Each room has the name written in the first step. For each room choose the **Tenant**: a person already in the group, **A new person…** or **None**. For a new person write **Tenant’s name**, **First month**, **Last month** (optional), **Rent per month**, **Flat-rate contribution per month** and, if you like, the **Expected deposit**. The **Personal data** are optional: Robin uses them to fill in the forms and they stay private. The **First month** is already the first month of the contract: change it if the tenant moves in later. When a room is finished, press **Done**: a row stays with name, months, rent and flat-rate contribution, and the **Edit** pencil opens it again. You can also leave the rooms empty and add the tenants later.
 7. Step **Summary**. Check the rows and press **Save**.
 
-To go back to a step before press **‹**: everything you have written stays. In the first step, instead of **‹**, there is **Cancel**. With **×** or the Esc key you close the panel at any time, without saving.
+To go back to a step before press **Back**: everything you have written stays. With **Cancel** or the Esc key you close the panel at any time, without saving.
 
-At each **›** Robin checks the step: if something is wrong, it writes it under the field and takes you to the first field to fix. An asterisk next to a field means it is required.
+At each **Next** Robin checks the step: if something is wrong, it writes it under the field and takes you to the first field to fix. An asterisk next to a field means it is required.
 
 What happens next: a message appears with the apartment's name. Robin creates three folders in its folder, `Bollette`, `Contratti` and `Da_smistare`, only if they are missing, and never removes anything. If a folder cannot be created, the message names it: create it yourself. The message has the **Undo** button, which removes the apartment just added (its folders stay). It can also be undone from History, as long as nothing new has used what you created (see [Undo and repair](13-annullare-e-riparare.md)).
 

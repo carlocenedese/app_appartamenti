@@ -91,7 +91,6 @@
 }
 /* The action a row asks for: a link, on a target as high as the others of a row. */
 .shell .row-action {
-  min-height: var(--bersaglio-riga);
   padding: 0;
   border: 0;
   background: none;
@@ -100,6 +99,11 @@
   font-weight: var(--peso-forte);
   white-space: nowrap;
   cursor: pointer;
+}
+/* The 32 px target only where the action is the cell or a row of actions: inside a line of
+   prose it stays a link of the line, and a dense row does not grow (audit M9, R601). */
+.shell :is(td, .deposit-actions) > .row-action {
+  min-height: var(--bersaglio-riga);
 }
 .shell .row-action:hover {
   text-decoration: underline;

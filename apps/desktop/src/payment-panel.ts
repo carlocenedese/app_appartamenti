@@ -474,6 +474,6 @@ export function registerButton(
   const open = button(TEXT.title, () =>
     openIn(slot, open, (close) => newPaymentPanel(input, tenantId, close)),
   );
-  open.className = 'btn btn-outline';
+  open.className = 'btn btn-secondary';
   return { open, slot };
 }
