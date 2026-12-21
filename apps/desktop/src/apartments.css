@@ -388,6 +388,20 @@
   font-size: var(--tipo-piccolo);
   cursor: pointer;
 }
+/* Choice 29: what opens has its chevron, turned while open; a row that is no link opens whole. */
+.shell :is(.history-bills-toggle, .history-bill-open, .out-of-period-row) .icon-chevron-down {
+  display: inline-block;
+  margin-left: var(--spazio-4);
+  vertical-align: middle;
+}
+.shell
+  :is(.history-bills-toggle, .history-bill-open, .out-of-period-row)[aria-expanded='true']
+  .icon-chevron-down {
+  transform: rotate(180deg);
+}
+.shell :is(.history-table, .history-bills) tr.clickable {
+  cursor: pointer;
+}
 /* A long «Non nel file: …» wraps, so the imported table and its bills fit at 1024 px. */
 .shell .past-annualita .history-table .list-detail {
   white-space: normal;

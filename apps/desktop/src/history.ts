@@ -134,6 +134,26 @@ const money = (amount: Cents): HTMLElement =>
 let opened = 0;
 const nextId = (prefix: string): string => `${prefix}-${String((opened += 1))}`;
 
+/** Choice 29 (R604): the chevron of what opens, turned while open (by `aria-expanded`). */
+function chevron(): HTMLElement {
+  const icon = el('span', 'icon icon-chevron-down');
+  icon.setAttribute('aria-hidden', 'true');
+  return icon;
+}
+
+/**
+ * Choice 29: the whole row opens what `button` opens, as in «Conguaglio»; `button` stays the one
+ * the keyboard reaches. A click on another control of the row, or a selection, is not one.
+ */
+function wholeRowOpens(tr: HTMLElement, button: HTMLButtonElement): void {
+  tr.classList.add('clickable');
+  tr.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('button, a') !== null) return;
+    if (getSelection()?.toString()) return;
+    button.click();
+  });
+}
+
 /**
  * Plan 96: «Bollette (n)», a button of its own (never the row link): it opens under `tr` a row
  * that `fill` fills the first time, and closes it again.
@@ -143,9 +163,13 @@ function billsToggle(
   n: number,
   columns: number,
   fill: (cell: HTMLElement) => void,
+  /** A row that is no link: the whole of it opens the bills (choice 29). */
+  wholeRow = false,
 ): HTMLButtonElement {
   const toggle = el('button', 'btn-link history-bills-toggle', TEXT.bills(n));
   toggle.type = 'button';
+  toggle.append(chevron());
+  if (wholeRow) wholeRowOpens(tr, toggle);
   toggle.setAttribute('aria-expanded', 'false');
   let row: HTMLElement | undefined;
   toggle.addEventListener('click', () => {
@@ -203,6 +227,7 @@ function billTitleCell(
   else {
     const open = el('button', 'btn-link history-bill-open', title);
     open.type = 'button';
+    open.append(chevron());
     open.setAttribute('aria-expanded', 'false');
     const box = el('div', 'history-bill-actions');
     box.id = nextId('bolletta');
@@ -271,6 +296,8 @@ function periodBills(
         el('td', '', monthRange(row.from, row.to)),
         amount,
       );
+      const opens = tr.querySelector<HTMLButtonElement>('.history-bill-open');
+      if (opens !== null) wholeRowOpens(tr, opens);
       body.append(tr);
     }
     const node = el('table', 'table history-bills');
@@ -415,6 +442,7 @@ function outsideRow(b: OutOfPeriodBill, actions: Actions): HTMLElement {
   );
   row.type = 'button';
   row.setAttribute('aria-expanded', 'false');
+  row.append(chevron());
   const detail = el('div', 'out-of-period-detail');
   detail.id = `fuori-${b.id}`;
   detail.hidden = true;
@@ -504,7 +532,7 @@ function pastSection(past: readonly PastRow[] = []): HTMLElement[] {
     const tr = el('tr');
     if (p.bills.length > 0) {
       which.append(
-        billsToggle(tr, p.bills.length, 7, (cell) => cell.replaceChildren(pastBills(p))),
+        billsToggle(tr, p.bills.length, 7, (cell) => cell.replaceChildren(pastBills(p)), true),
       );
     }
     tr.append(
