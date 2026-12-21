@@ -105,9 +105,12 @@ describe('«Scadenze e pagamenti» in English', () => {
     expect(outlet.querySelector('.list-detail')?.textContent).toBe(
       'Flat One · in the name of user1',
     );
-    expect(button('Mark as paid')?.getAttribute('aria-label')).toBe(
+    // R605: the € of «Bills», its word in the house tooltip.
+    const euro = outlet.querySelector('td.payment .icon-action');
+    expect(euro?.getAttribute('aria-label')).toBe(
       'Mark as paid: Registration tax, Flat One, due 30/10/2026',
     );
+    expect(euro?.parentElement?.querySelector('[role=tooltip]')?.textContent).toBe('Mark as paid');
     button('Add item')?.click();
     const panel = outlet.querySelector('.payable-panel');
     expect(panel?.querySelector('h2')?.textContent).toBe('Add item');

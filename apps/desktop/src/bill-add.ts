@@ -14,10 +14,12 @@ import {
   dueField,
   fieldOf,
   formPanel,
+  paidDateField,
+  proposedDay,
   selectField,
   textInput,
 } from './payables';
-import { CATEGORY_LABELS, PERIOD_ORDER, parseDate, screenDate } from './review-model';
+import { CATEGORY_LABELS, PERIOD_ORDER, parseDate } from './review-model';
 import { billTitle } from './bills';
 import type { ISODate } from '@bollette/core';
 import type { ActionOutcome } from './settlement-data';
@@ -244,10 +246,6 @@ export function pickAndLink(
   };
 }
 
-/** R547: the day proposed for a bill paid by hand: its due date, never after today. */
-const proposedDay = (row: BillRow, today: ISODate): ISODate =>
-  row.dueDate !== undefined && row.dueDate <= today ? row.dueDate : today;
-
 /** R585: «Data» of several bills marked paid together; «alla scadenza» is `proposedDay`. */
 const WHEN: readonly When[] = ['due', 'today', 'other'];
 
@@ -312,10 +310,12 @@ function paidBar(
       const failed: string[] = [];
       for (const row of rows) {
         // One after the other: each write reads the journal the one before left.
-        const outcome = await paid(row.id, { date: fixed ?? proposedDay(row, day) }).catch(() => ({
-          ok: false as const,
-          text: TEXT.notSaved,
-        }));
+        const outcome = await paid(row.id, { date: fixed ?? proposedDay(row.dueDate, day) }).catch(
+          () => ({
+            ok: false as const,
+            text: TEXT.notSaved,
+          }),
+        );
         if (outcome.ok) undo.push(...(outcome.undo ?? []));
         else
           failed.push(
@@ -347,12 +347,7 @@ function paidPanel(
   row: BillRow,
   onClose: () => void,
 ): HTMLElement {
-  const on = dateField(
-    'bolletta-pagata-data',
-    TEXT.payDate,
-    screenDate(proposedDay(row, today)),
-    today,
-  );
+  const on = paidDateField('bolletta-pagata-data', row.dueDate, today);
   const note = lineField('bolletta-pagata-nota', TEXT.note);
   return formPanel({
     title: TEXT.markTitle(billTitle(row)),

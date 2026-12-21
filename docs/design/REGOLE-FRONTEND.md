@@ -128,7 +128,7 @@ Su macOS esce SF Pro, su Windows Segoe UI: l'app si vede un po' diversa sui due 
 - **Stato: solo icona**, centrata nella colonna. Il titolo della colonna ha una «i» che apre la legenda al passaggio del mouse e al fuoco da tastiera (componenti «Info legenda» e «Suggerimento legenda»). L'icona ha sempre il nome dello stato per i lettori di schermo.
 - Una sola azione per riga; le altre nei tre puntini. Niente bollino di stato che ripete quello che dice l'azione.
 - Una riga che si apre ha la freccia a destra in fondo alla riga.
-- **Azioni di riga** (Scadenze, piano 44): nella cella solo l'azione che il segno chiede, come icona d'azione se ce n'è una chiara, altrimenti come parola (`row-action`, R601 (4); «Segna pagata» resta parola finché user1 non decide la scelta 2); le altre nel menu «⋯» in fondo alla riga (`rowMenu` in `payables.ts`: Esc chiude, frecce su e giù, l'elenco è `fixed` perché il riquadro della tabella scorre). Una riga senza azioni non ha «⋯».
+- **Azioni di riga** (Scadenze, piano 44): nella cella solo l'azione che il segno chiede, come icona d'azione se ce n'è una chiara, altrimenti come parola (`row-action`, R601 (4); «Segna pagata» è la «€» di `iconAction('markPaid')`, come in «Bollette»: R605); le altre nel menu «⋯» in fondo alla riga (`rowMenu` in `payables.ts`: Esc chiude, frecce su e giù, l'elenco è `fixed` perché il riquadro della tabella scorre). Una riga senza azioni non ha «⋯».
 
 ### Stati
 

@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Property and taxes -->
-<!-- FONTE: 7821a1a013611693 -->
+<!-- FONTE: a60282506b7ebe8b -->
 
 # Due dates and taxes
 
@@ -37,7 +37,7 @@ What happens next: the item appears in «To do». The change goes into the chang
 On a row you find the button needed at that moment, and the «⋯» menu (named «Actions») with the others:
 
 - «Enter amount»: when the item has no amount. Press «Save amount».
-- «Mark as paid»: write the «Payment date» (it cannot be after today) and press «Mark as paid».
+- «Mark as paid»: on an item «Due soon» or «Late» it is the «€» in the row, as in «Bills» (when you move the mouse over it, it says «Mark as paid»); on the others it is in the «⋯». The panel opens under the row and proposes the due date as the «Payment date», or today if the due date is still to come (the date cannot be after today). Press «Mark as paid».
 - «Edit»: changes the fields of the item; «Remove the item» removes it, if it is not already paid.
 - «Repeat»: creates the following year's item. You write the «Due date», amount and year: Robin does not calculate them.
 

@@ -36,7 +36,7 @@ Cosa succede dopo: la voce compare in «Da fare». La modifica va nel registro d
 Su una riga trovi il pulsante che serve in quel momento, e il menu «⋯» (nome «Azioni») con gli altri:
 
 - «Inserisci importo»: quando la voce non ha l'importo. Premi «Salva importo».
-- «Segna pagata»: scrivi la «Data del pagamento» (non può essere dopo oggi) e premi «Segna pagata».
+- «Segna pagata»: su una voce «In scadenza» o «In ritardo» è la «€» nella riga, come in «Bollette» (al passaggio del mouse dice «Segna pagata»); sulle altre è nel «⋯». Il pannello si apre sotto la riga e propone come «Data del pagamento» la scadenza, oppure oggi se la scadenza deve ancora venire (la data non può essere dopo oggi). Premi «Segna pagata».
 - «Modifica»: cambia i campi della voce; «Togli la voce» la toglie, se non è già pagata.
 - «Ripeti»: crea la voce dell'anno dopo. Scrivi tu «Scadenza», importo e anno: Robin non li calcola.
 
