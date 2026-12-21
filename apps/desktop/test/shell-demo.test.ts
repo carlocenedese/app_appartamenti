@@ -1375,7 +1375,16 @@ describe('«Da rivedere» while it loads, and when the movements fail (UI audit 
   it('keeps the tabs of «Da rivedere» while the documents are read', async () => {
     hoisted.reviewDocs = () => new Promise(() => undefined);
     await at('/#/da-rivedere');
-    await vi.waitFor(() => expect(document.querySelector('.loading-robin')).not.toBeNull());
+    // R606: the grey shapes of the document (preview and fields), the sentence for screen readers.
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('.review-body > .placeholder')).toHaveLength(2),
+    );
+    expect(
+      [...document.querySelectorAll('main p.visually-hidden[role=status]')].map(
+        (p) => p.textContent,
+      ),
+    ).toEqual(['Carico i documenti…']);
+    expect(document.querySelector('.loading-robin')).toBeNull();
     expect(document.querySelector('nav.tabs [aria-current="page"]')?.textContent).toBe('Documenti');
   });
 

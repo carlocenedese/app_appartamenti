@@ -16,7 +16,6 @@ import './taxes.css';
 import './search.css';
 import './settings.css';
 import './guide.css';
-import './loading.css';
 // «Robin è pronto» (01d) after the steps of «Inizia da zero» is drawn from here.
 import './first-run.css';
 import { liveUsers, rentParts, setupCounts } from '@bollette/core';
@@ -24,7 +23,7 @@ import type { Cents, ExtractionResult } from '@bollette/core';
 import type { ISODate, ModuleKind, Store, TransferPurpose, YearMonth } from '@bollette/core';
 import type { ReadOnlyReason } from '@bollette/core';
 import { isTauri } from '@tauri-apps/api/core';
-import { afterRobin, loadingRobin } from './loading';
+import { skeleton } from './skeleton';
 import { assessFolder, folderActions } from './folder-data';
 import { renderFolderStatus } from './folder-status';
 import type { FolderActions } from './folder-status';
@@ -2718,8 +2717,7 @@ export async function showShellDemo(
       reviewTabs('movimenti'),
       content,
     );
-    const robin = loadingRobin(TEXT.loadingMovements);
-    if (!kept) content.append(robin);
+    if (!kept) content.append(...skeleton('table', TEXT.loadingMovements));
     // The old list cannot be used while the new one is read: its rows may be confirmed already.
     content.inert = kept;
     const scroller = content.closest('.shell-content');
@@ -2743,10 +2741,7 @@ export async function showShellDemo(
       return;
     }
     void import('./movements-data').then(async (m) => {
-      const page = await afterRobin(
-        robin,
-        m.loadMovementsPage(io).catch((): 'failed' => 'failed'),
-      );
+      const page = await m.loadMovementsPage(io).catch((): 'failed' => 'failed');
       if (mine !== movementsTurn || !content.isConnected) return;
       content.inert = false;
       // Only the last drawing of a reload takes the focus (as `afterAction`).
@@ -2801,10 +2796,13 @@ export async function showShellDemo(
   let reviewTurn = 0;
   const showReview = (outlet: HTMLElement): void => {
     const mine = (reviewTurn += 1);
-    const robin = loadingRobin(TEXT.loadingDocuments);
     // The tabs already there while it reads, as in «Movimenti»: nothing moves when it arrives.
-    outlet.replaceChildren(el('h1', '', pageTitle('da-rivedere')), reviewTabs('documenti'), robin);
-    afterRobin(robin, reviewDocs()).then(
+    outlet.replaceChildren(
+      el('h1', '', pageTitle('da-rivedere')),
+      reviewTabs('documenti'),
+      ...skeleton('document', TEXT.loadingDocuments),
+    );
+    reviewDocs().then(
       (docs) => {
         // A newer reading is on its way, or the person left the page meanwhile.
         if (mine !== reviewTurn) return;
@@ -2864,10 +2862,12 @@ export async function showShellDemo(
   let logFilter: LogFilter = NO_FILTER;
   // «Guida» (R528): the pages of docs/wiki, loaded the first time the guide is opened.
   const showGuide = (outlet: HTMLElement, slug: string | undefined): void => {
-    const robin = loadingRobin(TEXT.loadingGuide);
-    outlet.replaceChildren(el('h1', '', pageTitle('guida')), robin);
+    outlet.replaceChildren(
+      el('h1', '', pageTitle('guida')),
+      ...skeleton('text', TEXT.loadingGuide),
+    );
     const hash = location.hash;
-    afterRobin(robin, guidePages()).then(
+    guidePages().then(
       (pages) => {
         // Another page opened meanwhile: this one is not drawn over it.
         if (location.hash === hash) renderGuide(outlet, slug, pages);
@@ -2884,8 +2884,10 @@ export async function showShellDemo(
   };
   // «Cronologia»: the journal, read each time the page is shown.
   const showNotifications = (outlet: HTMLElement): void => {
-    const robin = loadingRobin(TEXT.loadingLog);
-    outlet.replaceChildren(el('h1', '', pageTitle('cronologia')), robin);
+    outlet.replaceChildren(
+      el('h1', '', pageTitle('cronologia')),
+      ...skeleton('list', TEXT.loadingLog),
+    );
     const filterControls = (): Element[] => [
       ...outlet.querySelectorAll('.log-filters button, .log-filters select'),
     ];
@@ -2916,7 +2918,7 @@ export async function showShellDemo(
           if (found !== undefined) knownPeople = found;
           const users = knownPeople;
           // One more than shown, to know whether there are others.
-          return afterRobin(robin, operations(logShown + 1, logFilter)).then((list) => ({
+          return operations(logShown + 1, logFilter).then((list) => ({
             list,
             users,
           }));
