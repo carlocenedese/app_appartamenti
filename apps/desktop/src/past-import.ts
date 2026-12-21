@@ -35,6 +35,11 @@ function cell<T>(
 /** Negatives in red, as everywhere (27 Nov rules). */
 const money = (v: Cents): HTMLElement =>
   el('span', v < 0 ? 'amount negative' : 'amount', formatEuro(v));
+/** An amount cell, on the right (REGOLE «Tabelle»). */
+const amount = (td: HTMLElement): HTMLElement => {
+  td.classList.add('num');
+  return td;
+};
 const text = (v: string): string => v;
 
 /** A table of rows, each with the tick «Lascia fuori» first. */
@@ -45,12 +50,14 @@ function rowsTable<R extends { row: number; unread?: readonly string[] }>(
   cells: (r: R, unread: (field: string) => boolean) => HTMLElement[],
   leftOut: (r: R) => boolean,
   ticks: Map<number, HTMLInputElement>,
+  /** The columns of `heads` that hold amounts: on the right. */
+  amounts: readonly number[],
 ): HTMLElement {
   const table = el('table', 'table past-table');
   table.append(el('caption', '', caption));
   const head = el('tr');
-  for (const label of [TEXT.leaveOut, TEXT.row, ...heads]) {
-    const th = el('th', '', label);
+  for (const [i, label] of [TEXT.leaveOut, TEXT.row, ...heads].entries()) {
+    const th = el('th', amounts.includes(i - 2) ? 'num' : '', label);
     th.scope = 'col';
     head.append(th);
   }
@@ -64,8 +71,11 @@ function rowsTable<R extends { row: number; unread?: readonly string[] }>(
     tick.checked = leftOut(r);
     tick.setAttribute('aria-label', TEXT.leaveOutRow(r.row));
     ticks.set(r.row, tick);
+    // The box inside a target of 32 px (REGOLE §6).
+    const target = el('label', 'check-target');
+    target.append(tick);
     const first = el('td');
-    first.append(tick);
+    first.append(target);
     const at = el('th', '', String(r.row));
     at.scope = 'row';
     tr.append(first, at, ...cells(r, (field) => r.unread?.includes(field) === true));
@@ -104,8 +114,8 @@ function billCells(b: PastBill, unread: (field: string) => boolean): HTMLElement
   return [
     code,
     cell(b.type, unread('type'), text),
-    cell(b.amount, unread('amount'), money),
-    cell(b.finalAmount, unread('finalAmount'), money),
+    amount(cell(b.amount, unread('amount'), money)),
+    amount(cell(b.finalAmount, unread('finalAmount'), money)),
     cell(b.issueDate, unread('issueDate'), day),
     cell(b.dueDate, unread('dueDate'), day),
     periodCell(),
@@ -117,9 +127,9 @@ function settlementCells(r: PastSettlement, unread: (field: string) => boolean):
     cell(r.tenant, unread('tenant'), text),
     cell(r.room, unread('room'), text),
     cell(r.periodText, unread('period'), text),
-    cell(r.forfait, unread('forfait'), money),
-    cell(r.paid, unread('paid'), money),
-    cell(r.due, unread('due'), money),
+    amount(cell(r.forfait, unread('forfait'), money)),
+    amount(cell(r.paid, unread('paid'), money)),
+    amount(cell(r.due, unread('due'), money)),
   ];
 }
 
@@ -146,7 +156,7 @@ export function pastImportPanel(
   const label = textInput(proposal?.label ?? '', labelRead);
   const { wrap: labelWrap, say } = fieldOf('passata-nome', TEXT.name, label, {
     required: true,
-    help: TEXT.nameHelp,
+    info: TEXT.nameHelp,
   });
   const from = monthField('passata-da', TEXT.fromMonth, proposal?.from);
   const to = monthField('passata-a', TEXT.toMonth, proposal?.to);
@@ -165,6 +175,7 @@ export function pastImportPanel(
         // A row with neither kind nor code (only amounts) is often a total: left out to start with.
         (b) => b.type === undefined && b.code === undefined,
         billTicks,
+        [2, 3],
       ),
     );
     if (read.bills.some((b) => b.type === undefined && b.code === undefined)) {
@@ -181,6 +192,7 @@ export function pastImportPanel(
         // A row without a tenant is often a subtotal: left out unless the person keeps it.
         (r) => r.tenant === undefined,
         settlementTicks,
+        [3, 4, 5],
       ),
       el('p', 'field-help', TEXT.totalsSettlements),
     );
@@ -199,10 +211,12 @@ export function pastImportPanel(
       const last = to.read();
       if (name === null || first === null || last === null) return undefined;
       if (first > last) {
-        return Promise.resolve({
-          ok: false,
-          text: TEXT.order,
-        });
+        // Under the last month, as any error of a field; the panel then focuses it.
+        // (`monthField` is of apartment-new.ts and gives no `say`: its error line is used.)
+        const error = to.wrap.querySelector('.field-error');
+        if (error !== null) error.textContent = TEXT.order;
+        to.wrap.querySelector('input')?.setAttribute('aria-invalid', 'true');
+        return undefined;
       }
       return actions.run({
         label: name,

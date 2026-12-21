@@ -132,6 +132,25 @@ describe('the old Excel read for the review (plan 95)', () => {
       'Affitti Versati: non letto',
     ]);
     expect(panel.querySelector<HTMLInputElement>('#passata-nome')?.value).toBe('2022-23');
+    // Where the name shows is in its «i» (UI audit B 5).
+    expect(infoText(panel, 'Informazioni su Annualità')).toBe(
+      'Il nome con cui compare nello Storico.',
+    );
+    expect(panel.querySelector('#passata-nome-aiuto')).toBeNull();
+    // Each tick in a target of 32 px (UI audit B 33); amounts on the right (34).
+    expect(
+      [...panel.querySelectorAll('input[type="checkbox"]')].every(
+        (t) => t.parentElement?.matches('label.check-target') === true,
+      ),
+    ).toBe(true);
+    const numeric = (table: Element | undefined) =>
+      [...(table?.querySelectorAll('thead th') ?? [])].map((th) => th.classList.contains('num'));
+    const [bills, settlements] = [...panel.querySelectorAll('table')];
+    expect(numeric(bills)).toEqual([false, false, false, false, true, true, false, false, false]);
+    expect(numeric(settlements)).toEqual([false, false, false, false, false, true, true, true]);
+    expect(
+      bills?.querySelector('tbody tr td .amount')?.parentElement?.classList.contains('num'),
+    ).toBe(true);
     expect(panel.querySelector<HTMLInputElement>('#passata-da')?.value).toBe('10/2022');
     expect(panel.querySelector<HTMLInputElement>('#passata-a')?.value).toBe('09/2023');
     const water = [...panel.querySelectorAll('tbody tr')][2];
@@ -206,7 +225,12 @@ describe('the old Excel read for the review (plan 95)', () => {
     panel.querySelector<HTMLFormElement>('form')?.requestSubmit();
     await new Promise((r) => setTimeout(r, 0));
     expect(run).not.toHaveBeenCalled();
-    expect(toast).toHaveBeenCalledWith('Il mese finale viene prima di quello iniziale.');
+    // Said under the last month, as any error of a field (UI audit B 35).
+    expect(toast).not.toHaveBeenCalled();
+    expect(panel.querySelector('#passata-a-errore')?.textContent).toBe(
+      'Il mese finale viene prima di quello iniziale.',
+    );
+    expect(panel.querySelector('#passata-a')?.getAttribute('aria-invalid')).toBe('true');
   });
 });
 

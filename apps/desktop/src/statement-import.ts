@@ -5,6 +5,8 @@
 import { fieldOf, formPanel, selectField, textInput } from './payables';
 import type { ImportOutcome } from './statement-import-data';
 import { el } from './view-util';
+import { infoTip } from './info-tip';
+import { TEXT as INFO } from './info-tip.text';
 import { TEXT } from './statement-import.text';
 
 export interface StatementImportActions {
@@ -35,13 +37,16 @@ export function statementImportPanel(
   fileError.id = 'estratto-file-errore';
   fileError.setAttribute('role', 'alert');
   choose.setAttribute('aria-describedby', `${fileError.id} estratto-file-aiuto`);
-  const fileHelp = el('p', 'field-help', TEXT.fileHelp);
-  fileHelp.id = 'estratto-file-aiuto';
-  const fileLabel = el('span', 'field-label', TEXT.file);
+  // What the file is, in the «i» of its label (R543); the name without its «*».
+  const fileLabel = el('div', 'title-info');
+  fileLabel.append(
+    el('span', 'field-label', TEXT.file),
+    infoTip(INFO.about(TEXT.file.replace(/ \*$/, '')), 'estratto-file-aiuto', [TEXT.fileHelp]),
+  );
   const fileRow = el('div', 'field');
   const line = el('div', 'review-actions');
   line.append(choose, picked);
-  fileRow.append(fileLabel, line, fileHelp, fileError);
+  fileRow.append(fileLabel, line, fileError);
   const fileOk = (): boolean => {
     fileError.textContent = path === undefined ? TEXT.fileMissing : '';
     if (path === undefined) choose.setAttribute('aria-invalid', 'true');
@@ -72,7 +77,7 @@ export function statementImportPanel(
   const iban = textInput('', read);
   const { wrap: ibanWrap, say } = fieldOf('estratto-iban', TEXT.iban, iban, {
     required: true,
-    help: TEXT.ibanHelp,
+    info: TEXT.ibanHelp,
   });
   const account = el('div', 'new-section');
   const why = el('p', 'field-help');

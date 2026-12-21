@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 891b3a9bf98acaae -->
+<!-- FONTE: 7b06b1b87a84a71c -->
 
 # Outgoings and internal transfers
 
@@ -7,7 +7,7 @@ After reconciliation, what is left are the outgoings Robin cannot classify and t
 
 ## Classify an outgoing
 
-When: a row has the «To classify» status and the «Classify» button. For example a hardware shop expense of € 40,00 on the account of Appartamento A.
+When: a row has the «To classify» status and the «Classify» link. For example a hardware shop expense of € 40,00 on the account of Appartamento A.
 
 1. Press «Classify» in the row. The «Classify the transaction» panel opens under the row, with date, amount and account of the transaction. The «i» next to the title says what classification does.
 2. Choose the «Type»: «Utilities», «Taxes», «Building fees», «Mortgage» or «Other». Robin puts the one it proposes at the top. «Mortgage» is the mortgage instalment: an owner's expense, which counts as «Other» and waits for no bill.
@@ -18,7 +18,7 @@ When: a row has the «To classify» status and the «Classify» button. For exam
 
 What happens next: the message is «Transaction classified. It can be undone from History.» (or «Transaction classified and counterparty remembered. It can be undone from History.»). The classification only says what the expense is: it does not create a cost in the settlement and does not record a payment. If it is the debit of a bill or an instalment («Utilities» or «Building fees») that Robin does not have yet, you can wait for the document: when it arrives, Robin proposes to match it instead of the classification. Meanwhile the row appears in «Missing document».
 
-Money received from a new payer may be a supplier giving some money back: its row has both «Choose the months» and «Classify». With «Classify» the direction of the balance is turned round («Appartamento A owes this amount to Appartamento B» where A is the account's apartment).
+Money received from a new payer may be a supplier giving some money back: its row has «Choose the months» and, in the «⋯» menu, «Classify». With «Classify» the direction of the balance is turned round («Appartamento A owes this amount to Appartamento B» where A is the account's apartment).
 
 To remove the classification: «Undo» in the message, or from History, with «⋯» and «Undo» on the row «Classificate le uscite…» or on the one of the transaction. The undo goes back to the transaction in «To review» and puts the remembered rules back as they were; if the classification had «Remember», the same «Undo» also sends the outgoings Robin had classified by itself with that rule back to «To classify». Robin refuses if the outgoing pays an item of «Due dates and payments», is the expense of a recovery, or is assigned to a tax: first that link must be removed. If you changed one of those outgoings afterwards (for example with «Change apartment»), Robin refuses and says so: first undo that change from History, then try again. If the expense must be repaid by the tenants, see [Building fees](08-condominio.md).
 
@@ -45,7 +45,7 @@ When: an account sends money to another account of the group. Robin sees an outg
 
 How it recognises it: if the bank statement shows the IBAN of another account of the group, or if on the other account there is a transaction of the opposite amount a few days apart and the names are the owners'. That is why it is better to import the bank statements of all the accounts before classifying the outgoings to an owner.
 
-A row with the text «Internal transfer from Appartamento A to Appartamento B» has the «To confirm» status and the «Confirm» button.
+A row with the text «Internal transfer from Appartamento A to Appartamento B» has the «To confirm» status and the «Confirm» link.
 
 1. Press «Confirm». The «Confirm the internal transfer» panel opens, with date, amount and the two accounts. If Robin does not have the other transaction yet it says so («Robin cannot find the other transaction in the bank statements.»); the «i» next to it explains when it is linked by itself.
 2. Choose the «Purpose»: «Repayment between accounts» (counts in «Balance between accounts» as a repayment from the first account to the second: Robin writes it under the field), «Mortgage» or «Other» (they do not touch the balance). The «i» next to «Purpose» repeats it. You say the purpose: Robin does not make it up. If the two accounts belong to the same apartment, no purpose touches the balance.

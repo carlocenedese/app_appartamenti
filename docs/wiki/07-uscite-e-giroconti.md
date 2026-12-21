@@ -6,7 +6,7 @@ Dopo la riconciliazione restano le uscite che Robin non sa classificare e i movi
 
 ## Classificare un'uscita
 
-Quando serve: una riga ha lo stato «Da classificare» e il pulsante «Classifica». Per esempio una spesa in ferramenta di 40,00 € sul conto di Appartamento A.
+Quando serve: una riga ha lo stato «Da classificare» e il collegamento «Classifica». Per esempio una spesa in ferramenta di 40,00 € sul conto di Appartamento A.
 
 1. Premi «Classifica» nella riga. Sotto la riga si apre il pannello «Classifica il movimento», con data, importo e conto del movimento. La «i» accanto al titolo dice che cosa fa la classificazione.
 2. Scegli il «Tipo»: «Utenze», «Tasse», «Condominio», «Mutuo» o «Altro». Robin mette in cima quello che propone. «Mutuo» è la rata del mutuo: una spesa del proprietario, che conta come «Altro» e non aspetta nessuna bolletta.
@@ -17,7 +17,7 @@ Quando serve: una riga ha lo stato «Da classificare» e il pulsante «Classific
 
 Cosa succede dopo: il messaggio è «Movimento classificato. Si annulla da Cronologia.» (o «Movimento classificato e controparte ricordata. Si annulla da Cronologia.»). La classificazione dice solo che cos'è la spesa: non crea un costo nel conguaglio e non registra un pagamento. Se è l'addebito di una bolletta o di una rata («Utenze» o «Condominio») che Robin non ha ancora, puoi aspettare il documento: quando arriva, Robin propone di abbinarlo al posto della classificazione. Nel frattempo la riga compare in «Documento mancante».
 
-Un'entrata di un nuovo pagante può essere un fornitore che restituisce dei soldi: la sua riga ha sia «Scegli i mesi» sia «Classifica». Con «Classifica» il verso del saldo è girato («Appartamento A deve questo importo a Appartamento B» dove A è l'appartamento del conto).
+Un'entrata di un nuovo pagante può essere un fornitore che restituisce dei soldi: la sua riga ha «Scegli i mesi» e, nel menu «⋯», «Classifica». Con «Classifica» il verso del saldo è girato («Appartamento A deve questo importo a Appartamento B» dove A è l'appartamento del conto).
 
 Per togliere la classificazione: «Annulla» nel messaggio, oppure da Cronologia, con «⋯» e «Annulla» sulla riga «Classificate le uscite…» o su quella del movimento. L'annullo torna al movimento in «Da rivedere» e rimette com'erano le regole ricordate; se la classificazione aveva «Ricorda», con lo stesso «Annulla» tornano da classificare anche le uscite che Robin aveva classificato da solo con quella regola. Robin rifiuta se l'uscita paga una voce di «Scadenze e pagamenti», è la spesa di un recupero, o è assegnata a una tassa: prima va tolto quel collegamento. Se una di quelle uscite l'hai cambiata dopo (per esempio con «Cambia appartamento»), Robin rifiuta e lo dice: annulla prima quella modifica da Cronologia, poi riprova. Se la spesa va ripagata dagli inquilini, vedi [Condominio](08-condominio.md).
 
@@ -44,7 +44,7 @@ Quando serve: un conto manda soldi a un altro conto del gruppo. Robin vede un mo
 
 Come lo riconosce: se l'estratto riporta l'IBAN di un altro conto del gruppo, oppure se sull'altro conto c'è un movimento di importo opposto a pochi giorni di distanza e i nomi sono dei proprietari. Per questo conviene importare gli estratti di tutti i conti prima di classificare le uscite verso un proprietario.
 
-Una riga con il testo «Giroconto da Appartamento A a Appartamento B» ha lo stato «Da confermare» e il pulsante «Conferma».
+Una riga con il testo «Giroconto da Appartamento A a Appartamento B» ha lo stato «Da confermare» e il collegamento «Conferma».
 
 1. Premi «Conferma». Si apre il pannello «Conferma il giroconto», con data, importo e i due conti. Se Robin non ha ancora l'altro movimento lo dice («Robin non trova l’altro movimento negli estratti.»); la «i» accanto spiega quando si collega da solo.
 2. Scegli lo «Scopo»: «Restituzione tra conti» (conta in «Saldo tra conti» come restituzione dal primo conto al secondo: Robin lo scrive sotto il campo), «Mutuo» o «Altro» (non toccano il saldo). La «i» accanto a «Scopo» lo ripete. Lo scopo lo dici tu: Robin non lo inventa. Se i due conti sono dello stesso appartamento, nessuno scopo tocca il saldo.

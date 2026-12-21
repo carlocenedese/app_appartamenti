@@ -24,7 +24,33 @@ const hoisted = vi.hoisted(() => ({
   saved: undefined as string | undefined,
   fs: undefined as unknown,
   check: (): Promise<unknown> => Promise.resolve(null),
+  /** The documents of «Da rivedere» while a test holds them. */
+  reviewDocs: undefined as (() => Promise<unknown>) | undefined,
+  /** The movements cannot be read. */
+  movementsFail: false,
+  /** What «Importa da un’altra cartella» picks, or null when the dialog is cancelled. */
+  pdfs: null as unknown,
 }));
+vi.mock('../src/pdf-pick-tauri', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/pdf-pick-tauri')>()),
+  pickPdfs: () => Promise.resolve(hoisted.pdfs),
+}));
+vi.mock('../src/review-data', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/review-data')>();
+  return {
+    ...real,
+    loadReviewDocs: (...args: Parameters<typeof real.loadReviewDocs>) =>
+      hoisted.reviewDocs === undefined ? real.loadReviewDocs(...args) : hoisted.reviewDocs(),
+  };
+});
+vi.mock('../src/movements-data', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/movements-data')>();
+  return {
+    ...real,
+    loadMovementsPage: (...args: Parameters<typeof real.loadMovementsPage>) =>
+      hoisted.movementsFail ? Promise.reject(new Error('disk')) : real.loadMovementsPage(...args),
+  };
+});
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tauri-apps/api/core')>()),
   isTauri: () => hoisted.tauri,
@@ -119,6 +145,9 @@ beforeEach(async () => {
   hoisted.check = vi.fn(() => Promise.resolve(null));
   hoisted.inbox = undefined;
   hoisted.homeFails = false;
+  hoisted.reviewDocs = undefined;
+  hoisted.movementsFail = false;
+  hoisted.pdfs = null;
   document.body.replaceChildren();
 });
 
@@ -1034,6 +1063,25 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     expect(tip()).toBe('Controlla Da_smistare');
   });
 
+  it('says how many are new after an import from another folder too (UI audit B 8)', async () => {
+    const inbox = vi.fn(() => Promise.resolve<unknown>(read(0)));
+    hoisted.inbox = inbox;
+    await open();
+    hoisted.pdfs = {
+      files: [{ name: 'altra.pdf', bytes: new TextEncoder().encode('%PDF altra') }],
+      unreadable: 0,
+    };
+    inbox.mockImplementation(() => Promise.resolve(read(1)));
+    location.hash = '#/appartamenti/apt-1/bollette';
+    const importOther = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent === 'Importa da un’altra cartella',
+      );
+    await vi.waitFor(() => expect(importOther()).toBeDefined());
+    importOther()?.click();
+    await vi.waitFor(() => expect(toastText()).toContain('1 documento nuovo.'));
+  });
+
   it('reads again, says how many are new, and never reads twice at once', async () => {
     fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
     const inbox = vi.fn(() => Promise.resolve<unknown>(read(0)));
@@ -1092,5 +1140,52 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
     // The press during the reading at start did nothing.
     expect(inbox).toHaveBeenCalledOnce();
+  });
+});
+
+// UI audit B 8: an import from another folder says how many documents are new, as «Controlla
+// Da_smistare» does: both use one message.
+describe('the message of a reading of Da_smistare', () => {
+  it('says how many are new, and nothing of it when a reading stopped with none', async () => {
+    const { scanSaid } = await import('../src/shell-demo');
+    const read = { status: 'read', registered: [], waiting: 2, skipped: [] } as never;
+    expect(scanSaid(read)).toContain('2 documenti nuovi.');
+    const none = { status: 'read', registered: [], waiting: 0, skipped: [] } as never;
+    expect(scanSaid(none)).toContain('Nessun documento nuovo.');
+    // A reading that stopped does not know whether something is new: no count.
+    const stopped = { status: 'refused', registered: [], waiting: 0, skipped: [] } as never;
+    expect(scanSaid(stopped)).not.toContain('Nessun documento nuovo.');
+  });
+});
+
+describe('«Da rivedere» while it loads, and when the movements fail (UI audit B 30, 39)', () => {
+  async function at(hash: string): Promise<void> {
+    await group();
+    hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
+    hoisted.tauri = true;
+    hoisted.inbox = () =>
+      Promise.resolve({ status: 'read', registered: [], waiting: 0, skipped: [] });
+    history.replaceState(null, '', hash);
+    await showShellDemo(false);
+  }
+
+  it('keeps the tabs of «Da rivedere» while the documents are read', async () => {
+    hoisted.reviewDocs = () => new Promise(() => undefined);
+    await at('/#/da-rivedere');
+    await vi.waitFor(() => expect(document.querySelector('.loading-robin')).not.toBeNull());
+    expect(document.querySelector('nav.tabs [aria-current="page"]')?.textContent).toBe('Documenti');
+  });
+
+  it('says a movement list that cannot be read with «Riprova», as the other pages', async () => {
+    hoisted.movementsFail = true;
+    await at('/#/movimenti');
+    await vi.waitFor(() => expect(document.querySelector('.page-error')).not.toBeNull());
+    const retry = [...document.querySelectorAll('.page-error button')].find(
+      (b) => b.textContent === 'Riprova',
+    );
+    expect(retry).toBeDefined();
+    hoisted.movementsFail = false;
+    (retry as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(document.querySelector('.page-error')).toBeNull());
   });
 });

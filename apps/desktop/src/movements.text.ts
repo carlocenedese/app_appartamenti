@@ -264,7 +264,7 @@ export const TEXT = texts<{
     tenantKinds: {
       caparra: [
         'Caparra restituita',
-        'Se il versamento della caparra è registrato, Robin la conta restituita per l’importo del movimento e non ne ricalcola più il prospetto. Se il conguaglio del periodo di uscita è chiuso, Robin segna da solo la parte che la caparra copre.',
+        'Se il versamento della caparra è registrato, Robin la conta restituita per l’importo del movimento e non ne ricalcola più il prospetto.',
       ],
       conguaglio: [
         'Conguaglio restituito',
@@ -272,7 +272,7 @@ export const TEXT = texts<{
       ],
       insieme: [
         'Caparra e conguaglio insieme',
-        'Sono due pagamenti, la caparra restituita e il conguaglio restituito, per gli importi scritti qui. Il conguaglio conta nel periodo che comprende il mese scelto. Robin segna da solo la parte che la caparra copre del conguaglio di uscita, se chiuso.',
+        'Sono due pagamenti, la caparra restituita e il conguaglio restituito, per gli importi scritti qui.',
       ],
       rimborso: [
         'Rimborso di affitto pagato in più',
@@ -371,7 +371,7 @@ export const TEXT = texts<{
     expenseInfo: (incoming) =>
       incoming
         ? 'Dice di che cosa è l’entrata e di quale appartamento, per esempio un rimborso di un fornitore. Non crea costi nel conguaglio e non registra pagamenti degli inquilini: se è un affitto, usa «Scegli i mesi».'
-        : 'Dice di che cosa è la spesa e di quale appartamento. Non crea costi nel conguaglio e non registra pagamenti agli inquilini. Se è l’addebito di una bolletta o di una rata che Robin non ha ancora, puoi aspettare il documento: classificato qui, quando il documento arriva Robin propone di abbinarlo al posto della classificazione.',
+        : 'Dice di che cosa è la spesa e di quale appartamento. Non crea costi nel conguaglio e non registra pagamenti agli inquilini.',
     type: 'Tipo',
     chooseType: 'Scegli il tipo',
     isF24: 'È un F24',
@@ -381,7 +381,7 @@ export const TEXT = texts<{
     chooseApartment: 'Scegli l’appartamento',
     rememberCounterparty: 'Ricorda questa controparte',
     rememberInfo: (incoming, conflict) =>
-      `Le altre ${incoming ? 'entrate' : 'uscite'} uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica. Annullando da Cronologia questa classificazione, tornano da classificare anche quelle.${
+      `Le altre ${incoming ? 'entrate' : 'uscite'} uguali su questo conto (quelle già in elenco, alla prossima apertura di Robin, e le prossime) si classificano da sole così, tranne quelle di cui è stata annullata una classificazione automatica.${
         conflict
           ? ' Se prima era ricordata una regola diversa, finisce il giorno prima di questo movimento e la nuova vale da lì in poi.'
           : ''
@@ -566,7 +566,7 @@ export const TEXT = texts<{
     tenantKinds: {
       caparra: [
         'Deposit returned',
-        'If the payment of the deposit is recorded, Robin counts it as returned for the amount of the transaction and no longer recalculates its deposit statement. If the settlement of the period the tenant leaves in is closed, Robin records by itself the part the deposit covers.',
+        'If the payment of the deposit is recorded, Robin counts it as returned for the amount of the transaction and no longer recalculates its deposit statement.',
       ],
       conguaglio: [
         'Settlement refunded',
@@ -574,7 +574,7 @@ export const TEXT = texts<{
       ],
       insieme: [
         'Deposit and settlement together',
-        'Two payments, the deposit returned and the settlement refunded, for the amounts written here. The settlement counts in the period that includes the chosen month. Robin records by itself the part of the leaving settlement that the deposit covers, if it is closed.',
+        'Two payments, the deposit returned and the settlement refunded, for the amounts written here.',
       ],
       rimborso: [
         'Refund of overpaid rent',
@@ -677,7 +677,7 @@ export const TEXT = texts<{
     expenseInfo: (incoming) =>
       incoming
         ? 'It says what the money coming in is for and which apartment it belongs to, for example a refund from a supplier. It creates no costs in the settlement and records no payments from tenants: if it is rent, use «Choose the months».'
-        : 'It says what the expense is for and which apartment it belongs to. It creates no costs in the settlement and records no payments to tenants. If it is the debit of a bill or instalment that Robin does not have yet, you can wait for the document: classified here, when the document arrives Robin proposes to match it instead of the classification.',
+        : 'It says what the expense is for and which apartment it belongs to. It creates no costs in the settlement and records no payments to tenants.',
     type: 'Type',
     chooseType: 'Choose the type',
     isF24: 'It is an F24',
@@ -687,7 +687,7 @@ export const TEXT = texts<{
     chooseApartment: 'Choose the apartment',
     rememberCounterparty: 'Remember this counterparty',
     rememberInfo: (incoming, conflict) =>
-      `The other identical ${incoming ? 'credits' : 'outgoings'} on this account (those already in the list, the next time Robin opens, and the next ones) are classified like this by themselves, except those whose automatic classification was undone. Undoing this classification from History sends those back to be classified too.${
+      `The other identical ${incoming ? 'credits' : 'outgoings'} on this account (those already in the list, the next time Robin opens, and the next ones) are classified like this by themselves, except those whose automatic classification was undone.${
         conflict
           ? ' If a different rule was remembered before, it ends the day before this transaction and the new one applies from then on.'
           : ''

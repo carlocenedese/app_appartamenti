@@ -39,8 +39,7 @@ export const TEXT = texts<{
   bills: (n: number) => string;
   noneFiltered: string;
   type: string;
-  allTypes: (n: number) => string;
-  typeCount: (name: string, n: number) => string;
+  allTypes: string;
   state: string;
   allStates: string;
   selectHead: string;
@@ -115,8 +114,7 @@ export const TEXT = texts<{
     bills: (n) => `${String(n)} ${n === 1 ? 'bolletta' : 'bollette'}`,
     noneFiltered: 'Nessuna bolletta con questi filtri.',
     type: 'Tipologia',
-    allTypes: (n) => `Tipologia: tutte (${String(n)})`,
-    typeCount: (name, n) => `${name} (${String(n)})`,
+    allTypes: 'Tipologia: tutte',
     state: 'Stato',
     allStates: 'Stato: tutti',
     selectHead: 'Seleziona',
@@ -197,8 +195,7 @@ export const TEXT = texts<{
     bills: (n) => `${String(n)} ${n === 1 ? 'bill' : 'bills'}`,
     noneFiltered: 'No bill with these filters.',
     type: 'Type',
-    allTypes: (n) => `Type: all (${String(n)})`,
-    typeCount: (name, n) => `${name} (${String(n)})`,
+    allTypes: 'Type: all',
     state: 'Status',
     allStates: 'Status: all',
     selectHead: 'Select',

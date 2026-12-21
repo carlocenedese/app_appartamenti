@@ -54,7 +54,7 @@ import { createModule, loadModulesPage, moduleNeeds, moduleTemplates } from './m
 import type { ModulesData } from './modules-data';
 import { loadHistory, renderHistory } from './history';
 import type { HistoryState } from './history';
-import { renderHome } from './home';
+import { failure, renderHome } from './home';
 import { changeLanguage, language, searchWithLanguage } from './i18n';
 import type { Language } from './i18n';
 import type { HomeState } from './home';
@@ -444,6 +444,14 @@ function updatesPanel<T extends HTMLElement>(box: T): T {
     }),
   );
   return box;
+}
+
+/** What a reading of Da_smistare found: how many documents are new, then its own message. */
+export function scanSaid(result: InboxResult): string {
+  const found = result.registered.length + result.waiting;
+  // A reading that stopped does not know whether something is new: it says only that.
+  const count = result.status === 'refused' && found === 0 ? '' : TEXT.newDocuments(found);
+  return [count, inboxMessage(result) ?? ''].join(' ').trim();
 }
 
 /**
@@ -1448,8 +1456,9 @@ export async function showShellDemo(
           scanning = run.catch(() => undefined);
           read = await run;
         }
-        const said = read === undefined ? undefined : inboxMessage(read);
-        toast([importMessage(report, picked.unreadable), said ?? ''].join(' ').trim());
+        // How many now wait in «Da rivedere», as «Controlla Da_smistare» says (UI audit B 8).
+        const said = read === undefined ? '' : scanSaid(read);
+        toast([importMessage(report, picked.unreadable), said].join(' ').trim());
         load();
         after();
       })()
@@ -1506,9 +1515,7 @@ export async function showShellDemo(
       const found = result.registered.length + result.waiting;
       // As at the start: the data again only when something changed.
       if (found > 0 || result.status === 'refused') load();
-      // A reading that stopped does not know whether something is new: it says only that.
-      const count = result.status === 'refused' && found === 0 ? '' : TEXT.newDocuments(found);
-      toast([count, inboxMessage(result) ?? ''].join(' ').trim());
+      toast(scanSaid(result));
     } catch {
       toast(TEXT.scanFailed);
     } finally {
@@ -2711,14 +2718,16 @@ export async function showShellDemo(
         movementsFocus = false;
         heading.focus({ preventScroll: kept });
       }
-      if (page === 'refused' || page === 'failed') {
+      if (page === 'refused') {
+        counted([]);
+        content.replaceChildren(el('p', 'banner-error', TEXT.movementsRefused));
+        return;
+      }
+      if (page === 'failed') {
+        // As the other pages: what happened, and «Riprova».
         counted([]);
         content.replaceChildren(
-          el(
-            'p',
-            'banner-error',
-            page === 'refused' ? TEXT.movementsRefused : TEXT.movementsUnread,
-          ),
+          failure({ kind: 'error', reason: 'failed', onRetry: () => load() }),
         );
         return;
       }
@@ -2754,7 +2763,8 @@ export async function showShellDemo(
   const showReview = (outlet: HTMLElement): void => {
     const mine = (reviewTurn += 1);
     const robin = loadingRobin(TEXT.loadingDocuments);
-    outlet.replaceChildren(el('h1', '', pageTitle('da-rivedere')), robin);
+    // The tabs already there while it reads, as in «Movimenti»: nothing moves when it arrives.
+    outlet.replaceChildren(el('h1', '', pageTitle('da-rivedere')), reviewTabs('documenti'), robin);
     afterRobin(robin, reviewDocs()).then(
       (docs) => {
         // A newer reading is on its way, or the person left the page meanwhile.
