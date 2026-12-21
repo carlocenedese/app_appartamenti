@@ -1378,7 +1378,8 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     location.hash = '#/da-rivedere';
     await vi.waitFor(() => expect(rescan()).not.toBeNull());
     expect(strip()).toBeNull();
-  });
+    // Five pages drawn: about 1 s here, over the 5 s limit on a loaded Linux runner.
+  }, 20_000);
 
   it('is busy during the reading at start, and stops with it', async () => {
     fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
