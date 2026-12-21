@@ -264,15 +264,15 @@ export const TEXT = texts<{
     tenantKinds: {
       caparra: [
         'Caparra restituita',
-        'Se il versamento della caparra è registrato, Robin la conta restituita per l’importo del movimento e non ne ricalcola più il prospetto. Se il conguaglio del periodo di uscita è chiuso, Robin segna da solo la parte che la caparra copre.',
+        'Se il versamento della caparra è registrato, Robin la conta restituita per l’importo del movimento e non ne ricalcola più il prospetto.',
       ],
       conguaglio: [
         'Conguaglio restituito',
-        'Conta nel conguaglio del periodo che comprende il mese scelto. Se quel periodo è già chiuso, il saldo va segnato anche in «Conguaglio».',
+        'Conta nel conguaglio del periodo che comprende il mese scelto.',
       ],
       insieme: [
         'Caparra e conguaglio insieme',
-        'Sono due pagamenti, la caparra restituita e il conguaglio restituito, per gli importi scritti qui. Il conguaglio conta nel periodo che comprende il mese scelto. Robin segna da solo la parte che la caparra copre del conguaglio di uscita, se chiuso.',
+        'Sono due pagamenti, la caparra restituita e il conguaglio restituito, per gli importi scritti qui.',
       ],
       rimborso: [
         'Rimborso di affitto pagato in più',
@@ -371,7 +371,7 @@ export const TEXT = texts<{
     expenseInfo: (incoming) =>
       incoming
         ? 'Dice di che cosa è l’entrata e di quale appartamento, per esempio un rimborso di un fornitore. Non crea costi nel conguaglio e non registra pagamenti degli inquilini: se è un affitto, usa «Scegli i mesi».'
-        : 'Dice di che cosa è la spesa e di quale appartamento. Non crea costi nel conguaglio e non registra pagamenti agli inquilini. Se è l’addebito di una bolletta o di una rata che Robin non ha ancora, puoi aspettare il documento: classificato qui, quando il documento arriva Robin propone di abbinarlo al posto della classificazione.',
+        : 'Dice di che cosa è la spesa e di quale appartamento. Non crea costi nel conguaglio e non registra pagamenti agli inquilini.',
     type: 'Tipo',
     chooseType: 'Scegli il tipo',
     isF24: 'È un F24',
@@ -566,15 +566,15 @@ export const TEXT = texts<{
     tenantKinds: {
       caparra: [
         'Deposit returned',
-        'If the payment of the deposit is recorded, Robin counts it as returned for the amount of the transaction and no longer recalculates its deposit statement. If the settlement of the period the tenant leaves in is closed, Robin records by itself the part the deposit covers.',
+        'If the payment of the deposit is recorded, Robin counts it as returned for the amount of the transaction and no longer recalculates its deposit statement.',
       ],
       conguaglio: [
         'Settlement refunded',
-        'Counts in the settlement of the period that includes the chosen month. If that period is already closed, the balance payment must also be recorded in «Settlement».',
+        'Counts in the settlement of the period that includes the chosen month.',
       ],
       insieme: [
         'Deposit and settlement together',
-        'Two payments, the deposit returned and the settlement refunded, for the amounts written here. The settlement counts in the period that includes the chosen month. Robin records by itself the part of the leaving settlement that the deposit covers, if it is closed.',
+        'Two payments, the deposit returned and the settlement refunded, for the amounts written here.',
       ],
       rimborso: [
         'Refund of overpaid rent',
@@ -677,7 +677,7 @@ export const TEXT = texts<{
     expenseInfo: (incoming) =>
       incoming
         ? 'It says what the money coming in is for and which apartment it belongs to, for example a refund from a supplier. It creates no costs in the settlement and records no payments from tenants: if it is rent, use «Choose the months».'
-        : 'It says what the expense is for and which apartment it belongs to. It creates no costs in the settlement and records no payments to tenants. If it is the debit of a bill or instalment that Robin does not have yet, you can wait for the document: classified here, when the document arrives Robin proposes to match it instead of the classification.',
+        : 'It says what the expense is for and which apartment it belongs to. It creates no costs in the settlement and records no payments to tenants.',
     type: 'Type',
     chooseType: 'Choose the type',
     isF24: 'It is an F24',

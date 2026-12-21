@@ -910,8 +910,9 @@ describe('an outgoing to classify (plan 48)', () => {
         .querySelector('[aria-label="Informazioni su Classifica il movimento"]')
         ?.getAttribute('aria-describedby'),
     ).toBe('spesa-info');
-    expect(effect().querySelector('#spesa-info')?.textContent).toContain(
-      'Non crea costi nel conguaglio e non registra pagamenti agli inquilini. Se è l’addebito di una bolletta o di una rata che Robin non ha ancora, puoi aspettare il documento',
+    // Short: the rare cases are in the Guida (finding 22).
+    expect(effect().querySelector('#spesa-info')?.textContent).toBe(
+      'Dice di che cosa è la spesa e di quale appartamento. Non crea costi nel conguaglio e non registra pagamenti agli inquilini.',
     );
     expect(effect().querySelector('p.list-detail')).toBeNull();
     expect([...effect().querySelectorAll('label')].map((l) => l.textContent?.slice(0, 22))).toEqual(
@@ -1270,6 +1271,11 @@ describe('an outgoing paid to a tenant (plan 54)', () => {
       '«Caparra restituita»: se il versamento della caparra è registrato, Robin la conta restituita',
     );
     expect(meaning).toContain('«Altro»: resta tra i pagamenti dell’inquilino');
+    // One sentence per choice; the closed periods are in the Guida (finding 22).
+    const paragraphs = [...effect().querySelectorAll('#pagamento-tipo-info .legend-paragraph')].map(
+      (p) => p.textContent ?? '',
+    );
+    expect(paragraphs.map((p) => p.split('. ').length)).toEqual([1, 1, 1, 1, 1]);
     choose('pagamento-tipo', 'conguaglio');
     expect([confirm().disabled, monthShown()]).toEqual([true, true]);
     // No month of presence: no settlement to choose.
