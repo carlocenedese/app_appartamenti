@@ -270,6 +270,29 @@ describe('renderSettlement', () => {
     expect(outlet.querySelector('.settle-panel')).toBeNull();
   });
 
+  it('audit H1, H2: «Segna un saldo» is the house panel, with «i», stars and «×»', () => {
+    draw();
+    button('Segna un saldo').click();
+    const panel = outlet.querySelector<HTMLElement>('.settle-panel');
+    if (panel === null) throw new Error('no panel');
+    expect(texts('.settle-panel label')).toEqual(['Inquilino *', 'Importo *', 'Data *']);
+    expect(texts('.settle-panel .field-help')).toContain('* Campo obbligatorio');
+    expect(texts('.settle-panel > p.field-help')).toEqual(['Via dei Tigli']);
+    expect(infoText(panel, 'Informazioni su Segna un saldo · Annualità 2025-26')).toBe(
+      'Robin non segna saldato da solo: lo fai tu quando ricevi o restituisci i soldi.',
+    );
+    expect(panel.querySelector('.icon-button')?.textContent).toBe('×');
+    // The notes of the figures are in their «i»; a negative difference is red (audit H8).
+    expect(infoText(outlet, 'Informazioni su Forfait incassato')).toBe(
+      'Rate mensili degli inquilini.',
+    );
+    draw({ difference: c(-6300) });
+    const value = [...outlet.querySelectorAll('.figure')].find((f) =>
+      f.textContent?.startsWith('Differenza'),
+    );
+    expect(value?.querySelector('.figure-value')?.className).toBe('figure-value negative');
+  });
+
   it('gives each state its own sign and names the table (testing of 2 December)', () => {
     draw();
     const signs = [...outlet.querySelectorAll('.legend-item > *:first-child')].map(
@@ -552,7 +575,8 @@ describe('renderSettlement', () => {
     expect(outlet.querySelector('.close-panel .close-panel-warning')?.textContent).toBe(
       'Si annulla con «Riapri il conguaglio».',
     );
-    expect(texts('.close-panel button')).toEqual(['Annulla', 'Chiudi il conguaglio']);
+    // The house panel (audit H1): «×» too.
+    expect(texts('.close-panel button')).toEqual(['×', 'Annulla', 'Chiudi il conguaglio']);
     expect(document.activeElement).toBe(outlet.querySelector('.close-panel h2'));
     outlet
       .querySelector('.close-panel')
@@ -662,16 +686,16 @@ describe('renderSettlement', () => {
 
   it('plan 88: a closed period has «Riapri il conguaglio», with a reason required', async () => {
     draw({ step: { state: 'closed', closedOn: '2026-10-12', settled: 0 } });
-    expect(texts('.settlement-closed-note')).toEqual([
-      'Periodo chiuso: per cambiarlo riaprilo con «Riapri il conguaglio».',
-    ]);
+    // Audit H4: the step says it is closed, the button how to reopen; no note repeats them.
+    expect(outlet.querySelector('.settlement-closed-note')).toBeNull();
+    expect(texts('.steps .step-text')[0]).toBe('Chiuso il 12/10/2026');
     button('Riapri il conguaglio').click();
     expect(actions.reopen).not.toHaveBeenCalled();
     expect(texts('.reopen-panel h2')).toEqual(['Riaprire il conguaglio · Annualità 2025-26?']);
     expect(document.activeElement).toBe(outlet.querySelector('.reopen-panel h2'));
     expect(texts('.reopen-panel label')).toEqual(['Motivo *']);
     // Review M5: the closing named is the one shown, not today's.
-    expect(texts('.reopen-panel .close-panel-text')[0]).toContain(
+    expect(texts('.reopen-panel > p.field-help')[0]).toContain(
       'La chiusura del 12/10/2026 resta nello storico',
     );
     expect(button('Riapri il conguaglio').disabled).toBe(true);
@@ -693,16 +717,15 @@ describe('renderSettlement', () => {
     confirm?.click();
     await flush();
     expect(actions.reopen).toHaveBeenCalledWith('Bolletta tardiva');
-    expect(actions.toast).toHaveBeenLastCalledWith(
-      'Il conguaglio non è chiuso: non c’è niente da riaprire.',
-    );
+    // Audit M12: the refusal is said in the panel only, not in the toast too.
+    expect(actions.toast).not.toHaveBeenCalled();
     expect(actions.reload).not.toHaveBeenCalled();
     expect(confirm?.disabled).toBe(false);
-    // Review M4: the refusal stays in the panel, and the focus goes back to the button.
+    // Review M4: the refusal stays in the panel, and the focus goes to it.
     expect(texts('.reopen-panel .reopen-problem')).toEqual([
       'Il conguaglio non è chiuso: non c’è niente da riaprire.',
     ]);
-    expect(document.activeElement).toBe(confirm);
+    expect(document.activeElement).toBe(outlet.querySelector('.reopen-problem'));
     confirm?.click();
     await flush();
     expect(actions.toast).toHaveBeenLastCalledWith(
@@ -720,7 +743,6 @@ describe('renderSettlement', () => {
     // An open period has none.
     draw(provisional);
     expect(texts('button')).not.toContain('Riapri il conguaglio');
-    expect(outlet.querySelector('.settlement-closed-note')).toBeNull();
   });
 
   it('plan 88: the marks stay on a closed period (they do not change what was closed)', () => {

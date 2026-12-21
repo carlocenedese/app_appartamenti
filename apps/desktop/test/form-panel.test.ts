@@ -50,9 +50,9 @@ describe('formPanel', () => {
 
 describe('figure', () => {
   it('H8: a negative figure is red, a positive one is not', () => {
-    expect(figure('Differenza', '- € 63,00', 'nota').querySelector('.figure-value')?.className).toBe(
-      'figure-value negative',
-    );
+    expect(
+      figure('Differenza', '- € 63,00', 'nota').querySelector('.figure-value')?.className,
+    ).toBe('figure-value negative');
     expect(figure('Differenza', '€ 63,00', 'nota').querySelector('.figure-value')?.className).toBe(
       'figure-value',
     );

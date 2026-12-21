@@ -17,7 +17,6 @@ export const TEXT = texts<{
   closeText: string;
   closeWarning: string;
   cancel: string;
-  closedNote: string;
   reopen: string;
   reopenTitle: (period: string) => string;
   reopenReason: string;
@@ -72,19 +71,17 @@ export const TEXT = texts<{
   copy: string;
   saveTxt: string;
   settleTitle: (period: string) => string;
-  closePanel: string;
   /** An option of «Inquilino»: `paid` and `marked` amounts when there are some. */
   option: (name: string, left: Left, amount: string, paid?: string, marked?: string) => string;
   leftToMark: (amount: string) => string;
   dateFormat: string;
   dateAfterToday: string;
   date: string;
-  dateHelp: string;
   markSettled: string;
   amount: string;
   amountZero: string;
-  notSaved: string;
-  settleNote: (apartment: string) => string;
+  /** How «Saldato» is marked, in the «i» of «Segna un saldo» (audit H2). */
+  settleAbout: string;
   loading: string;
   nothing: Record<Nothing, string>;
   period: string;
@@ -114,7 +111,6 @@ export const TEXT = texts<{
       'Gli importi di questo conguaglio non cambieranno più. Presenze, contratti, bollette, rate e pagamenti del periodo non si potranno più modificare (la caparra sì); quello che arriva dopo va nel conguaglio supplementare.',
     closeWarning: 'Si annulla con «Riapri il conguaglio».',
     cancel: 'Annulla',
-    closedNote: 'Periodo chiuso: per cambiarlo riaprilo con «Riapri il conguaglio».',
     reopen: 'Riapri il conguaglio',
     reopenTitle: (period) => `Riaprire il conguaglio · ${period}?`,
     reopenReason: 'Scrivi il motivo della riapertura.',
@@ -138,9 +134,9 @@ export const TEXT = texts<{
     found: (items) =>
       `${String(items)} ${items === 1 ? 'voce trovata' : 'voci trovate'} nell'estratto conto`,
     forfait: 'Forfait incassato',
-    forfaitNote: 'rate mensili degli inquilini',
+    forfaitNote: 'Rate mensili degli inquilini.',
     difference: 'Differenza',
-    differenceNote: 'costi meno forfait incassato',
+    differenceNote: 'Costi meno forfait incassato.',
     toReceive: 'Da ricevere',
     nobody: 'nessuno',
     from: (names) => `da ${names}`,
@@ -170,20 +166,16 @@ export const TEXT = texts<{
     copy: 'Copia il testo',
     saveTxt: 'Salva come .txt',
     settleTitle: (period) => `Segna un saldo · ${period}`,
-    closePanel: 'Chiudi',
     option: (name, left, amount, paid, marked) =>
       `${name} · ${left === 'refund' ? 'da restituire' : left === 'due' ? 'da saldare' : 'conguaglio'} ${amount}${paid === undefined ? '' : `, già versati ${paid}`}${marked === undefined ? '' : `, segnati ${marked}`}`,
     leftToMark: (amount) => `Resta da segnare ${amount}`,
     dateFormat: 'Scrivi una data come 24/11/2026.',
     dateAfterToday: 'La data non può essere dopo oggi.',
     date: 'Data',
-    dateHelp: 'Va nel registro delle modifiche: si può annullare.',
     markSettled: 'Segna saldato',
-    amount: 'Importo *',
+    amount: 'Importo',
     amountZero: 'Scrivi un importo più di zero.',
-    notSaved: 'Non è stato possibile salvare. Riprova tra poco.',
-    settleNote: (apartment) =>
-      `${apartment}. Robin non segna saldato da solo: lo fai tu quando ricevi o restituisci i soldi.`,
+    settleAbout: 'Robin non segna saldato da solo: lo fai tu quando ricevi o restituisci i soldi.',
     loading: 'Caricamento dei dati…',
     nothing: {
       missing: 'Questo appartamento non è nel gruppo.',
@@ -221,7 +213,6 @@ export const TEXT = texts<{
       'The amounts of this settlement will not change any more. Stays, contracts, bills, instalments and payments of the period can no longer be changed (the deposit can); what comes later goes into the supplementary settlement.',
     closeWarning: 'It can be undone with «Reopen the settlement».',
     cancel: 'Cancel',
-    closedNote: 'Closed period: to change it, reopen it with «Reopen the settlement».',
     reopen: 'Reopen the settlement',
     reopenTitle: (period) => `Reopen the settlement · ${period}?`,
     reopenReason: 'Write the reason for reopening.',
@@ -245,9 +236,9 @@ export const TEXT = texts<{
     found: (items) =>
       `${String(items)} ${items === 1 ? 'item' : 'items'} found in the bank statement`,
     forfait: 'Flat-rate contribution received',
-    forfaitNote: 'monthly payments of the tenants',
+    forfaitNote: 'Monthly payments of the tenants.',
     difference: 'Difference',
-    differenceNote: 'costs minus flat-rate contribution received',
+    differenceNote: 'Costs minus flat-rate contribution received.',
     toReceive: 'To receive',
     nobody: 'nobody',
     from: (names) => `from ${names}`,
@@ -277,20 +268,17 @@ export const TEXT = texts<{
     copy: 'Copy the text',
     saveTxt: 'Save as .txt',
     settleTitle: (period) => `Record a balance payment · ${period}`,
-    closePanel: 'Close',
     option: (name, left, amount, paid, marked) =>
       `${name} · ${left === 'refund' ? 'to refund' : left === 'due' ? 'to pay in full' : 'settlement'} ${amount}${paid === undefined ? '' : `, ${paid} already paid`}${marked === undefined ? '' : `, ${marked} recorded`}`,
     leftToMark: (amount) => `Left to record ${amount}`,
     dateFormat: 'Write a date, such as 24/11/2026.',
     dateAfterToday: 'The date cannot be after today.',
     date: 'Date',
-    dateHelp: 'It goes into the change log: it can be undone.',
     markSettled: 'Mark as paid in full',
-    amount: 'Amount *',
+    amount: 'Amount',
     amountZero: 'Write an amount greater than zero.',
-    notSaved: 'The change could not be saved. Try again in a moment.',
-    settleNote: (apartment) =>
-      `${apartment}. Robin does not mark «Paid in full» by itself: you do it when you receive or refund the money.`,
+    settleAbout:
+      'Robin does not mark «Paid in full» by itself: you do it when you receive or refund the money.',
     loading: 'Loading the data…',
     nothing: {
       missing: 'This apartment is not in the group.',

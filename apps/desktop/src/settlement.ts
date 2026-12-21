@@ -11,7 +11,7 @@ import { legendHeader } from './apartments';
 import { CATEGORIES, categoryIcon, figure, select } from './bills';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
-import { fieldOf, textInput } from './payables';
+import { fieldOf, formPanel, textInput } from './payables';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import { parseAmount, parseDate, screenDate } from './review-model';
@@ -26,7 +26,7 @@ import type {
   TenantRow,
   TenantState,
 } from './settlement-data';
-import { tabInfo } from './info-tip';
+import { tabInfo, withInfo } from './info-tip';
 import { day, el, italian } from './view-util';
 import { TEXT } from './settlement.text';
 
@@ -174,8 +174,8 @@ function closeButton(state: Ready, note: HTMLElement): HTMLElement {
     why.hidden = false;
     why.focus();
   };
-  const run = (): void => {
-    void actions.close().then(
+  const run = (): Promise<void> =>
+    actions.close().then(
       (outcome) => {
         slot.replaceChildren();
         if (outcome.ok) {
@@ -190,7 +190,6 @@ function closeButton(state: Ready, note: HTMLElement): HTMLElement {
         actions.toast(TEXT.failed);
       },
     );
-  };
   close.addEventListener('click', () => {
     const shown = slot.querySelector<HTMLElement>('.close-panel h2');
     if (shown !== null) {
@@ -213,45 +212,39 @@ function closeButton(state: Ready, note: HTMLElement): HTMLElement {
 
 /**
  * The confirmation of «Chiudi il conguaglio»: what the closing does (R5, R344) and that
- * «Riapri il conguaglio» undoes it (plan 88).
+ * «Riapri il conguaglio» undoes it (plan 88). The house panel (audit H1); the outcome is said by
+ * `onConfirm`, which takes the panel away.
  */
-function closePanel(state: Ready, onConfirm: () => void, onCancel: () => void): HTMLElement {
-  const { view } = state;
+function closePanel(
+  state: Ready,
+  onConfirm: () => Promise<void>,
+  onCancel: () => void,
+): HTMLElement {
+  const { view, actions } = state;
   const shown = state.periods.find((p) => p.label === view.label);
   const periodLabel = shown === undefined ? TEXT.periodOf(view.label) : periodName(shown);
-  const panel = el('section', 'card settle-panel close-panel');
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-labelledby', 'chiusura-titolo');
-  panel.setAttribute('aria-describedby', 'chiusura-testo');
-  const title = el('h2', '', TEXT.closeTitle(periodLabel));
-  title.id = 'chiusura-titolo';
-  title.tabIndex = -1;
-  const text = el('div', 'close-panel-text');
-  text.id = 'chiusura-testo';
-  text.append(el('p', '', TEXT.closeText), el('p', 'close-panel-warning', TEXT.closeWarning));
-  const cancel = btn(TEXT.cancel, 'btn-secondary');
-  cancel.addEventListener('click', onCancel);
-  const confirm = btn(TEXT.close, 'btn-primary');
-  confirm.addEventListener('click', () => {
-    confirm.disabled = cancel.disabled = true;
-    onConfirm();
+  const panel = formPanel({
+    id: 'chiusura',
+    title: TEXT.closeTitle(periodLabel),
+    intro: TEXT.closeText,
+    fields: [el('p', 'close-panel-warning', TEXT.closeWarning)],
+    submit: TEXT.close,
+    run: () => onConfirm().then(() => undefined),
+    actions,
+    onClose: onCancel,
+    allOptional: true,
   });
-  const buttons = el('div', 'review-actions');
-  buttons.append(cancel, confirm);
-  panel.append(title, text, buttons);
-  panel.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !cancel.disabled) onCancel();
-  });
+  panel.classList.add('close-panel');
   return panel;
 }
 
 /**
  * «Riapri il conguaglio» on a closed period (plan 88, answers 1 and 7 of user1): a panel with the
- * reason, required (R5); reopened, the data are read again.
+ * reason, required (R5); reopened, the data are read again. The step «Chiuso il …» says the period
+ * is closed: no note repeats it (audit H4).
  */
 function reopenButton(state: Ready): HTMLElement {
   const wrap = el('div', 'settlement-close');
-  const note = el('p', 'page-note settlement-closed-note', TEXT.closedNote);
   const open = btn(TEXT.reopen, 'btn-small btn-outline');
   const slot = el('div', 'settlement-close-slot');
   const cancel = (): void => {
@@ -265,7 +258,7 @@ function reopenButton(state: Ready): HTMLElement {
     slot.replaceChildren(panel);
     panel.querySelector<HTMLElement>('h2')?.focus();
   });
-  wrap.append(note, open, slot);
+  wrap.append(open, slot);
   return wrap;
 }
 
@@ -275,14 +268,6 @@ function reopenPanel(state: Ready, onCancel: () => void): HTMLElement {
   const shown = state.periods.find((p) => p.label === view.label);
   const periodLabel = shown === undefined ? TEXT.periodOf(view.label) : periodName(shown);
   const closedOn = 'closedOn' in view.step ? view.step.closedOn : undefined;
-  const panel = el('section', 'card settle-panel reopen-panel');
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-labelledby', 'riapertura-titolo');
-  const title = el('h2', '', TEXT.reopenTitle(periodLabel));
-  title.id = 'riapertura-titolo';
-  title.tabIndex = -1;
-  const form = el('form', 'review-form');
-  form.noValidate = true;
   const read = (): string | undefined => {
     const text = reason.value.trim();
     return say(text === '' ? TEXT.reopenReason : '') ? text : undefined;
@@ -292,55 +277,36 @@ function reopenPanel(state: Ready, onCancel: () => void): HTMLElement {
     required: true,
     help: TEXT.reopenHelp,
   });
-  const cancel = btn(TEXT.cancel, 'btn-secondary');
-  cancel.addEventListener('click', onCancel);
-  const confirm = el('button', 'btn btn-primary', TEXT.reopen);
-  confirm.type = 'submit';
-  const buttons = el('div', 'review-actions');
-  buttons.append(cancel, confirm);
-  // Review M4: a refusal stays in the panel, not only in the toast.
+  // Review M4: a refusal stays in the panel; audit M12: only there, not in the toast too.
   const problem = el('p', 'banner-error reopen-problem');
   problem.hidden = true;
+  problem.tabIndex = -1;
   problem.setAttribute('role', 'alert');
-  const refused = (text: string): void => {
+  const refused = (text: string): undefined => {
     problem.textContent = text;
     problem.hidden = false;
-    confirm.disabled = cancel.disabled = false;
-    confirm.focus();
+    problem.focus();
+    return undefined;
   };
-  form.append(wrap, problem, buttons);
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const text = read();
-    if (text === undefined) {
-      reason.focus();
-      return;
-    }
-    confirm.disabled = cancel.disabled = true;
-    void actions.reopen(text).then(
-      (outcome) => {
-        actions.toast(outcome.text);
-        if (outcome.ok) actions.reload();
-        else refused(outcome.text);
-      },
-      () => {
-        actions.toast(TEXT.failed);
-        refused(TEXT.failed);
-      },
-    );
+  const panel = formPanel({
+    id: 'riapertura',
+    title: TEXT.reopenTitle(periodLabel),
+    intro: TEXT.reopenText(closedOn === undefined ? undefined : day(closedOn)),
+    fields: [wrap, problem],
+    submit: TEXT.reopen,
+    run: () => {
+      const text = read();
+      if (text === undefined) return undefined;
+      problem.hidden = true;
+      return actions.reopen(text).then(
+        (outcome) => (outcome.ok ? outcome : refused(outcome.text)),
+        () => refused(TEXT.failed),
+      );
+    },
+    actions,
+    onClose: onCancel,
   });
-  panel.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !cancel.disabled) onCancel();
-  });
-  panel.append(
-    title,
-    el(
-      'p',
-      'close-panel-text',
-      TEXT.reopenText(closedOn === undefined ? undefined : day(closedOn)),
-    ),
-    form,
-  );
+  panel.classList.add('reopen-panel');
   return panel;
 }
 
@@ -396,8 +362,17 @@ function box(view: SettlementView, annual: boolean): HTMLElement {
   const first = el('div', 'settlement-figures');
   first.append(
     figure(TEXT.costs(annual), formatEuro(view.costs), TEXT.found(view.items)),
-    figure(TEXT.forfait, formatEuro(view.forfait), TEXT.forfaitNote),
-    figure(TEXT.difference, formatEuro(view.difference), TEXT.differenceNote),
+    // What a figure is, in its «i» (audit H2).
+    figure(
+      withInfo(el('span', 'figure-label', TEXT.forfait), 'forfait-info', [TEXT.forfaitNote]),
+      formatEuro(view.forfait),
+    ),
+    figure(
+      withInfo(el('span', 'figure-label', TEXT.difference), 'differenza-info', [
+        TEXT.differenceNote,
+      ]),
+      formatEuro(view.difference),
+    ),
   );
   const second = el('div', 'settlement-figures');
   const { toReceive, toReturn } = view;
@@ -609,31 +584,7 @@ function settlePanel(
   const shown = state.periods.find((p) => p.label === view.label);
   const periodLabel = shown === undefined ? TEXT.periodOf(view.label) : periodName(shown);
   const open = view.rows.filter((r) => r.settle !== undefined);
-  const panel = el('section', 'card settle-panel');
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-labelledby', 'saldo-titolo');
-  const title = el('h2', '', TEXT.settleTitle(periodLabel));
-  title.id = 'saldo-titolo';
-  title.tabIndex = -1;
-  const close = el('button', 'icon-button');
-  close.type = 'button';
-  close.setAttribute('aria-label', TEXT.closePanel);
-  close.textContent = '×';
-  close.addEventListener('click', onClose);
-  const top = el('div', 'settle-head');
-  top.append(title, close);
-  const form = el('form', 'review-form');
-  form.noValidate = true;
-  const field = (label: string, control: HTMLElement, help?: string): HTMLElement => {
-    const wrap = el('div', 'field');
-    const l = el('label', 'field-label', label);
-    l.htmlFor = control.id;
-    wrap.append(l, control);
-    if (help !== undefined) wrap.append(el('p', 'field-help', help));
-    return wrap;
-  };
-  const who = el('select', 'field-input');
-  who.id = 'saldo-inquilino';
+  const who = el('select');
   for (const r of open) {
     const left = leftOf(r);
     const marked =
@@ -657,16 +608,13 @@ function settlePanel(
     option.value = r.tenantId;
     who.append(option);
   }
-  const sum = el('input', 'field-input');
-  sum.id = 'saldo-importo';
+  const whoField = fieldOf('saldo-inquilino', TEXT.tenant, who, { required: true });
+  const sum = el('input');
   sum.type = 'text';
   sum.inputMode = 'decimal';
-  sum.setAttribute('aria-required', 'true');
-  const sumError = el('p', 'field-error');
-  sumError.id = 'saldo-importo-errore';
-  sumError.setAttribute('role', 'alert');
-  sum.setAttribute('aria-describedby', sumError.id);
+  const sumField = fieldOf('saldo-importo', TEXT.amount, sum, { required: true });
   const rest = el('p', 'field-help settle-left');
+  sumField.wrap.append(rest);
   /** What is left of the chosen tenant, as the whole: the amount starts there. */
   const whole = (): Cents | undefined => {
     const r = open.find((x) => x.tenantId === who.value);
@@ -676,79 +624,46 @@ function settlePanel(
     const all = whole();
     sum.value = all === undefined ? '' : formatEuro(all);
     rest.textContent = all === undefined ? '' : TEXT.leftToMark(formatEuro(all));
-    sumError.textContent = '';
-    sum.removeAttribute('aria-invalid');
+    sumField.say('');
   };
   who.addEventListener('change', showLeft);
   showLeft();
-  const date = el('input', 'field-input');
-  date.id = 'saldo-data';
+  const date = el('input');
   date.type = 'text';
   date.value = screenDate(today);
-  const error = el('p', 'field-error');
-  error.id = 'saldo-data-errore';
-  error.setAttribute('role', 'alert');
-  date.setAttribute('aria-describedby', error.id);
+  const dateField = fieldOf('saldo-data', TEXT.date, date, { required: true });
   const check = (): ISODate | undefined => {
     const read = parseDate(date.value);
     const iso = read !== undefined && read <= today ? read : undefined;
-    error.textContent =
-      read === undefined ? TEXT.dateFormat : iso === undefined ? TEXT.dateAfterToday : '';
-    if (iso === undefined) date.setAttribute('aria-invalid', 'true');
-    else date.removeAttribute('aria-invalid');
+    dateField.say(
+      read === undefined ? TEXT.dateFormat : iso === undefined ? TEXT.dateAfterToday : '',
+    );
     return iso as ISODate | undefined;
   };
   date.addEventListener('blur', () => void check());
-  const dateField = field(TEXT.date, date, TEXT.dateHelp);
-  dateField.append(error);
-  const cancel = btn(TEXT.cancel, 'btn-secondary');
-  cancel.addEventListener('click', onClose);
-  const confirm = el('button', 'btn btn-primary', TEXT.markSettled);
-  confirm.type = 'submit';
-  const buttons = el('div', 'review-actions');
-  buttons.append(cancel, confirm);
-  const sumField = field(TEXT.amount, sum);
-  sumField.append(sumError, rest);
-  form.append(field(TEXT.tenant, who), sumField, dateField, buttons);
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const on = check();
-    const asked = parseAmount(sum.value);
-    // The parts cancel out (#28): nothing to type, the mark is sent without an amount.
-    const bad = whole() !== 0 && (asked === undefined || asked <= 0);
-    sumError.textContent = bad ? TEXT.amountZero : '';
-    if (bad) sum.setAttribute('aria-invalid', 'true');
-    else sum.removeAttribute('aria-invalid');
-    if (on === undefined || bad) {
-      (on === undefined ? date : sum).focus();
-      return;
-    }
-    const row = open.find((r) => r.tenantId === who.value);
-    if (row === undefined) return;
-    confirm.disabled = cancel.disabled = true;
-    // The whole is sent as before (nothing to split); only a part carries its amount.
-    const run =
-      asked === whole() || asked === undefined
+  return formPanel({
+    id: 'saldo',
+    title: TEXT.settleTitle(periodLabel),
+    intro: apartmentName,
+    about: [TEXT.settleAbout],
+    fields: [whoField.wrap, sumField.wrap, dateField.wrap],
+    submit: TEXT.markSettled,
+    run: () => {
+      const on = check();
+      const asked = parseAmount(sum.value);
+      // The parts cancel out (#28): nothing to type, the mark is sent without an amount.
+      const bad = whole() !== 0 && (asked === undefined || asked <= 0);
+      sumField.say(bad ? TEXT.amountZero : '');
+      const row = open.find((r) => r.tenantId === who.value);
+      if (on === undefined || bad || row === undefined) return undefined;
+      // The whole is sent as before (nothing to split); only a part carries its amount.
+      return asked === whole() || asked === undefined
         ? actions.markSettled(row, on)
         : actions.markSettled(row, on, asked as Cents);
-    void run.then(
-      (outcome) => {
-        if (outcome.ok && outcome.undo !== undefined) actions.toast(outcome.text, outcome.undo);
-        else actions.toast(outcome.text);
-        if (outcome.ok) actions.reload();
-        else confirm.disabled = cancel.disabled = false;
-      },
-      () => {
-        confirm.disabled = cancel.disabled = false;
-        actions.toast(TEXT.notSaved);
-      },
-    );
+    },
+    actions,
+    onClose,
   });
-  panel.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') onClose();
-  });
-  panel.append(top, el('p', 'field-help', TEXT.settleNote(apartmentName)), form);
-  return panel;
 }
 
 /** Draws the tab into `outlet`, replacing what was there. */

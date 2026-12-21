@@ -59,7 +59,7 @@ Se manca qualcosa, Robin non chiude e scrive «Il conguaglio non si può ancora 
 
 Quando un periodo è chiuso, quello che il conguaglio contava non si cambia. Le schede dell'appartamento mostrano una nota, per esempio «Il conguaglio 2025-26 è chiuso: per cambiare quello che contava riaprilo dal Conguaglio 2025-26.» (in «Bollette» dice «Periodo chiuso: per cambiarlo riaprilo dal Conguaglio.»), con un collegamento alla scheda, e i pulsanti che cambierebbero quei dati sono spenti. Una bolletta o un pagamento arrivati dopo la chiusura restano invece liberi, e vanno nel conguaglio supplementare.
 
-In «Conguaglio» la nota dice «Periodo chiuso: per cambiarlo riaprilo con «Riapri il conguaglio».» e un periodo chiuso mostra tre passi: «Chiuso il 05/12/2026», «Da inviare» (poi «Inviato il …») e «Saldato: 0/2».
+In «Conguaglio» un periodo chiuso mostra tre passi e, sotto, il pulsante «Riapri il conguaglio»: «Chiuso il 05/12/2026», «Da inviare» (poi «Inviato il …») e «Saldato: 0/2».
 
 ## Segnare l'invio
 

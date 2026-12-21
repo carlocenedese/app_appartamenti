@@ -60,7 +60,7 @@ If something is missing, Robin does not close and writes «The settlement cannot
 
 When a period is closed, what the settlement counted cannot be changed. The tabs of the apartment show a note, for example «The 2025-26 settlement is closed: to change what counted, reopen it from Settlement 2025-26.» (in «Bills» it says «Closed period: to change it, reopen it from Settlement.»), with a link to the tab, and the buttons that would change that data are turned off. A bill or a payment that arrives after the closing stays free instead, and goes into the supplementary settlement.
 
-In «Settlement» the note says «Closed period: to change it, reopen it with «Reopen the settlement».» and a closed period shows three steps: «Closed on 05/12/2026», «To send» (then «Sent on …») and «Paid in full: 0/2».
+In «Settlement» a closed period shows three steps and, below them, the button «Reopen the settlement»: «Closed on 05/12/2026», «To send» (then «Sent on …») and «Paid in full: 0/2».
 
 ## Mark as sent
 
