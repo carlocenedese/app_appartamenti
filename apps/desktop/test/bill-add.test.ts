@@ -334,15 +334,21 @@ describe('«Segna pagata» on a bill (R547)', () => {
         (b) => b.getAttribute('aria-label'),
       ),
     ).toEqual(['Segna pagata: Fornitore Luce', 'Segna pagata: Gas', 'Segna pagata: Rete']);
-    // B-41 (R603): a bill counted by a closed period shows its € locked, with the reason.
-    const locked = outlet.querySelector<HTMLButtonElement>(
-      'button[aria-label="Segna pagata: Chiusa"]',
-    );
+    // B-41 (R603): a bill counted by a closed period shows its € with the lock; on hover and on
+    // focus the reason only, never «Segna pagata» (round 1, I3).
+    const locked = outlet.querySelector<HTMLButtonElement>('td.state button.is-locked');
     expect([
+      locked?.getAttribute('aria-label'),
       locked?.getAttribute('aria-disabled'),
-      locked?.classList.contains('is-locked'),
-    ]).toEqual(['true', true]);
-    expect(locked?.getAttribute('aria-describedby')).not.toBeNull();
+      locked?.hasAttribute('title'),
+      locked?.querySelector('.icon-lock')?.getAttribute('aria-hidden'),
+      locked?.querySelector('.bill-euro') !== null,
+    ]).toEqual(['Chiusa: In attesa di pagamento', 'true', false, 'true', true]);
+    const reason = outlet.querySelector(`#${locked?.getAttribute('aria-describedby') ?? ''}`);
+    expect([reason?.getAttribute('role'), reason?.textContent]).toEqual([
+      'tooltip',
+      'Il conguaglio 2025-26 è chiuso: per cambiare quello che contava riaprilo dal Conguaglio 2025-26.',
+    ]);
     locked?.click();
     expect(outlet.querySelector('.bill-paid-panel')).toBeNull();
     // R585: the € of the column «Stato» is the button, its word and the action on hover.

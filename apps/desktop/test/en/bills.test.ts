@@ -93,11 +93,12 @@ describe('«Bollette» in English', () => {
       '2 items since October',
       'Count in the settlement',
       'Awaiting payment',
+      '1 item',
     ]);
     // Choice 20 (R603): what the figures mean is in the «i» of the tab.
     const tip = outlet.querySelector('.condo-bar [role=tooltip]')?.textContent ?? '';
     expect(tip).toContain(
-      '«Count in the settlement»: paid: in the bank statement or marked by hand.',
+      '«Count in the settlement»: the bills paid, in the bank statement or marked by hand.',
     );
     expect(tip).toContain('«Awaiting payment»: outside the settlement until it is debited.');
     expect(texts('th').slice(-2)).toEqual(['Amount', 'Debit']);

@@ -141,10 +141,12 @@ describe('renderBills', () => {
       '3 voci da ottobre',
       'Contano nel conguaglio',
       'In attesa di pagamento',
+      // The count is data: it stays under its figure (R603 round 1, I5).
+      '1 voce',
     ]);
     // Choice 20 (R603): what the figures mean is in the «i» of the tab, word for word.
     expect(infoText(outlet, 'Informazioni su Bollette')).toBe(
-      "Ordinate dalla più recente. Le annualità precedenti sono nello Storico.\n«Contano nel conguaglio»: pagate: nell'estratto conto o segnate a mano.\n«In attesa di pagamento»: fuori dal conguaglio finché non c'è l'addebito.",
+      "Ordinate dalla più recente. Le annualità precedenti sono nello Storico.\n«Contano nel conguaglio»: le bollette pagate, nell'estratto conto o segnate a mano.\n«In attesa di pagamento»: fuori dal conguaglio finché non c'è l'addebito.",
     );
     const rows = [...outlet.querySelectorAll('tbody tr')];
     expect(rows).toHaveLength(4);

@@ -17,7 +17,7 @@ import type { BillRow, BillState, BillsList } from './bills-data';
 import { LEASE_YEAR, leaseYears } from './bills-data';
 import type { PeriodChoice } from './settlement-data';
 import type { FiledDocument } from './open-file';
-import { closedNote, closedNotes as lockNotes, lockedButton } from './closed-note';
+import { closedNote, closedNotes as lockNotes, lockedButton, lockedSign } from './closed-note';
 import { tabInfo } from './info-tip';
 import { button, day, el, monthName, monthOnly, monthRange, robinBox } from './view-util';
 import { iconAction } from './icon-action';
@@ -145,9 +145,9 @@ function box(list: BillsList, annual: boolean): HTMLElement {
       formatEuro(list.total.amount),
       TEXT.since(list.total.count, annual ? monthOnly(list.from) : monthName(list.from)),
     ),
-    // Choice 20 (R603): the data only; what they mean is in the «i» of the tab.
+    // Choice 20 (R603): the data only (the count is data too); what they mean is in the «i».
     figure(TEXT.counted, formatEuro(list.counted.amount)),
-    figure(TEXT.waiting, formatEuro(list.waiting.amount)),
+    figure(TEXT.waiting, formatEuro(list.waiting.amount), voci(list.waiting.count)),
   );
   return section;
 }
@@ -275,15 +275,14 @@ function rowOf(
     row.locked !== undefined
   ) {
     // B-41 (R603): a bill counted by a closed period shows the € with the lock and its reason.
-    sign.removeAttribute('title');
-    const mark = iconButton(
-      '',
-      TEXT.markPaid(billTitle(row)),
-      TEXT.markHint(word),
-      () => undefined,
+    state.append(
+      lockedSign(
+        sign,
+        TEXT.lockedMark(billTitle(row), word),
+        row.locked,
+        `bolletta-chiusa-${row.id}`,
+      ),
     );
-    mark.replaceChildren(sign);
-    state.append(lockedButton(mark, row.locked));
   } else state.append(sign);
   // An amount never breaks across lines.
   const debit = el('td', 'debit', debitText(row).replace(/([-€]) /g, '$1\u00a0'));

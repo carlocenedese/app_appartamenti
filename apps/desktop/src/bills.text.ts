@@ -40,6 +40,7 @@ export const TEXT = texts<{
   link: string;
   markPaid: (title: string) => string;
   markHint: (state: string) => string;
+  lockedMark: (bill: string, state: string) => string;
   bills: (n: number) => string;
   noneFiltered: string;
   type: string;
@@ -102,7 +103,7 @@ export const TEXT = texts<{
     billsOf: (annual) => (annual ? "Bollette dell'annualità" : 'Bollette del periodo'),
     since: (n, month) => `${String(n)} ${n === 1 ? 'voce' : 'voci'} da ${month}`,
     counted: 'Contano nel conguaglio',
-    countedNote: "pagate: nell'estratto conto o segnate a mano",
+    countedNote: "le bollette pagate, nell'estratto conto o segnate a mano",
     waiting: 'In attesa di pagamento',
     waitingNote: "fuori dal conguaglio finché non c'è l'addebito",
     figureInfo: (label, note) => `«${label}»: ${note}.`,
@@ -116,6 +117,7 @@ export const TEXT = texts<{
     link: 'Collega il PDF',
     markPaid: (title) => `Segna pagata: ${title}`,
     markHint: (state) => `${state} · Segna pagata`,
+    lockedMark: (bill, state) => `${bill}: ${state}`,
     bills: (n) => `${String(n)} ${n === 1 ? 'bolletta' : 'bollette'}`,
     noneFiltered: 'Nessuna bolletta con questi filtri.',
     type: 'Tipologia',
@@ -184,7 +186,7 @@ export const TEXT = texts<{
     billsOf: (annual) => (annual ? 'Bills of the lease year' : 'Bills of the period'),
     since: (n, month) => `${String(n)} ${n === 1 ? 'item' : 'items'} since ${month}`,
     counted: 'Count in the settlement',
-    countedNote: 'paid: in the bank statement or marked by hand',
+    countedNote: 'the bills paid, in the bank statement or marked by hand',
     waiting: 'Awaiting payment',
     waitingNote: 'outside the settlement until it is debited',
     figureInfo: (label, note) => `«${label}»: ${note}.`,
@@ -198,6 +200,7 @@ export const TEXT = texts<{
     link: 'Link the PDF',
     markPaid: (title) => `Mark as paid: ${title}`,
     markHint: (state) => `${state} · Mark as paid`,
+    lockedMark: (bill, state) => `${bill}: ${state}`,
     bills: (n) => `${String(n)} ${n === 1 ? 'bill' : 'bills'}`,
     noneFiltered: 'No bill with these filters.',
     type: 'Type',
