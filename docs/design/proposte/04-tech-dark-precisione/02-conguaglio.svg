@@ -399,13 +399,13 @@
   <rect x="1052" y="728" width="10" height="10" rx="2.5" fill="#34D399"/>
   <text x="1072" y="738" font-family="Inter, sans-serif" font-size="14" font-weight="500" fill="#EDEEF0">TARI</text>
   <text x="1196" y="738" font-family="'JetBrains Mono', Menlo, monospace" font-size="11" fill="#858993">2 avvisi</text>
-  <text x="1392" y="738" text-anchor="end" font-family="'JetBrains Mono', Menlo, monospace" font-size="13" fill="#EDEEF0">€ 202,08</text>
+  <text x="1392" y="738" text-anchor="end" font-family="'JetBrains Mono', Menlo, monospace" font-size="13" fill="#EDEEF0">€ 178,94</text>
   <rect x="1032" y="756" width="360" height="1" fill="#1D1F24"/>
   <path d="M1036 774 l4 4 l-4 4" transform="translate(0,0)" fill="none" stroke="#858993" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
   <rect x="1052" y="772" width="10" height="10" rx="2.5" fill="#F472B6"/>
   <text x="1072" y="782" font-family="Inter, sans-serif" font-size="14" font-weight="500" fill="#EDEEF0">Condominio</text>
   <text x="1196" y="782" font-family="'JetBrains Mono', Menlo, monospace" font-size="11" fill="#858993">2 rate</text>
-  <text x="1392" y="782" text-anchor="end" font-family="'JetBrains Mono', Menlo, monospace" font-size="13" fill="#EDEEF0">€ 860,00</text>
+  <text x="1392" y="782" text-anchor="end" font-family="'JetBrains Mono', Menlo, monospace" font-size="13" fill="#EDEEF0">€ 883,14</text>
   <rect x="1017" y="800" width="390" height="1" fill="#2C2E34"/>
   <path d="M1017 801 H1407 V834 a9 9 0 0 1 -9 9 H1026 a9 9 0 0 1 -9 -9 Z" fill="#0F1013"/>
   <text x="1036" y="828" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#EDEEF0">Totale costi</text>

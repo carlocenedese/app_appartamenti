@@ -1338,21 +1338,22 @@ describe.sequential('ciclo completo: verifiche incrociate', () => {
     const t = conguagliA();
     for (const id of Object.keys(t)) expect([id, t[id].excel]).toEqual([id, t[id].calc]);
     // Hand oracle (spec §42 R1, R3, R4, R7; posti 2, always two tenants). The TARI share of A,
-    // 89,47 over January–April, is 12,63 a tenant and month.
+    // 89,47 over January–April, is 11,18 or 11,19 a tenant and month (22,37 for three
+    // months, then 22,36; the odd cent of a month to the first id, `t-due`).
     expect(Object.fromEntries(Object.entries(t).map(([id, v]) => [id, v.calc]))).toEqual({
       't-uno': {
-        spese: 10500 + 40 + 1000 - 1500 + 5052,
+        spese: 10500 + 40 + 1000 - 1500 + 4472,
         condominio: 7200 + 2400,
         forfait: 60000,
-        due: -40360 + 5052,
+        due: -40360 + 4472,
       },
       't-due': {
-        spese: 10500 + 40 + 3789,
+        spese: 10500 + 40 + 3357,
         condominio: 7200 + 1200,
         forfait: 30000,
-        due: -11060 + 3789,
+        due: -11060 + 3357,
       },
-      't-tre': { spese: 1000 + 1263, condominio: 1200, forfait: 30000, due: -27800 + 1263 },
+      't-tre': { spese: 1000 + 1118, condominio: 1200, forfait: 30000, due: -27800 + 1118 },
     });
     // The matched debits of A (gas, luce + commission, condominio, TARI share) less the owner share of the rata
     // (18,00 a year / 3) are exactly what the tenants carry, and the «Quota nel periodo» total.
@@ -1374,7 +1375,7 @@ describe.sequential('ciclo completo: verifiche incrociate', () => {
     const totals = shared.sheets['Appartamento-A'].Conguagli.find((r) => r[0] === 'Totale');
     expect([cents(totals[4]) + cents(totals[5])]).toEqual([carried + 1000 + 1000 - 1500]);
     // B: one tenant on two beds bears it all (plan 21, decided by user1 on 19 Nov 2026), nothing to
-    // the owners; TARI 75,53 = 21,24 a month.
+    // the owners; TARI 75,53 = 18,88 or 18,89 a month.
     expect(shared.calc['apt-b'].tenants[0]).toMatchObject({
       spese: 8000 + 7553,
       forfaitIncassato: 54000,
@@ -1438,7 +1439,7 @@ describe.sequential('ciclo completo: verifiche incrociate', () => {
     expect(shared.caparraA.json.statement.lines).toEqual([
       { label: 'Caparra', amount: 50000 },
       { label: 'Interessi legali', amount: 450 },
-      { label: 'Conguaglio bollette', amount: 11060 - 3789 },
+      { label: 'Conguaglio bollette', amount: 11060 - 3357 },
     ]);
     // B's tenant bears the empty bed too (plan 21): credit 500,00 − 40,00 − 75,53.
     expect(shared.caparraB.json.statement.total).toBe(50000 + 650 + 50000 - 4000 - 7553);

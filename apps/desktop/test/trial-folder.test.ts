@@ -242,7 +242,7 @@ describe('the trial folder of the browser (plan 45)', () => {
     expect(await loadBalances(t.store)).toEqual(demoBalances());
     expect(loaded(await loadBalances(t.store)).pending).toBe(0);
     expect(await cards()).toEqual([
-      ['Via dei Tigli 4', 'Corte degli Olmi 2', 46304, 2],
+      ['Via dei Tigli 4', 'Corte degli Olmi 2', 46252, 2],
       ['Corte degli Olmi 2', 'Vicolo del Pozzo 7', 0, 0],
       // Given back already: the instalment and its repayment.
       ['Via dei Tigli 4', 'Vicolo del Pozzo 7', 0, 2],
@@ -251,7 +251,7 @@ describe('the trial folder of the browser (plan 45)', () => {
       await recordRepayment(io(t), {
         fromAccountId: demoAccountId('demo-2'),
         toAccountId: demoAccountId('demo-1'),
-        amount: 46304 as Cents,
+        amount: 46252 as Cents,
         date: today,
       }),
     ).toMatchObject({ ok: true });
@@ -262,7 +262,7 @@ describe('the trial folder of the browser (plan 45)', () => {
     const [op] = (await recentOperations(t.store)).filter((o) => o.undoable);
     if (op === undefined) throw new Error('no operation');
     expect(await undoAutomatic(t.store, op.id, io(t))).toBe('undone-transfer');
-    expect((await cards())[0]).toEqual(['Via dei Tigli 4', 'Corte degli Olmi 2', 46304, 2]);
+    expect((await cards())[0]).toEqual(['Via dei Tigli 4', 'Corte degli Olmi 2', 46252, 2]);
   });
 
   it('a transfer confirmed as a repayment lowers «Saldo tra conti», and is undone (plan 47)', async () => {
@@ -281,18 +281,18 @@ describe('the trial folder of the browser (plan 45)', () => {
       [],
       -10000,
     ]);
-    expect(await owed()).toBe(46304);
+    expect(await owed()).toBe(46252);
     expect(await confirmGiro(io(t), row, { purpose: 'saldo', rememberPair: false })).toEqual({
       status: 'done',
       undo: [expect.any(String)],
     });
-    expect(await owed()).toBe(36304);
+    expect(await owed()).toBe(36252);
     expect(await giro()).toBeUndefined();
     expect(await assessFolder(t.store)).toEqual([]);
     const [op] = (await recentOperations(t.store)).filter((o) => o.undoable);
     if (op === undefined) throw new Error('no operation');
     expect(await undoAutomatic(t.store, op.id, io(t))).toBe('undone-giro');
-    expect(await owed()).toBe(46304);
+    expect(await owed()).toBe(46252);
     expect((await giro())?.transactionId).toBe('tx-giro');
   });
 
@@ -405,7 +405,7 @@ describe('the trial folder of the browser (plan 45)', () => {
           'imu in-linea 0',
           'registro da-verificare undefined',
           // A difference confirmed with a note.
-          'tari confermata 208',
+          'tari confermata 104',
           // The rule of the owner's share is not decided yet: always to verify.
           'condominio da-verificare undefined',
         ],
@@ -418,7 +418,7 @@ describe('the trial folder of the browser (plan 45)', () => {
           'cedolare da-verificare undefined',
           'imu in-linea 0',
           'registro da-verificare undefined',
-          'tari discrepanza 1104',
+          'tari discrepanza 1052',
           'condominio da-verificare undefined',
         ],
       ],
@@ -441,7 +441,7 @@ describe('the trial folder of the browser (plan 45)', () => {
       text: 'Differenza confermata. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
-    expect([(await tari())?.state, (await tari())?.difference]).toEqual(['confermata', 1104]);
+    expect([(await tari())?.state, (await tari())?.difference]).toEqual(['confermata', 1052]);
     // Another estimate: another difference, and the confirmation of the old one no longer holds.
     const before = (await tari())?.estimates['demo-3'];
     expect(

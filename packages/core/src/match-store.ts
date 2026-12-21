@@ -52,7 +52,6 @@ import { cents, formatEuro } from './money';
 import type { Cents } from './money';
 import { excludedIds, legsOf } from './movements';
 import { parseOrThrow } from './parse';
-import { splitSharedDebit } from './split';
 import { dispCodeOf } from './statement-read';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
@@ -731,16 +730,6 @@ export async function confirmPastYear(
   const before = (
     await loadAll(store, 'handConfirmation', HandConfirmationSchema, { includeDeleted: true })
   ).records;
-  const shareOf = (i: Instalment): Cents => {
-    if (i.shared === undefined) return expectedDebit(i);
-    const group = instalments.filter((m) => m.shared?.groupId === i.shared?.groupId);
-    const parts = splitSharedDebit(
-      cents(-i.shared.groupTotal),
-      group.map((m) => ({ itemId: m.id, weight: m.shared?.weight ?? cents(0) })),
-      i.shared.outside,
-    );
-    return cents(-(parts.find((p) => p.itemId === i.id)?.amount ?? 0));
-  };
   // Round 4 of the review: an item is left out when its months touch a closed period of its
   // apartment (what the guard checks), whatever the year of that period.
   const closings = (await loadAll(store, 'periodClose', PeriodCloseSchema)).records.filter(
@@ -765,6 +754,9 @@ export async function confirmPastYear(
       skipped.add(item.apartmentId);
       continue;
     }
+    // An invalid shared notice has no share: it stays to verify.
+    const amount = expectedOf(item, instalments);
+    if (amount === undefined) continue;
     records.push(
       parseOrThrow(
         HandConfirmationSchema,
@@ -775,7 +767,7 @@ export async function confirmPastYear(
           itemType: ref.itemType,
           itemId: ref.itemId,
           apartmentId: item.apartmentId,
-          amount: bill !== undefined ? expectedDebit(bill) : shareOf(inst as Instalment),
+          amount,
           date,
           year: input.year,
         },

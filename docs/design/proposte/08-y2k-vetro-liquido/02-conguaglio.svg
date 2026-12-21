@@ -382,13 +382,13 @@
 <circle cx="1088" cy="736" r="9" fill="#3DB45A"/><ellipse cx="1088" cy="732" rx="5.5" ry="3" fill="#FFFFFF" opacity="0.6"/>
 <text x="1106" y="734" font-family="'Nunito Sans', 'Avenir Next', sans-serif" font-size="15" font-weight="800" fill="#0B2E4A" text-anchor="start" >TARI</text>
 <text x="1106" y="751" font-family="'Nunito Sans', 'Avenir Next', sans-serif" font-size="12" font-weight="600" fill="#3C5F78" text-anchor="start" >2 avvisi</text>
-<text x="1364" y="742" font-family="'Nunito Sans', 'Avenir Next', sans-serif" font-size="15" font-weight="800" fill="#0B2E4A" text-anchor="end" >€ 202,08</text>
+<text x="1364" y="742" font-family="'Nunito Sans', 'Avenir Next', sans-serif" font-size="15" font-weight="800" fill="#0B2E4A" text-anchor="end" >€ 178,94</text>
 <path d="M1376 733 L1381 738 L1386 733" fill="none" stroke="#0A5C99" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="1064" y="766" width="344" height="48" rx="18" fill="url(#row)" stroke="#CFE6F3"/>
 <circle cx="1088" cy="790" r="9" fill="#5CC8DF"/><ellipse cx="1088" cy="786" rx="5.5" ry="3" fill="#FFFFFF" opacity="0.6"/>
 <text x="1106" y="788" font-family="'Nunito Sans', 'Avenir Next', sans-serif" font-size="15" font-weight="800" fill="#0B2E4A" text-anchor="start" >Condominio</text>
 <text x="1106" y="805" font-family="'Nunito Sans', 'Avenir Next', sans-serif" font-size="12" font-weight="600" fill="#3C5F78" text-anchor="start" >quote conduttore</text>
-<text x="1364" y="796" font-family="'Nunito Sans', 'Avenir Next', sans-serif" font-size="15" font-weight="800" fill="#0B2E4A" text-anchor="end" >€ 167,38</text>
+<text x="1364" y="796" font-family="'Nunito Sans', 'Avenir Next', sans-serif" font-size="15" font-weight="800" fill="#0B2E4A" text-anchor="end" >€ 190,52</text>
 <path d="M1376 787 L1381 792 L1386 787" fill="none" stroke="#0A5C99" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 <line x1="1076" y1="824" x2="1396" y2="824" stroke="#9CCBE6"/>
 <text x="1076" y="852" font-family="'Nunito Sans', 'Avenir Next', sans-serif" font-size="16" font-weight="800" fill="#0B2E4A" text-anchor="start" >Totale costi</text>

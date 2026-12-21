@@ -259,7 +259,7 @@
 <path d="M970,826 l6,6 l-6,6" fill="none" stroke="#A3A3A3" stroke-width="2"/>
 <text x="992" y="837" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#F2F2F2" text-anchor="start" >Condominio</text>
 <text x="1102" y="836" font-family="'JetBrains Mono', 'Andale Mono', monospace" font-size="10" font-weight="500" fill="#6E6E6E" text-anchor="start" letter-spacing="1.2">CH 06 · QUOTE CONDUTTORE</text>
-<text x="1372" y="837" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" fill="#F2F2F2" text-anchor="end" >€ 367,00</text>
+<text x="1372" y="837" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" fill="#F2F2F2" text-anchor="end" >€ 413,28</text>
 <rect x="288" y="872" width="3" height="14" fill="#9D7BFF"/>
 <text x="298" y="884" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="400" fill="#A3A3A3" text-anchor="start" >Nota: gli importi contano solo le voci trovate nell’estratto conto della banca. Le bollette non ancora pagate restano fuori finché non compaiono.</text>
 <rect width="1440" height="900" fill="url(#dither)" pointer-events="none"/>

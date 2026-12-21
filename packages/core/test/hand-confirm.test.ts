@@ -108,6 +108,37 @@ describe('confirmPastYear (item 6)', () => {
     expect((await planMatch(store)).run.unverified).toHaveLength(3);
   });
 
+  it('R612: a shared TARI notice is confirmed for the share of its debit, with its sign', async () => {
+    const store = await pastYear([]);
+    await write(store, 'apartment', apartment({ id: 'apt-2', name: 'Altro', posti: 1 }));
+    const rate = (id: string, apartmentId: string, weight: number) =>
+      write(
+        store,
+        'instalment',
+        instalment(id, {
+          apartmentId,
+          kind: 'tari',
+          esercizio: '2024',
+          rata: cents(weight),
+          quotaProprieta: cents(0),
+          dueDate: isoDate('2024-07-15'),
+          coversFrom: yearMonth('2024-05'),
+          coversTo: yearMonth('2024-08'),
+          shared: { groupId: 'g1', groupTotal: cents(15000), weight: cents(weight) },
+          ...(apartmentId === 'apt' ? {} : { paidFromApartmentId: 'apt' }),
+        }),
+      );
+    // The second notice of the year: 300,00 since January, 150,00 to pay.
+    await rate('tari-a', 'apt', 20000);
+    await rate('tari-b', 'apt-2', 10000);
+    await confirmPastYear(store, { year: '2024', today: TODAY }, 'p1', clock, ids('h'));
+    const { records } = await loadAll(store, 'handConfirmation', HandConfirmationSchema);
+    expect(records.map((r) => [r.itemId, r.amount])).toEqual([
+      ['tari-a', 10000],
+      ['tari-b', 5000],
+    ]);
+  });
+
   it('refuses, writing nothing, the current year and a year with nothing to verify', async () => {
     const store = await pastYear([luce]);
     const before = await snapshot(store);

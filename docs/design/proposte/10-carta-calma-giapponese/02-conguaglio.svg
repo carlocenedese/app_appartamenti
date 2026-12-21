@@ -308,13 +308,13 @@
     <use xlink:href="#chev-right" x="1052" y="794"/>
     <text x="1068" y="799" class="ink" font-size="15">TARI</text>
     <text x="1180" y="799" class="ink2" font-size="12.5">3 × € 89,47</text>
-    <text x="1364" y="799" text-anchor="end" class="ink num" font-size="15">€ 303,12</text>
+    <text x="1364" y="799" text-anchor="end" class="ink num" font-size="15">€ 268,41</text>
 
     <rect x="1032" y="824" width="352" height="44" rx="4" fill="#FBF8F2" stroke="#E4DBCC"/>
     <use xlink:href="#chev-right" x="1052" y="846"/>
     <text x="1068" y="851" class="ink" font-size="15">Condominio</text>
     <text x="1180" y="851" class="ink2" font-size="12.5">4 rate</text>
-    <text x="1364" y="851" text-anchor="end" class="ink num" font-size="15">€ 384,52</text>
+    <text x="1364" y="851" text-anchor="end" class="ink num" font-size="15">€ 419,23</text>
   </g>
 
   <rect width="1440" height="900" filter="url(#paperLow)" pointer-events="none"/>
