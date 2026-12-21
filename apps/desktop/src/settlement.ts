@@ -204,15 +204,19 @@ function closeButton(state: Ready, note: HTMLElement): HTMLElement {
     }
     const panel = closePanel(state, run, () => {
       slot.replaceChildren();
-      if (running) return;
-      close.disabled = false;
-      close.focus();
+      // Still running: the button waits; the keyboard stays on the closing, not the page.
+      if (running) wrap.focus();
+      else {
+        close.disabled = false;
+        close.focus();
+      }
     });
     close.disabled = true;
     why.hidden = true;
     slot.replaceChildren(panel);
     panel.querySelector<HTMLElement>('h2')?.focus();
   });
+  wrap.tabIndex = -1;
   wrap.append(note, close, slot, why);
   return wrap;
 }
@@ -256,13 +260,40 @@ function reopenButton(state: Ready): HTMLElement {
   const wrap = el('div', 'settlement-close');
   const open = btn(TEXT.reopen, 'btn-small btn-secondary');
   const slot = el('div', 'settlement-close-slot');
+  wrap.tabIndex = -1;
+  // The panel can be left while the reopening runs: the button waits for its outcome, and a
+  // refusal with no panel to show it in is a message (R601).
+  let running = false;
   const cancel = (): void => {
     slot.replaceChildren();
+    if (running) wrap.focus();
+    else {
+      open.disabled = false;
+      open.focus();
+    }
+  };
+  const late = (text: string): void => {
     open.disabled = false;
-    open.focus();
+    state.actions.toast(text);
+  };
+  const reopen = (reason: string): Promise<ActionOutcome> => {
+    running = true;
+    const left = (): boolean => slot.querySelector('.reopen-panel') === null;
+    return state.actions.reopen(reason).then(
+      (outcome) => {
+        running = false;
+        if (!outcome.ok && left()) late(outcome.text);
+        return outcome;
+      },
+      (error: unknown) => {
+        running = false;
+        if (left()) late(TEXT.failed);
+        throw error;
+      },
+    );
   };
   open.addEventListener('click', () => {
-    const panel = reopenPanel(state, cancel);
+    const panel = reopenPanel({ ...state, actions: { ...state.actions, reopen } }, cancel);
     open.disabled = true;
     slot.replaceChildren(panel);
     panel.querySelector<HTMLElement>('h2')?.focus();
