@@ -444,8 +444,13 @@ export function correctionPanel(
     actions: input.actions,
     onClose,
   });
-  if (payment.onMovement) {
-    reason.wrap.after(el('p', 'field-help', TEXT.detachHelp));
+  // m-A30: in sight, short, right above «Stacca dal movimento», which it describes.
+  const take = panel.querySelector('.form-remove');
+  if (payment.onMovement && take?.parentElement) {
+    const help = el('p', 'field-help', TEXT.detachHelp);
+    help.id = 'pagamento-stacca-aiuto';
+    take.parentElement.before(help);
+    take.setAttribute('aria-describedby', help.id);
   }
   return panel;
 }

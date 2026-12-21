@@ -549,6 +549,12 @@ describe('the panels (plan 66)', () => {
     document.body.append(correctionPanel(input, payment, vi.fn()));
     const take = document.querySelector<HTMLButtonElement>('.form-remove');
     expect(take?.textContent).toBe('Stacca dal movimento');
+    // m-A30: its warning, short, right above the buttons and describing the red one.
+    const help = document.getElementById(take?.getAttribute('aria-describedby') ?? '');
+    expect(help?.textContent).toBe(
+      'Toglie tutti i pagamenti dello stesso bonifico, anche di altri mesi o inquilini.',
+    );
+    expect(help?.nextElementSibling).toBe(take?.parentElement);
     take?.click();
     expect(detach).not.toHaveBeenCalled();
     set('pagamento-motivo', 'altro');

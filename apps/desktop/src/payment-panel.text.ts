@@ -99,8 +99,7 @@ export const TEXT = texts<{
     sameMonth: 'Scegli un mese diverso dal primo.',
     detach: 'Stacca dal movimento',
     remove: 'Togli il pagamento',
-    detachHelp:
-      '«Stacca dal movimento» toglie tutti i pagamenti dello stesso bonifico, anche di altri mesi o inquilini: il bonifico torna in Da rivedere. Non si può se paga anche una caparra o altro.',
+    detachHelp: 'Toglie tutti i pagamenti dello stesso bonifico, anche di altri mesi o inquilini.',
   },
   en: {
     twice:
@@ -149,6 +148,6 @@ export const TEXT = texts<{
     detach: 'Detach from the transaction',
     remove: 'Remove the payment',
     detachHelp:
-      '«Detach from the transaction» removes all the payments of the same bank transfer, also of other months or tenants: the bank transfer goes back to To review. It cannot be done if it also pays a deposit or something else.',
+      'Removes all the payments of the same bank transfer, also of other months or tenants.',
   },
 });
