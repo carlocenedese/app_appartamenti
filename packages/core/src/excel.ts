@@ -226,6 +226,8 @@ export interface ExcelInput extends ConguaglioInput {
   tenants: Tenant[];
   /** The debits of the TARI instalments, by instalment id (R609); one missing has no note. */
   tari?: ReadonlyMap<string, TariDebit>;
+  /** The share of each shared TARI instalment (`expectedOf`): `instalments` has one apartment only. */
+  shares?: ReadonlyMap<string, Cents>;
   /** The free outgoing movements, for the «duplicato» of the owners' file (R198). */
   freeDebits?: FreeDebit[];
   /** The live closing of the period (R5), when it is closed. */

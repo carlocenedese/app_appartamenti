@@ -451,12 +451,12 @@ describe('proposalFromExtraction: TARI', () => {
         dueDate: field('2026-03-16'),
         periodStart: field('2026-01-01'),
         periodEnd: field('2026-04-30'),
-        amount: field(18546),
+        amount: field(16603),
         consumption: undefined,
       },
       parts: [
-        { label: 'Appartamento A', amount: 10075, source },
-        { label: 'Appartamento B', amount: 8471, source },
+        { label: 'Appartamento A', amount: 9003, source },
+        { label: 'Appartamento B', amount: 7600, source },
       ],
       identifiers: [],
       ...overrides,
@@ -519,15 +519,15 @@ describe('proposalFromExtraction: TARI', () => {
       rateCount: 3,
       dueDate: '2026-03-16',
       issueDate: '2026-02-20',
-      rata: 10075,
+      rata: 9003,
       quotaProprieta: 0,
       conguaglioPrec: 0,
       coversFrom: '2026-01',
       coversTo: '2026-04',
       supplyId: 'sup-app-a',
-      shared: { groupTotal: 18546, weight: 10075 },
+      shared: { groupTotal: 16603, weight: 9003 },
     });
-    expect(aptB).toMatchObject({ apartmentId: 'apt-l', shared: { weight: 8471 } });
+    expect(aptB).toMatchObject({ apartmentId: 'apt-l', shared: { weight: 7600 } });
     // E1: one debit from the account of the notice's apartment, so the group is consistent.
     expect(aptA?.paidFromApartmentId).toBeUndefined();
     expect(aptB?.paidFromApartmentId).toBe('apt-b');
@@ -546,10 +546,10 @@ describe('proposalFromExtraction: TARI', () => {
       ).not.toThrow();
     }
     const split = splitSharedDebit(
-      cents(-18600),
+      cents(-16500),
       proposal.instalments.map((i) => ({ itemId: i.id, weight: i.shared?.weight ?? cents(0) })),
     );
-    expect(split.reduce((sum, s) => sum + s.amount, 0)).toBe(18600);
+    expect(split.reduce((sum, s) => sum + s.amount, 0)).toBe(16500);
   });
 
   it('keeps the number and the declared period of the notice on each instalment (R609)', () => {
@@ -641,12 +641,12 @@ describe('proposalFromExtraction: TARI', () => {
       ),
     );
     const [b, c, l] = proposal.instalments;
-    // 10075 split 3333:6667 gives 3358.0 and 6717.0: the larger remainder takes the extra cent.
-    expect([b?.apartmentId, b?.rata, b?.shared?.weight]).toEqual(['apt-b', 3358, 3358]);
-    expect([c?.apartmentId, c?.rata, c?.shared?.weight]).toEqual(['apt-c', 6717, 6717]);
-    expect([l?.apartmentId, l?.rata]).toEqual(['apt-l', 8471]);
+    // 9003 split 3333:6667 gives 3000.7 and 6002.3: the larger remainder takes the extra cent.
+    expect([b?.apartmentId, b?.rata, b?.shared?.weight]).toEqual(['apt-b', 3001, 3001]);
+    expect([c?.apartmentId, c?.rata, c?.shared?.weight]).toEqual(['apt-c', 6002, 6002]);
+    expect([l?.apartmentId, l?.rata]).toEqual(['apt-l', 7600]);
     expect(b?.shared?.groupId).toBe(l?.shared?.groupId);
-    expect(b?.shared?.groupTotal).toBe(18546);
+    expect(b?.shared?.groupTotal).toBe(16603);
     expect(check(proposal, 'duplicate-apartment')).toBeUndefined();
   });
 
@@ -686,8 +686,8 @@ describe('proposalFromExtraction: TARI', () => {
       ),
     );
     expect(after.instalments.map((i) => [i.apartmentId, i.rata])).toEqual([
-      ['apt-b', 10075],
-      ['apt-l', 8471],
+      ['apt-b', 9003],
+      ['apt-l', 7600],
     ]);
     // Still the old ones in April: the old split.
     const before = asTari(
@@ -698,13 +698,13 @@ describe('proposalFromExtraction: TARI', () => {
       ),
     );
     expect(before.instalments.map((i) => [i.apartmentId, i.rata])).toEqual([
-      ['apt-b', 3358],
-      ['apt-c', 6717],
-      ['apt-l', 8471],
+      ['apt-b', 3001],
+      ['apt-c', 6002],
+      ['apt-l', 7600],
     ]);
-    // Answer 3 of user1: changed from March, inside the notice: month by month. 100,75 over 4
-    // months is 25,19 25,19 25,19 25,18; January–February 50,38 split 3333:6667, March–April
-    // 50,37 all to apt-b.
+    // Answer 3 of user1: changed from March, inside the notice: month by month. 90,03 over 4
+    // months is 22,51 22,51 22,51 22,50; January–February 45,02 split 3333:6667, March–April
+    // 45,01 all to apt-b.
     const inside = asTari(
       proposalFromExtraction(
         tariResult(),
@@ -715,10 +715,10 @@ describe('proposalFromExtraction: TARI', () => {
     expect(severities(inside)).not.toContain('fail');
     const rows = inside.instalments.map((i) => [i.apartmentId, i.coversFrom, i.coversTo, i.rata]);
     expect(rows).toEqual([
-      ['apt-b', '2026-01', '2026-02', 1679],
-      ['apt-c', '2026-01', '2026-02', 3359],
-      ['apt-b', '2026-03', '2026-04', 5037],
-      ['apt-l', '2026-01', '2026-04', 8471],
+      ['apt-b', '2026-01', '2026-02', 1501],
+      ['apt-c', '2026-01', '2026-02', 3001],
+      ['apt-b', '2026-03', '2026-04', 4501],
+      ['apt-l', '2026-01', '2026-04', 7600],
     ]);
     expect(
       sharedGroupProblem(
@@ -758,11 +758,11 @@ describe('proposalFromExtraction: TARI', () => {
       ),
     );
     expect(aba.instalments.map((i) => [i.apartmentId, i.coversFrom, i.coversTo, i.rata])).toEqual([
-      ['apt-b', '2026-01', '2026-01', 2519],
-      ['apt-b', '2026-02', '2026-02', 1260],
-      ['apt-c', '2026-02', '2026-02', 1259],
-      ['apt-b', '2026-03', '2026-04', 5037],
-      ['apt-l', '2026-01', '2026-04', 8471],
+      ['apt-b', '2026-01', '2026-01', 2251],
+      ['apt-b', '2026-02', '2026-02', 1126],
+      ['apt-c', '2026-02', '2026-02', 1125],
+      ['apt-b', '2026-03', '2026-04', 4501],
+      ['apt-l', '2026-01', '2026-04', 7600],
     ]);
   });
 
@@ -772,7 +772,7 @@ describe('proposalFromExtraction: TARI', () => {
         tariResult({
           parts: [
             { label: 'Appartamento A', amount: 4000, source },
-            { label: 'Appartamento B', amount: 8471, source },
+            { label: 'Appartamento B', amount: 7600, source },
           ],
         }),
         tariContext({
@@ -919,7 +919,7 @@ describe('proposalFromExtraction: TARI', () => {
 
   it('has no parts-total check: the parts need not add up to the amount to pay', () => {
     const proposal = proposalFromExtraction(
-      tariResult({ fields: { ...tariResult().fields, amount: field(18600) } }),
+      tariResult({ fields: { ...tariResult().fields, amount: field(16500) } }),
       tariContext(),
       ids(),
     );
@@ -930,7 +930,7 @@ describe('proposalFromExtraction: TARI', () => {
     const proposal = proposalFromExtraction(
       tariResult({
         parts: [
-          { label: 'Appartamento A', amount: 18546, source },
+          { label: 'Appartamento A', amount: 16603, source },
           { label: 'Appartamento B', amount: 0, source },
         ],
       }),
@@ -1006,7 +1006,7 @@ describe('proposalFromExtraction: TARI', () => {
       ),
     );
     expect(proposal.instalments).toHaveLength(1);
-    expect(proposal.instalments[0]).toMatchObject({ apartmentId: 'apt-b', rata: 18546 });
+    expect(proposal.instalments[0]).toMatchObject({ apartmentId: 'apt-b', rata: 16603 });
     expect(proposal.instalments[0]?.shared).toBeUndefined();
     expect(severities(proposal)).not.toContain('fail');
     const emptyMap = proposalFromExtraction(
@@ -1026,8 +1026,8 @@ describe('proposalFromExtraction: TARI', () => {
     const sameLabel = proposalFromExtraction(
       tariResult({
         parts: [
-          { label: 'Appartamento A', amount: 10075, source },
-          { label: 'APPARTAMENTO A ', amount: 8471, source },
+          { label: 'Appartamento A', amount: 9003, source },
+          { label: 'APPARTAMENTO A ', amount: 7600, source },
         ],
       }),
       tariContext(),
@@ -1081,7 +1081,7 @@ describe('proposalFromExtraction: TARI', () => {
       rateIndex: 1,
       rateCount: 3,
       dueDate: '2026-03-16',
-      rata: 8471,
+      rata: 7600,
       quotaProprieta: 0,
       conguaglioPrec: 0,
       coversFrom: '2026-01',

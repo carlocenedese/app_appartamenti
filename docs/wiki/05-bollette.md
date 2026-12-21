@@ -157,7 +157,7 @@ Quando una bolletta ha lo stesso tipo e gli stessi mesi di inizio e fine di un'a
 
 Un avviso TARI per due appartamenti si mette nella `Da_smistare` di uno dei due. La prima volta, in «Da rivedere», sotto «Di chi è ogni utenza», scegli l'appartamento di ogni utenza: Robin lo ricorda per i prossimi avvisi. Se un'utenza è di un appartamento che non hai in Robin, scegli «Non è in Robin»: Robin registra solo la quota dei tuoi appartamenti, abbina lo stesso l'addebito dell'avviso intero, e la quota dell'altra utenza non va a nessun inquilino (la leggi in «Come è calcolata la quota» come «Non in Robin»). Se poi aggiungi quell'appartamento, sceglilo sull'avviso successivo. Robin crea una rata per ogni appartamento, con la sua parte (più rate se l'avviso è diviso in tratti di mesi). In «Appartamento» scegli quello che paga l'avviso, uno dei due, poi premi «Conferma». Il PDF va, come le altre bollette, in `Bollette/Rifiuti/` dell'appartamento in cui l'hai messo (o che hai scelto in «Da rivedere»), nella cartella dell'anno: è un file solo, nell'altro appartamento non c'è una copia. Gli avvisi registrati quando il PDF restava in `Da_smistare` sono archiviati alla prima lettura.
 
-**Esempio.** Avviso di gennaio–aprile 2026 da 186,00 €, con `UTENZA-A` a 100,75 € e `UTENZA-B` a 85,25 €. Dà una rata per Appartamento A e una per Appartamento B.
+**Esempio.** Avviso di gennaio–aprile 2026 da 165,00 €, con `UTENZA-A` a 90,03 € e `UTENZA-B` a 74,97 €. Dà una rata per Appartamento A e una per Appartamento B.
 
 ### Come è calcolata la quota
 

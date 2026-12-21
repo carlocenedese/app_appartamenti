@@ -9,6 +9,7 @@ import type { ExcelInput } from './excel';
 import { loadFreeDebits } from './condo-store';
 import { recoverableMovements } from './condominio';
 import { latestOperationByPath, readJournal, writesBlocked } from './journal';
+import { expectedOf } from './match';
 import { handMatches, planMatch } from './match-store';
 import {
   AccountSchema,
@@ -124,6 +125,12 @@ export async function loadExcelInput(
       }),
       matches: [...matches, ...hand],
       tari: tariDebits({ instalments, matches, transactions, accounts, apartments }),
+      shares: new Map(
+        own(instalments).flatMap((i) => {
+          const share = i.shared === undefined ? undefined : expectedOf(i, instalments);
+          return share === undefined ? [] : [[i.id, share] as const];
+        }),
+      ),
       unverified: (await planMatch(store)).run.unverified,
       freeDebits: await loadFreeDebits(store, matches),
       ...(closing === undefined ? {} : { closing }),

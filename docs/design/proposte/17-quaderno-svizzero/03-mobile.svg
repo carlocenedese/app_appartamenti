@@ -37,7 +37,7 @@
 <circle cx="31" cy="586" r="6" fill="none" stroke="#5A544A" stroke-width="1.4"/>
 <text x="48" y="590" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="500" fill="#1E1C19">TARI Pulci</text>
 <text x="48" y="609" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="400" fill="#5A544A">16/12 · tra 35 giorni</text>
-<text x="366" y="590" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#1E1C19" text-anchor="end">€ 101,04</text>
+<text x="366" y="590" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#1E1C19" text-anchor="end">€ 89,47</text>
 <line x1="24" y1="622" x2="366" y2="622" stroke="#D6CEBE" stroke-width="1"/>
 <text x="24" y="664" font-family="'Source Serif 4', Charter, Georgia, serif" font-size="24" font-weight="500" fill="#1E1C19">Affitto di novembre</text>
 <text x="366" y="664" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#5A544A" text-anchor="end">12 su 13</text>

@@ -7,7 +7,7 @@
 import { imuRates } from './imu';
 import type { ImuRateStatus } from './imu';
 import { writesBlocked } from './journal';
-import { expectedDebit, statementPeriodsOf } from './match';
+import { expectedDebit, expectedOf, statementPeriodsOf } from './match';
 import {
   AccountSchema,
   ApartmentSchema,
@@ -228,9 +228,10 @@ export function scadenzario(input: ScadenzarioInput): {
   const debits = live(input.matches).filter(
     (m) => m.confirmed && m.by !== 'assumed' && m.itemType === 'instalment' && m.part === 'amount',
   );
-  const instalments = live(input.instalments).map((i) => {
+  const notices = live(input.instalments);
+  const instalments = notices.map((i) => {
     const own = debits.filter((m) => m.itemId === i.id);
-    const expected = expectedDebit(i);
+    const expected = expectedOf(i, notices) ?? expectedDebit(i);
     const debited = own.reduce((sum, m) => sum + m.amount, 0);
     // A shared notice: its share was checked by `validateMatches` when confirmed (R125).
     const paid = own.length > 0 && (i.shared !== undefined || debited === expected);

@@ -66,7 +66,7 @@
 <rect x="32" y="558" width="56" height="28" rx="4" fill="#E6E8DF" stroke="#C7C1B6"/><rect x="32.5" y="558.5" width="55" height="27" rx="4" fill="url(#recess)"/>
 <text x="60" y="577" font-family="'IBM Plex Mono', Menlo, Consolas, monospace" font-size="13" font-weight="600" fill="#1B1A17" text-anchor="middle">16/12</text>
 <text x="100" y="577" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="500" fill="#1B1A17">TARI Pulci</text>
-<text x="358" y="577" font-family="'IBM Plex Mono', Menlo, Consolas, monospace" font-size="14" font-weight="400" fill="#1B1A17" text-anchor="end">€ 101,04</text>
+<text x="358" y="577" font-family="'IBM Plex Mono', Menlo, Consolas, monospace" font-size="14" font-weight="400" fill="#1B1A17" text-anchor="end">€ 89,47</text>
 <rect x="16" y="618" width="358" height="138" rx="10" fill="#B3AC9F" opacity="0.55"/>
 <rect x="16" y="616" width="358" height="138" rx="10" fill="#F4F2ED" stroke="#C7C1B6"/>
 <text x="32" y="644" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="600" fill="#4A463F" letter-spacing="1.2">AFFITTO DI NOVEMBRE</text>

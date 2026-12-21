@@ -639,7 +639,7 @@ function billsOf(f: Flat): BillsList {
       instalment: { index: 3, count: 3, esercizio: '2026' },
       from: '2026-09' as YearMonth,
       to: '2026-12' as YearMonth,
-      amount: 10104 as Cents,
+      amount: 10052 as Cents,
       debitDates: ['2026-11-16' as ISODate],
     }),
     row({
@@ -808,7 +808,7 @@ function payableRecords() {
       conguaglioPrec: 0,
     }) as Instalment;
   const instalments = ids.flatMap((id) => [
-    instalment(id, 'tari', 3, '2026-11-16', 10104),
+    instalment(id, 'tari', 3, '2026-11-16', 10052),
     instalment(id, 'condominio', 1, '2026-10-10', 36200),
     instalment(id, 'condominio', 2, '2027-02-10', 36200),
     instalment(id, 'condominio', 3, '2027-06-10', 36200),
@@ -989,7 +989,7 @@ const taxRecords = (): { estimates: TaxEstimate[]; confirmations: TaxConfirmatio
       apartmentId: 'demo-1',
       year: '2026',
       voce: 'tari',
-      difference: 208,
+      difference: 104,
       note: 'Conguaglio dell’avviso di novembre.',
     },
   ] as TaxConfirmation[],

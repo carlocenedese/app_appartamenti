@@ -118,36 +118,36 @@ const transfer = (id: string, extra: Record<string, unknown> = {}): Transfer =>
     ...extra,
   });
 
-// The TARI shared by Appartamento A and Appartamento B, paid from the account of Appartamento A (R3: 84,96 € of
+// The TARI shared by Appartamento A and Appartamento B, paid from the account of Appartamento A (R3: 75,53 € of
 // Appartamento B); the condominium instalment of Appartamento B (300,00 € plus 0,80 € of commission, R7);
 // a bank transfer of 50,00 € to a supplier of Appartamento A; Appartamento B → Appartamento A 200,00 € «saldo».
 const tari = { kind: 'tari', esercizio: '2027', coversFrom: '2027-01', coversTo: '2027-12' };
-const shared = (weight: number) => ({ groupId: 'avviso-1', groupTotal: 18600, weight });
+const shared = (weight: number) => ({ groupId: 'avviso-1', groupTotal: 16500, weight });
 const example = {
   accounts,
   bills: [] as Bill[],
   instalments: [
-    instalment('tari-b', { ...tari, apartmentId: 'app-a', rata: 10104, shared: shared(10104) }),
+    instalment('tari-b', { ...tari, apartmentId: 'app-a', rata: 8947, shared: shared(8947) }),
     instalment('tari-l', {
       ...tari,
       apartmentId: 'app-b',
       paidFromApartmentId: 'app-a',
-      rata: 8496,
-      shared: shared(8496),
+      rata: 7553,
+      shared: shared(7553),
     }),
     instalment('condo-l', { apartmentId: 'app-b', paidFromApartmentId: 'app-a' }),
     instalment('condo-b', { apartmentId: 'app-a' }),
   ],
   matches: [
-    match('tari-b', 't-tari', '2027-03-31', 10104),
-    match('tari-l', 't-tari', '2027-03-31', 8496),
+    match('tari-b', 't-tari', '2027-03-31', 8947),
+    match('tari-l', 't-tari', '2027-03-31', 7553),
     match('condo-l', 't-condo', '2027-04-05', 30000),
     match('condo-l', 't-comm', '2027-04-05', 80, { part: 'commission' }),
     match('condo-b', 't-condo-b', '2027-04-05', 30000),
   ],
   unverified: [] as MatchItemRef[],
   transactions: [
-    tx('t-tari', 'acc-app-a', '2027-03-31', -18600),
+    tx('t-tari', 'acc-app-a', '2027-03-31', -16500),
     tx('t-condo', 'acc-app-a', '2027-04-05', -30000),
     tx('t-comm', 'acc-app-a', '2027-04-05', -80),
     tx('t-condo-b', 'acc-app-a', '2027-04-05', -30000),
@@ -175,7 +175,7 @@ const items = [
     kind: 'rata',
     payerApartmentId: 'app-a',
     forApartmentId: 'app-b',
-    amount: 8496,
+    amount: 7553,
     refId: 'tari-l',
   },
   {
@@ -206,9 +206,9 @@ const items = [
 const net = (input: Input) => accountBalances(input).pairs.map((p) => p.amount);
 
 describe('accountBalances (plan 3c, task 9)', () => {
-  it('gives the example of the design: Appartamento B owes Appartamento A 185,76 €', () => {
+  it('gives the example of the design: Appartamento B owes Appartamento A 176,33 €', () => {
     expect(accountBalances(example)).toEqual({
-      pairs: [{ creditorApartmentId: 'app-a', debtorApartmentId: 'app-b', amount: 18576, items }],
+      pairs: [{ creditorApartmentId: 'app-a', debtorApartmentId: 'app-b', amount: 17633, items }],
       toSplit: [],
       unverified: [],
       mixedF24: [],
@@ -222,7 +222,7 @@ describe('accountBalances (plan 3c, task 9)', () => {
       amount: 5000,
     });
     const result = accountBalances(withExtra({ transfers: [back] }));
-    expect(result.pairs[0]?.amount).toBe(23576);
+    expect(result.pairs[0]?.amount).toBe(22633);
     expect(result.pairs[0]?.items.at(-1)).toEqual({
       date: '2027-04-20',
       kind: 'giroconto',
@@ -234,7 +234,7 @@ describe('accountBalances (plan 3c, task 9)', () => {
     const mutuo = transfer('tr-3', { purpose: 'mutuo' });
     const own = transfer('tr-4', { fromAccountId: 'acc-app-a-2' });
     const gone = transfer('tr-5', { deleted: true });
-    expect(net(withExtra({ transfers: [mutuo, own, gone] }))).toEqual([18576]);
+    expect(net(withExtra({ transfers: [mutuo, own, gone] }))).toEqual([17633]);
   });
 
   it('dates a transfer across the year on its record (first leg), never on the legs', () => {
@@ -261,7 +261,7 @@ describe('accountBalances (plan 3c, task 9)', () => {
         ],
       }),
     );
-    expect(result.pairs[0]?.amount).toBe(18576 + 6700);
+    expect(result.pairs[0]?.amount).toBe(17633 + 6700);
     expect(result.pairs[0]?.items.at(-1)).toEqual({
       date: '2027-05-16',
       kind: 'f24',
@@ -353,7 +353,7 @@ describe('accountBalances (plan 3c, task 9)', () => {
         { itemType: 'bill', itemId: 'b-1' },
       ],
     });
-    expect(result.pairs[0]?.amount).toBe(18576);
+    expect(result.pairs[0]?.amount).toBe(17633);
     expect(result.unverified).toEqual([
       {
         itemType: 'instalment',
@@ -394,7 +394,7 @@ describe('accountBalances (plan 3c, task 9)', () => {
       }),
     );
     expect(result.pairs).toEqual([
-      { creditorApartmentId: 'app-a', debtorApartmentId: 'app-b', amount: 18576, items },
+      { creditorApartmentId: 'app-a', debtorApartmentId: 'app-b', amount: 17633, items },
     ]);
     // The class of a deleted movement does not count either.
     const deletedTx = { ...tx('t-gone', 'acc-app-a', '2027-05-03', -999), deleted: true };
@@ -404,7 +404,7 @@ describe('accountBalances (plan 3c, task 9)', () => {
         transactions: [...example.transactions, deletedTx],
         classes: [cls('t-gone', { kind: 'altro', apartmentId: 'app-b' })],
       }),
-    ).toEqual([18576]);
+    ).toEqual([17633]);
   });
 
   it('nets to zero with the first apartment by compareText as the creditor', () => {
@@ -467,7 +467,7 @@ describe('accountBalances (plan 3c, task 9)', () => {
         matches: [match('condo-l-2', 't-condo-2', '2027-05-05', 30000, { by: 'manual' })],
       }),
     );
-    expect(result.pairs[0]?.amount).toBe(18576 + 30000);
+    expect(result.pairs[0]?.amount).toBe(17633 + 30000);
     expect(result.pairs[0]?.items).toContainEqual({
       date: '2027-05-05',
       kind: 'rata',
@@ -490,7 +490,7 @@ describe('accountBalances (plan 3c, task 9)', () => {
         matches: [match('condo-l-3', 't-condo-3', '2027-05-05', 30000)],
       }),
     );
-    expect(result.pairs[0]?.amount).toBe(18576);
+    expect(result.pairs[0]?.amount).toBe(17633);
   });
 
   it('an automatic class yielded to a match by hand stays in the balance as a rata', () => {
@@ -509,7 +509,7 @@ describe('accountBalances (plan 3c, task 9)', () => {
         matches: [match('condo-l-4', 't-condo-4', '2027-05-05', 30000, { by: 'manual' })],
       }),
     );
-    expect(result.pairs[0]?.amount).toBe(18576 + 30000);
+    expect(result.pairs[0]?.amount).toBe(17633 + 30000);
     expect(result.pairs[0]?.items).toContainEqual(
       expect.objectContaining({ kind: 'rata', refId: 'condo-l-4', amount: 30000 }),
     );
@@ -547,7 +547,7 @@ describe('accountBalances (plan 3c, task 9)', () => {
         matches: [billMatch('t-gas', 6300), billMatch('t-gas-c', 100, { part: 'commission' })],
       }),
     );
-    expect(result.pairs[0]?.amount).toBe(18576 + 6400);
+    expect(result.pairs[0]?.amount).toBe(17633 + 6400);
     expect(result.pairs[0]?.items).toContainEqual({
       date: '2027-05-20',
       kind: 'bolletta',

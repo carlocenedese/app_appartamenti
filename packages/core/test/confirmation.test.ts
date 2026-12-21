@@ -88,12 +88,12 @@ function tariResult(fileHash: string): ExtractionResult {
       dueDate: field('2026-03-16'),
       periodStart: field('2026-01-01'),
       periodEnd: field('2026-04-30'),
-      amount: field(18546),
+      amount: field(16603),
       consumption: undefined,
     },
     parts: [
-      { label: 'Appartamento A', amount: 10075, source },
-      { label: 'Appartamento B', amount: 8471, source },
+      { label: 'Appartamento A', amount: 9003, source },
+      { label: 'Appartamento B', amount: 7600, source },
     ],
     identifiers: [],
   });

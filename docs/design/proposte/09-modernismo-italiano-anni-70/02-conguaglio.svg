@@ -260,12 +260,12 @@
   <line x1="1008" y1="788" x2="1408" y2="788" stroke="#E5DCCB" stroke-width="1.5"/>
   <use xlink:href="#chev-r" x="1030" y="762"/>
   <text x="1050" y="759" class="sb" style="font-size:15px">TARI</text>
-  <text x="1050" y="777" class="muted" style="font-size:12px">2 rate da € 101,04</text>
-  <text x="1392" y="768" text-anchor="end" class="b num">€ 202,08</text>
+  <text x="1050" y="777" class="muted" style="font-size:12px">2 rate da € 89,47</text>
+  <text x="1392" y="768" text-anchor="end" class="b num">€ 178,94</text>
 
   <line x1="1008" y1="840" x2="1408" y2="840" stroke="#E5DCCB" stroke-width="1.5"/>
   <use xlink:href="#chev-r" x="1030" y="814"/>
   <text x="1050" y="811" class="sb" style="font-size:15px">Condominio</text>
   <text x="1050" y="829" class="muted" style="font-size:12px">Quote del conduttore · preventivo</text>
-  <text x="1392" y="820" text-anchor="end" class="b num">€ 313,44</text>
+  <text x="1392" y="820" text-anchor="end" class="b num">€ 336,58</text>
 </svg>

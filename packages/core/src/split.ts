@@ -4,7 +4,7 @@ import type { Cents } from './money';
 /**
  * Splits one debit shared by several items in proportion to their weights (for the TARI notice of
  * Appartamento A and Appartamento B, the totals of each supply). The shares have the items' sign, opposite to
- * the debit's: a debit of -186,00 € gives positive shares. They always sum to the debit; the
+ * the debit's: a debit of -165,00 € gives positive shares. They always sum to the debit; the
  * leftover cents go to the largest remainders, on equal remainders to the first items.
  * `outside` (R611): the weights of who is not in Robin. They take their part of the debit, left out
  * of the result, which then sums to less than the debit.

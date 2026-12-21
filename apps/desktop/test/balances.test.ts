@@ -26,7 +26,7 @@ const CARDS: BalanceCard[] = [
         date: '2026-11-16',
         title: 'TARI · avviso 3/3 2026',
         note: 'quota di Corte degli Olmi 2',
-        amount: 8496,
+        amount: 7553,
       },
       { date: '2026-06-16', title: 'IMU · rata 1/2 2026', amount: 38800 },
     ],
@@ -121,7 +121,7 @@ describe('«Saldo tra conti» (plan 46)', () => {
         [...l.children].map((c) => c.textContent),
       ),
     ).toEqual([
-      ['16/11/2026', 'TARI · avviso 3/3 2026quota di Corte degli Olmi 2', '€ 84,96'],
+      ['16/11/2026', 'TARI · avviso 3/3 2026quota di Corte degli Olmi 2', '€ 75,53'],
       ['16/06/2026', 'IMU · rata 1/2 2026', '€ 388,00'],
     ]);
     // Nothing waits: no line about it; the note of the page is there.

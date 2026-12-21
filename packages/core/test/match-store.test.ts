@@ -574,11 +574,11 @@ describe('confirmMatch (plan 3c, task 3)', () => {
         esercizio: '2027',
         apartmentId,
         paidFromApartmentId: 'app-a',
-        shared: { groupId: 'avviso-1', groupTotal: 18600, weight },
+        shared: { groupId: 'avviso-1', groupTotal: 16500, weight },
       });
     const store = await build({
-      instalment: [shared('tari-b', 'app-a', 10075), shared('tari-l', 'app-b', 8525)],
-      transaction: [tx('tx-t', '2027-01-21', -18600, 'BONIFICO')],
+      instalment: [shared('tari-b', 'app-a', 9003), shared('tari-l', 'app-b', 7497)],
+      transaction: [tx('tx-t', '2027-01-21', -16500, 'BONIFICO')],
       movementClass: [
         {
           ...base,
@@ -594,7 +594,7 @@ describe('confirmMatch (plan 3c, task 3)', () => {
       ...part('tx-t', amount, itemId),
       itemType: 'instalment',
     });
-    expect(await confirm(store, [tari('tari-b', 10074), tari('tari-l', 8526)])).toEqual({
+    expect(await confirm(store, [tari('tari-b', 9002), tari('tari-l', 7498)])).toEqual({
       status: 'refused',
       reason: 'invalid-matches',
       errors: [
@@ -602,7 +602,7 @@ describe('confirmMatch (plan 3c, task 3)', () => {
         { code: 'item-under', id: 'tari-b' },
       ],
     });
-    expect(await confirm(store, [tari('tari-b', 10075), tari('tari-l', 8525)])).toMatchObject({
+    expect(await confirm(store, [tari('tari-b', 9003), tari('tari-l', 7497)])).toMatchObject({
       status: 'confirmed',
     });
     expect(await classes(store)).toMatchObject([{ id: 'mc-tx-t', deleted: true }]);
@@ -653,7 +653,7 @@ describe('confirmMatch (plan 3c, task 3)', () => {
     });
     expect(await snapshot(store)).toEqual(saved);
 
-    const notice = (id: string, apartmentId: string, weight: number, groupTotal = 18600) =>
+    const notice = (id: string, apartmentId: string, weight: number, groupTotal = 16500) =>
       instalment(id, '2027-01-20', weight, {
         kind: 'tari',
         esercizio: '2027',
@@ -666,14 +666,14 @@ describe('confirmMatch (plan 3c, task 3)', () => {
       itemType: 'instalment',
     });
     const cases = [
-      [notice('tari-b', 'app-a', 10075)],
-      [notice('tari-b', 'app-a', 10075), notice('tari-l', 'app-b', 8525, 18700)],
-      [notice('tari-b', 'app-a', 10075), notice('tari-l', 'app-b', 0)],
+      [notice('tari-b', 'app-a', 9003)],
+      [notice('tari-b', 'app-a', 9003), notice('tari-l', 'app-b', 7497, 18700)],
+      [notice('tari-b', 'app-a', 9003), notice('tari-l', 'app-b', 0)],
     ];
     for (const group of cases) {
       const s = await build({
         instalment: group,
-        transaction: [tx('tx-t', '2027-01-21', -18600, 'BONIFICO')],
+        transaction: [tx('tx-t', '2027-01-21', -16500, 'BONIFICO')],
       });
       const untouched = await snapshot(s);
       // The run shows the invalid notice (its instalments stay pending), R125 and task 10.
@@ -682,7 +682,7 @@ describe('confirmMatch (plan 3c, task 3)', () => {
           { groupId: 'avviso-1', reason: group.length === 1 ? 'incomplete' : 'inconsistent' },
         ],
       });
-      expect(await confirm(s, [tari('tari-b', 18600)])).toEqual({
+      expect(await confirm(s, [tari('tari-b', 16500)])).toEqual({
         status: 'refused',
         reason: 'invalid-group',
       });

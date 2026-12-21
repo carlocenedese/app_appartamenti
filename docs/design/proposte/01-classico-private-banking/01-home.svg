@@ -141,7 +141,7 @@
   <!-- riga 3 -->
   <use href="#warn" x="296" y="694" width="18" height="18"/>
   <text x="328" y="706" class="sans" font-size="15" font-weight="600" fill="#1C2433">Rata condominio Lovarini in scadenza il 10/12</text>
-  <text x="328" y="726" class="sans" font-size="13" fill="#5C6370">Scadenze e pagamenti · € 186,00 · tra 29 giorni</text>
+  <text x="328" y="726" class="sans" font-size="13" fill="#5C6370">Scadenze e pagamenti · € 165,00 · tra 29 giorni</text>
   <text x="936" y="712" class="sans" font-size="14" font-weight="600" fill="#1E4A38" text-anchor="end">Vedi  →</text>
   <line x1="296" y1="744" x2="936" y2="744" stroke="#E3DCCB"/>
   <!-- riga 4 -->
@@ -173,7 +173,7 @@
     <circle cx="1000" cy="692" r="14" fill="#E9E1CF"/>
     <text x="1000" y="697" class="serif" font-size="14" fill="#15233A" text-anchor="middle">N</text>
     <text x="1028" y="688" font-size="14" fill="#1C2433"><tspan font-weight="600">user2</tspan> ha registrato la TARI</text>
-    <text x="1028" y="707" font-size="13" fill="#5C6370">Pulci · <tspan class="num">€ 101,04</tspan></text>
+    <text x="1028" y="707" font-size="13" fill="#5C6370">Pulci · <tspan class="num">€ 89,47</tspan></text>
     <text x="1392" y="688" class="num" font-size="13" fill="#5C6370" text-anchor="end">ieri 18:30</text>
     <line x1="984" y1="728" x2="1392" y2="728" stroke="#E3DCCB"/>
 

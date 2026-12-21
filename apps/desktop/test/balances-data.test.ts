@@ -77,7 +77,7 @@ describe('balancesView', () => {
       item({ date: isoDate('2026-05-02'), kind: 'f24', refId: 'tx-2', amount: 3000 as Cents }),
       item({ date: isoDate('2026-06-16'), kind: 'imu', refId: 'tx-3', amount: 38800 as Cents }),
       item({ date: isoDate('2026-10-10'), kind: 'rata', refId: 'i1', amount: 36200 as Cents }),
-      item({ date: isoDate('2026-11-16'), kind: 'rata', refId: 'i2', amount: 8496 as Cents }),
+      item({ date: isoDate('2026-11-16'), kind: 'rata', refId: 'i2', amount: 7553 as Cents }),
       // The other way: an expense the debtor's account paid, and what it gave back.
       item({
         date: isoDate('2026-11-17'),
@@ -134,7 +134,7 @@ describe('balancesView', () => {
       ['2026-11-18', 'Giroconto', undefined, -5000],
       // No record: the row stays, with the word of its kind.
       ['2026-11-17', 'Rata', undefined, -1000],
-      ['2026-11-16', 'TARI · avviso 3/3 2026', 'quota di Appartamento Due', 8496],
+      ['2026-11-16', 'TARI · avviso 3/3 2026', 'quota di Appartamento Due', 7553],
       ['2026-10-10', 'Condominio · rata 1/3 2026-27', undefined, 36200],
       ['2026-06-16', 'IMU · rata 1/2 2026', 'quota di Appartamento Due', 38800],
       ['2026-05-02', 'F24', undefined, 3000],

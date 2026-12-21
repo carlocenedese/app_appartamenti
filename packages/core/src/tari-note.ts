@@ -14,7 +14,7 @@ import { compareText } from './text';
 
 export { MONTH_NAMES };
 
-/** `186,00 €`, `1.234,56 €`: the way the notes write amounts (the tables use `formatEuro`). */
+/** `165,00 €`, `1.234,56 €`: the way the notes write amounts (the tables use `formatEuro`). */
 function noteEuro(amount: Cents): string {
   const absolute = Math.abs(amount);
   const fraction = absolute % 100;

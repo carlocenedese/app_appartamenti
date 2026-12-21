@@ -64,7 +64,7 @@ modifiche sotto.
     rata trovata). Nota: «Gli importi contano solo le voci
     trovate nell'estratto conto.» Pulsante principale: «Prepara il messaggio».
 - Telefono: prossime scadenze «Rata condominio Lovarini · 10/12 · € 320,00», «TARI Pulci · 16/12 ·
-  € 101,04»; chi ha pagato l'affitto di novembre: tutti tranne Giulia R. (Pulci).
+  € 89,47»; chi ha pagato l'affitto di novembre: tutti tranne Giulia R. (Pulci).
 
 ## Consegna per ogni proposta, nella sua cartella `docs/design/proposte/NN-slug/`
 

@@ -69,9 +69,9 @@ describe('taxesView', () => {
               state: 'confermata',
               reasons: [],
               estimate: 20000,
-              paid: 20208,
+              paid: 20104,
               expected: 0,
-              difference: 208,
+              difference: 104,
               discrepancyCauses: ['estimate'],
               confirmationId: 'taxc-a1-2026-tari',
               confirmationNote: 'Arrotondamento',
@@ -82,9 +82,9 @@ describe('taxesView', () => {
     });
     expect(view?.totals).toEqual({
       estimate: { amount: 180000, missing: 1 },
-      paid: { amount: 100208, missing: 0 },
+      paid: { amount: 100104, missing: 0 },
       expected: { amount: 86700, missing: 1 },
-      difference: { amount: 6908, missing: 1 },
+      difference: { amount: 6804, missing: 1 },
     });
     expect([view?.taxpayer, view?.apartments, view?.noEstimates]).toEqual([
       'Elena',
@@ -128,9 +128,9 @@ describe('taxesView', () => {
         state: 'confermata',
         reasons: [],
         estimate: 20000,
-        paid: 20208,
+        paid: 20104,
         expected: 0,
-        difference: 208,
+        difference: 104,
         causes: ['estimate'],
         note: 'Arrotondamento',
         proposals: [],

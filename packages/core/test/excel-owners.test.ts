@@ -315,7 +315,7 @@ describe('the sheet «TARI» of the owners file (R609)', () => {
   const notice = (id: string, over: Partial<Instalment> = {}, date = '2026-11-16') => {
     const shared = (weight: number) => ({
       groupId: `g-${id}`,
-      groupTotal: cents(18546),
+      groupTotal: cents(16603),
       weight: cents(weight),
     });
     const common = {
@@ -327,13 +327,13 @@ describe('the sheet «TARI» of the owners file (R609)', () => {
       ...months,
       ...over,
     };
-    const nord = extra(`${id}-n`, { ...common, rata: cents(10075), shared: shared(10075) });
+    const nord = extra(`${id}-n`, { ...common, rata: cents(9003), shared: shared(9003) });
     const sud = extra(`${id}-s`, {
       ...common,
       apartmentId: 'apt-sud',
       paidFromApartmentId: 'apt-nord',
-      rata: cents(8471),
-      shared: shared(8471),
+      rata: cents(7600),
+      shared: shared(7600),
     });
     const tx = (key: string, amount: number) => ({
       id: `tx-${id}-${key}`,
@@ -354,10 +354,10 @@ describe('the sheet «TARI» of the owners file (R609)', () => {
       });
     return {
       instalments: [nord, sud],
-      transactions: [tx('d', -18600), tx('c', -80)],
+      transactions: [tx('d', -16500), tx('c', -80)],
       matches: [
-        paid(nord.id, 'd', 10104, 'amount'),
-        paid(sud.id, 'd', 8496, 'amount'),
+        paid(nord.id, 'd', 8947, 'amount'),
+        paid(sud.id, 'd', 7553, 'amount'),
         paid(nord.id, 'c', 43, 'commission'),
         paid(sud.id, 'c', 37, 'commission'),
       ],
@@ -437,22 +437,22 @@ describe('the sheet «TARI» of the owners file (R609)', () => {
         '2026-12-31',
         '2026-09-01',
         '2026-12-31',
-        18600,
+        16500,
         80,
         '2026-11-16',
         'Nord',
-        10075,
-        10104,
-        8471,
-        8496,
+        9003,
+        8947,
+        7600,
+        7553,
         'Avviso 2026/1/00000 del 05/10/2026, periodo settembre–dicembre 2026, ' +
           'mesi assegnati settembre–dicembre 2026. ' +
-          'Addebito 186,00 € il 16/11/2026 sul conto di Nord. ' +
-          "Utenze: Nord 100,75 €, Sud 84,71 €; riparto dell'addebito in proporzione: " +
-          'Nord 101,04 €, Sud 84,96 €. ' +
-          'Storno: Sud deve 85,33 € a Nord (di cui 0,37 € di commissione).',
+          'Addebito 165,00 € il 16/11/2026 sul conto di Nord. ' +
+          "Utenze: Nord 90,03 €, Sud 76,00 €; riparto dell'addebito in proporzione: " +
+          'Nord 89,47 €, Sud 75,53 €. ' +
+          'Storno: Sud deve 75,90 € a Nord (di cui 0,37 € di commissione).',
       ],
-      ['Totale', ...Array(7).fill(null), 18600, 80, null, null, 10075, 10104, 8471, 8496],
+      ['Totale', ...Array(7).fill(null), 16500, 80, null, null, 9003, 8947, 7600, 7553],
     ]);
     const sheet = buildOwnersWorkbook(input).sheets[1];
     expect([sheet?.header, sheet?.totals]).toEqual([1, [3]]);
@@ -503,12 +503,12 @@ describe('the sheet «TARI» of the owners file (R609)', () => {
     const split = {
       transactions,
       instalments: [
-        { ...nord, coversTo: yearMonth('2026-10'), shared: weight(5075) },
+        { ...nord, coversTo: yearMonth('2026-10'), shared: weight(4003) },
         { ...nord, id: 'a-n2', coversFrom: yearMonth('2026-11'), shared: weight(5000) },
         sud,
       ],
       matches: [
-        ...matches.map((m) => (m.id === 'm-a-n-d' ? { ...m, amount: cents(5104) } : m)),
+        ...matches.map((m) => (m.id === 'm-a-n-d' ? { ...m, amount: cents(3947) } : m)),
         match('a-n2', { transactionId: 'tx-a-d', amount: cents(5000) }),
       ],
     };

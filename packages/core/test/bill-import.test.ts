@@ -408,11 +408,11 @@ describe('importBill of a TARI notice', () => {
         dueDate: field('2026-03-16'),
         periodStart: field('2026-01-01'),
         periodEnd: field('2026-04-30'),
-        amount: field(18546),
+        amount: field(16603),
       },
       parts: [
-        { label: 'Uno', amount: 10075, source },
-        { label: 'Due', amount: 8471, source },
+        { label: 'Uno', amount: 9003, source },
+        { label: 'Due', amount: 7600, source },
       ],
       identifiers: [],
     });
@@ -488,9 +488,9 @@ describe('importBill of a TARI notice', () => {
         dueDate: field('2026-03-16'),
         periodStart: field('2026-01-01'),
         periodEnd: field('2026-04-30'),
-        amount: field(10075),
+        amount: field(9003),
       },
-      parts: [{ label: 'Uno', amount: 10075, source }],
+      parts: [{ label: 'Uno', amount: 9003, source }],
       identifiers: [],
     });
     const input: ImportBillInput = {

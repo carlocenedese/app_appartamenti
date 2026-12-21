@@ -193,13 +193,13 @@
     <path d="M1038 726 l5 5 l-5 5" fill="none" stroke="#5C6370" stroke-width="1.6"/>
     <text x="1060" y="736" font-weight="600">TARI</text>
     <text x="1144" y="736" font-size="13" fill="#5C6370">4 avvisi</text>
-    <text x="1368" y="736" class="num" font-weight="600" text-anchor="end">€ 404,16</text>
+    <text x="1368" y="736" class="num" font-weight="600" text-anchor="end">€ 357,88</text>
     <line x1="1016" y1="752" x2="1392" y2="752" stroke="#EEE8DA"/>
 
     <path d="M1038 772 l5 5 l-5 5" fill="none" stroke="#5C6370" stroke-width="1.6"/>
     <text x="1060" y="782" font-weight="600">Condominio</text>
     <text x="1160" y="782" font-size="13" fill="#5C6370">quote conduttore</text>
-    <text x="1368" y="782" class="num" font-weight="600" text-anchor="end">€ 930,44</text>
+    <text x="1368" y="782" class="num" font-weight="600" text-anchor="end">€ 976,72</text>
   </g>
 
   <line x1="1016" y1="820" x2="1392" y2="820" stroke="#1C2433"/>

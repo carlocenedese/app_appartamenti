@@ -167,6 +167,31 @@ export function sharedGroupProblem(group: Instalment[]): InvalidGroup['reason'] 
   return consistent ? undefined : 'inconsistent';
 }
 
+/**
+ * The expected amount of an item; for an instalment of a shared notice, its share of the total,
+ * `undefined` when the notice is invalid. `rata` is not it: the second and third notice of a year give
+ * each supply its amount since January (R338). `instalments`: the live ones.
+ */
+export function expectedOf(item: Bill | Instalment, instalments: Instalment[]): Cents | undefined {
+  const shared = 'rata' in item ? item.shared : undefined;
+  if (shared === undefined) return expectedDebit(item);
+  const { groupId, groupTotal } = shared;
+  const group = instalments
+    .filter((i) => i.shared?.groupId === groupId)
+    .sort((a, b) => byText(a.id, b.id));
+  // The same check as the automatic matching: an invalid notice has no share to confirm.
+  if (sharedGroupProblem(group) !== undefined) return undefined;
+  const shares = splitSharedDebit(
+    cents(-groupTotal),
+    group.map((i) => ({
+      itemId: i.id,
+      weight: (i.shared as NonNullable<Instalment['shared']>).weight,
+    })),
+    shared.outside,
+  );
+  return shares.find((s) => s.itemId === item.id)?.amount as Cents;
+}
+
 function groupNode(groupId: string, group: Instalment[]): ItemNode | InvalidGroup {
   const members = [...group].sort((a, b) => byText(a.id, b.id));
   const first = members[0] as Instalment;
