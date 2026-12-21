@@ -1107,7 +1107,7 @@ body:has(.shell) {
 .shell .icon-action.row-menu-button {
   color: var(--testo-secondario);
 }
-.shell .icon-action:hover {
+.shell .icon-action:hover:not(:disabled) {
   background: var(--neutri-incavo);
 }
 .shell .icon-action:disabled {

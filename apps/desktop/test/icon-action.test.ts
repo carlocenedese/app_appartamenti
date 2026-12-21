@@ -19,10 +19,28 @@ describe('iconAction', () => {
     // The tooltip of «i»: shown on hover and on focus, named by its role.
     const tip = node.querySelector('[role=tooltip]');
     expect(tip?.textContent).toBe('Modifica');
-    button?.dispatchEvent(new FocusEvent('focus'));
-    expect(node.classList.contains('legend-open')).toBe(true);
     button?.click();
     expect(run).toHaveBeenCalledOnce();
+  });
+
+  it('opens its tooltip on keyboard focus and on hover, not when the focus is given back to it', () => {
+    const node = iconAction('edit', 'Modifica: x', () => undefined);
+    document.body.replaceChildren(node);
+    const button = node.querySelector('button');
+    if (button === null) throw new Error('no button');
+    // Focus given back by code after a mouse click (a panel closed): no `:focus-visible`.
+    const visible = vi.spyOn(button, 'matches').mockReturnValue(false);
+    button.dispatchEvent(new FocusEvent('focus'));
+    expect(node.classList.contains('legend-open')).toBe(false);
+    button.dispatchEvent(new FocusEvent('blur'));
+    visible.mockReturnValue(true);
+    button.dispatchEvent(new FocusEvent('focus'));
+    expect(node.classList.contains('legend-open')).toBe(true);
+    expect(visible).toHaveBeenCalledWith(':focus-visible');
+    button.dispatchEvent(new FocusEvent('blur'));
+    expect(node.classList.contains('legend-open')).toBe(false);
+    node.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(node.classList.contains('legend-open')).toBe(true);
   });
 
   it('has one icon and one tooltip per action, each tooltip unique', () => {
@@ -62,6 +80,8 @@ describe('iconAction', () => {
       /\.shell \.icon-action \{[^}]*width: var\(--bersaglio-riga\);[^}]*height: var\(--bersaglio-riga\);/,
     );
     expect(shellCss).toMatch(/\.icon-actions \{[^}]*gap: var\(--spazio-8\);/);
+    // A button that is off does not light up under the pointer.
+    expect(shellCss).toContain('.shell .icon-action:hover:not(:disabled) {');
     const group = iconActions(
       iconAction('edit', 'a', () => undefined),
       iconAction('more', 'b', () => undefined),

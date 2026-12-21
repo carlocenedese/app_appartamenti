@@ -59,6 +59,8 @@ export function iconAction(kind: IconKind, label: string, onClick: () => void): 
     [TEXT[kind]],
     'below',
     iconGlyph(kind),
+    [],
+    true,
   );
   host.classList.add('icon-action-host');
   const button = host.querySelector('button');
