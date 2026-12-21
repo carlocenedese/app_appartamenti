@@ -156,9 +156,10 @@ describe('the old Excel read for the review (plan 95)', () => {
     const water = [...panel.querySelectorAll('tbody tr')][2];
     expect(water?.textContent).toContain('non letto');
     expect(water?.textContent).toContain('non nel file');
-    // The row without a tenant is left out unless the person keeps it.
+    // The row without a tenant is left out unless the person keeps it: «Tieni» unticked
+    // (C-L9, R603).
     const ticks = [...panel.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
-    expect(ticks.map((t) => t.checked)).toEqual([false, false, false, false, true]);
+    expect(ticks.map((t) => t.checked)).toEqual([true, true, true, true, false]);
     ticks[1]?.click();
     panel.querySelector<HTMLFormElement>('form')?.requestSubmit();
     await Promise.resolve();
@@ -167,6 +168,26 @@ describe('the old Excel read for the review (plan 95)', () => {
     expect(sent?.label).toBe('2022-23');
     expect([...(sent?.leaveOut.bills ?? [])]).toEqual([3]);
     expect([...(sent?.leaveOut.settlements ?? [])]).toEqual([3]);
+  });
+
+  it('C-L9 (R603): untouched, «Tieni» sends the rows left out as «Lascia fuori» did', async () => {
+    const run = vi.fn((choice: PastChoice) =>
+      Promise.resolve({ ok: true as const, text: `Fatto ${choice.label}.` }),
+    );
+    const panel = pastImportPanel(file(), { run, toast: vi.fn(), reload: vi.fn() }, vi.fn());
+    document.body.append(panel);
+    expect(panel.querySelector('thead th')?.textContent).toBe('Tieni');
+    expect(panel.querySelector('tbody input')?.getAttribute('aria-label')).toMatch(
+      /^Tieni la riga /,
+    );
+    panel.querySelector<HTMLFormElement>('form')?.requestSubmit();
+    await Promise.resolve();
+    // The payload of before the inverted tick (the row without a tenant pre-ticked «Lascia fuori»).
+    const sent = run.mock.calls[0]?.[0];
+    expect([[...(sent?.leaveOut.bills ?? [])], [...(sent?.leaveOut.settlements ?? [])]]).toEqual([
+      [],
+      [3],
+    ]);
   });
 
   it('marks every field not read, shows negatives in red, leaves out a row of only an amount', () => {
@@ -193,7 +214,7 @@ describe('the old Excel read for the review (plan 95)', () => {
     expect(cells).toContain('non letto');
     // A row with an amount and neither kind nor code is often a total: left out to start with.
     const ticks = [...panel.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
-    expect(ticks.map((t) => t.checked)).toEqual([false, true]);
+    expect(ticks.map((t) => t.checked)).toEqual([true, false]);
     expect(total?.textContent).toContain('€ 115,00');
   });
 
