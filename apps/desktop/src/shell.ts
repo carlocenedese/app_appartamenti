@@ -235,10 +235,14 @@ function sidebar(input: ShellInput): HTMLElement {
   }
   const symbol = el('span', 'symbol');
   symbol.setAttribute('aria-hidden', 'true');
+  // m-A29: the brand leads to «Appartamenti»; named here, as its words hide with the icons only.
+  const home = link('brand-link', { page: 'appartamenti' }, false);
+  home.setAttribute('aria-label', TEXT.brandLink(count));
+  home.append(symbol, brandText);
   const toggle = el('button', 'sidebar-toggle');
   toggle.type = 'button';
   toggle.append(icon('sidebar'));
-  brand.append(symbol, brandText, toggle);
+  brand.append(home, toggle);
 
   const item = (page: Page, iconName: string): HTMLAnchorElement => {
     const a = link('nav-item', { page }, currentPage === page);
@@ -391,8 +395,8 @@ function topbar(input: ShellInput): HTMLElement {
     input.onApartment(select.value === '' ? null : select.value),
   );
   pill.append(select, icon('chevron-down'));
-  // R560: on Cronologia it would open an apartment; the history has its own filter.
-  if (route.page !== 'cronologia') bar.append(pill);
+  // m-A28: only on the pages of an apartment, where it switches to another one (R527 (3)).
+  if (route.page === 'appartamento') bar.append(pill);
   const { onSearch } = input;
   if (onSearch !== undefined) {
     const search = el('button', 'search-open');

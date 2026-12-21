@@ -130,6 +130,14 @@ describe('renderShell', () => {
     expect(note?.textContent).toBe('2');
     expect(note?.getAttribute('aria-label')).toBe('2 appartamenti');
     expect(note?.querySelector('.icon-home')).not.toBeNull();
+    // m-A29: symbol, name and count are one link to «Appartamenti»; the size button stays apart.
+    const brand = nav.querySelector('.brand > a.brand-link') as HTMLAnchorElement;
+    expect(brand.getAttribute('href')).toBe('#/appartamenti');
+    expect(brand.getAttribute('aria-label')).toBe('Robin · 2 appartamenti');
+    expect(brand.querySelector('.symbol')).not.toBeNull();
+    expect(brand.contains(note)).toBe(true);
+    expect(brand.querySelector('button')).toBeNull();
+    expect(nav.querySelector('.brand > .sidebar-toggle')).not.toBeNull();
     // R562: «Cronologia», with the clock turning back.
     const log = nav.querySelector('a[href="#/cronologia"]');
     expect(log?.textContent).toBe('Cronologia');
@@ -164,6 +172,9 @@ describe('renderShell', () => {
   it('hides what it was not given: apartments count and user', () => {
     render({ page: 'home' }, { apartments: [] });
     expect(root.querySelector('.brand-note')).toBeNull();
+    expect(root.querySelector('.brand-link')?.getAttribute('aria-label')).toBe(
+      'Robin · Appartamenti',
+    );
     const account = root.querySelector('a.account') as HTMLElement;
     expect(account.getAttribute('href')).toBe('#/impostazioni');
     expect(account.textContent).toBe('Impostazioni');
@@ -180,9 +191,20 @@ describe('renderShell', () => {
     expect(current('nav.sidebar .nav-list')).toEqual([]);
   });
 
+  it('has the apartment select only on the pages of an apartment (m-A28)', () => {
+    for (const page of ['home', 'appartamenti', 'scadenze', 'tasse', 'impostazioni'] as const) {
+      render({ page }, { onSearch: () => undefined });
+      expect(root.querySelector('.topbar .select-pill')).toBeNull();
+      expect(root.querySelector('.topbar .search-open')).not.toBeNull();
+    }
+  });
+
   it('lets the top bar choose an apartment or all of them', () => {
     const chosen: (string | null)[] = [];
-    render({ page: 'home' }, { onApartment: (id) => chosen.push(id) });
+    render(
+      { page: 'appartamento', apartmentId: 'zz', tab: 'affitti' },
+      { onApartment: (id) => chosen.push(id) },
+    );
     const select = root.querySelector('.topbar select') as HTMLSelectElement;
     expect(select.getAttribute('aria-label')).toBe('Appartamento');
     expect([...select.options].map((o) => o.textContent)).toEqual([

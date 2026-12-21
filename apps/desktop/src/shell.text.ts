@@ -56,6 +56,8 @@ export const TEXT = texts({
     editOf: (name: string) => `Modifica ${name}`,
     sectionsOf: (name: string) => `Sezioni di ${name}`,
     goApartments: 'Vai agli appartamenti',
+    brandLink: (n: number) =>
+      `Robin · ${n === 0 ? 'Appartamenti' : `${String(n)} ${n === 1 ? 'appartamento' : 'appartamenti'}`}`,
     notInGroup: 'Questo appartamento non è nel gruppo. ',
     notFound: 'Appartamento non trovato',
     skip: 'Vai al contenuto',
@@ -105,6 +107,8 @@ export const TEXT = texts({
     editOf: (name: string) => `Edit ${name}`,
     sectionsOf: (name: string) => `Sections of ${name}`,
     goApartments: 'Go to the apartments',
+    brandLink: (n: number) =>
+      `Robin · ${n === 0 ? 'Apartments' : `${String(n)} ${n === 1 ? 'apartment' : 'apartments'}`}`,
     notInGroup: 'This apartment is not in the group. ',
     notFound: 'Apartment not found',
     skip: 'Skip to content',

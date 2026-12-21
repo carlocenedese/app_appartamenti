@@ -339,3 +339,18 @@
 .shell .card-cash .amount.negative {
   color: var(--stato-in-ritardo-testo);
 }
+
+/* m-A29 (R602): the brand of the side bar is a link to «Appartamenti», drawn as before. Here and
+   not in shell.css, which another branch edits in the same wave; it can move there later. */
+.shell .brand-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: inherit;
+  border-radius: var(--raggio-piccolo);
+}
+.shell[data-sidebar='icons'] .brand-link {
+  flex-direction: column;
+  gap: var(--spazio-8);
+}
