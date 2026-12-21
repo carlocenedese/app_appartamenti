@@ -322,7 +322,7 @@ describe('«Impostazioni» (plan 55)', () => {
     type('tasso-valore', '1,75');
     save();
     expect(actions.rate).toHaveBeenLastCalledWith({ year: '2026', bp: 175 });
-    button('Chiudi').click();
+    button('Annulla').click();
     expect(document.activeElement).toBe(button('Modifica: tasso del 2026'));
   });
 });

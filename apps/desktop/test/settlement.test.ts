@@ -281,7 +281,8 @@ describe('renderSettlement', () => {
     expect(infoText(panel, 'Informazioni su Segna un saldo · Annualità 2025-26')).toBe(
       'Robin non segna saldato da solo: lo fai tu quando ricevi o restituisci i soldi.',
     );
-    expect(panel.querySelector('.icon-button')?.textContent).toBe('×');
+    // An inline panel closes with «Annulla», no «×» (choice 9, R601).
+    expect(panel.querySelector('.icon-button')).toBeNull();
     // The notes of the figures are in their «i»; a negative difference is red (audit H8).
     expect(infoText(outlet, 'Informazioni su Forfait incassato')).toBe(
       'Rate mensili degli inquilini.',
@@ -575,8 +576,8 @@ describe('renderSettlement', () => {
     expect(outlet.querySelector('.close-panel .close-panel-warning')?.textContent).toBe(
       'Si annulla con «Riapri il conguaglio».',
     );
-    // The house panel (audit H1): «×» too.
-    expect(texts('.close-panel button')).toEqual(['×', 'Annulla', 'Chiudi il conguaglio']);
+    // The house panel (audit H1), inline: «Annulla», no «×» (choice 9, R601).
+    expect(texts('.close-panel button')).toEqual(['Annulla', 'Chiudi il conguaglio']);
     expect(document.activeElement).toBe(outlet.querySelector('.close-panel h2'));
     outlet
       .querySelector('.close-panel')
@@ -676,7 +677,7 @@ describe('renderSettlement', () => {
     actions.close.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)));
     button('Chiudi il conguaglio').click();
     confirmClose();
-    outlet.querySelector<HTMLButtonElement>('.close-panel .icon-button')?.click();
+    outlet.querySelector<HTMLButtonElement>('.close-panel .btn-secondary')?.click();
     expect(outlet.querySelector('.close-panel')).toBeNull();
     expect(button('Chiudi il conguaglio').disabled).toBe(true);
     settle({ ok: false, text: 'Il conguaglio è già chiuso.' });

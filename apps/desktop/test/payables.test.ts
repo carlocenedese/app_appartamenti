@@ -846,7 +846,7 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(outlet.querySelector('.payable-panel')).toBeNull();
     expect(document.activeElement).toBe(add());
     opener?.click();
-    outlet.querySelector<HTMLButtonElement>('.payable-panel [aria-label=Chiudi]')?.click();
+    outlet.querySelector<HTMLButtonElement>('.payable-panel .review-actions .btn-secondary')?.click();
     expect(document.activeElement).toBe(opener);
     // The row that opened the panel is gone with the filter: the title of the page takes over.
     opener?.click();

@@ -39,7 +39,7 @@ describe('formPanel', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('M14: Esc works again after a refusal; «×» stays on to leave a panel that waits', async () => {
+  it('M14: Esc works again after a refusal; «Annulla» stays on to leave a panel that waits', async () => {
     const onClose = vi.fn();
     const panel = formPanel({
       title: 'Titolo',
@@ -56,11 +56,15 @@ describe('formPanel', () => {
     // The intro describes the dialog.
     expect(panel.getAttribute('aria-describedby')).toBe('prova-testo');
     expect(document.getElementById('prova-testo')?.textContent).toBe('Cosa fa.');
+    // Inline: no «×» (choice 9, R601); «Annulla» takes its place while the write runs.
+    expect(panel.querySelector('.icon-button')).toBeNull();
+    const cancel = panel.querySelector<HTMLButtonElement>('.btn-secondary');
     panel.querySelector<HTMLButtonElement>('.btn-primary')?.click();
-    expect(panel.querySelector<HTMLButtonElement>('.icon-button')?.disabled).toBe(false);
+    expect(cancel?.disabled).toBe(false);
+    expect(panel.querySelector<HTMLButtonElement>('.btn-primary')?.disabled).toBe(true);
     await Promise.resolve();
     await Promise.resolve();
-    expect(panel.querySelector<HTMLButtonElement>('.icon-button')?.disabled).toBe(false);
+    expect(cancel?.disabled).toBe(false);
     escape(panel);
     expect(onClose).toHaveBeenCalledOnce();
   });

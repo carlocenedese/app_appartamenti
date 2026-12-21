@@ -406,8 +406,9 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     );
     // A step done shows the tick alone: its number would push the tick out of the dot (T5b).
     expect(outlet.querySelector('.new-steps .step-done .step-dot')?.textContent).toBe('');
-    // From the second step the arrow back takes the place of «Annulla», and keeps what was typed.
-    expect(button('Annulla').hidden).toBe(true);
+    // «Indietro» keeps what was typed; «Annulla» stays, the panel has no «×» (choice 9, R601).
+    expect(button('Annulla').hidden).toBe(false);
+    expect(outlet.querySelector('.new-apartment .icon-button')).toBeNull();
     button('Indietro').click();
     expect(shown()).toBe('Appartamento');
     expect(outlet.querySelector<HTMLInputElement>('#nuovo-nome')?.value).toBe('Casa nuova');

@@ -424,7 +424,7 @@ describe('«Registra restituzione» (plan 46)', () => {
     expect(outlet.querySelector('.payable-panel')).not.toBeNull();
   });
 
-  it('Esc and «×» close the panel and give the keyboard back to the button', () => {
+  it('Esc and «Annulla» close the panel and give the keyboard back to the button', () => {
     renderBalances(outlet, ready());
     opener()?.click();
     outlet
@@ -435,7 +435,7 @@ describe('«Registra restituzione» (plan 46)', () => {
     opener()?.click();
     opener()?.click();
     expect(outlet.querySelectorAll('.payable-panel')).toHaveLength(1);
-    outlet.querySelector<HTMLButtonElement>('.payable-panel [aria-label=Chiudi]')?.click();
+    outlet.querySelector<HTMLButtonElement>('.payable-panel .review-actions .btn-secondary')?.click();
     expect(outlet.querySelector('.payable-panel')).toBeNull();
   });
 });

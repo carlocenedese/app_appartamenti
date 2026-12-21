@@ -34,7 +34,6 @@ export const TEXT = texts<{
   writeYear: string;
   yearDigits: string;
   referenceYear: string;
-  close: string;
   cancel: string;
   requiredField: string;
   // The panels of an item.
@@ -166,7 +165,6 @@ export const TEXT = texts<{
     writeYear: 'Scrivi l’anno, come 2026.',
     yearDigits: 'Scrivi un anno di quattro cifre, come 2026.',
     referenceYear: 'Anno di riferimento',
-    close: 'Chiudi',
     cancel: 'Annulla',
     requiredField: '* Campo obbligatorio',
     notInGroup: 'Appartamento non più nel gruppo',
@@ -308,7 +306,6 @@ export const TEXT = texts<{
     writeYear: 'Write the year, like 2026.',
     yearDigits: 'Write a four-digit year, like 2026.',
     referenceYear: 'Reference year',
-    close: 'Close',
     cancel: 'Cancel',
     requiredField: '* Required field',
     notInGroup: 'Apartment no longer in the group',

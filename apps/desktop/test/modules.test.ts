@@ -431,7 +431,8 @@ describe('renderModules', () => {
       },
     );
     await open();
-    q<HTMLButtonElement>('[aria-label="Chiudi"]').click();
+    // «Annulla» stays on while the template is read (R600, R601).
+    q<HTMLButtonElement>('.review-actions .btn-secondary').click();
     answer({ ok: true, needs: { filled: [], asked: [], note: false } });
     await settle();
     expect(document.querySelector('.payable-panel')).toBeNull();

@@ -883,7 +883,6 @@ export function apartmentPanel(
     onClose,
   });
   const next = panel.querySelector<HTMLButtonElement>('button[type="submit"]');
-  const cancel = panel.querySelector<HTMLButtonElement>('.review-actions .btn-secondary');
   // The line about «*» of `formPanel`, right before its buttons: found by its place, not its words.
   const beforeButtons = panel.querySelector(
     '.review-form > .review-actions',
@@ -924,8 +923,6 @@ export function apartmentPanel(
     back.hidden = at === 0;
     // «Riepilogo» has no required field (review M5).
     if (required !== undefined) required.hidden = at === steps.length - 1;
-    // From the second step the arrow back takes the place of «Annulla»; «×» still closes.
-    if (cancel !== null) cancel.hidden = at > 0;
   };
   back.addEventListener('click', () => {
     go(at - 1);
