@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Settlement and documents -->
-<!-- FONTE: e8c245d39608ac4e -->
+<!-- FONTE: c8fb433e1b9f3464 -->
 
 # Settlement and Excel
 

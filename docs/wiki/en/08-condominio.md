@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Property and taxes -->
-<!-- FONTE: ff1e4aee6bb40f07 -->
+<!-- FONTE: 2b6df49491952b0f -->
 
 # Building fees
 

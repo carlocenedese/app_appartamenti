@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Tools -->
-<!-- FONTE: f94a6737c7b903d8 -->
+<!-- FONTE: f998d654f313b96c -->
 
 # Home, Search, Past periods and Settings
 

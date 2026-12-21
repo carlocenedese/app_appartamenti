@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Tools -->
-<!-- FONTE: 65a18ef76dab1e53 -->
+<!-- FONTE: 72df1c2565fb0f78 -->
 
 # Contacts and consumption alarm
 
