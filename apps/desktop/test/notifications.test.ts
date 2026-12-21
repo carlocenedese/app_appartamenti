@@ -702,7 +702,11 @@ describe('renderNotifications', () => {
       document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
       expect(panel().hidden).toBe(true);
       open().click();
-      const close = [...panel().querySelectorAll('button')].find((b) => b.textContent === 'Chiudi');
+      const close = [...panel().querySelectorAll('button')].find(
+        (b) => b.getAttribute('aria-label') === 'Chiudi',
+      );
+      // «×», as every other panel (audit M15).
+      expect(close?.textContent).toBe('×');
       close?.click();
       expect(panel().hidden).toBe(true);
       expect(document.activeElement).toBe(open());

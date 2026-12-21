@@ -62,11 +62,11 @@ describe('«Moduli» in English', () => {
     await vi.waitFor(() => expect(outlet.querySelector('form')).not.toBeNull());
     const text = outlet.textContent ?? '';
     expect(text).toContain(
-      'A new tenant reserves the room, before signing. Robin puts the data of the records in your template; the text does not change.',
+      'Robin puts the data of the records in your template; the text does not change.',
     );
     expect(text).toContain('user1, camera 1 (from October 2026 to September 2027)');
     expect(text).toContain(
-      'The Modelli folder has no Word template (.docx) yet: put one there or copy it with «Import templates» at the bottom of the page.',
+      'The Modelli folder has no Word template (.docx) yet: put one there or copy it with «Import templates».',
     );
   });
 

@@ -21,8 +21,8 @@ export const TEXT = texts({
     title: 'Aggiornamenti',
     checkNow: 'Controlla ora',
     install: 'Installa e riavvia',
-    available: (version: string, current: string) =>
-      `È disponibile la versione ${version} (in uso: ${current}).`,
+    // The version in use is in the label of the same line (audit L11).
+    available: (version: string) => `È disponibile la versione ${version}.`,
   },
   en: {
     off: 'Update check turned off.',
@@ -42,7 +42,6 @@ export const TEXT = texts({
     title: 'Updates',
     checkNow: 'Check now',
     install: 'Install and restart',
-    available: (version: string, current: string) =>
-      `Version ${version} is available (in use: ${current}).`,
+    available: (version: string) => `Version ${version} is available.`,
   },
 });

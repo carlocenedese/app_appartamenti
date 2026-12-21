@@ -3,6 +3,7 @@ import { figure } from '../src/bills';
 import { formPanel } from '../src/payables';
 import payablesCss from '../src/payables.css?raw';
 import settlementCss from '../src/settlement.css?raw';
+import shellCss from '../src/shell.css?raw';
 
 /** The shared pieces of the UI audit C (R600). */
 describe('formPanel', () => {
@@ -71,6 +72,8 @@ describe('figure', () => {
 describe('shared button rules', () => {
   it('puts the red «Togli» away from «Annulla», and gives a row link a 32 px target', () => {
     expect(payablesCss).toMatch(/\.form-remove\s*\{[^}]*margin-right:\s*auto/);
+    // M15: the × of a Cronologia chip has the 32 px target too.
+    expect(shellCss).toMatch(/\.log-chip-remove\s*\{[^}]*min-height:\s*var\(--bersaglio-riga\)/);
     expect(settlementCss).toMatch(/td \.btn-link[^{]*\{[^}]*min-height:\s*var\(--bersaglio-riga\)/);
   });
 });

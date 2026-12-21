@@ -14,13 +14,6 @@ const ordinal = (n: number): string => {
 };
 
 /** The texts of condo.ts, the tab «Condominio» and its «Fornitori». */
-/** The rule of the apartment for the difference: one sentence, said the same in both states of
- * the card (audit L8). */
-const rule = (tenants: boolean, lang: 'it' | 'en'): string =>
-  lang === 'it'
-    ? `Regola dell’appartamento per la differenza: ${tenants ? 'agli inquilini' : 'al proprietario'}.`
-    : `Rule of the apartment for the difference: ${tenants ? 'to the tenants' : 'to the owner'}.`;
-
 export const TEXT = texts<{
   states: Record<CondoCheckRow['status'], string>;
   kinds: Record<Kind, string>;
@@ -177,11 +170,12 @@ export const TEXT = texts<{
     finalOf: (esercizio) => `Consuntivo ${esercizio}`,
     notArrived: 'Non ancora arrivato',
     whenArrives: (tenants) =>
-      `Quando arriva si vede la differenza col preventivo. ${rule(tenants, 'it')}`,
+      `Quando arriva si vede la differenza col preventivo. Regola dell’appartamento per la differenza: ${tenants ? 'agli inquilini' : 'al proprietario'}.`,
     noBudget: 'Senza il preventivo non c’è una differenza da mostrare.',
     difference: 'Differenza col preventivo: ',
     shareDifference: 'Quota conduttore: ',
-    rule: (tenants) => rule(tenants, 'it'),
+    rule: (tenants) =>
+      `Regola dell’appartamento per la differenza: ${tenants ? 'agli inquilini' : 'al proprietario'}.`,
     readOnly: 'Qui non si scrive nulla.',
     yearError: 'Scrivi un esercizio come 2026-27 o 2026.',
     year: 'Esercizio',
@@ -300,11 +294,12 @@ export const TEXT = texts<{
     finalOf: (esercizio) => `Final accounts ${esercizio}`,
     notArrived: 'Not arrived yet',
     whenArrives: (tenants) =>
-      `When they arrive, the difference from the budget is shown. ${rule(tenants, 'en')}`,
+      `When they arrive, the difference from the budget is shown. Rule of the apartment for the difference: ${tenants ? 'to the tenants' : 'to the owner'}.`,
     noBudget: 'Without the budget there is no difference to show.',
     difference: 'Difference from the budget: ',
     shareDifference: 'Tenants’ share: ',
-    rule: (tenants) => rule(tenants, 'en'),
+    rule: (tenants) =>
+      `Rule of the apartment for the difference: ${tenants ? 'to the tenants' : 'to the owner'}.`,
     readOnly: 'Nothing is written here.',
     yearError: 'Write a financial year such as 2026-27 or 2026.',
     year: 'Financial year',

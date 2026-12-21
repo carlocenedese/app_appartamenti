@@ -1356,12 +1356,11 @@ function filterMenu(
   // A press on its empty part keeps the focus in it, for Esc and for the focus leaving it.
   panel.tabIndex = -1;
   button.setAttribute('aria-controls', panel.id);
-  const close = el('button', 'btn-link log-filter-close', TEXT.close);
+  // «×» at the top, as every other panel (audit M15).
+  const close = el('button', 'icon-button log-filter-close', '×');
   close.type = 'button';
-  panel.append(
-    logFilters(filter, (next) => onFilter(next, true), choices),
-    close,
-  );
+  close.setAttribute('aria-label', TEXT.close);
+  panel.append(close, logFilters(filter, (next) => onFilter(next, true), choices));
   const outside = (event: Event): void => {
     // Drawn again meanwhile: this panel is gone.
     if (!host.isConnected) document.removeEventListener('mousedown', outside, true);

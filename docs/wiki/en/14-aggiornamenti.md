@@ -33,7 +33,7 @@ When: you want to know whether there is a new version, or you have seen the «Ro
 
 1. Press **Update** in the notice: Settings opens directly on the **Updates** card. Or go to **Settings** yourself and scroll down to the **Updates** card.
 2. Press **Check now**.
-3. If there is a new version, «Version … is available» appears, with the new version and the one you are using.
+3. If there is a new version, «Version … is available» appears; the one you are using is written beside it, on the same line.
 4. Press **Install and restart**. Robin downloads and installs the version, then reopens by itself.
 
 While Robin is checking or installing, the buttons are turned off. Do not close the app until it has finished.

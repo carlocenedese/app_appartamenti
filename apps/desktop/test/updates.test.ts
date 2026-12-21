@@ -172,7 +172,7 @@ describe('renderUpdatesPanel', () => {
     const updater = fakeUpdater({ version: '0.2.0', currentVersion: '0.1.0' });
     await renderUpdatesPanel(root, { settings, updater, checkAtStart: true });
     expect(updater.check).toHaveBeenCalledTimes(1);
-    expect(status()).toBe('È disponibile la versione 0.2.0 (in uso: 0.1.0).');
+    expect(status()).toBe('È disponibile la versione 0.2.0.');
     expect(install).not.toHaveBeenCalled();
     expect(restart).not.toHaveBeenCalled();
 
