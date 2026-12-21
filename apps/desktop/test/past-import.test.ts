@@ -121,6 +121,7 @@ describe('the old Excel read for the review (plan 95)', () => {
     );
     const panel = pastImportPanel(file(), { run, toast: vi.fn(), reload: vi.fn() }, vi.fn());
     document.body.append(panel);
+    expect(panel.classList.contains('wide')).toBe(true);
     expect(infoText(panel, 'Informazioni su Importa annualità conclusa')).toBe(
       'Robin la tiene chiusa e in sola lettura: non entra in nessun conguaglio né calcolo, solo nello Storico e nel confronto dei consumi. Si annulla da Cronologia.',
     );

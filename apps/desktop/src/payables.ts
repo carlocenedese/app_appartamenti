@@ -352,19 +352,22 @@ export function formPanel(input: {
   allOptional?: boolean;
   /** «Togli» (plan 63): takes away what the panel shows. */
   remove?: { label: string; run: () => Promise<ActionOutcome> | undefined };
+  /** Prefix of the ids of title and «i» (default `voce`): two panels can be open at once. */
+  id?: string;
 }): HTMLElement {
+  const id = input.id ?? 'voce';
   const panel = el('section', 'card settle-panel payable-panel');
   panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-labelledby', 'voce-titolo');
+  panel.setAttribute('aria-labelledby', `${id}-titolo`);
   const title = el('h2', '', input.title);
-  title.id = 'voce-titolo';
+  title.id = `${id}-titolo`;
   title.tabIndex = -1;
   const close = el('button', 'icon-button', '×');
   close.type = 'button';
   close.setAttribute('aria-label', TEXT.close);
   close.addEventListener('click', input.onClose);
   const top = el('div', 'settle-head');
-  top.append(input.about === undefined ? title : withInfo(title, 'voce-info', input.about), close);
+  top.append(input.about === undefined ? title : withInfo(title, `${id}-info`, input.about), close);
   const cancel = el('button', 'btn btn-secondary', TEXT.cancel);
   cancel.type = 'button';
   cancel.addEventListener('click', input.onClose);
@@ -421,8 +424,9 @@ export function formPanel(input: {
     event.preventDefault();
     attempt(input.run());
   });
+  // Not while the write runs (audit M14): the outcome still has to come back to the panel.
   panel.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') input.onClose();
+    if (event.key === 'Escape' && !cancel.disabled) input.onClose();
   });
   panel.append(top, ...(input.intro ? [el('p', 'field-help', input.intro)] : []), form);
   return panel;

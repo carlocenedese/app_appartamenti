@@ -164,6 +164,15 @@
 .shell .btn-link:hover:not(:disabled) {
   text-decoration: underline;
 }
+/* A link that is the action of a table row: the 32 px target of `row-action` (audit A4). */
+.shell td .btn-link,
+.shell th .btn-link {
+  min-height: var(--bersaglio-riga);
+}
+/* A negative figure of a box is red, as the same amount in the table (audit H8). */
+.shell .figure-value.negative {
+  color: var(--stato-in-ritardo-testo);
+}
 /* Off, as a `btn` that is off (home.css): R569 review. */
 .shell .btn-link:disabled {
   opacity: 0.42;
@@ -232,6 +241,10 @@
   flex-direction: column;
   gap: var(--spazio-12);
   max-width: 440px;
+}
+/* A panel with tables (Storico «Importa annualità conclusa»): the whole width (audit M13). */
+.settle-panel.wide {
+  max-width: none;
 }
 .settle-head {
   display: flex;

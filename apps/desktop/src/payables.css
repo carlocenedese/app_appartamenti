@@ -85,6 +85,10 @@
 .payable-panel [hidden] {
   display: none;
 }
+/* «Togli» of a panel: the red button stays away from «Annulla» (audit, Fitts). */
+.shell .form-remove {
+  margin-right: auto;
+}
 /* The action a row asks for: a link, on a target as high as the others of a row. */
 .shell .row-action {
   min-height: var(--bersaglio-riga);

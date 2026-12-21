@@ -188,7 +188,7 @@ export function pastImportPanel(
   const ticked = (ticks: Map<number, HTMLInputElement>) =>
     new Set([...ticks].filter(([, tick]) => tick.checked).map(([row]) => row));
 
-  return formPanel({
+  const panel = formPanel({
     title: TEXT.title,
     about: [TEXT.about],
     fields: parts,
@@ -214,4 +214,7 @@ export function pastImportPanel(
     actions,
     onClose,
   });
+  // Two tables of 7 and 8 columns: the panel takes the width of the page (audit M13).
+  panel.classList.add('wide');
+  return panel;
 }

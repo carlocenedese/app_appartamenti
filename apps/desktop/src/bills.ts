@@ -119,13 +119,17 @@ export function debitText(row: BillRow): string {
 
 export const voci = (n: number): string => TEXT.items(n);
 
-export function figure(label: string, value: string, note: string): HTMLElement {
+/**
+ * A figure of a box: `label` may be a node (a label with its «i»); a negative value is red, as in
+ * the tables (audit H8); no `note`, no line under it.
+ */
+export function figure(label: string | HTMLElement, value: string, note = ''): HTMLElement {
   const box = el('div', 'figure');
   box.append(
-    el('span', 'figure-label', label),
-    el('span', 'figure-value', value),
-    el('span', 'figure-label', note),
+    typeof label === 'string' ? el('span', 'figure-label', label) : label,
+    el('span', value.startsWith('-') ? 'figure-value negative' : 'figure-value', value),
   );
+  if (note !== '') box.append(el('span', 'figure-label', note));
   return box;
 }
 
