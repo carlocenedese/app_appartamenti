@@ -24,6 +24,7 @@ import { told } from './toast';
 import type { Toast } from './toast';
 import { el, italian, robinBox } from './view-util';
 import { infoTip, withInfo } from './info-tip';
+import { TEXT as INFO } from './info-tip.text';
 import { rowMenu } from './row-menu';
 
 /** The error under a field; the order of the period is also marked, read back instead of the text. */
@@ -240,7 +241,8 @@ function trustedBar(input: ReviewInput): HTMLElement | undefined {
   const bar = el('div', 'card review-trusted');
   const robin = el('span', 'robin-ok');
   robin.setAttribute('aria-hidden', 'true');
-  const run = el('button', 'btn btn-primary', TEXT.register(n));
+  // Secondary: «Conferma» is the one primary of the screen.
+  const run = el('button', 'btn btn-secondary', TEXT.register(n));
   run.type = 'button';
   run.disabled = batch || input.writable === false;
   run.addEventListener('click', () => {
@@ -263,7 +265,7 @@ function trustedBar(input: ReviewInput): HTMLElement | undefined {
         // The page as it is now, its buttons on again, and the keyboard back on «Registra».
         if (drawn !== undefined) {
           renderReview(drawn.outlet, { ...drawn.input, focusOnDraw: false });
-          drawn.outlet.querySelector<HTMLButtonElement>('.review-trusted .btn-primary')?.focus();
+          drawn.outlet.querySelector<HTMLButtonElement>('.review-trusted .btn-secondary')?.focus();
         }
       },
     );
@@ -302,9 +304,13 @@ const PAIRS: Partial<Record<FieldName, FieldName>> = {
   dueDate: 'amount',
 };
 
+/** A document read, whose name opens its PDF (R584). */
+const named = (doc: ReviewDoc): boolean =>
+  doc.problem === undefined && doc.reading !== undefined && doc.fileName !== undefined;
+
 /**
  * R569: the actions of a document in one bar: `confirm` (the only primary button), «Salta», and
- * «⋯» with «Non è una bolletta» and, inside the app, «Apri il PDF». `busy` switches them off
+ * «⋯» with «Non è una bolletta» and, inside the app, «Apri il PDF» when the name does not open it. `busy` switches them off
  * while one works.
  */
 function actionBar(
@@ -323,7 +329,8 @@ function actionBar(
   const { path } = doc;
   const menu = rowMenu(TEXT.moreActions, [
     [TEXT.notABill, () => dismiss()],
-    ...(onOpenPdf === undefined || path === undefined
+    // A document read has its name to open it (R584): not offered twice.
+    ...(onOpenPdf === undefined || path === undefined || named(doc)
       ? []
       : [[TEXT.openPdf, () => onOpenPdf(path)] as const]),
   ]);
@@ -446,7 +453,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     const { onOpenPdf } = input;
     const { path } = doc;
     // R584: inside the app the name opens the PDF with the system app (plan 79).
-    if (onOpenPdf !== undefined && path !== undefined && doc.fileName !== undefined) {
+    if (onOpenPdf !== undefined && path !== undefined && named(doc)) {
       const name = el('button', 'btn-link', doc.fileName);
       name.type = 'button';
       name.title = TEXT.openWith;
@@ -680,14 +687,23 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
 
     // The apartment: the one of the Da_smistare it came from, which the person can change.
     const apartment = el('div', 'field');
-    const apartmentLabel = el('label', 'field-label', TEXT.apartment);
-    apartmentLabel.htmlFor = 'campo-appartamento';
+    const apartmentLabel = el('div', 'title-info');
+    const apartmentName = el('label', 'field-label', TEXT.apartment);
+    apartmentName.htmlFor = 'campo-appartamento';
+    // What the choice starts on, in its «i» (R543).
+    apartmentLabel.append(
+      apartmentName,
+      infoTip(INFO.about(TEXT.apartment.replace(/ \*$/, '')), 'campo-appartamento-info', [
+        TEXT.apartmentHelp,
+      ]),
+    );
     const apartmentSelect = el('select', 'field-input');
     apartmentSelect.id = 'campo-appartamento';
+    apartmentSelect.setAttribute('aria-describedby', 'campo-appartamento-info');
     for (const a of input.apartments) addOption(apartmentSelect, a.name, a.id);
     apartmentSelect.value = doc.apartmentId;
     keep('apartment', apartmentSelect);
-    apartment.append(apartmentLabel, apartmentSelect, el('p', 'field-help', TEXT.apartmentHelp));
+    apartment.append(apartmentLabel, apartmentSelect);
     form.append(apartment, el('p', 'field-help', TEXT.required));
     right.append(form);
 

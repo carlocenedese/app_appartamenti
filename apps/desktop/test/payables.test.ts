@@ -326,7 +326,11 @@ describe('renderPayables', () => {
 
   it('filters by kind, with only the kinds that are there', () => {
     renderPayables(outlet, ready(ROWS));
-    const kind = outlet.querySelector<HTMLSelectElement>('select[aria-label="Tipo"]');
+    // With the other filter of the list, not at the top of the page (UI audit B 11).
+    expect(outlet.querySelector('.payables-tools select')).toBeNull();
+    const kind = outlet.querySelector<HTMLSelectElement>(
+      '.payables-filters select[aria-label="Tipo"]',
+    );
     if (kind === null) throw new Error('no kind');
     expect([...kind.options].map((o) => [o.value, o.textContent])).toEqual([
       ['', 'Tutti i tipi'],
@@ -579,13 +583,17 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
       'Voce nella tabella delle tasse',
       'Si ripete ogni anno',
     ]);
-    // R543: no hint that only says a field is optional; examples as placeholders.
-    expect(
-      [...outlet.querySelectorAll('.payable-panel .field .field-help')].map((p) => p.textContent),
-    ).toEqual([
+    // R543: no hint that only says a field is optional; examples as placeholders. How a field
+    // works is in the «i» beside its label (UI audit B 5).
+    expect(outlet.querySelectorAll('.payable-panel .field .field-help')).toHaveLength(0);
+    const shown = outlet.querySelector<HTMLElement>('.payable-panel') ?? outlet;
+    expect(infoText(shown, 'Informazioni su Voce nella tabella delle tasse')).toBe(
       'Dove contarla in «Tasse e stime».',
+    );
+    expect(infoText(shown, 'Informazioni su Si ripete ogni anno')).toBe(
       'Robin non crea da solo la voce dell’anno dopo: la aggiungi tu con «Ripeti».',
-    ]);
+    );
+    expect(input('voce-ripete').getAttribute('aria-describedby')).toBe('voce-ripete-aiuto');
     expect(
       ['voce-importo', 'voce-anno'].map((id) => (input(id) as HTMLInputElement).placeholder),
     ).toEqual(['0,00', '2026']);
@@ -768,16 +776,12 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     renderPayables(outlet, ready(ROWS, { actions }));
     rowOf('Imposta di registro').querySelector<HTMLButtonElement>('.row-action')?.click();
     expect(panelTitle()).toBe('Segna pagata · Imposta di registro');
-    // What it acts on stays in sight; how it works is in the «i» (R542).
+    // What it acts on stays in sight (R542); «Si annulla da Cronologia» is in the message only
+    // (UI audit B 38): no «i».
     expect(outlet.querySelector('.payable-panel .field-help')?.textContent).toMatch(
       /^Vicolo del Pozzo 7\.$/,
     );
-    expect(
-      infoText(
-        outlet.querySelector('.payable-panel') ?? outlet,
-        'Informazioni su Segna pagata · Imposta di registro',
-      ),
-    ).toBe('Va nel registro delle modifiche: si annulla da Cronologia.');
+    expect(outlet.querySelector('.payable-panel .settle-head .info-button')).toBeNull();
     expect(input('voce-data').value).toBe('24/11/2026');
     type('voce-data', '25/11/2026');
     await submit();
@@ -940,6 +944,14 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(document.activeElement).toBe(input('voce-tipo'));
     expect([input('voce-tipo').value, input('imu-appartamento').value]).toEqual(['imu', 'a3']);
     expect(labels().slice(0, 4)).toEqual(['Tipo *', 'Appartamento *', 'Anno *', 'Pagato con']);
+    // How one F24 pays several apartments: in the «i» of «Pagato con» (UI audit B 5).
+    expect(
+      infoText(
+        outlet.querySelector<HTMLElement>('.payable-panel') ?? outlet,
+        'Informazioni su Pagato con',
+      ),
+    ).toBe('Un F24 può pagare l’IMU di più appartamenti: allora hanno le stesse rate.');
+    expect(outlet.querySelector('#imu-gruppo-aiuto')).toBeNull();
     expect(outlet.querySelector('.payable-panel > .field-help')?.textContent).toBe(
       'Le rate compaiono tra le scadenze; se quell’anno c’è già, qui la modifichi. Va nel registro delle modifiche: si annulla da Cronologia.',
     );
@@ -1239,13 +1251,17 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(assign.querySelector(':scope > .field-help')?.textContent).toMatch(
       /\. Se l’importo corrisponde all’atteso la rata risulta pagata; altrimenti resta da pagare e la riga dice perché\.$/,
     );
-    expect(infoText(assign, 'Informazioni su Assegna F24 · IMU · rata 2/2 2026')).toBe(
-      'Va nel registro delle modifiche: si annulla da Cronologia.',
+    // «Si annulla da Cronologia» is in the message only (UI audit B 38).
+    expect(assign.querySelector('.settle-head .info-button')).toBeNull();
+    // A short label; the rest, and what the list holds, in an «i» (UI audit B 5, 6).
+    expect(labels()).toEqual(['F24 *', 'Ricorda il gruppo']);
+    expect(infoText(assign, 'Informazioni su Ricorda il gruppo')).toBe(
+      'I prossimi F24 di questo conto con la stessa controparte saranno proposti per questa rata, sempre da confermare. Si toglie da Impostazioni.',
     );
-    expect(labels()).toEqual([
-      'F24 *',
-      'Ricorda il gruppo: i prossimi F24 di questo conto con la stessa controparte saranno proposti per questa rata, sempre da confermare. Si toglie da Impostazioni.',
-    ]);
+    expect(infoText(assign, 'Informazioni su F24')).toBe(
+      'Gli addebiti riconosciuti come F24, o confermati come F24 in «Da rivedere», dai conti degli appartamenti di questa rata.',
+    );
+    expect(input('f24-ricorda').getAttribute('aria-describedby')).toBe('f24-ricorda-aiuto');
     expect((input('f24-ricorda') as HTMLInputElement).checked).toBe(true);
     expect(
       options('f24-movimento').map(([key, text]) => [key, text?.replace(/\u00a0/g, ' ')]),

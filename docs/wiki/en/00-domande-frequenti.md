@@ -1,4 +1,4 @@
-<!-- FONTE: ff28a43880c6cd17 -->
+<!-- FONTE: a6ea43d8ce2a6852 -->
 
 # Frequently asked questions
 
@@ -44,7 +44,7 @@ Tick the row in «To review · Transactions», choose the «Reason» (for exampl
 
 ### Robin proposes the wrong bill: what do I do?
 
-In the row of the transaction in «To review · Transactions» press «Not this bill». That bill will no longer be proposed for that transaction, which goes back to «To classify». If you made a mistake, «Undo» in the message. See [Reconciliation](06-riconciliazione.md).
+In the row of the transaction in «To review · Transactions» open «⋯» and choose «Not this bill». That bill will no longer be proposed for that transaction, which goes back to «To classify». If you made a mistake, «Undo» in the message. See [Reconciliation](06-riconciliazione.md).
 
 ### I recorded a repayment by hand and then the bank statement arrived: does it count twice?
 

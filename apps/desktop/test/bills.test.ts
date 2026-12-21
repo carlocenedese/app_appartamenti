@@ -192,12 +192,13 @@ describe('renderBills', () => {
     renderBills(outlet, { kind: 'ready', list: list(), annual: true });
     const [kind, state] = [...outlet.querySelectorAll('select')];
     if (kind === undefined || state === undefined) throw new Error('no filters');
+    // No count in the options: the live count beside the filters says it (UI audit B 9).
     expect([...kind.options].map((o) => o.text)).toEqual([
-      'Tipologia: tutte (4)',
-      'Luce (1)',
-      'Internet (1)',
-      'Altro (1)',
-      'TARI (1)',
+      'Tipologia: tutte',
+      'Luce',
+      'Internet',
+      'Altro',
+      'TARI',
     ]);
     expect([...state.options].map((o) => o.text)).toEqual([
       'Stato: tutti',

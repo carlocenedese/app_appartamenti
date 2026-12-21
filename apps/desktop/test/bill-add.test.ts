@@ -209,6 +209,33 @@ describe('«Aggiungi bolletta»', () => {
     await flush();
     expect(actions.add).toHaveBeenCalledWith(expect.objectContaining({ amount: 1250 }), pdf);
   });
+
+  it('says an unreadable PDF under its field, and the rules behind «i» (UI audit B 5)', async () => {
+    const pick = vi.fn<NonNullable<BillAddActions['pick']>>(() => Promise.resolve(undefined));
+    actions.pick = pick;
+    renderBills(outlet, { kind: 'no-period' }, undefined, undefined, undefined, billsAdd(actions));
+    buttons('Aggiungi bolletta')[0]?.click();
+    const panel = outlet.querySelector<HTMLElement>('.bill-add-panel') ?? outlet;
+    // No help paragraph that explains a rule: each is in the «i» of its field.
+    expect([...panel.querySelectorAll('.field .field-help')].map((p) => p.textContent)).toEqual([]);
+    expect(infoText(panel, 'Informazioni su Nota di credito')).toBe(
+      'Una nota di credito si scrive con l’importo positivo: Robin lo conta in meno.',
+    );
+    expect(infoText(panel, 'Informazioni su PDF')).toBe(
+      'Robin ne mette una copia nella cartella Bollette dell’appartamento; il file scelto resta dov’è.',
+    );
+    buttons('Scegli il PDF…')[0]?.click();
+    await flush();
+    expect(actions.toast).not.toHaveBeenCalled();
+    const error = panel.querySelector('#bolletta-pdf-errore');
+    expect(error?.getAttribute('role')).toBe('alert');
+    expect(error?.textContent).not.toBe('');
+    // A good one afterwards takes the error away.
+    pick.mockResolvedValueOnce({ name: 'buono.pdf', bytes: new Uint8Array([1]) });
+    buttons('Scegli il PDF…')[0]?.click();
+    await flush();
+    expect(error?.textContent).toBe('');
+  });
 });
 
 describe('«Collega il PDF»', () => {
@@ -441,6 +468,12 @@ describe('«Segna pagate» on several bills (R585)', () => {
     tick(0, 1);
     expect(bar()?.querySelector('.selection-count')?.textContent).toBe('2 bollette selezionate');
     expect(run()?.textContent).toBe('Segna pagate le 2');
+    // One primary on the page, «Aggiungi bolletta»: the bar is an outline, as in «Movimenti»
+    // (UI audit B 4).
+    expect(run()?.classList.contains('btn-outline')).toBe(true);
+    expect([...outlet.querySelectorAll('.btn-primary')].map((b) => b.textContent)).toEqual([
+      'Aggiungi bolletta',
+    ]);
     run()?.click();
     await flush();
     expect(paid.mock.calls).toEqual([

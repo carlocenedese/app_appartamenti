@@ -333,7 +333,6 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   };
 
   const present = <T extends string>(of: (r: BillRow) => T): T[] => [...new Set(list.rows.map(of))];
-  const tally = (pick: (r: BillRow) => boolean): number => list.rows.filter(pick).length;
   const categories = (Object.keys(CATEGORIES) as CostCategory[]).filter((c) =>
     present((r) => r.category).includes(c),
   );
@@ -344,16 +343,7 @@ function listOf(list: BillsList, openDocument?: OpenDocument, add?: BillsAdd): H
   filters.append(
     select(
       TEXT.type,
-      [
-        ['', TEXT.allTypes(list.rows.length)],
-        ...categories.map((c): [string, string] => [
-          c,
-          TEXT.typeCount(
-            CATEGORIES[c][0],
-            tally((r) => r.category === c),
-          ),
-        ]),
-      ],
+      [['', TEXT.allTypes], ...categories.map((c): [string, string] => [c, CATEGORIES[c][0]])],
       (value) => {
         category = value;
         draw();

@@ -103,7 +103,7 @@ describe('«Bollette» in English', () => {
     );
     expect(outlet.textContent).toContain('Electricity');
     expect(outlet.textContent).toContain('October–November 2026');
-    expect(outlet.textContent).toContain('Type: all (2)');
+    expect(outlet.textContent).toContain('Type: all');
     expect(outlet.textContent).toContain('Status: all');
   });
 

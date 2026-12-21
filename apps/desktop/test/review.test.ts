@@ -172,7 +172,8 @@ describe('renderReview', () => {
     expect(chip?.querySelector('.visually-hidden')?.textContent).toBe(chip?.title);
     expect(outlet.querySelector('.page-head p')).toBeNull();
     expect(outlet.querySelector('h1')?.textContent).toBe('Da rivedere');
-    expect(outlet.querySelector('.review-position')?.textContent).toBe('1 di 2');
+    // A position as a fraction (UI audit B 32).
+    expect(outlet.querySelector('.review-position')?.textContent).toBe('1/2');
     expect(button('Precedente').disabled).toBe(true);
     button('Successivo').click();
     expect(input.onShow).toHaveBeenCalledWith(1);
@@ -270,12 +271,12 @@ describe('renderReview', () => {
     await flush();
     const tool = (label: string) =>
       outlet.querySelector<HTMLButtonElement>(`.pdf-tools button[aria-label="${label}"]`);
-    expect(outlet.querySelector('.pdf-tools')?.textContent).toContain('Pagina 1 di 2');
+    expect(outlet.querySelector('.pdf-tools')?.textContent).toContain('Pagina 1/2');
     expect(tool('Pagina precedente')?.disabled).toBe(true);
     pdf.render.mockClear();
     tool('Pagina successiva')?.click();
     expect(pdf.render.mock.calls[0]?.slice(2)).toEqual([2, undefined, 1]);
-    expect(outlet.querySelector('.pdf-tools')?.textContent).toContain('Pagina 2 di 2');
+    expect(outlet.querySelector('.pdf-tools')?.textContent).toContain('Pagina 2/2');
     expect(tool('Pagina successiva')?.disabled).toBe(true);
     pdf.render.mockClear();
     tool('Ingrandisci')?.click();
@@ -295,7 +296,7 @@ describe('renderReview', () => {
     const tool = (label: string) =>
       outlet.querySelector<HTMLButtonElement>(`.pdf-tools button[aria-label="${label}"]`);
     // The type, first to check, has no place on the page: page 1.
-    expect(outlet.querySelector('.pdf-tools')?.textContent).toContain('Pagina 1 di 2');
+    expect(outlet.querySelector('.pdf-tools')?.textContent).toContain('Pagina 1/2');
     tool('Pagina successiva')?.click();
     tool('Ingrandisci')?.click();
     pdf.render.mockClear();
@@ -304,7 +305,7 @@ describe('renderReview', () => {
     expect(pdf.render.mock.calls.at(-1)?.slice(2)).toEqual([2, [10, 20, 110, 40], 1.5]);
     field('amount').dispatchEvent(new Event('focus'));
     expect(pdf.render.mock.calls.at(-1)?.slice(2)).toEqual([2, undefined, 1.5]);
-    expect(outlet.querySelector('.pdf-tools')?.textContent).toContain('Pagina 2 di 2');
+    expect(outlet.querySelector('.pdf-tools')?.textContent).toContain('Pagina 2/2');
     // Drawn again with the same document (new data, a failed batch): where it was.
     pdf.render.mockClear();
     draw();
@@ -621,7 +622,8 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
     // The green happy Robin, decorative.
     expect(bar?.querySelector('.robin-ok')?.getAttribute('aria-hidden')).toBe('true');
     expect(button('Registra le 2').disabled).toBe(false);
-    expect(button('Registra le 2').classList.contains('btn-primary')).toBe(true);
+    // One primary per screen: «Conferma» (UI audit B 4).
+    expect(button('Registra le 2').classList.contains('btn-secondary')).toBe(true);
     expect(infoText(outlet, 'Informazioni sulle bollette dei fornitori fidati')).toContain(
       'Cronologia',
     );
@@ -727,12 +729,7 @@ describe('R569: the document view in one bar', () => {
     draw();
     const nav = outlet.querySelector('.review-nav') as HTMLElement;
     const parts = [...nav.children].map((c) => c.getAttribute('aria-label') ?? c.textContent ?? '');
-    expect(parts).toEqual([
-      'Precedente',
-      '1 di 2',
-      'Successivo',
-      'Bolletta gas · Appartamento Uno',
-    ]);
+    expect(parts).toEqual(['Precedente', '1/2', 'Successivo', 'Bolletta gas · Appartamento Uno']);
     expect(button('Successivo').classList.contains('btn-step')).toBe(true);
     expect(button('Successivo').textContent).toBe('›');
   });
@@ -787,14 +784,30 @@ describe('R569: the document view in one bar', () => {
     );
   });
 
-  it('offers «Apri il PDF» in «⋯» only inside the app', () => {
+  it('opens the PDF from its name inside the app, not twice from «⋯» (UI audit B 19)', () => {
     draw();
     expect(button('Apri il PDF')).toBeUndefined();
     const onOpenPdf = vi.fn();
     input.onOpenPdf = onOpenPdf;
     draw();
-    button('Apri il PDF').click();
+    expect(button('Apri il PDF')).toBeUndefined();
+    outlet.querySelector<HTMLButtonElement>('.review-pdf .btn-link')?.click();
     expect(onOpenPdf).toHaveBeenCalledWith('AppartamentoUno/Da_smistare/gas.pdf');
+    // A document that cannot be read has no name to press: «⋯» offers it.
+    input.docs = [doc({ problem: 'unreadable' })];
+    draw();
+    button('Apri il PDF').click();
+    expect(onOpenPdf).toHaveBeenCalledTimes(2);
+  });
+
+  it('says what the apartment means in an «i» (UI audit B 5)', () => {
+    draw();
+    expect(infoText(outlet, 'Informazioni su Appartamento')).toBe(
+      'Quello della cartella Da_smistare in cui era il PDF.',
+    );
+    expect(outlet.querySelector('#campo-appartamento')?.getAttribute('aria-describedby')).toBe(
+      'campo-appartamento-info',
+    );
   });
 
   it('shows Robin asleep when there is nothing to review', () => {

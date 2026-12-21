@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: cf595cc2e94c0c4a -->
+<!-- FONTE: a9c23e6d658d2ec7 -->
 
 # Reconciliation
 
@@ -20,9 +20,9 @@ When: you have imported a bank statement (see [Accounts and bank statements](04-
 1. In the menu on the left open «To review» and then the «Transactions» tab. Next to the title a number says how many transactions are waiting for your confirmation: until you confirm them, they do not go into the data.
 2. Read the list. The columns are «Date», «Transaction», «Amount» and «Robin’s proposal». Under the name there is the account («Appartamento A account»).
 
-Each row has a status and, usually, a button:
+Each row has a status and, usually, an action written as a link; if there is a second one, it is in the «⋯» menu of the row:
 
-| Status             | What it means                                                                                    | Button                                          |
+| Status             | What it means                                                                                    | Action                                          |
 | ------------------ | ------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
 | «To confirm»       | Money received, a match to a bill or an instalment, or an internal transfer waiting for your yes | «Choose the months», «Match», «Confirm»         |
 | «Different amount» | The debit is not the one expected for the bill                                                   | «Match»                                         |
@@ -31,7 +31,7 @@ Each row has a status and, usually, a button:
 
 Under the status Robin writes the proposal, for example the tenant, «Outgoing» or «Internal transfer from … to …»; with more than two possible tenants it writes «Tenant to choose». Why the row is waiting you read by moving the mouse over the status («To confirm», «To classify»), or reaching it with Tab: for example «payer never seen before», «the month is already paid» or «the supplier is not in the description», and the names of the possible tenants. If there are no transactions, the page says «No transactions to review here.» Robin does not look at the bank's categories («Affitti incassati», «Bonifici ricevuti»): only what you confirm counts (the «i» next to the title reminds you).
 
-At the top two notices without buttons may appear. «Missing document» lists the outgoings classified «Utilities» or «Building fees» that do not have their bill or instalment yet: they do not count in the settlement until the document arrives and is matched. «Bank fees of closed periods» lists the bank fees of bills of a closed period, which are not counted.
+At the top two notices without buttons may appear; the «i» beside their title says what they mean. «Missing document» lists the outgoings classified «Utilities» or «Building fees» that do not have their bill or instalment yet: they do not count in the settlement until the document arrives and is matched. «Bank fees of closed periods» lists the bank fees of bills of a closed period, which are not counted.
 
 ## Confirm money received
 
@@ -48,7 +48,7 @@ What happens next: the message says «Bank transfer recorded for Inquilino Uno.�
 
 **Example.** A bank transfer of € 410,00 from Inquilino Due. Robin proposes April 2026. Press «Choose the months», check that «April 2026» is chosen and press «Confirm the proposal». The next time, the same payer is matched by itself.
 
-Money received that is not rent (for example a supplier giving you some money back) also has the «Classify» button: see [Outgoings and internal transfers](07-uscite-e-giroconti.md).
+Money received that is not rent (for example a supplier giving you some money back) also has «Classify», in the «⋯» menu of the row: see [Outgoings and internal transfers](07-uscite-e-giroconti.md).
 
 ## Match a debit to a bill or an instalment
 
@@ -57,9 +57,9 @@ When: Robin found the debit of a bill in the bank statement, but is not sure.
 1. In the row read the proposal: the name of the bill or of the instalment, the amount expected and the difference, if any (for example «(+ € 0,80)»), and the reason.
 2. If it is right, press «Match».
 
-If the bill proposed is not the right one, press «Not this bill» (it is on every row with a proposal, even when «Match» is not there). The message says that bill will no longer be proposed for this transaction; if the transaction was not classified yet, the row goes back to «To classify» as an outgoing. «Undo» in the message, or in History, puts it back as a proposal.
+If the bill proposed is not the right one, choose «Not this bill» in the «⋯» menu of the row (it is on every row with a proposal; when «Match» is not there, it is directly in the row). The message says that bill will no longer be proposed for this transaction; if the transaction was not classified yet, the row goes back to «To classify» as an outgoing. «Undo» in the message, or in History, puts it back as a proposal.
 
-What happens next: the message is «Matched to» followed by the name of the bill and by «It can be undone from History.» and the debit is seen in the apartment's «Bills» tab. If Robin says «matching it removes the classification given by hand», the outgoing had already been classified and now becomes a match. An instalment of a different amount is not matched: the row has no «Match» button.
+What happens next: the message is «Matched to» followed by the name of the bill and by «It can be undone from History.» and the debit is seen in the apartment's «Bills» tab. If Robin says «matching it removes the classification given by hand», the outgoing had already been classified and now becomes a match. An instalment of a different amount is not matched: the row has no «Match» link.
 
 If Robin does not propose a match, today you cannot choose a transaction for a bill by hand from this screen. This operation has no screen: ask whoever looks after Robin.
 

@@ -42,7 +42,7 @@ Spunta la riga in «Da rivedere · Movimenti», scegli il «Motivo» (per esempi
 
 ### Robin mi propone la bolletta sbagliata: cosa faccio?
 
-Nella riga del movimento in «Da rivedere · Movimenti» premi «Non è questa bolletta». Quella bolletta non sarà più proposta per quel movimento, che torna in «Da classificare». Se ti sei sbagliato, «Annulla» nel messaggio. Vedi [Riconciliazione](06-riconciliazione.md).
+Nella riga del movimento in «Da rivedere · Movimenti» apri «⋯» e scegli «Non è questa bolletta». Quella bolletta non sarà più proposta per quel movimento, che torna in «Da classificare». Se ti sei sbagliato, «Annulla» nel messaggio. Vedi [Riconciliazione](06-riconciliazione.md).
 
 ### Ho registrato a mano una restituzione e poi è arrivato l'estratto: conta due volte?
 

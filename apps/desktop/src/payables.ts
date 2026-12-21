@@ -323,7 +323,7 @@ export function selectField(
   label: string,
   options: readonly (readonly [string, string])[],
   value: string,
-  more: { required?: boolean; help?: string } = {},
+  more: { required?: boolean; help?: string; info?: string } = {},
 ): { wrap: HTMLElement; node: HTMLSelectElement; say: (error: string) => boolean } {
   const node = el('select');
   for (const [key, text] of options) {
@@ -498,7 +498,7 @@ const itemPanel: PanelOf = (state, row, onClose, adding) => {
       ['registro', TEXT.registro],
     ],
     now?.taxVoice ?? '',
-    { help: TEXT.taxVoiceHelp },
+    { info: TEXT.taxVoiceHelp },
   );
   const showVoice = (): void => {
     voice.wrap.hidden = ownVoice(kind.node.value);
@@ -512,12 +512,15 @@ const itemPanel: PanelOf = (state, row, onClose, adding) => {
   const repeatLabel = el('label', '', TEXT.repeats);
   repeatLabel.htmlFor = repeat.id;
   const repeatRow = el('div', 'check-row');
-  repeatRow.append(repeat, repeatLabel);
-  const repeatHelp = el('p', 'field-help', TEXT.repeatsHelp);
-  repeatHelp.id = 'voce-ripete-aiuto';
-  repeat.setAttribute('aria-describedby', repeatHelp.id);
+  // How it works, in the «i» after its words (R543).
+  repeatRow.append(
+    repeat,
+    repeatLabel,
+    infoTip(INFO.about(TEXT.repeats), 'voce-ripete-aiuto', [TEXT.repeatsHelp]),
+  );
+  repeat.setAttribute('aria-describedby', 'voce-ripete-aiuto');
   const repeatWrap = el('div', 'field');
-  repeatWrap.append(repeatRow, repeatHelp);
+  repeatWrap.append(repeatRow);
   return formPanel({
     title: row === undefined ? TEXT.addItem : TEXT.editOf(payableTitle(row)),
     about: [TEXT.itemAbout],
@@ -611,7 +614,7 @@ const f24Panel: PanelOf = (state, row, onClose) => {
         : '',
     {
       required: true,
-      help: TEXT.f24Help,
+      info: TEXT.f24Help,
     },
   );
   choice.node.addEventListener('change', () => choice.say(''));
@@ -622,12 +625,17 @@ const f24Panel: PanelOf = (state, row, onClose) => {
   const rememberLabel = el('label', '', TEXT.rememberGroup);
   rememberLabel.htmlFor = remember.id;
   const rememberRow = el('div', 'check-row');
-  rememberRow.append(remember, rememberLabel);
+  // A short label, the rest in its «i» (R543).
+  rememberRow.append(
+    remember,
+    rememberLabel,
+    infoTip(INFO.about(TEXT.rememberGroup), 'f24-ricorda-aiuto', [TEXT.rememberGroupInfo]),
+  );
+  remember.setAttribute('aria-describedby', 'f24-ricorda-aiuto');
   return formPanel({
     title: TEXT.assignOf(row === undefined ? '' : payableTitle(row)),
     // The outcome of the write stays in sight (R542).
     intro: TEXT.assignIntro(row === undefined ? undefined : where(row)),
-    about: [TEXT.journalUndo],
     fields: [choice.wrap, rememberRow],
     submit: TEXT.assign,
     run: () =>
@@ -686,7 +694,7 @@ const imuPanel: PanelOf = (state, row, onClose, adding) => {
   // Under apartment and year: what the IMU of that pair holds now, or an empty one.
   const body = el('div', 'imu-body');
   // One select for every refill: a rebuilt node would lose the focus that is moving to it.
-  const group = selectField('imu-gruppo', TEXT.paidWith, [], '', { help: TEXT.paidWithHelp });
+  const group = selectField('imu-gruppo', TEXT.paidWith, [], '', { info: TEXT.paidWithHelp });
   let total: Field<Cents | undefined>;
   let rates: { amount: Field<Cents | undefined>; due: Field<ISODate | undefined> }[] = [];
   const rateList = el('div', 'imu-rates');
@@ -938,7 +946,6 @@ const paidPanel: PanelOf = (state, row, onClose) => {
   return formPanel({
     title: TEXT.markPaidOf(payableTitle(row)),
     intro: `${where(row)}.`,
-    about: [TEXT.journalUndo],
     fields: [on.wrap],
     submit: TEXT.markPaid,
     run: () => {
@@ -1096,7 +1103,7 @@ const FILTERS: readonly [PayablesView['filter'], string][] = [
 function listOf(
   state: Ready,
   open: Open,
-  kindSelect: (kind: string, onChange: (kind: string) => void) => void,
+  kindSelect: (kind: string, onChange: (kind: string) => void) => HTMLElement,
 ) {
   const all = state.rows;
   let { filter, kind } = state.view ?? { filter: 'todo', kind: '' };
@@ -1150,11 +1157,15 @@ function listOf(
     chips.set(value, chip);
     group.append(chip);
   }
-  filters.append(group, shown);
-  kindSelect(kind, (value) => {
-    kind = value;
-    choose();
-  });
+  // The two filters of the list together, with the list (as in «Bollette»).
+  filters.append(
+    group,
+    kindSelect(kind, (value) => {
+      kind = value;
+      choose();
+    }),
+    shown,
+  );
 
   const th = (label: string, className = ''): HTMLElement => {
     const cell = el('th', className, label);
@@ -1235,7 +1246,7 @@ export function renderPayables(outlet: HTMLElement, state: PayablesState): void 
         );
         const node = pill.querySelector('select');
         if (node !== null) node.value = kind;
-        tools.append(pill);
+        return pill;
       }),
     );
   }
