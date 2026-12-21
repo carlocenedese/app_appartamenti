@@ -4,8 +4,8 @@
  * certainty), why it waits in one line, and one bar with «⋯» and «Conferma» (R569, R603).
  * The view formats and collects; reading, saving and moving are in review-data.ts.
  */
-import { formatEuro } from '@bollette/core';
-import type { BillCorrections } from '@bollette/core';
+import { foldText, formatEuro } from '@bollette/core';
+import type { BillCorrections, Cents } from '@bollette/core';
 import type { Warning } from './inbox';
 import type { PdfRenderer } from './pdf-view';
 import type { ConfirmResult, ReviewDoc, SupplyLink, TrustedResult } from './review-data';
@@ -793,19 +793,22 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
 
     // R611: the utilities of a shared TARI notice without an apartment. Once chosen, Robin knows
     // them on the next notices.
-    const unknown = doc.checks.flatMap((c) =>
-      c.about?.what === 'unknown-part' ? [c.about.label] : [],
+    const unknown = new Map(
+      doc.checks.flatMap((c) =>
+        c.about?.what === 'unknown-part' ? [[foldText(c.about.label), c.about.label] as const] : [],
+      ),
     );
-    const links = unknown.map((label, i) => {
+    const links = [...unknown].map(([key, label], i) => {
       const id = `campo-utenza-${String(i)}`;
-      const part = reading.parts.find((p) => p.label === label);
+      // A label read twice is one utility, with both amounts.
+      const amount = reading.parts
+        .filter((p) => foldText(p.label) === key)
+        .reduce((sum, p) => sum + p.amount, 0) as Cents;
       const wrap = el('div', 'field');
       const name = el(
         'label',
         'field-label',
-        FIELDS.required(
-          TEXT.utility(label, part === undefined ? undefined : formatEuro(part.amount)),
-        ),
+        FIELDS.required(TEXT.utility(label, formatEuro(amount))),
       );
       name.htmlFor = id;
       const select = el('select', 'field-input');
@@ -825,11 +828,13 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       return { label, select, error, wrap };
     });
     if (links.length > 0) {
-      form.append(
-        el('p', 'overline', TEXT.utilities),
-        el('p', 'field-help', TEXT.utilitiesHelp),
-        ...links.map((l) => l.wrap),
-      );
+      const group = el('div');
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-labelledby', 'campo-utenze');
+      const title = el('p', 'overline', TEXT.utilities);
+      title.id = 'campo-utenze';
+      group.append(title, el('p', 'field-help', TEXT.utilitiesHelp), ...links.map((l) => l.wrap));
+      form.append(group);
     }
     form.append(el('p', 'field-help', TEXT.required));
     right.append(form);
@@ -909,7 +914,11 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
                 ? TEXT.already(tari)
                 : result.status === 'possible-duplicate'
                   ? TEXT.maybeAlready
-                  : TEXT.saveCheck;
+                  : result.status === 'apartment-taken'
+                    ? TEXT.apartmentTaken
+                    : result.status === 'stale'
+                      ? TEXT.linksChanged
+                      : TEXT.saveCheck;
           // A rejection without a code (the demo) keeps the core's Italian sentence.
           problem.removeAttribute('lang');
           if (result.status === 'rejected' && result.code === undefined) italian(problem);

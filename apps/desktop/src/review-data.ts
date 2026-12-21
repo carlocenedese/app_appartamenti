@@ -8,6 +8,7 @@ import {
   ApartmentSchema,
   BillSchema,
   dismissPendingDocument,
+  foldText,
   hashBytes,
   holdsFile,
   importBill,
@@ -15,9 +16,9 @@ import {
   loadAll,
   pendingDocuments,
   registeredPdf,
-  removeSupply,
   saveSupply,
   SupplySchema,
+  undoByHand,
   undoneIndex,
 } from '@bollette/core';
 import type {
@@ -205,6 +206,8 @@ export type ConfirmResult =
    */
   | { status: 'rejected'; reason: string; code?: RejectionCode; checks?: ProposalCheck[] }
   | { status: 'duplicate' | 'possible-duplicate' }
+  /** R611: a utility already linked has the apartment chosen; the links changed meanwhile. */
+  | { status: 'apartment-taken' | 'stale' }
   | { status: 'refused' };
 
 /** R611: whose a utility of a shared TARI notice is, as the person chose. */
@@ -231,20 +234,29 @@ export async function confirmDoc(
     Object.keys(input.corrections).length === 0 || isTari(doc.reading)
       ? undefined
       : input.corrections;
-  const linked: { supplyId: string; operationId: string }[] = [];
-  // A link of a notice that is not registered goes back: the next choice would find it taken.
+  const linked: string[] = [];
+  // A link of a notice that is not registered goes back: the next choice would find it taken. The
+  // core refuses it when a record already uses it; one that fails does not stop the others.
   const unlink = async (): Promise<void> => {
-    const { records } = await loadAll(store, 'supply', SupplySchema);
-    for (const { supplyId } of linked) {
-      const supply = records.find((s) => s.id === supplyId);
-      if (supply !== undefined) {
-        await removeSupply(store, supply, io.profileId, io.clock, io.newId);
-      }
+    for (const id of [...linked].reverse()) {
+      await undoByHand(store, id, io.profileId, io.clock, io.newId).catch(() => undefined);
     }
   };
+  const links = input.links ?? [];
+  if (links.length > 0) {
+    // An apartment another utility of this notice already has: it would be charged twice.
+    const asked = new Set(links.map((l) => foldText(l.label)));
+    const others = new Set(
+      doc.reading.parts.map((p) => foldText(p.label)).filter((label) => !asked.has(label)),
+    );
+    const taken = (await loadAll(store, 'supply', SupplySchema)).records
+      .filter((s) => others.has(foldText(s.label)))
+      .flatMap((s) => s.apartments.map((a) => a.apartmentId));
+    if (links.some((l) => taken.includes(l.apartmentId))) return { status: 'apartment-taken' };
+  }
   let result: Awaited<ReturnType<typeof importBill>>;
   try {
-    for (const { label, apartmentId } of input.links ?? []) {
+    for (const { label, apartmentId } of links) {
       const saved = await saveSupply(
         store,
         { label, rows: [{ apartmentId, basisPoints: 10000 }], note: '' },
@@ -254,9 +266,11 @@ export async function confirmDoc(
       );
       if (saved.status === 'refused') {
         await unlink();
-        return { status: 'refused' };
+        // Linked or removed elsewhere after the page was read: read again, it asks what is left.
+        const stale = saved.reason === 'label-in-use' || saved.reason === 'unknown-apartment';
+        return { status: stale ? 'stale' : 'refused' };
       }
-      if (saved.status === 'saved') linked.push(saved);
+      if (saved.status === 'saved') linked.push(saved.operationId);
     }
     result = await importBill(
       store,
@@ -292,7 +306,7 @@ export async function confirmDoc(
     moved: moved === true,
     ...(warning === '' ? {} : { warning }),
     // «Annulla» takes the links back too, after the registration.
-    undo: [...linked.map((l) => l.operationId), ...(undoOf(result).undo ?? [])],
+    undo: [...linked, ...(undoOf(result).undo ?? [])],
   };
 }
 

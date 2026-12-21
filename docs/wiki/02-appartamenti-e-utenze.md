@@ -95,7 +95,7 @@ Per vederli o toglierli:
 
 Cosa succede dopo: compare «Modifiche salvate. Si annullano da Cronologia.», con **Annulla**. Un codice di un'utenza collegata all'appartamento (come una TARI condivisa) non si toglie: Robin lo nomina, per esempio «Il codice IT001E00000000 è di un’utenza collegata all’appartamento: resta finché l’utenza lo usa.», e il codice torna nell'elenco. Se la cartella è in sola lettura, la modifica non si salva. Una «Modifica appartamento» fatta prima si annulla da Cronologia solo insieme ai cambi dei codici venuti dopo sullo stesso appartamento (codici imparati o tolti).
 
-Le utenze di un avviso TARI condiviso si collegano agli appartamenti quando confermi il primo avviso in «Da rivedere». Un collegamento sbagliato si annulla da Cronologia, dopo aver annullato gli avvisi registrati con quello. Le bollette che Robin non riconosce arrivano tra le cose da rivedere (vedi [Bollette](05-bollette.md)).
+Le utenze di un avviso TARI condiviso si collegano agli appartamenti quando confermi il primo avviso in «Da rivedere». Un collegamento sbagliato si annulla da Cronologia, dopo aver annullato gli avvisi registrati con quello. Un'utenza divisa in percentuale tra più appartamenti non ha ancora una schermata. Le bollette che Robin non riconosce arrivano tra le cose da rivedere (vedi [Bollette](05-bollette.md)).
 
 ## Voci correlate
 

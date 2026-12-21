@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 90efe2dcd9681734 -->
+<!-- FONTE: 84a56ca15ef1afcb -->
 
 # Bills
 
@@ -65,7 +65,7 @@ When: Robin is not sure of what it read, and the item waits for your confirmatio
 
 1. In the menu on the left open «To review». The «Documents» tab is the first. Next to the word «Documents» a number says how many items are waiting (if transactions are waiting too, «Transactions» has its own): moving the mouse over it you read the sentence, for example «One item is waiting for your confirmation: until you confirm it, it does not go into the data.»
 2. On the left you see the PDF. Above it there is «1/3», between the round arrows ‹ (previous) and › (next), and next to it the document type and the apartment. With the «Previous page», «Next page», «Zoom out» and «Zoom in» buttons you look at the whole bill; when you choose a field, the PDF highlights where Robin read it. If you changed page or zoom with these buttons, while you fill in the fields the PDF stays where you left it (the point read is highlighted only if it is on the page you are looking at); it starts from the beginning when you move to another document. The PDF box is as tall as the window: even zoomed in, the buttons stay at the top and only the page scrolls. In the app, the file name above the PDF is a link: it opens it with the computer's PDF reader.
-3. On the right, at the top of the box, a yellow row says why the document is waiting; the fields not read are in a single row («2 fields not read: number and due date»). If there are more than three reasons you see one: «Why it needs confirming» opens the others. The row of the consumption alarm ends with «Consumption thresholds», which leads to «Settings». Then the fields: first those under «To check», then those under «Read with certainty». The fields, in this order, are «Type», «Supplier», «Invoice number», «Issue date», «Start of the period», «End of the period», «Amount», «Due date». They go in pairs: «Invoice number» with «Issue date», «Start of the period» with «End of the period», «Amount» with «Due date»; «Type» and «Supplier», and a field left alone in its group, take the whole row. Dates are written `dd/mm/yyyy`, amounts like `€ 46,20`.
+3. On the right, at the top of the box, a yellow row says why the document is waiting; the fields not read are in a single row («2 fields not read: number and due date»). If there are more than three reasons you see one: «Why it needs confirming» opens the others. The row of the consumption alarm ends with «Consumption thresholds», which leads to «Settings». Then the fields: first those under «To check», then those under «Read with certainty». The fields, in this order, are «Type» (not there for a TARI notice), «Supplier», «Invoice number», «Issue date», «Start of the period», «End of the period», «Amount», «Due date». They go in pairs: «Invoice number» with «Issue date», «Start of the period» with «End of the period», «Amount» with «Due date»; «Type» and «Supplier», and a field left alone in its group, take the whole row. Dates are written `dd/mm/yyyy`, amounts like `€ 46,20`.
 4. Correct what is wrong. Choose the «Apartment» (usually the one of the `Da_smistare` folder the PDF was in).
 5. Press «Confirm», at the bottom of the box.
 
@@ -73,7 +73,7 @@ Other choices:
 
 - The «›» arrow at the top moves to the next document, without deciding; from the last one it goes back to the first. What you wrote stays there.
 - «⋯» (More actions), at the bottom left, has, in this order, «Not a bill», which sets the document aside («Document set aside: it is not a bill.»), and «Open the PDF» (only in the app, for a document Robin could not read: for the others the file name opens it), which opens it with the computer's app. If you made a mistake, you bring it back to «To review» with «Undo» in the message or from History.
-- For a TARI notice the data are not changed: choose the apartment and, if the notice is shared, whose each utility is, then press «Confirm».
+- For a TARI notice the data are not changed: choose the apartment and, if the notice is shared, which apartment each utility belongs to, then press «Confirm».
 
 What happens next: a message says «Bill saved in Appartamento A.» with «Undo». The PDF goes into the archive folder; if it could not be moved, the message says «the PDF stayed in Da_smistare». When nothing is left, the page says «Nothing to review», with Robin asleep. If the PDF cannot be found, Robin says «The PDF of this document is not in Da_smistare: it may have been moved or renamed by hand.»
 
@@ -156,7 +156,7 @@ When a bill has the same type and the same start and end months as another, Robi
 
 ## Shared TARI notice
 
-A TARI notice for two apartments goes into the `Da_smistare` of one of the two. The first time, in «To review», under «Whose each utility is», choose the apartment of each utility: Robin remembers it for the next notices. The apartments must already be in Robin. Robin creates an instalment for each apartment, with its share (more instalments if the notice is split into stretches of months). If the notice waits in «To review», choose the apartment and press «Confirm». The PDF goes, like the other bills, into `Bollette/Rifiuti/` of the apartment you put it in (or chose in «To review»), in the folder of the year: it is one file only, there is no copy in the other apartment. The notices recorded when the PDF stayed in `Da_smistare` are filed at the first reading.
+A TARI notice for two apartments goes into the `Da_smistare` of one of the two. The first time, in «To review», under «Which apartment each utility belongs to», choose the apartment of each utility: Robin remembers it for the next notices. The apartments must already be in Robin. Robin creates an instalment for each apartment, with its share (more instalments if the notice is split into stretches of months). In «Apartment» choose the one that pays the notice, one of the two, then press «Confirm». The PDF goes, like the other bills, into `Bollette/Rifiuti/` of the apartment you put it in (or chose in «To review»), in the folder of the year: it is one file only, there is no copy in the other apartment. The notices recorded when the PDF stayed in `Da_smistare` are filed at the first reading.
 
 **Example.** A notice for January–April 2026 of € 186,00, with `UTENZA-A` at € 100,75 and `UTENZA-B` at € 85,25. It gives one instalment for Appartamento A and one for Appartamento B.
 

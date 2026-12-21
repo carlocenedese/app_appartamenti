@@ -1143,6 +1143,8 @@ export async function undoAll(
   ids: readonly string[],
 ): Promise<{ text: string; wrote: boolean }> {
   let said: UndoAutomaticResult = 'refused';
+  // A PDF that did not go back is said, whatever is undone after it (R611 review).
+  let left: UndoAutomaticResult | undefined;
   let wrote = false;
   for (const id of [...ids].reverse()) {
     said = await undo(id);
@@ -1151,9 +1153,10 @@ export async function undoAll(
       if (wrote) return { text: TEXT.partly(undoText(said)), wrote };
       break;
     }
+    if (said === 'undone-not-moved' || said === 'undone-empty-left') left = said;
     wrote = true;
   }
-  return { text: undoText(said), wrote };
+  return { text: undoText(left ?? said), wrote };
 }
 
 /** What an undo says, in Cronologia and wherever else it is asked (R518). */

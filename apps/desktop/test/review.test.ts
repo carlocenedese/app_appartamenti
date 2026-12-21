@@ -581,9 +581,7 @@ describe('renderReview', () => {
     expect(field('amount').disabled).toBe(true);
     // It says what it is and why its fields do not change.
     expect(outlet.querySelector('.review-nav .muted')?.textContent).toMatch(/^Avviso TARI/);
-    expect(outlet.textContent).toContain(
-      "I dati letti di un avviso TARI non si cambiano: scegli solo l'appartamento.",
-    );
+    expect(outlet.textContent).toContain('I dati letti di un avviso TARI non si cambiano.');
     // Only the apartment is chosen; the read fields carry no mark of required.
     expect(outlet.querySelector<HTMLSelectElement>('#campo-appartamento')?.disabled).toBe(false);
     expect(outlet.querySelector('label[for="campo-amount"]')?.textContent).toBe('Importo');
@@ -613,7 +611,12 @@ describe('renderReview', () => {
       kind: 'tari',
       documentKind: 'tari',
       category: null,
-      parts: [part('00000000000001', 3000), part('00000000000002', 1620)],
+      // The first is read twice: one utility, one choice.
+      parts: [
+        part('00000000000001', 1000),
+        part('00000000000001', 2000),
+        part('00000000000002', 1620),
+      ],
     } as ExtractionResult;
     const unknown = (label: string) => ({
       code: 'unknown-part',
@@ -622,7 +625,10 @@ describe('renderReview', () => {
       about: { what: 'unknown-part' as const, label },
     });
     input.docs = [
-      doc({ reading: tari, checks: [unknown('00000000000001'), unknown('00000000000002')] }),
+      doc({
+        reading: tari,
+        checks: ['00000000000001', '00000000000001', '00000000000002'].map(unknown),
+      }),
     ];
     draw();
     // The type is no datum of a TARI notice: no empty field that cannot be filled in.

@@ -81,10 +81,11 @@ export const TEXT = texts<{
   /** R611: the utilities of a shared TARI notice with no apartment yet. */
   utilities: string;
   utilitiesHelp: string;
-  utility: (label: string, amount?: string) => string;
+  utility: (label: string, amount: string) => string;
   choose: string;
   chooseApartment: string;
   apartmentTaken: string;
+  linksChanged: string;
   required: string;
   confirm: string;
   confirmTari: string;
@@ -183,7 +184,7 @@ export const TEXT = texts<{
     noPreview: "L'anteprima non si può mostrare: i campi qui accanto restano da controllare.",
     beforeConfirming: 'Da controllare prima di confermare',
     why: 'Perché va confermata',
-    tariFixed: "I dati letti di un avviso TARI non si cambiano: scegli solo l'appartamento.",
+    tariFixed: 'I dati letti di un avviso TARI non si cambiano.',
     checkFirst: 'Da controllare',
     readSure: 'Letti con sicurezza',
     apartment: 'Appartamento',
@@ -191,11 +192,11 @@ export const TEXT = texts<{
     utilities: 'Di chi è ogni utenza',
     utilitiesHelp:
       'Robin lo ricorda per i prossimi avvisi. Se manca un appartamento, aggiungilo prima da «Appartamenti».',
-    utility: (label, amount) =>
-      amount === undefined ? `Utenza ${label}` : `Utenza ${label} · ${amount}`,
+    utility: (label, amount) => `Utenza ${label} · ${amount}`,
     choose: 'Scegli…',
     chooseApartment: "Scegli l'appartamento.",
     apartmentTaken: "Questo appartamento è già scelto per un'altra utenza.",
+    linksChanged: 'I dati sono cambiati nel frattempo: esci da «Da rivedere», riaprila e riprova.',
     required: '* Campo obbligatorio',
     confirm: 'Conferma',
     confirmTari: "Conferma l'avviso",
@@ -302,19 +303,19 @@ export const TEXT = texts<{
     noPreview: 'The preview cannot be shown: the fields beside it still need checking.',
     beforeConfirming: 'To check before confirming',
     why: 'Why it needs confirming',
-    tariFixed: 'The data read from a TARI notice cannot be changed: choose only the apartment.',
+    tariFixed: 'The data read from a TARI notice cannot be changed.',
     checkFirst: 'To check',
     readSure: 'Read with certainty',
     apartment: 'Apartment',
     apartmentHelp: 'The one whose Da_smistare folder the PDF was in.',
-    utilities: 'Whose each utility is',
+    utilities: 'Which apartment each utility belongs to',
     utilitiesHelp:
       'Robin remembers it for the next notices. If an apartment is missing, add it first from «Apartments».',
-    utility: (label, amount) =>
-      amount === undefined ? `Utility ${label}` : `Utility ${label} · ${amount}`,
+    utility: (label, amount) => `Utility ${label} · ${amount}`,
     choose: 'Choose…',
     chooseApartment: 'Choose the apartment.',
     apartmentTaken: 'This apartment is already chosen for another utility.',
+    linksChanged: 'The data changed in the meantime: leave «To review», open it again and retry.',
     required: '* Required field',
     confirm: 'Confirm',
     confirmTari: 'Confirm the notice',

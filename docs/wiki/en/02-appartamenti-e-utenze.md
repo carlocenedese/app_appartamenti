@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: First steps -->
-<!-- FONTE: f2d07c152e49599d -->
+<!-- FONTE: 51a703a3cb706c73 -->
 
 # Apartments and utilities
 
@@ -96,7 +96,7 @@ To see or remove them:
 
 What happens next: «Changes saved. They can be undone from History.» appears, with **Undo**. A code of a utility linked to the apartment (like a shared TARI) cannot be removed: Robin names it, for example «The code IT001E00000000 belongs to a utility linked to the apartment: it stays while the utility uses it.», and the code goes back into the list. If the folder is read-only, the change is not saved. An «Edit apartment» made earlier is undone from History only together with the changes of codes that came after it on the same apartment (codes learned or removed).
 
-The utilities of a shared TARI notice are linked to the apartments when you confirm the first notice in «To review». A wrong link is undone from History, after undoing the notices registered with it. The bills Robin does not recognise arrive among the things to review (see [Bills](05-bollette.md)).
+The utilities of a shared TARI notice are linked to the apartments when you confirm the first notice in «To review». A wrong link is undone from History, after undoing the notices registered with it. A utility split by percentage among several apartments has no screen yet. The bills Robin does not recognise arrive among the things to review (see [Bills](05-bollette.md)).
 
 ## Related pages
 

@@ -11,6 +11,7 @@ import {
   pendingDocuments,
   readJournal,
   recordPath,
+  saveSupply,
   undoBillImport,
   BillSchema,
   InstalmentSchema,
@@ -897,6 +898,28 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
       expect(await supplies()).toEqual([]);
       expect((await loadAll(store, 'instalment', InstalmentSchema)).records).toEqual([]);
       expect(fs.files.has(`${INBOX}/tari.pdf`)).toBe(true);
+    });
+
+    it('says that the PDF did not go back, though the links are undone after it', async () => {
+      const said: Record<string, 'undone' | 'undone-not-moved'> = { r: 'undone-not-moved' };
+      const { text } = await undoAll((id) => Promise.resolve(said[id] ?? 'undone'), ['l', 'r']);
+      expect(text).toContain('Da_smistare');
+    });
+
+    it('refuses the apartment another utility of the notice already has', async () => {
+      const doc = await waiting();
+      const choice = { apartmentId: 'apt-1', corrections: {} };
+      const row = [{ apartmentId: 'apt-1', basisPoints: 10000 }];
+      const known = { label: '00000000000001', rows: row, note: '' };
+      await saveSupply(store, known, 'u-1', clock, newId);
+      const second = (apartmentId: string) => [{ label: '00000000000002', apartmentId }];
+      expect(await confirmDoc(io(), doc, { ...choice, links: second('apt-1') })).toEqual({
+        status: 'apartment-taken',
+      });
+      expect(await supplies()).toHaveLength(1);
+      expect(await confirmDoc(io(), doc, { ...choice, links: second('apt-2') })).toMatchObject({
+        status: 'saved',
+      });
     });
 
     it('keeps no link when the notice is not registered, so another choice can be made', async () => {
