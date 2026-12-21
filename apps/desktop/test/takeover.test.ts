@@ -464,7 +464,7 @@ describe('the takeover on the page (plan 56)', () => {
     expect(outlet.querySelector('.statement .negative')?.textContent).toBe('- € 50,00');
     // Lighter than the actions: a link-like button (audit A15).
     expect(button('Aggiungi una trattenuta').className).toBe('btn btn-secondary');
-    expect(button('Togli le trattenute aggiunte').className).toBe('btn-link');
+    expect(button('Togli le trattenute aggiunte').className).toBe('row-action');
     button('Togli le trattenute aggiunte').click();
     await vi.waitFor(() => expect(outlet.textContent).toContain('Saldo, da bonificare€ 900,00'));
     expect(() => button('Togli le trattenute aggiunte')).toThrow();
