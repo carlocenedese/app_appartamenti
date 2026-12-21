@@ -4,10 +4,11 @@
  * certainty), why it waits in one line, and one bar with «⋯» and «Conferma» (R569, R603).
  * The view formats and collects; reading, saving and moving are in review-data.ts.
  */
+import { formatEuro } from '@bollette/core';
 import type { BillCorrections } from '@bollette/core';
 import type { Warning } from './inbox';
 import type { PdfRenderer } from './pdf-view';
-import type { ConfirmResult, ReviewDoc, TrustedResult } from './review-data';
+import type { ConfirmResult, ReviewDoc, SupplyLink, TrustedResult } from './review-data';
 import {
   bannerLines,
   CATEGORY_LABELS,
@@ -56,7 +57,7 @@ export interface ReviewInput {
   focusOnDraw?: boolean;
   onConfirm: (
     doc: ReviewDoc,
-    input: { apartmentId: string; corrections: BillCorrections },
+    input: { apartmentId: string; corrections: BillCorrections; links?: readonly SupplyLink[] },
   ) => Promise<ConfirmResult>;
   /** `wrote` gets the operation written, for «Annulla» in the message (choice 24, R603). */
   onDismiss: (doc: ReviewDoc, wrote?: string[]) => Promise<boolean>;
@@ -788,7 +789,49 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
     apartmentSelect.value = doc.apartmentId;
     keep('apartment', apartmentSelect);
     apartment.append(apartmentLabel, apartmentSelect);
-    form.append(apartment, el('p', 'field-help', TEXT.required));
+    form.append(apartment);
+
+    // R611: the utilities of a shared TARI notice without an apartment. Once chosen, Robin knows
+    // them on the next notices.
+    const unknown = doc.checks.flatMap((c) =>
+      c.about?.what === 'unknown-part' ? [c.about.label] : [],
+    );
+    const links = unknown.map((label, i) => {
+      const id = `campo-utenza-${String(i)}`;
+      const part = reading.parts.find((p) => p.label === label);
+      const wrap = el('div', 'field');
+      const name = el(
+        'label',
+        'field-label',
+        FIELDS.required(
+          TEXT.utility(label, part === undefined ? undefined : formatEuro(part.amount)),
+        ),
+      );
+      name.htmlFor = id;
+      const select = el('select', 'field-input');
+      select.id = id;
+      select.setAttribute('aria-required', 'true');
+      addOption(select, TEXT.choose, '');
+      for (const a of input.apartments) addOption(select, a.name, a.id);
+      keep(`utility-${label}`, select);
+      const error = el('p', 'field-error');
+      error.id = `${id}-errore`;
+      select.setAttribute('aria-describedby', error.id);
+      select.addEventListener('change', () => {
+        sayError(error, undefined);
+        markInvalid(select, false);
+      });
+      wrap.append(name, select, error);
+      return { label, select, error, wrap };
+    });
+    if (links.length > 0) {
+      form.append(
+        el('p', 'overline', TEXT.utilities),
+        el('p', 'field-help', TEXT.utilitiesHelp),
+        ...links.map((l) => l.wrap),
+      );
+    }
+    form.append(el('p', 'field-help', TEXT.required));
     right.append(form);
 
     const problem = el('p', 'banner-error');
@@ -821,9 +864,29 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         [...inputs].find(([name]) => found.some((e) => e.name === name))?.[1].focus();
         return;
       }
+      // One apartment for each utility: the same twice is a slip of the list.
+      const wrong = links.filter(({ select, error }, i) => {
+        const taken = links.slice(0, i).some((l) => l.select.value === select.value);
+        const said =
+          select.value === '' ? TEXT.chooseApartment : taken ? TEXT.apartmentTaken : undefined;
+        sayError(error, said);
+        markInvalid(select, said !== undefined);
+        return said !== undefined;
+      });
+      if (wrong[0] !== undefined) {
+        wrong[0].select.focus();
+        return;
+      }
       actions.busy(true);
       problem.textContent = '';
-      input.onConfirm(doc, { apartmentId: apartmentSelect.value, corrections }).then(
+      const choice = {
+        apartmentId: apartmentSelect.value,
+        corrections,
+        ...(links.length === 0
+          ? {}
+          : { links: links.map((l) => ({ label: l.label, apartmentId: l.select.value })) }),
+      };
+      input.onConfirm(doc, choice).then(
         (result) => {
           if (result.status === 'saved') {
             drafts.delete(doc.pendingId);

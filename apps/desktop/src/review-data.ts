@@ -15,6 +15,9 @@ import {
   loadAll,
   pendingDocuments,
   registeredPdf,
+  removeSupply,
+  saveSupply,
+  SupplySchema,
   undoneIndex,
 } from '@bollette/core';
 import type {
@@ -204,11 +207,17 @@ export type ConfirmResult =
   | { status: 'duplicate' | 'possible-duplicate' }
   | { status: 'refused' };
 
+/** R611: whose a utility of a shared TARI notice is, as the person chose. */
+export interface SupplyLink {
+  label: string;
+  apartmentId: string;
+}
+
 /** «Conferma la bolletta»: registers it with the corrections, then moves its PDF (R315). */
 export async function confirmDoc(
   io: ReviewIo,
   doc: ReviewDoc,
-  input: { apartmentId: string; corrections: BillCorrections },
+  input: { apartmentId: string; corrections: BillCorrections; links?: readonly SupplyLink[] },
 ): Promise<ConfirmResult> {
   const { store } = io;
   if (doc.reading === undefined || doc.bytes === undefined || doc.path === undefined) {
@@ -222,19 +231,51 @@ export async function confirmDoc(
     Object.keys(input.corrections).length === 0 || isTari(doc.reading)
       ? undefined
       : input.corrections;
-  const result = await importBill(
-    store,
-    {
-      result: doc.reading,
-      bytes: doc.bytes,
-      apartmentId: input.apartmentId,
-      mode: 'manual',
-      ...(corrections === undefined ? {} : { corrections }),
-    },
-    io.profileId,
-    io.clock,
-    io.newId,
-  );
+  const linked: { supplyId: string; operationId: string }[] = [];
+  // A link of a notice that is not registered goes back: the next choice would find it taken.
+  const unlink = async (): Promise<void> => {
+    const { records } = await loadAll(store, 'supply', SupplySchema);
+    for (const { supplyId } of linked) {
+      const supply = records.find((s) => s.id === supplyId);
+      if (supply !== undefined) {
+        await removeSupply(store, supply, io.profileId, io.clock, io.newId);
+      }
+    }
+  };
+  let result: Awaited<ReturnType<typeof importBill>>;
+  try {
+    for (const { label, apartmentId } of input.links ?? []) {
+      const saved = await saveSupply(
+        store,
+        { label, rows: [{ apartmentId, basisPoints: 10000 }], note: '' },
+        io.profileId,
+        io.clock,
+        io.newId,
+      );
+      if (saved.status === 'refused') {
+        await unlink();
+        return { status: 'refused' };
+      }
+      if (saved.status === 'saved') linked.push(saved);
+    }
+    result = await importBill(
+      store,
+      {
+        result: doc.reading,
+        bytes: doc.bytes,
+        apartmentId: input.apartmentId,
+        mode: 'manual',
+        ...(corrections === undefined ? {} : { corrections }),
+      },
+      io.profileId,
+      io.clock,
+      io.newId,
+    );
+  } catch (error) {
+    await unlink();
+    throw error;
+  }
+  if (!('ids' in result)) await unlink();
   if (result.status === 'refused') return { status: 'refused' };
   if (result.status === 'rejected') {
     return { status: 'rejected', reason: result.reason, code: result.code, checks: result.checks };
@@ -250,7 +291,8 @@ export async function confirmDoc(
     apartmentName,
     moved: moved === true,
     ...(warning === '' ? {} : { warning }),
-    ...undoOf(result),
+    // «Annulla» takes the links back too, after the registration.
+    undo: [...linked.map((l) => l.operationId), ...(undoOf(result).undo ?? [])],
   };
 }
 

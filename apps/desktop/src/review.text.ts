@@ -78,6 +78,13 @@ export const TEXT = texts<{
   readSure: string;
   apartment: string;
   apartmentHelp: string;
+  /** R611: the utilities of a shared TARI notice with no apartment yet. */
+  utilities: string;
+  utilitiesHelp: string;
+  utility: (label: string, amount?: string) => string;
+  choose: string;
+  chooseApartment: string;
+  apartmentTaken: string;
   required: string;
   confirm: string;
   confirmTari: string;
@@ -181,6 +188,14 @@ export const TEXT = texts<{
     readSure: 'Letti con sicurezza',
     apartment: 'Appartamento',
     apartmentHelp: 'Quello della cartella Da_smistare in cui era il PDF.',
+    utilities: 'Di chi è ogni utenza',
+    utilitiesHelp:
+      'Robin lo ricorda per i prossimi avvisi. Se manca un appartamento, aggiungilo prima da «Appartamenti».',
+    utility: (label, amount) =>
+      amount === undefined ? `Utenza ${label}` : `Utenza ${label} · ${amount}`,
+    choose: 'Scegli…',
+    chooseApartment: "Scegli l'appartamento.",
+    apartmentTaken: "Questo appartamento è già scelto per un'altra utenza.",
     required: '* Campo obbligatorio',
     confirm: 'Conferma',
     confirmTari: "Conferma l'avviso",
@@ -292,6 +307,14 @@ export const TEXT = texts<{
     readSure: 'Read with certainty',
     apartment: 'Apartment',
     apartmentHelp: 'The one whose Da_smistare folder the PDF was in.',
+    utilities: 'Whose each utility is',
+    utilitiesHelp:
+      'Robin remembers it for the next notices. If an apartment is missing, add it first from «Apartments».',
+    utility: (label, amount) =>
+      amount === undefined ? `Utility ${label}` : `Utility ${label} · ${amount}`,
+    choose: 'Choose…',
+    chooseApartment: 'Choose the apartment.',
+    apartmentTaken: 'This apartment is already chosen for another utility.',
     required: '* Required field',
     confirm: 'Confirm',
     confirmTari: 'Confirm the notice',

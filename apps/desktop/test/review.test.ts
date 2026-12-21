@@ -606,6 +606,63 @@ describe('renderReview', () => {
     expect(input.toast).toHaveBeenCalledWith('Avviso TARI salvato in Appartamento Uno.');
   });
 
+  it('R611: asks whose each utility of a shared TARI notice is, before confirming', async () => {
+    const part = (label: string, amount: number) => ({ label, amount, source: source(2) });
+    const tari = {
+      ...reading(),
+      kind: 'tari',
+      documentKind: 'tari',
+      category: null,
+      parts: [part('00000000000001', 3000), part('00000000000002', 1620)],
+    } as ExtractionResult;
+    const unknown = (label: string) => ({
+      code: 'unknown-part',
+      severity: 'fail' as const,
+      message: 'Collegala qui sotto.',
+      about: { what: 'unknown-part' as const, label },
+    });
+    input.docs = [
+      doc({ reading: tari, checks: [unknown('00000000000001'), unknown('00000000000002')] }),
+    ];
+    draw();
+    // The type is no datum of a TARI notice: no empty field that cannot be filled in.
+    expect(field('category')).toBeNull();
+    const selects = [...outlet.querySelectorAll<HTMLSelectElement>('select[id^="campo-utenza-"]')];
+    expect(selects).toHaveLength(2);
+    expect(outlet.querySelector('label[for="campo-utenza-0"]')?.textContent).toBe(
+      'Utenza 00000000000001 · € 30,00 *',
+    );
+    button("Conferma l'avviso").click();
+    expect(input.onConfirm).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(selects[0]);
+    expect(outlet.querySelector('#campo-utenza-0-errore')?.textContent).toBe(
+      "Scegli l'appartamento.",
+    );
+    const choose = (...ids: string[]) => {
+      for (const [i, id] of ids.entries()) {
+        const select = selects[i] as HTMLSelectElement;
+        select.value = id;
+        select.dispatchEvent(new Event('input'));
+      }
+      button("Conferma l'avviso").click();
+    };
+    choose('a1', 'a1');
+    expect(input.onConfirm).not.toHaveBeenCalled();
+    expect(outlet.querySelector('#campo-utenza-1-errore')?.textContent).toBe(
+      "Questo appartamento è già scelto per un'altra utenza.",
+    );
+    choose('a1', 'a2');
+    await flush();
+    expect(input.onConfirm).toHaveBeenCalledWith(input.docs[0], {
+      apartmentId: 'a1',
+      corrections: {},
+      links: [
+        { label: '00000000000001', apartmentId: 'a1' },
+        { label: '00000000000002', apartmentId: 'a2' },
+      ],
+    });
+  });
+
   it('keeps the preview of the field in focus when an older one arrives late', async () => {
     let late: () => void = () => undefined;
     pdf.render.mockImplementationOnce(

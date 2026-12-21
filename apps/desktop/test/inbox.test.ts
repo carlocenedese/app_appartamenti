@@ -14,6 +14,7 @@ import {
   undoBillImport,
   BillSchema,
   InstalmentSchema,
+  SupplySchema,
   billFileMove,
   commitChange,
   loadAll,
@@ -847,6 +848,70 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     // Read again at the next opening, it waits again in «Da rivedere».
     await run();
     expect(await pendingDocuments(store)).toHaveLength(1);
+  });
+
+  describe('R611: a shared TARI notice whose utilities have no apartment yet', () => {
+    const who = { profileId: 'u-1', clock, newId };
+    const io = () => ({ store, readPdf, ...who });
+    const supplies = async () => (await loadAll(store, 'supply', SupplySchema)).records;
+    const waiting = async () => {
+      const first = await store.readJson(recordPath('apartment', 'apt-1'));
+      await store.writeJsonAtomic(recordPath('apartment', 'apt-2'), {
+        ...(first as object),
+        id: 'apt-2',
+        name: 'Appartamento Due',
+      });
+      await putPdf('tari.pdf', '%PDF avviso tari', 'da-confermare');
+      const path = `${INBOX}/tari.pdf`;
+      const read = readings.get(path) as ExtractionResult;
+      const parts = [
+        { label: '00000000000001', amount: cents(3000), source },
+        { label: '00000000000002', amount: cents(1620), source },
+      ];
+      readings.set(path, { ...read, kind: 'tari', documentKind: 'tari', category: null, parts });
+      await run();
+      const [doc] = await loadReviewDocs(io());
+      if (doc === undefined) throw new Error('no doc');
+      return doc;
+    };
+    const links = [
+      { label: '00000000000001', apartmentId: 'apt-1' },
+      { label: '00000000000002', apartmentId: 'apt-2' },
+    ];
+
+    it('links them and registers one instalment each; «Annulla» takes all of it back', async () => {
+      const doc = await waiting();
+      const choice = { apartmentId: 'apt-1', corrections: {} };
+      expect(await confirmDoc(io(), doc, choice)).toMatchObject({ status: 'rejected' });
+      const result = await confirmDoc(io(), doc, { ...choice, links });
+      expect(result).toMatchObject({ status: 'saved', moved: true });
+      const rate = (await loadAll(store, 'instalment', InstalmentSchema)).records;
+      expect(rate.map((r) => [r.apartmentId, r.rata]).sort()).toEqual([
+        ['apt-1', 3000],
+        ['apt-2', 1620],
+      ]);
+      const undo = result.status === 'saved' ? (result.undo ?? []) : [];
+      expect(undo).toHaveLength(3);
+      const { text } = await undoAll((id) => undoAutomatic(store, id, who), undo);
+      expect(text).not.toBe('');
+      expect(await supplies()).toEqual([]);
+      expect((await loadAll(store, 'instalment', InstalmentSchema)).records).toEqual([]);
+      expect(fs.files.has(`${INBOX}/tari.pdf`)).toBe(true);
+    });
+
+    it('keeps no link when the notice is not registered, so another choice can be made', async () => {
+      const doc = await waiting();
+      const choice = { apartmentId: 'apt-1', corrections: {} };
+      // The PDF changed after it was read: the core refuses it.
+      const changed = { ...doc, bytes: new TextEncoder().encode('%PDF un altro') };
+      expect(await confirmDoc(io(), changed, { ...choice, links })).toMatchObject({
+        status: 'rejected',
+      });
+      expect(await supplies()).toEqual([]);
+      expect(await confirmDoc(io(), doc, { ...choice, links })).toMatchObject({
+        status: 'saved',
+      });
+    });
   });
 });
 

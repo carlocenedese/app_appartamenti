@@ -72,7 +72,7 @@ Altre scelte:
 
 - La freccia «›» in alto passa al documento dopo, senza decidere; dall'ultimo torna al primo. Quello che hai scritto resta lì.
 - «⋯» (Altre azioni), in fondo a sinistra, ha, in quest'ordine, «Non è una bolletta», che mette da parte il documento («Documento messo da parte: non è una bolletta.»), e «Apri il PDF» (solo nell'app, per un documento che Robin non ha potuto leggere: negli altri lo apre il nome del file), che lo apre con l'app del computer. Se ti sei sbagliato, lo riporti in «Da rivedere» con «Annulla» nel messaggio o da Cronologia.
-- Per un avviso TARI i dati non si cambiano: scegli solo l'appartamento e premi «Conferma».
+- Per un avviso TARI i dati non si cambiano: scegli l'appartamento e, se l'avviso è condiviso, di chi è ogni utenza, poi premi «Conferma».
 
 Cosa succede dopo: un messaggio dice «Bolletta salvata in Appartamento A.» con «Annulla». Il PDF va nella cartella dell'archivio; se non si è potuto spostare, il messaggio dice «il PDF è rimasto in Da_smistare». Quando non resta niente, la pagina dice «Niente da rivedere», con Robin che dorme. Se non trovi il PDF, Robin dice «Non trovo il PDF di questo documento in Da_smistare: forse è stato spostato o rinominato a mano.»
 
@@ -155,7 +155,7 @@ Quando una bolletta ha lo stesso tipo e gli stessi mesi di inizio e fine di un'a
 
 ## Avviso TARI condiviso
 
-Un avviso TARI per due appartamenti si mette nella `Da_smistare` di uno dei due. Le utenze sull'avviso devono essere collegate agli appartamenti (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)). Robin crea una rata per ogni appartamento, con la sua parte (più rate se l'avviso è diviso in tratti di mesi). Se l'avviso aspetta in «Da rivedere», scegli l'appartamento e premi «Conferma». Il PDF va, come le altre bollette, in `Bollette/Rifiuti/` dell'appartamento in cui l'hai messo (o che hai scelto in «Da rivedere»), nella cartella dell'anno: è un file solo, nell'altro appartamento non c'è una copia. Gli avvisi registrati quando il PDF restava in `Da_smistare` sono archiviati alla prima lettura.
+Un avviso TARI per due appartamenti si mette nella `Da_smistare` di uno dei due. La prima volta, in «Da rivedere», sotto «Di chi è ogni utenza», scegli l'appartamento di ogni utenza: Robin lo ricorda per i prossimi avvisi. Gli appartamenti devono essere già in Robin. Robin crea una rata per ogni appartamento, con la sua parte (più rate se l'avviso è diviso in tratti di mesi). Se l'avviso aspetta in «Da rivedere», scegli l'appartamento e premi «Conferma». Il PDF va, come le altre bollette, in `Bollette/Rifiuti/` dell'appartamento in cui l'hai messo (o che hai scelto in «Da rivedere»), nella cartella dell'anno: è un file solo, nell'altro appartamento non c'è una copia. Gli avvisi registrati quando il PDF restava in `Da_smistare` sono archiviati alla prima lettura.
 
 **Esempio.** Avviso di gennaio–aprile 2026 da 186,00 €, con `UTENZA-A` a 100,75 € e `UTENZA-B` a 85,25 €. Dà una rata per Appartamento A e una per Appartamento B.
 

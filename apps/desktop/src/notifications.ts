@@ -109,6 +109,8 @@ const TENANT_PAYMENT = ['outgoing.tenant', 'deposit.keep'];
 const NEW_APARTMENT = [
   'apartment.save',
   'account.save',
+  // The apartment of a utility of a shared TARI notice, chosen while confirming it (R611).
+  'supply.link',
   'contract.save',
   'tenant.save',
   'tenancy.save',
