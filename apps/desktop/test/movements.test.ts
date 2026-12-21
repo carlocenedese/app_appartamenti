@@ -1653,9 +1653,9 @@ describe('wave 2 of the UI review (R603)', () => {
     // R606: hidden it takes no room (no band kept above the table); it comes after the table, so
     // no row moves and the keyboard reaches it right after the rows; held at the bottom of the
     // window while the list is longer. Its count is said when it changes.
-    expect(movementsCss).toMatch(/\.selection-bar\[hidden\] \{\n  display: none;\n\}/);
+    expect(movementsCss).toMatch(/\.selection-bar\[hidden\] \{\n {2}display: none;\n\}/);
     expect(movementsCss).not.toContain('visibility: hidden');
-    expect(movementsCss).toMatch(/\.movements-selection \{\n  position: sticky;\n  bottom: /);
+    expect(movementsCss).toMatch(/\.movements-selection \{\n {2}position: sticky;\n {2}bottom: /);
     expect(bar.classList.contains('movements-selection')).toBe(true);
     expect(outlet.querySelector('.table-wrap')?.nextElementSibling).toBe(bar);
     expect(bar.querySelector('.selection-count')?.getAttribute('aria-live')).toBe('polite');
