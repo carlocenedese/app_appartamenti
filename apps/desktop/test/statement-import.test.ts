@@ -361,6 +361,14 @@ describe('the panel «Importa estratto conto» (plan 71)', () => {
       .querySelector<HTMLElement>('#estratto-iban')
       ?.closest<HTMLElement>('.new-section');
     expect(account?.hidden).toBe(true);
+    // What the file is and why the IBAN is asked: in the «i» of each field (UI audit B 5).
+    expect(outlet.querySelectorAll('.field .field-help:not([role])')).toHaveLength(0);
+    expect(infoText(outlet, 'Informazioni su File')).toBe(
+      'La «Lista operazioni» scaricata dalla banca, in XLSX. Periodo e conto si leggono dal file.',
+    );
+    expect(infoText(outlet, 'Informazioni su IBAN del conto')).toBe(
+      'Lo chiede una volta sola: dalla prossima volta Robin riconosce il conto da solo.',
+    );
 
     button('Importa').click();
     expect(run).not.toHaveBeenCalled();
