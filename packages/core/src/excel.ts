@@ -34,7 +34,8 @@ import { cents, formatEuro, splitCents } from './money';
 import type { Cents } from './money';
 import { esercizioRange, isoDate, lastDayOfMonth, monthsInPeriod } from './period';
 import type { ISODate, YearMonth } from './period';
-import { MONTH_NAMES, monthRangeLabel } from './tari-note';
+import { MONTH_NAMES, monthRangeLabel, tariTenantNote } from './tari-note';
+import type { TariDebit } from './tari-note';
 import { compareText } from './text';
 import type { XlsxCell, XlsxSheet, XlsxWorkbook } from './xlsx-write';
 
@@ -81,7 +82,10 @@ function outsideLabel(outside: YearMonth[], periodFrom: YearMonth): string {
  * `calcConguaglio` takes into `result` (same filters, not `pending`: R2), sorted by start, then
  * by category in `CATEGORY_ORDER`, then by id.
  */
-export function excelItems(input: ConguaglioInput, result: ConguaglioResult): ExcelItem[] {
+export function excelItems(
+  input: ConguaglioInput & Pick<ExcelInput, 'tari'>,
+  result: ConguaglioResult,
+): ExcelItem[] {
   const { apartment, period } = input;
   const periodMonths = new Set(monthRange(period.from, period.to));
   const inPeriod = (months: YearMonth[]) => months.some((m) => periodMonths.has(m));
@@ -166,6 +170,7 @@ export function excelItems(input: ConguaglioInput, result: ConguaglioResult): Ex
     const inside =
       total(parts.filter((p) => periodMonths.has(p.month)).map((p) => p.rata + p.conguaglioPrec)) +
       total(commissions.filter((_, i) => periodMonths.has(covered[i] as YearMonth)));
+    const tari = input.tari?.get(instalment.id);
     return {
       itemType: 'instalment',
       itemId: instalment.id,
@@ -178,6 +183,7 @@ export function excelItems(input: ConguaglioInput, result: ConguaglioResult): Ex
       amount: total(parts.map((p) => p.rata + p.conguaglioPrec)),
       commission,
       inPeriod: cents(inside),
+      ...(tari === undefined ? {} : { note: tariTenantNote(tari) }),
     };
   };
 
@@ -218,6 +224,8 @@ export function excelItems(input: ConguaglioInput, result: ConguaglioResult): Ex
 
 export interface ExcelInput extends ConguaglioInput {
   tenants: Tenant[];
+  /** The debits of the TARI instalments, by instalment id (R609); one missing has no note. */
+  tari?: ReadonlyMap<string, TariDebit>;
   /** The free outgoing movements, for the «duplicato» of the owners' file (R198). */
   freeDebits?: FreeDebit[];
   /** The live closing of the period (R5), when it is closed. */

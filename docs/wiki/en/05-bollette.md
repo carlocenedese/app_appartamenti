@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: c72db6c99f7fd9f8 -->
+<!-- FONTE: b9f78dcc0725b440 -->
 
 # Bills
 
@@ -159,6 +159,22 @@ When a bill has the same type and the same start and end months as another, Robi
 A TARI notice for two apartments goes into the `Da_smistare` of one of the two. The utilities on the notice must be linked to the apartments (see [Apartments and utilities](02-appartamenti-e-utenze.md)). Robin creates an instalment for each apartment, with its share (more instalments if the notice is split into stretches of months). If the notice waits in «To review», choose the apartment and press «Confirm». The PDF goes, like the other bills, into `Bollette/Rifiuti/` of the apartment you put it in (or chose in «To review»), in the folder of the year: it is one file only, there is no copy in the other apartment. The notices recorded when the PDF stayed in `Da_smistare` are filed at the first reading.
 
 **Example.** A notice for January–April 2026 of € 186,00, with `UTENZA-A` at € 100,75 and `UTENZA-B` at € 85,25. It gives one instalment for Appartamento A and one for Appartamento B.
+
+### How the share is calculated
+
+When the debit of a TARI notice is in the bank statement, in «Bills» there is an «i» next to the name of the notice. Press it to open «How the share is calculated» under the row; press it again, or press Esc, to close it (from the «i» the first Esc closes only the tooltip). It shows:
+
+- **Notice**: the number and the issue date, if Robin read them;
+- **Months assigned**: the months the notice covers in the settlement;
+- **Debit**: the whole amount, the date and the account that paid.
+
+If the notice is for more than one apartment there is also a table, with each one's part on the notice and its share of the debit.
+
+If the account of another apartment paid, there is a line for each apartment that owes, with how much and to whom. The figure is what «Balance between accounts» counts for that notice: if the bank took a fee, the line says how much of it is included.
+
+There is no «i» if something is missing: the debit is not yet in the bank statement, the match with the debit is only proposed and not confirmed yet, another apartment's part of a shared notice is missing or not matched, the notice was confirmed by hand for a past year, it was paid with more than one debit, or the debit also pays other items.
+
+For the notices recorded before Robin kept the number, the number is not shown: you find it on the PDF. The whole account of each notice is also in the «TARI» sheet of the file for the owners only (see [Settlement and Excel](10-conguaglio-ed-excel.md)).
 
 ## Undo a bill
 

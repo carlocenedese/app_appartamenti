@@ -4,6 +4,7 @@ import {
   BillMatchSchema,
   MATCH_WINDOW,
   StatementSchema,
+  accountBalances,
   cents,
   expectedDebit,
   isoDate,
@@ -11,11 +12,20 @@ import {
   matchToTransactions,
   splitSharedDebit,
   statementPeriodsOf,
+  tariDebits,
   tariNote,
+  tariTenantNote,
   validateMatches,
   yearMonth,
 } from '../src/index';
-import type { BankTransaction, Bill, BillMatch, Instalment } from '../src/index';
+import type {
+  Account,
+  BankTransaction,
+  Bill,
+  BillMatch,
+  Instalment,
+  TariDebit,
+} from '../src/index';
 
 type MatchInput = Parameters<typeof matchToTransactions>[0];
 
@@ -1543,34 +1553,42 @@ describe('validateMatches', () => {
 });
 
 describe('tariNote', () => {
-  const avviso = {
-    number: '2026/1/89064',
-    periodLabel: 'gennaio–aprile 2026',
-    dueDate: isoDate('2026-03-16'),
-  };
   const months = { from: yearMonth('2026-01'), to: yearMonth('2026-04') };
+  const part = (name: string, inNotice: number, share: number, over = {}) => ({
+    apartmentId: name,
+    apartmentName: `Appartamento ${name}`,
+    ...months,
+    inNotice: cents(inNotice),
+    share: cents(share),
+    ...over,
+  });
+  const debt = (name: string, amount: number, commission = 0) => ({
+    apartmentId: name,
+    apartmentName: `Appartamento ${name}`,
+    amount: cents(amount),
+    commission: cents(commission),
+  });
+  const alone: TariDebit = {
+    number: '2026/1/89064',
+    period: { start: isoDate('2026-01-01'), end: isoDate('2026-04-30') },
+    ...months,
+    total: cents(18600),
+    commission: cents(0),
+    date: isoDate('2026-03-16'),
+    share: cents(18600),
+    payer: { id: 'A', name: 'Appartamento A' },
+    parts: [part('A', 18600, 18600)],
+    debts: [],
+  };
+  const common: TariDebit = {
+    ...alone,
+    share: cents(10104),
+    parts: [part('A', 10075, 10104), part('B', 8471, 8496)],
+    debts: [debt('B', 8496)],
+  };
 
   it('explains the common notice of Appartamento A and Appartamento B, with the transfer between accounts', () => {
-    const note = tariNote({
-      avviso,
-      months,
-      transaction: tx('t-tari', '2026-03-16', -18600),
-      parts: [
-        {
-          apartmentName: 'Appartamento A',
-          utenzaTotal: cents(10075),
-          share: cents(10104),
-          paidFromOtherAccount: false,
-        },
-        {
-          apartmentName: 'Appartamento B',
-          utenzaTotal: cents(8471),
-          share: cents(8496),
-          paidFromOtherAccount: true,
-        },
-      ],
-    });
-    expect(note).toBe(
+    expect(tariNote(common)).toBe(
       'Avviso 2026/1/89064, periodo gennaio–aprile 2026, mesi assegnati gennaio–aprile 2026. ' +
         'Addebito 186,00 € il 16/03/2026 sul conto di Appartamento A. ' +
         "Utenze: Appartamento A 100,75 €, Appartamento B 84,71 €; riparto dell'addebito in proporzione: " +
@@ -1578,42 +1596,56 @@ describe('tariNote', () => {
     );
   });
 
+  it('says the commission in the debt, as the screen does (R609)', () => {
+    expect(tariNote({ ...common, debts: [debt('B', 8533, 37)] })).toMatch(
+      / Storno: Appartamento B deve 85,33 € a Appartamento A \(di cui 0,37 € di commissione\)\.$/,
+    );
+  });
+
   it('writes the issue date of the notice after its number when it is known', () => {
-    const note = tariNote({
-      avviso: { ...avviso, issueDate: isoDate('2026-02-05') },
-      months,
-      transaction: tx('t-tari', '2026-03-16', -18600),
-      parts: [
-        {
-          apartmentName: 'Appartamento A',
-          utenzaTotal: cents(18600),
-          share: cents(18600),
-          paidFromOtherAccount: false,
-        },
-      ],
-    });
+    const note = tariNote({ ...alone, issueDate: isoDate('2026-02-05') });
     expect(note).toMatch(/^Avviso 2026\/1\/89064 del 05\/02\/2026, periodo gennaio–aprile 2026, /);
-    // The due date is the date of the debit, not of the notice: it never replaces the issue date.
+    // The date of the debit never replaces the issue date.
     expect(note).not.toContain('16/03/2026, periodo');
   });
 
+  it('leaves out what a notice registered before does not have (R609)', () => {
+    const old = { number: undefined, period: undefined };
+    expect(tariNote({ ...alone, ...old })).toBe(
+      'Avviso TARI, mesi assegnati gennaio–aprile 2026. ' +
+        'Addebito 186,00 € il 16/03/2026 sul conto di Appartamento A. Utenze: Appartamento A 186,00 €.',
+    );
+    expect(tariNote({ ...alone, number: undefined })).toMatch(
+      /^Avviso TARI, periodo gennaio–aprile 2026, mesi assegnati gennaio–aprile 2026\. /,
+    );
+    expect(tariNote({ ...alone, period: undefined })).toMatch(
+      /^Avviso 2026\/1\/89064, mesi assegnati gennaio–aprile 2026\. /,
+    );
+    expect(tariNote({ ...alone, ...old, issueDate: isoDate('2026-02-05') })).toMatch(
+      /^Avviso TARI del 05\/02\/2026, mesi assegnati /,
+    );
+  });
+
+  it('writes a declared period that is not whole months with its days (R609)', () => {
+    const period = { start: isoDate('2026-01-15'), end: isoDate('2026-04-30') };
+    expect(tariNote({ ...alone, period })).toContain(
+      ', periodo dal 15/01/2026 al 30/04/2026, mesi assegnati ',
+    );
+    const other = { start: isoDate('2026-01-01'), end: isoDate('2026-12-31') };
+    expect(tariNote({ ...alone, period: other })).toContain(', periodo gennaio–dicembre 2026, ');
+  });
+
   it('has no transfer for a notice of Appartamento C', () => {
+    const own = { from: yearMonth('2026-09'), to: yearMonth('2026-12') };
     const note = tariNote({
-      avviso: {
-        number: '2026/1/12345',
-        periodLabel: 'settembre–dicembre 2026',
-        dueDate: isoDate('2026-11-16'),
-      },
-      months: { from: yearMonth('2026-09'), to: yearMonth('2026-12') },
-      transaction: tx('t-app-c', '2026-11-16', -123456, { apartmentId: 'app-c' }),
-      parts: [
-        {
-          apartmentName: 'Appartamento C',
-          utenzaTotal: cents(123456),
-          share: cents(123456),
-          paidFromOtherAccount: false,
-        },
-      ],
+      ...alone,
+      ...own,
+      number: '2026/1/12345',
+      period: { start: isoDate('2026-09-01'), end: isoDate('2026-12-31') },
+      total: cents(123456),
+      date: isoDate('2026-11-16'),
+      payer: { id: 'C', name: 'Appartamento C' },
+      parts: [part('C', 123456, 123456, own)],
     });
     expect(note).toBe(
       'Avviso 2026/1/12345, periodo settembre–dicembre 2026, mesi assegnati settembre–dicembre 2026. ' +
@@ -1623,37 +1655,285 @@ describe('tariNote', () => {
   });
 
   it('names both years when the months span two years, and one month alone', () => {
-    const base = {
-      avviso,
-      transaction: tx('t', '2026-01-05', -500),
-      parts: [
-        {
-          apartmentName: 'Appartamento C',
-          utenzaTotal: cents(500),
-          share: cents(500),
-          paidFromOtherAccount: false,
-        },
-      ],
+    const over = (from: string, to: string) => {
+      const own = { from: yearMonth(from), to: yearMonth(to) };
+      return tariNote({ ...alone, ...own, parts: [part('A', 1, 1, own)] });
     };
-    expect(
-      tariNote({ ...base, months: { from: yearMonth('2025-12'), to: yearMonth('2026-01') } }),
-    ).toContain('mesi assegnati dicembre 2025–gennaio 2026.');
-    expect(
-      tariNote({ ...base, months: { from: yearMonth('2026-05'), to: yearMonth('2026-05') } }),
-    ).toContain('mesi assegnati maggio 2026.');
+    expect(over('2025-12', '2026-01')).toContain('mesi assegnati dicembre 2025–gennaio 2026.');
+    expect(over('2026-05', '2026-05')).toContain('mesi assegnati maggio 2026.');
   });
 
-  it('requires exactly one part paid from its own account', () => {
-    const transaction = tx('t', '2026-03-16', -100);
-    const other = {
-      apartmentName: 'Appartamento B',
-      utenzaTotal: cents(50),
-      share: cents(50),
-      paidFromOtherAccount: true,
+  it('sums the stretches of an apartment, and says the months of the whole notice (R609)', () => {
+    const note = tariNote({
+      ...common,
+      to: yearMonth('2026-02'),
+      parts: [
+        part('A', 9300, 9300, { to: yearMonth('2026-02') }),
+        part('A', 4650, 4650, { from: yearMonth('2026-03') }),
+        part('B', 4650, 4650, { from: yearMonth('2026-03') }),
+      ],
+      debts: [debt('B', 4650)],
+    });
+    expect(note).toContain('mesi assegnati gennaio–aprile 2026.');
+    expect(note).toContain('Utenze: Appartamento A 139,50 €, Appartamento B 46,50 €; ');
+  });
+
+  it('writes a debt for each apartment when the payer is outside the notice (R609)', () => {
+    const payer = { id: 'D', name: 'Appartamento D' };
+    expect(tariNote({ ...alone, payer, debts: [debt('A', 18600)] })).toBe(
+      'Avviso 2026/1/89064, periodo gennaio–aprile 2026, mesi assegnati gennaio–aprile 2026. ' +
+        'Addebito 186,00 € il 16/03/2026 sul conto di Appartamento D. ' +
+        'Utenze: Appartamento A 186,00 €. Storno: Appartamento A deve 186,00 € a Appartamento D.',
+    );
+    const both = tariNote({ ...common, payer, debts: [debt('A', 10104), debt('B', 8496)] });
+    expect(both.match(/Storno: /g)).toHaveLength(2);
+  });
+});
+
+describe('tariDebits and tariTenantNote (R609)', () => {
+  const names = [
+    { id: 'app-a', name: 'Appartamento A' },
+    { id: 'app-b', name: 'Appartamento B' },
+  ];
+  const debit = tx('t-tari', '2026-03-16', -18600);
+  const input = (over: Partial<Parameters<typeof tariDebits>[0]> = {}) => {
+    const instalments = [...(over.instalments ?? tariShared())];
+    const transactions = [...(over.transactions ?? [debit])];
+    return {
+      instalments,
+      transactions,
+      matches: run({ instalments, transactions }).matches,
+      accounts: [],
+      apartments: names,
+      ...over,
     };
-    expect(() => tariNote({ avviso, months, transaction, parts: [other] })).toThrow(RangeError);
-    const own = { ...other, apartmentName: 'Appartamento A', paidFromOtherAccount: false };
-    expect(() => tariNote({ avviso, months, transaction, parts: [own, own] })).toThrow(RangeError);
+  };
+
+  it('gives both instalments of a shared notice the debit, its account and the parts', () => {
+    const [a, b] = tariShared() as [Instalment, Instalment];
+    const issueDate = isoDate('2026-02-05');
+    const declaredPeriod = { start: isoDate('2026-01-01'), end: isoDate('2026-04-30') };
+    const read = { issueDate, noticeNumber: '2026/1/89064', declaredPeriod };
+    const found = tariDebits(input({ instalments: [b, { ...a, ...read }] }));
+    expect(found.get('tari-app-a')).toEqual({
+      number: '2026/1/89064',
+      period: declaredPeriod,
+      issueDate,
+      from: '2026-01',
+      to: '2026-04',
+      total: 18600,
+      commission: 0,
+      date: '2026-03-16',
+      share: 10104,
+      payer: { id: 'app-a', name: 'Appartamento A' },
+      parts: [
+        {
+          apartmentId: 'app-a',
+          apartmentName: 'Appartamento A',
+          from: '2026-01',
+          to: '2026-04',
+          inNotice: 10075,
+          share: 10104,
+        },
+        {
+          apartmentId: 'app-b',
+          apartmentName: 'Appartamento B',
+          from: '2026-01',
+          to: '2026-04',
+          inNotice: 8471,
+          share: 8496,
+        },
+      ],
+      debts: [
+        {
+          apartmentId: 'app-b',
+          apartmentName: 'Appartamento B',
+          amount: 8496,
+          commission: 0,
+        },
+      ],
+    });
+    expect(found.get('tari-app-b')?.share).toBe(8496);
+    // Not read for this one: absent, not taken from the other.
+    expect(found.get('tari-app-b')).not.toHaveProperty('issueDate');
+    expect(found.get('tari-app-b')).not.toHaveProperty('number');
+    expect(found.get('tari-app-b')).not.toHaveProperty('period');
+  });
+
+  it('takes the paying apartment from the account of the debit, as the balances do', () => {
+    const transactions = [{ ...debit, accountId: 'acc-1' }];
+    const found = tariDebits(
+      input({ transactions, accounts: [{ id: 'acc-1', apartmentId: 'app-b' }] }),
+    );
+    expect(found.get('tari-app-a')?.payer.name).toBe('Appartamento B');
+    // The apartment that paid comes first.
+    expect(found.get('tari-app-a')?.parts.map((p) => p.apartmentId)).toEqual(['app-b', 'app-a']);
+  });
+
+  it('says nothing when a datum is missing, and never throws', () => {
+    const { matches } = input();
+    const only = (over: Partial<Parameters<typeof tariDebits>[0]>) => tariDebits(input(over)).size;
+    expect(only({})).toBe(2);
+    // No debit, or one that is no movement (confirmed by hand for a past year).
+    expect(only({ matches: [] })).toBe(0);
+    expect(only({ matches, transactions: [] })).toBe(0);
+    expect(only({ matches, transactions: [{ ...debit, deleted: true }] })).toBe(0);
+    // Not confirmed, assumed, deleted.
+    expect(only({ matches: matches.map((m) => ({ ...m, confirmed: false })) })).toBe(0);
+    expect(only({ matches: matches.map((m) => ({ ...m, by: 'assumed' as const })) })).toBe(0);
+    expect(only({ matches: matches.map((m) => ({ ...m, deleted: true })) })).toBe(0);
+    // One of the two not matched, or gone; the parts do not make the debit.
+    expect(only({ matches: matches.slice(1) })).toBe(0);
+    expect(only({ matches, instalments: tariShared().slice(1) })).toBe(0);
+    expect(only({ matches, transactions: [{ ...debit, amount: cents(-20000) }] })).toBe(0);
+    // Two debits for one instalment.
+    const [first] = matches as [BillMatch, BillMatch];
+    const twice = [...matches, { ...first, id: 'm-2', transactionId: 't-2' }];
+    expect(only({ matches: twice })).toBe(0);
+    // An apartment without a name.
+    expect(only({ apartments: names.slice(1) })).toBe(0);
+  });
+
+  it('keeps one part for each stretch of months of an apartment', () => {
+    const [a, b] = tariShared() as [Instalment, Instalment];
+    const shared = (weight: number) => ({
+      groupId: 'g',
+      groupTotal: cents(18600),
+      weight: cents(weight),
+    });
+    const instalments = [
+      { ...a, coversTo: yearMonth('2026-02'), shared: shared(9300) },
+      { ...a, id: 'tari-app-a-2', coversFrom: yearMonth('2026-03'), shared: shared(4650) },
+      { ...b, coversFrom: yearMonth('2026-03'), shared: shared(4650) },
+    ];
+    const note = tariDebits(input({ instalments })).get('tari-app-a-2');
+    expect(note?.parts.map((p) => [p.apartmentId, p.from, p.share])).toEqual([
+      ['app-a', '2026-01', 9300],
+      ['app-a', '2026-03', 4650],
+      ['app-b', '2026-03', 4650],
+    ]);
+    expect(note?.share).toBe(4650);
+    expect(note?.debts).toEqual([
+      { apartmentId: 'app-b', apartmentName: 'Appartamento B', amount: 4650, commission: 0 },
+    ]);
+  });
+
+  /** What the note says each apartment owes, checked against «Saldo tra conti» on the same data. */
+  const debtsAsBalances = (data: ReturnType<typeof input>, id: string) => {
+    const note = tariDebits(data).get(id);
+    const debts = (note?.debts ?? []).map((x) => [x.apartmentId, x.amount, x.commission]);
+    const { pairs } = accountBalances({
+      accounts: data.accounts as Account[],
+      instalments: [...data.instalments],
+      matches: [...data.matches],
+      transactions: [...data.transactions],
+      bills: [],
+      unverified: [],
+      classes: [],
+      transfers: [],
+      imuYears: [],
+    });
+    expect(pairs.map((x) => [x.debtorApartmentId, x.creditorApartmentId, x.amount]).sort()).toEqual(
+      debts.map(([debtor, amount]) => [debtor, note?.payer.id, amount]).sort(),
+    );
+    return debts;
+  };
+  const fee = tx('t-fee', '2026-03-16', -80, { dispCode: 'D7' });
+  const withFee = [{ ...debit, dispCode: 'D7' }, fee];
+
+  it('counts the bank commission in what an apartment owes, as the balances do', () => {
+    expect(debtsAsBalances(input({ transactions: withFee }), 'tari-app-a')).toEqual([
+      ['app-b', 8533, 37],
+    ]);
+    expect(debtsAsBalances(input(), 'tari-app-a')).toEqual([['app-b', 8496, 0]]);
+    // The commission is no part of the debit of the notice, nor of the share.
+    expect(tariDebits(input({ transactions: withFee })).get('tari-app-b')).toMatchObject({
+      total: 18600,
+      share: 8496,
+      // The one of the whole notice, the part of the payer too.
+      commission: 80,
+    });
+    // A commission whose movement is gone counts in neither.
+    const { matches } = input({ transactions: withFee });
+    expect(
+      debtsAsBalances(
+        input({ matches, transactions: [debit, { ...fee, deleted: true }] }),
+        'tari-app-a',
+      ),
+    ).toEqual([['app-b', 8496, 0]]);
+  });
+
+  it('a notice of one apartment on the account of another is a debt too', () => {
+    const b = tariShared()[1] as Instalment;
+    const alone = { ...b, shared: undefined, rata: cents(9800) };
+    const transactions = [{ ...debit, amount: cents(-9800) }];
+    expect(debtsAsBalances(input({ instalments: [alone], transactions }), 'tari-app-b')).toEqual([
+      ['app-b', 9800, 0],
+    ]);
+  });
+
+  it('three apartments, and a payer outside the notice: one debt for each that owes', () => {
+    const [a, b] = tariShared() as [Instalment, Instalment];
+    const instalments = [
+      a,
+      { ...b, rata: cents(4000), shared: { ...a.shared, weight: cents(4000) } },
+      {
+        ...b,
+        id: 'tari-app-c',
+        apartmentId: 'app-c',
+        rata: cents(4471),
+        shared: { ...a.shared, weight: cents(4471) },
+      },
+    ] as Instalment[];
+    const apartments = [
+      ...names,
+      { id: 'app-c', name: 'Appartamento C' },
+      { id: 'app-d', name: 'Appartamento D' },
+    ];
+    const three = input({ instalments, apartments, transactions: withFee });
+    expect(debtsAsBalances(three, 'tari-app-a').map(([id]) => id)).toEqual(['app-b', 'app-c']);
+    const outside = {
+      ...three,
+      transactions: withFee.map((t) => ({ ...t, accountId: 'acc-d' })),
+      accounts: [{ id: 'acc-d', apartmentId: 'app-d' }],
+    };
+    const debts = debtsAsBalances(outside, 'tari-app-a');
+    expect(debts.map(([id]) => id)).toEqual(['app-a', 'app-b', 'app-c']);
+    // The whole debit and its commission.
+    expect(debts.reduce((sum, x) => sum + Number(x[1]), 0)).toBe(18680);
+  });
+
+  it('writes the tenants the notice, the months, the debit and this share only', () => {
+    const [a, b] = tariShared() as [Instalment, Instalment];
+    const found = tariDebits(
+      input({ instalments: [a, { ...b, issueDate: isoDate('2026-02-05') }] }),
+    );
+    const note = tariTenantNote(found.get('tari-app-b') as TariDebit);
+    expect(note).toBe(
+      'Avviso TARI del 05/02/2026, mesi assegnati gennaio–aprile 2026. ' +
+        "Addebito 186,00 € il 16/03/2026 per l'intero avviso; " +
+        'quota di questo appartamento per questi mesi 84,96 €.',
+    );
+    expect(note).not.toMatch(/Appartamento [AB]|deve|Storno|conto/);
+    // R609: the number when it is known, nothing else more.
+    const numbered = { ...(found.get('tari-app-b') as TariDebit), number: '2026/1/89064' };
+    expect(tariTenantNote(numbered)).toBe(
+      note.replace('Avviso TARI del', 'Avviso TARI 2026/1/89064 del'),
+    );
+    expect(tariTenantNote(found.get('tari-app-a') as TariDebit)).toMatch(
+      /^Avviso TARI, mesi assegnati gennaio–aprile 2026\. /,
+    );
+  });
+
+  it('writes a notice of one apartment without a share', () => {
+    const [a] = tariShared() as [Instalment, Instalment];
+    const alone = { ...a, shared: undefined, rata: cents(9800) };
+    const found = tariDebits(
+      input({ instalments: [alone], transactions: [{ ...debit, amount: cents(-9800) }] }),
+    );
+    expect(tariTenantNote(found.get('tari-app-a') as TariDebit)).toBe(
+      'Avviso TARI, mesi assegnati gennaio–aprile 2026. Addebito 98,00 € il 16/03/2026.',
+    );
   });
 });
 

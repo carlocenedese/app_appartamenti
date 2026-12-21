@@ -70,7 +70,10 @@ export const OPEN_STAY_CALC_VERSIONS: readonly string[] = ['0.1.0', '0.2.0'];
 // 20: R607 (user1, 21 Dec 2026: «aggiungi nota»): note of the paid mark of a payable. Additive: an
 // app of format 19 would drop the note when it writes the payable again; it reads the folder and
 // goes read-only.
-export const DATA_FORMAT = 20;
+// 21: R609 (user1, 21 Dec 2026: «Sì, salvali»): number and declared period of a TARI instalment.
+// Additive: an app of format 20 would drop them when it writes the instalment again; it reads the
+// folder and goes read-only.
+export const DATA_FORMAT = 21;
 
 /**
  * A plain `MAJOR.MINOR.PATCH` version: three numbers without leading zeros, digits `0-9` only

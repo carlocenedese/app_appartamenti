@@ -526,6 +526,43 @@ describe('proposalFromExtraction: TARI', () => {
     expect(split.reduce((sum, s) => sum + s.amount, 0)).toBe(18600);
   });
 
+  it('keeps the number and the declared period of the notice on each instalment (R609)', () => {
+    const of = (fields: Record<string, unknown>) =>
+      asTari(
+        proposalFromExtraction(
+          tariResult({ fields: { ...tariResult().fields, ...fields } }),
+          tariContext(),
+          ids(),
+        ),
+      ).instalments.map((i) => [i.noticeNumber, i.declaredPeriod]);
+    const period = { start: '2026-01-01', end: '2026-04-30' };
+    expect(of({})).toEqual([
+      ['2026/1/00001', period],
+      ['2026/1/00001', period],
+    ]);
+    expect(of({ number: field(' 2026/1/00001 ') })[0]?.[0]).toBe('2026/1/00001');
+    // Not read, blank, half read or turned round: absent, never guessed from the due date.
+    for (const number of [undefined, field(null, 'missing'), field('  ')]) {
+      expect(of({ number })[0]).toEqual([undefined, period]);
+    }
+    for (const fields of [
+      { periodStart: undefined },
+      { periodEnd: field(null, 'missing') },
+      { periodStart: field('2026-05-01') },
+    ]) {
+      expect(of(fields)[0]).toEqual(['2026/1/00001', undefined]);
+    }
+    const [first] = asTari(
+      proposalFromExtraction(
+        tariResult({ fields: { ...tariResult().fields, number: undefined, periodEnd: undefined } }),
+        tariContext(),
+        ids(),
+      ),
+    ).instalments;
+    expect(first).not.toHaveProperty('noticeNumber');
+    expect(first).not.toHaveProperty('declaredPeriod');
+  });
+
   it('fails unknown-part for a label without an apartment and keeps the others', () => {
     const proposal = asTari(
       proposalFromExtraction(

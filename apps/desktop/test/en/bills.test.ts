@@ -114,6 +114,47 @@ describe('«Bollette» in English', () => {
     expect(outlet.textContent).toContain('Status: all');
   });
 
+  it('explains the split of a TARI notice (R609)', () => {
+    const months = { from: ym('2026-09'), to: ym('2026-12') };
+    const part = (n: string, inNotice: number, share: number) => ({
+      apartmentId: n,
+      apartmentName: `Flat ${n}`,
+      ...months,
+      inNotice: c(inNotice),
+      share: c(share),
+    });
+    const tari = {
+      number: '2026/1/00000',
+      issueDate: d('2026-10-05'),
+      ...months,
+      total: c(18600),
+      commission: c(80),
+      date: d('2026-11-16'),
+      share: c(10104),
+      payer: { id: 'A', name: 'Flat A' },
+      parts: [part('A', 10075, 10104), part('B', 8471, 8496)],
+      debts: [{ apartmentId: 'B', apartmentName: 'Flat B', amount: c(8533), commission: c(37) }],
+    };
+    const rows = [row({ category: 'tari', state: 'paid', ...months, tari })];
+    renderBills(outlet, { kind: 'ready', list: { ...list(), rows }, annual: true });
+    outlet.querySelector<HTMLElement>('[aria-controls="tari-quota"]')?.click();
+    expect(
+      texts('#tari-quota :is(h2, dt, dd, th, p)').map((t) => t.replace(/\u00a0/g, ' ')),
+    ).toEqual([
+      'How the share is calculated',
+      'Notice',
+      '2026/1/00000, issued on 05/10/2026',
+      'Months assigned',
+      'September–December 2026',
+      'Debit',
+      '€ 186,00 on 16/11/2026, account Flat A',
+      'Apartment',
+      'On the notice',
+      'Share of the debit',
+      'Flat B owes € 85,33 to Flat A (of which € 0,37 bank fee).',
+    ]);
+  });
+
   it('says there are no bills, and that a lease year is missing', () => {
     renderBills(outlet, { kind: 'ready', list: { ...list(), rows: [] }, annual: true });
     expect(outlet.textContent).toContain(
