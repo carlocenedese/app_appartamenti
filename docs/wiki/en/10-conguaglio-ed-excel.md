@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Settlement and documents -->
-<!-- FONTE: 7b4e239f493e2058 -->
+<!-- FONTE: 71b40d30a739d00d -->
 
 # Settlement and Excel
 
@@ -132,7 +132,7 @@ From the «Settlement» tab, the «Go to the Excel tab» link leads here, on the
 
 In the «Bollette» sheet the «Nota» column of the TARI row gives the number and the date of the notice, if Robin read them, the months assigned, the debit and the share of this apartment. It does not name the other apartments or what one account owes another.
 
-The file for the owners only has two sheets: «Condominio», with the building fees instalments, and «TARI». «TARI» has a row for each notice of this apartment with months in the period and the debit already matched: number, dates, months assigned, debit, bank fee, account that paid and, for each apartment on the notice, its part on the notice and its share of the debit. The «Nota» column explains it all in one sentence, including who owes how much to whom. If something needed is missing for a notice (the same cases in which there is no «i» in «Bills»), there is no row. Number, date and period of the notice stay empty if Robin does not have them. A notice with months in two periods appears in full in both files: if you add the two files up, count it only once.
+The file for the owners only has two sheets: «Condominio», with the building fees instalments, and «TARI». «TARI» has a row for each notice of this apartment with months in the period and the debit already matched: number, dates, months assigned, debit, bank fee, account that paid and, for each apartment on the notice, its part on the notice and its share of the debit. If a notice has a utility that is not in Robin, its part and its share are in the last two columns before the note. The «Nota» column explains it all in one sentence, including who owes how much to whom. If something needed is missing for a notice (the same cases in which there is no «i» in «Bills»), there is no row. Number, date and period of the notice stay empty if Robin does not have them. A notice with months in two periods appears in full in both files: if you add the two files up, count it only once.
 
 While there are items waiting, the first row of each sheet says «Conguaglio provvisorio: voci in attesa 2». When the period is closed it says «Conguaglio chiuso il 05/12/2026», followed by sending and balance payments. At the bottom of each sheet there is «Generato il» with today's date.
 
