@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { closedPeriodText, formatPercent, parsePercent, saveErrorMessage } from '../src/view-util';
+import {
+  button,
+  closedPeriodText,
+  formatPercent,
+  parsePercent,
+  saveErrorMessage,
+} from '../src/view-util';
 
 describe('parsePercent', () => {
   it.each([
@@ -82,5 +88,12 @@ describe('saveErrorMessage and a closed period (third review, finding 2; plan 88
     for (const text of [saveErrorMessage(closed), saveErrorMessage(several)]) {
       expect(text).not.toMatch(/apt-x|_app|riapri-periodo/);
     }
+  });
+});
+
+describe('button (audit L12)', () => {
+  it('is a house button, secondary or primary', () => {
+    expect(button('A', () => undefined).className).toBe('btn btn-secondary');
+    expect(button('B', () => undefined, true).className).toBe('btn btn-primary');
   });
 });

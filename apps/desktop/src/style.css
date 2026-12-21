@@ -51,10 +51,6 @@ main:has(.supply, .rows) {
 .error {
   color: light-dark(#b00020, #ff8a80);
 }
-button.primary {
-  font-weight: 600;
-  padding: 0.5rem 1rem;
-}
 .supply {
   border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
   border-radius: 0.5rem;
