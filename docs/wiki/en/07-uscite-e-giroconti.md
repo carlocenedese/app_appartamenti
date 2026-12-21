@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 7b06b1b87a84a71c -->
+<!-- FONTE: 402684abf827b5c1 -->
 
 # Outgoings and internal transfers
 
@@ -14,7 +14,7 @@ When: a row has the «To classify» status and the «Classify» link. For exampl
 3. Choose the «Apartment» the expense belongs to. If it is the account's apartment the balance between accounts does not change and nothing appears under the field (with «It is an F24» ticked Robin says instead where the F24 stays); if it is another one, Robin warns: «It goes into «Balance between accounts»: Appartamento A owes this amount to Appartamento B.»
 4. If it is the payment of an F24 (tax payment form) tick «It is an F24» (its «i» repeats what follows). An F24 is always «Taxes» and is confirmed every time: it is not remembered. If it pays the IMU (property tax), confirm it for the account's apartment; then, if the IMU of the year is entered, you assign it to its instalment in «Due dates and payments» (see [Due dates and taxes](09-tasse-e-scadenze.md)).
 5. The «Remember this counterparty» box is ticked; its «i» explains it. It means that the other identical outgoings on the same account are classified like this by themselves (those already in the list the next time Robin opens, and the next ones). Untick it if it applies only this time.
-6. Press «Classify the transaction». «Cancel» closes the panel without writing.
+6. Press «Classify the transaction». If a choice is missing, Robin writes nothing and says so under the field: «Choose one from the list.» (this holds for every panel of this page). «Cancel» closes the panel without writing.
 
 What happens next: the message is «Transaction classified. It can be undone from History.» (or «Transaction classified and counterparty remembered. It can be undone from History.»). The classification only says what the expense is: it does not create a cost in the settlement and does not record a payment. If it is the debit of a bill or an instalment («Utilities» or «Building fees») that Robin does not have yet, you can wait for the document: when it arrives, Robin proposes to match it instead of the classification. Meanwhile the row appears in «Missing document».
 
@@ -26,12 +26,12 @@ To remove the classification: «Undo» in the message, or from History, with «�
 
 When: you gave money back to a tenant (a deposit, a settlement, overpaid rent).
 
-1. In the row of the outgoing press «Classify» and then «It is a payment to a tenant». The button is there only if the account's apartment has tenants. The «Payment to a tenant» panel opens, with date, amount and account of the transaction; the «i» next to the title says what it records.
+1. In the row of the outgoing press «Classify» and then, in the choice at the top of the panel «Expense · Payment to a tenant», choose «Payment to a tenant». The choice is there only if the account's apartment has tenants. The «Payment to a tenant» panel opens, with date, amount and account of the transaction; the «i» next to the title says what it records.
 2. Choose the «Tenant».
 3. Choose «What»: «Deposit returned», «Settlement refunded», «Deposit and settlement together», «Refund of overpaid rent» or «Other».
 4. What effect each choice has is said by the «i» next to «What». For a settlement, a refund or «together» also choose the «Month». For «together» write «Deposit returned» and «Settlement refunded»: together they must make the amount of the transaction.
 5. If the refund is above the credit of that month, Robin warns («Note: the transaction is above the credit of …») and asks for a «Note» with the reason.
-6. Press «Record the payment». «It is an expense» goes back to choosing the type.
+6. Press «Record the payment». «Expense», in the same choice, goes back to the «Classify the transaction» panel.
 
 What happens next: the message is «Payment to the tenant recorded. It can be undone from History.» This payment is not remembered: you confirm it every time. If the settlement refunded falls in a closed period, the balance payment must also be recorded in «Settlement» (see [Settlement and Excel](10-conguaglio-ed-excel.md)).
 

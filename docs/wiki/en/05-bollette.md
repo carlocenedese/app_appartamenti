@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 1c6b6722288a6e9a -->
+<!-- FONTE: 9ae5cfcfff6c2fdd -->
 
 # Bills
 
@@ -12,7 +12,7 @@ When: to see all the bills of an apartment.
 1. In the menu on the left open «Apartments» and choose the apartment.
 2. Open the «Bills» tab.
 
-The tab shows three boxes («Bills of the lease year», or «Bills of the period» if the settlement is not yearly; «Count in the settlement»; «Awaiting payment») and the list, most recent first. Each row has the supplier with the icon of its PDF, the months covered, the status, the amount and the debit. The status is a coloured «€»: green «Paid»; yellow «Awaiting payment», «To verify» or «To check»; orange «Different amount»; grey «Outside the settlement» or «Credit note». Move the mouse over the «€» to read the status, or over the «i» of the «Status» column for the legend. With the «Type» and «Status» filters you narrow the list. If the apartment has more than one period, the «Period» selector chooses which one to look at: you also find the past lease years in [Past periods](15-home-ricerca-storico.md). With a settlement every 3 or every 6 months the selector also offers the whole lease year («Lease year 2024-25», before its quarters or half-years): the list puts together the bills of its periods, those spanning two periods only once too, and the boxes add them up only once, under the name «Bills of the lease year».
+The tab shows three boxes («Bills of the lease year», or «Bills of the period» if the settlement is not yearly; «Count in the settlement»; «Awaiting payment») and the list, most recent first. Each row has the supplier with the icon of its PDF, the months covered, the status, the amount and the debit. What the boxes mean is in the «i» beside «Bills». The status is a coloured «€»: green «Paid»; yellow «Awaiting payment», «To verify» or «To check»; orange «Different amount»; grey «Outside the settlement» or «Credit note». Move the mouse over the «€» to read the status, or over the «i» of the «Status» column for the legend. With the «Type» and «Status» filters you narrow the list. If the apartment has more than one period, the «Period» selector chooses which one to look at: you also find the past lease years in [Past periods](15-home-ricerca-storico.md). With a settlement every 3 or every 6 months the selector also offers the whole lease year («Lease year 2024-25», before its quarters or half-years): the list puts together the bills of its periods, those spanning two periods only once too, and the boxes add them up only once, under the name «Bills of the lease year».
 
 A negative amount, in red, is a credit note.
 
@@ -31,7 +31,7 @@ Appartamento-A/
 2. Wait for Dropbox to finish syncing.
 3. Open Robin. Robin reads the new PDFs of every `Da_smistare` each time it opens. If Robin is already open, go to «To review» and press the round button with the tray and the arrow next to the title (see «Check Da_smistare» below).
 
-To open the folder, in an apartment's «Bills» tab there is the «Open the Da_smistare folder» button. The button is only in the app, and only if the folder already exists.
+To open the folder, in an apartment's «Bills» tab press «⋯» beside «Add bill» and choose «Open the Da_smistare folder». The button is only in the app, and only if the folder already exists.
 
 What happens next, two cases:
 
@@ -47,7 +47,7 @@ When: you put a PDF in `Da_smistare` while Robin was open.
 1. In the menu on the left open «To review».
 2. Next to the title press the round button with the tray and the arrow («Check Da_smistare» when you move the mouse over it or reach it with the Tab key).
 
-What happens next: Robin reads the `Da_smistare` folders of all the apartments again, as when it opens; while it reads, the arrow keeps going down into the tray and the button cannot be pressed again. At the end a message says «No new documents.», or «1 new document.» or «3 new documents.», and the list is updated. The bills Robin records by itself are named in the same message, as at opening. When there is no PDF in any `Da_smistare` the button is off and says «Da_smistare is empty»: it comes on again by itself when a PDF arrives and you go back to Robin. The button is busy, with the arrow going down, also while Robin reads at opening or after «Import from another folder». With the folder read-only the button is off and says «Read-only».
+What happens next: Robin reads the `Da_smistare` folders of all the apartments again, as when it opens; while it reads, the arrow keeps going down into the tray and the button cannot be pressed again. At the end a message says «No new documents.», or «1 new document.» or «3 new documents.», and the list is updated. The bills Robin records by itself are named in the same message, as at opening. The warnings of the reading (an empty file to remove by hand, a bill of the same type and period as another, a reading that stopped) are not in the message: they stay in a yellow strip at the top of «To review», in both tabs, until you close it with «×». A later reading or import adds its warnings to the strip. When you close Robin the strip is gone. When there is no PDF in any `Da_smistare` the button is off and says «Da_smistare is empty»: it comes on again by itself when a PDF arrives and you go back to Robin. The button is busy, with the arrow going down, also while Robin reads at opening or after «Import from another folder». With the folder read-only the button is off and says «Read-only».
 
 ## Review a document
 
@@ -55,14 +55,14 @@ When: Robin is not sure of what it read, and the item waits for your confirmatio
 
 1. In the menu on the left open «To review». The «Documents» tab is the first. Next to the title a number says how many items are waiting: moving the mouse over it you read the sentence, for example «One item is waiting for your confirmation: until you confirm it, it does not go into the data.»
 2. On the left you see the PDF. Above it there is «1/3», between the round arrows ‹ (previous) and › (next), and next to it the document type and the apartment. With the «Previous page», «Next page», «Zoom out» and «Zoom in» buttons you look at the whole bill; when you choose a field, the PDF highlights where Robin read it. If you changed page or zoom with these buttons, while you fill in the fields the PDF stays where you left it (the point read is highlighted only if it is on the page you are looking at); it starts from the beginning when you move to another document. The PDF box is as tall as the window: even zoomed in, the buttons stay at the top and only the page scrolls. In the app, the file name above the PDF is a link: it opens it with the computer's PDF reader.
-3. On the right, at the top of the box, a yellow row says why the document is waiting; the fields not read are in a single row («2 fields not read: number and due date»). If there are more than three reasons you see one: «Why it needs confirming» opens the others. Then the fields: first those under «To check», then those under «Read with certainty». The fields, in this order, are «Type», «Supplier», «Invoice number», «Issue date», «Start of the period», «End of the period», «Amount», «Due date». They go in pairs: «Invoice number» with «Issue date», «Start of the period» with «End of the period», «Amount» with «Due date»; «Type» and «Supplier», and a field left alone in its group, take the whole row. Dates are written `dd/mm/yyyy`, amounts like `€ 46,20`.
+3. On the right, at the top of the box, a yellow row says why the document is waiting; the fields not read are in a single row («2 fields not read: number and due date»). If there are more than three reasons you see one: «Why it needs confirming» opens the others. The row of the consumption alarm ends with «Consumption thresholds», which leads to «Settings». Then the fields: first those under «To check», then those under «Read with certainty». The fields, in this order, are «Type», «Supplier», «Invoice number», «Issue date», «Start of the period», «End of the period», «Amount», «Due date». They go in pairs: «Invoice number» with «Issue date», «Start of the period» with «End of the period», «Amount» with «Due date»; «Type» and «Supplier», and a field left alone in its group, take the whole row. Dates are written `dd/mm/yyyy`, amounts like `€ 46,20`.
 4. Correct what is wrong. Choose the «Apartment» (usually the one of the `Da_smistare` folder the PDF was in).
 5. Press «Confirm», at the bottom of the box.
 
 Other choices:
 
-- «Skip», next to «Confirm», moves to the next document, without deciding. What you wrote stays there.
-- «⋯» (More actions), at the bottom right, has, in this order, «Not a bill», which sets the document aside («Document set aside: it is not a bill.»), and «Open the PDF» (only in the app, for a document Robin could not read: for the others the file name opens it), which opens it with the computer's app. If you made a mistake, you bring it back to «To review» with «Undo» from History.
+- The «›» arrow at the top moves to the next document, without deciding; from the last one it goes back to the first. What you wrote stays there.
+- «⋯» (More actions), at the bottom left, has, in this order, «Not a bill», which sets the document aside («Document set aside: it is not a bill.»), and «Open the PDF» (only in the app, for a document Robin could not read: for the others the file name opens it), which opens it with the computer's app. If you made a mistake, you bring it back to «To review» with «Undo» in the message or from History.
 - For a TARI notice the data are not changed: just choose the apartment and press «Confirm».
 
 What happens next: a message says «Bill saved in Appartamento A.» with «Undo». The PDF goes into the archive folder; if it could not be moved, the message says «the PDF stayed in Da_smistare». When nothing is left, the page says «Nothing to review», with Robin asleep. If the PDF cannot be found, Robin says «The PDF of this document is not in Da_smistare: it may have been moved or renamed by hand.»
@@ -79,7 +79,7 @@ If the bill is already there, Robin says so under the buttons: «This bill is al
 
 When: the bill has no PDF, or Robin cannot read it. It counts in the settlement like a bill read by Robin.
 
-1. In the apartment's «Bills» tab press «Add bill». The «Add bill» panel opens above the list.
+1. In the apartment's «Bills» tab press «Add bill». The «Add bill» panel opens above the list: at the top type, supplier and number, then the groups «Period», «Amount», «Dates» and «Options».
 2. Choose the «Type» (Electricity, Gas, Water, Internet, Other) and write the «Supplier».
 3. Write «Start of the period», «End of the period» and «Amount». If the period ends before it starts, Robin says «The period ends before it starts.»
 4. If you like, write «Number», «Issue date» and «Due date».
@@ -104,12 +104,12 @@ What happens next: the message is «PDF linked to the bill.» with «Undo», and
 
 When: you paid a bill but the debit is not in the bank statement (for example you paid it at the post office). Once marked as paid, it counts in the settlement for its amount until you find the debit: from then on the debit counts.
 
-1. In the «Bills» tab find the row of the bill and press the yellow «€» in the «Status» column (when you move the mouse over it, it says the status and «Mark as paid»).
+1. In the «Bills» tab find the row of the bill and press the yellow «€» in the «Status» column (when you move the mouse over it, it says the status and «Mark as paid»). The panel opens right under the row.
 2. Check the «Payment date»: Robin suggests the due date, or today if it is due later. It cannot be after today.
 3. If you like, write a «Note».
 4. Press «Mark as paid».
 
-What happens next: the message is «Bill marked as paid by hand. It can be undone from History.»; the row is «Paid», in the debit column there is «Paid by hand on» and the date, and the note is under the name. A bill counted by a closed period cannot be marked.
+What happens next: the message is «Bill marked as paid by hand. It can be undone from History.»; the row is «Paid», in the debit column there is «Paid by hand on» and the date, and the note is under the name. A bill counted by a closed period cannot be marked: its «€» has the padlock and says why.
 
 ### Several bills together
 
@@ -127,7 +127,7 @@ In the row of a bill that has the PDF, next to the name, there is the «PDF» fi
 
 When: the bills of the current year are already in another folder of your computer, for example the owners' one. Robin never reads or writes in the owners' folders: you choose the files, every time.
 
-1. In the apartment's «Bills» tab press «Import from another folder». The same button is on the Home page, in the «This year’s bills» box, as long as an apartment has no bill yet (with more than one apartment there is a button for each, «Import for Appartamento A»).
+1. In the apartment's «Bills» tab press «⋯» beside «Add bill» and choose «Import from another folder». The same command is on the Home page, in the «This year’s bills» box, as long as an apartment has no bill yet (with more than one apartment there is a button for each, «Import for Appartamento A»).
 2. Choose one or more PDFs.
 
 What happens next: Robin copies the PDFs into the apartment's `Da_smistare` and reads them as at opening. The files chosen stay where they are and Robin does not remember the folder. The message only says how many: «Robin copied 3 PDFs into Da_smistare.» It also says how many were already there («One PDF was already there or Robin already knows it: it was not copied.»), how many end with `_archivio` and how many could not be copied (they are not PDFs, cannot be read or are too large). The button is only in the app, and not when the folder is read-only.
@@ -142,7 +142,7 @@ If the bill touches a period already closed, the bill is saved anyway and counts
 
 ## Duplicate warning
 
-When a bill has the same type and the same start and end months as another, Robin says so, but saves anyway. The message is «Note: there is already a bill of the same type and the same period: …». It appears after «Add bill», after «Confirm» in «To review» and in the message at opening («check in Bills»). An adjustment bill (a supplier's «conguaglio») covering a longer period does not give the warning. If it really is a duplicate, undo it (see below).
+When a bill has the same type and the same start and end months as another, Robin says so, but saves anyway. The message is «Note: there is already a bill of the same type and the same period: …». It appears in the message after «Add bill»; after «Confirm» or «Record all N» in «To review» and when `Da_smistare` is read it is in the yellow strip at the top of «To review» («check in Bills»). An adjustment bill (a supplier's «conguaglio») covering a longer period does not give the warning. If it really is a duplicate, undo it (see below).
 
 ## Shared TARI notice
 

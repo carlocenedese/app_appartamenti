@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: a9c23e6d658d2ec7 -->
+<!-- FONTE: 2358baac734d513e -->
 
 # Reconciliation
 
@@ -20,16 +20,16 @@ When: you have imported a bank statement (see [Accounts and bank statements](04-
 1. In the menu on the left open «To review» and then the «Transactions» tab. Next to the title a number says how many transactions are waiting for your confirmation: until you confirm them, they do not go into the data.
 2. Read the list. The columns are «Date», «Transaction», «Amount» and «Robin’s proposal». Under the name there is the account («Appartamento A account»).
 
-Each row has a status and, usually, an action written as a link; if there is a second one, it is in the «⋯» menu of the row:
+Each row has a status, a sign in the «Robin’s proposal» column (the words of the signs are in the legend, the «i» of the column heading), and usually an action written as a link; if there is a second one, it is in the «⋯» menu of the row:
 
-| Status             | What it means                                                                                    | Action                                          |
-| ------------------ | ------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
-| «To confirm»       | Money received, a match to a bill or an instalment, or an internal transfer waiting for your yes | «Choose the months», «Match», «Confirm»         |
-| «Different amount» | The debit is not the one expected for the bill                                                   | «Match»                                         |
-| «To classify»      | An outgoing or an incoming payment Robin does not know about                                     | «Classify»                                      |
-| «To exclude»       | A more recent bank statement does not show the transaction                                       | none: it is excluded with «Exclude with reason» |
+| Status             | What it means                                                                                    | Action                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| «To confirm»       | Money received, a match to a bill or an instalment, or an internal transfer waiting for your yes | «Choose the months», «Match», «Confirm» |
+| «Different amount» | The debit is not the one expected for the bill                                                   | «Match»                                 |
+| «To classify»      | An outgoing or an incoming payment Robin does not know about                                     | «Classify»                              |
+| «To exclude»       | A more recent bank statement does not show the transaction                                       | «Exclude»                               |
 
-Under the status Robin writes the proposal, for example the tenant, «Outgoing» or «Internal transfer from … to …»; with more than two possible tenants it writes «Tenant to choose». Why the row is waiting you read by moving the mouse over the status («To confirm», «To classify»), or reaching it with Tab: for example «payer never seen before», «the month is already paid» or «the supplier is not in the description», and the names of the possible tenants. If there are no transactions, the page says «No transactions to review here.» Robin does not look at the bank's categories («Affitti incassati», «Bonifici ricevuti»): only what you confirm counts (the «i» next to the title reminds you).
+Under the status Robin writes the proposal, for example the tenant, «Outgoing» or «Internal transfer from … to …»; with more than two possible tenants it writes «Tenant to choose». Why the row is waiting you read by moving the mouse over the sign, or reaching it with Tab: for example «payer never seen before», «the month is already paid» or «the supplier is not in the description», and the names of the possible tenants. If there are no transactions, the page says «No transactions to review here.» Robin does not look at the bank's categories («Affitti incassati», «Bonifici ricevuti»): only what you confirm counts (the «i» next to the title reminds you).
 
 At the top two notices without buttons may appear; the «i» beside their title says what they mean. «Missing document» lists the outgoings classified «Utilities» or «Building fees» that do not have their bill or instalment yet: they do not count in the settlement until the document arrives and is matched. «Bank fees of closed periods» lists the bank fees of bills of a closed period, which are not counted.
 
@@ -67,8 +67,10 @@ If Robin does not propose a match, today you cannot choose a transaction for a b
 
 When: a transaction must not be counted, for example a private withdrawal or a duplicate.
 
+On a «To exclude» row press «Exclude»: the panel opens under the row with the proposed «Reason» already chosen; press «Exclude the transaction». For the other transactions, or for several rows together:
+
 1. Tick the box at the start of the row (also more than one row).
-2. At the top, above the list, the text says how many transactions you have chosen. Choose the «Reason»: «Duplicate», «Not booked», «Not real» or «Private». If the row has the «To exclude» status, the reason proposed is already chosen.
+2. At the top, above the list, the bar appears: the text says how many transactions you have chosen. With no ticks there is no bar. Choose the «Reason»: «Duplicate», «Not booked», «Not real» or «Private». If the row has the «To exclude» status, the reason proposed is already chosen.
 3. Press «Exclude with reason».
 
 What happens next: the message is «Transaction excluded.» (or «3 transactions excluded.») with «Undo». If some transaction cannot be excluded (maybe it is already used elsewhere), it stays in the list and the message says so. An excluded transaction does not count in the data. To bring it back: «Undo» in the message, or from History, or open the transaction with Search (⌘K on Mac, Ctrl K on Windows), where there is the «Send back for review» button.
