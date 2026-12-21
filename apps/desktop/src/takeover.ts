@@ -9,6 +9,7 @@ import type { Field } from './payables';
 import type { PeriodChange } from './apartment-new-data';
 import { PERIOD_OF_STAYS } from './apartment-new-data';
 import { periodChangeGuard } from './period-change-box';
+import { withInfo } from './info-tip';
 import type { ActionOutcome } from './settlement-data';
 import { routeHash } from './shell';
 import type {
@@ -125,6 +126,7 @@ function takeoverPanel(
   return formPanel({
     title: TEXT.record,
     intro: TEXT.intro(options.outName, options.room),
+    about: [TEXT.introAbout],
     fields: [
       month.wrap,
       end.wrap,
@@ -186,7 +188,7 @@ export function takeoverCard(options: TakeoverOptions, actions: TakeoverActions)
   open.className = 'btn btn-outline';
   const way = el('div');
   way.append(open);
-  card.append(title, el('p', 'muted', TEXT.when), way, slot);
+  card.append(withInfo(title, 'subentro-info', [TEXT.when]), way, slot);
   return card;
 }
 
@@ -265,7 +267,8 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
     const on = dateField('trattenuta-data', TEXT.date, day(actions.today), actions.today);
     const panel = formPanel({
       title: TEXT.withheld,
-      intro: TEXT.withheldIntro,
+      intro: TEXT.canUndo,
+      about: [TEXT.withheldIntro],
       fields: [on.wrap],
       submit: TEXT.recordShort,
       run: () => {
@@ -308,7 +311,11 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
       if (statement.missing.length > 0) {
         const months = el('ul', 'muted');
         months.append(...statement.missing.map((text) => el('li', '', text)));
-        parts.push(el('p', 'muted', TEXT.provisional), months);
+        // What happens to those bills is in the «i» (audit A31).
+        const note = withInfo(el('p', 'muted', TEXT.provisional), 'provvisorio-info', [
+          TEXT.provisionalAbout,
+        ]);
+        parts.push(note, months);
       }
       if (statement.toCheck.length > 0) {
         const check = el('dl', 'statement');
@@ -319,7 +326,7 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
     const buttons = el('div', 'deposit-actions');
     if (statement.state === 'computed') {
       const add = button(TEXT.addDeduction, openCharge);
-      add.className = 'btn btn-outline';
+      add.className = 'btn btn-secondary';
       buttons.append(add);
       // Only when nothing is owed to who leaves: the deposit is kept whole (E6).
       if (statement.total <= 0) {
@@ -339,7 +346,8 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
           },
         );
       });
-      remove.className = 'btn btn-outline';
+      // Lighter than the actions (audit A15).
+      remove.className = 'btn-link';
       buttons.append(remove);
     }
     if (buttons.childElementCount > 0) parts.push(buttons);
