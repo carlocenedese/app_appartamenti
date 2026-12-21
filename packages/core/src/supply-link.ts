@@ -1,4 +1,8 @@
-import type { Supply } from './model';
+/** An apartment proposed for a supply, and what pointed to it. */
+export interface ApartmentSuggestion {
+  apartmentId: string;
+  origin: 'catasto' | 'indirizzo';
+}
 
 export interface SupplyDraft {
   label: string;
@@ -23,15 +27,6 @@ export function newDraft(label: string, suggested: { apartmentId: string }[]): S
   return { label, rows, note: '' };
 }
 
-/** The draft to edit an existing supply (the note is new text, so it starts empty). */
-export function draftFromSupply(supply: Pick<Supply, 'label' | 'apartments'>): SupplyDraft {
-  return {
-    label: supply.label,
-    rows: supply.apartments.map((a) => ({ apartmentId: a.apartmentId, basisPoints: a.weight })),
-    note: '',
-  };
-}
-
 export function draftTotal(draft: SupplyDraft): number {
   return draft.rows.reduce((sum, r) => sum + r.basisPoints, 0);
 }
@@ -54,18 +49,4 @@ export function draftProblem(draft: SupplyDraft): string | undefined {
     return `Il totale è ${percent(total)}: sono ${percent(total - 10000)} di troppo`;
   }
   return undefined;
-}
-
-/** The supply to write (the note is a separate record, written by the caller). */
-export function draftToSupply(
-  draft: SupplyDraft,
-  ids: { newId: () => string },
-): Omit<Supply, 'v' | 'rev'> {
-  const problem = draftProblem(draft);
-  if (problem !== undefined) throw new RangeError(problem);
-  return {
-    id: ids.newId(),
-    label: draft.label,
-    apartments: draft.rows.map((r) => ({ apartmentId: r.apartmentId, weight: r.basisPoints })),
-  };
 }

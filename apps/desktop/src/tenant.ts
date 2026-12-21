@@ -26,7 +26,7 @@ import { reminderText } from './tenant-data';
 import { PAGE_TODO } from './tenants';
 import type { MonthTile, SettlementLine, TenantPage } from './tenant-data';
 import { iconAction } from './icon-action';
-import { button, day, el, italian, monthName, monthOnly } from './view-util';
+import { button, day, el, italian, money, monthName, monthOnly, th } from './view-util';
 import { TEXT as MODULES } from './modules-data.text';
 import { TEXT } from './tenant.text';
 
@@ -277,8 +277,6 @@ const AFTER = TEXT.afterExit;
 const ABSENT = TEXT.absent;
 const nbsp = (text: string): string => text.replace(/ /g, '\u00a0');
 
-const money = (amount: Cents, className = 'amount'): HTMLElement =>
-  el('span', amount < 0 ? `${className} negative` : className, formatEuro(amount));
 /** «05/10» for `2026-10-05`. */
 const dayMonth = (iso: string): string => day(iso).slice(0, 5);
 
@@ -590,11 +588,6 @@ function settlements(page: TenantPage): HTMLElement[] {
       period: label,
     });
     return a;
-  };
-  const th = (label: string, className = ''): HTMLElement => {
-    const cell = el('th', className, label);
-    cell.scope = 'col';
-    return cell;
   };
   const headRow = el('tr');
   headRow.append(

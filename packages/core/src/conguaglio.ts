@@ -341,19 +341,6 @@ export function allocateBillToMonths(bill: Bill, amount: Cents = bill.amount): M
   return months.map((month, index) => ({ month, amount: cents(sign * (parts[index] as number)) }));
 }
 
-/** The monthly shares of the bills that fall inside `range` (a lease year), in input order. */
-export function billsForAnnualita(
-  bills: Bill[],
-  range: { from: ISODate; to: ISODate },
-): { month: YearMonth; amount: Cents; bill: Bill }[] {
-  const months = new Set(monthsInPeriod(range.from, range.to));
-  return bills.flatMap((bill) =>
-    allocateBillToMonths(bill)
-      .filter(({ month }) => months.has(month))
-      .map(({ month, amount }) => ({ month, amount, bill })),
-  );
-}
-
 /**
  * Whether last year's condominium settlement (`conguaglioPrec`, the difference consuntivo −
  * preventivo) goes to the tenants (R3): yes unless the apartment says `owner` (plan 8, R193).

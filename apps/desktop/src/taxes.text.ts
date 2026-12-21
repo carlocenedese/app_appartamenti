@@ -89,7 +89,6 @@ export const TEXT = texts<{
   /** The name of the button of a debit, then the figures that tell it from the others. */
   debitOf: (action: string, date: string) => string;
   changeApartment: string;
-  changeApartmentOf: (date: string, amount: string, apartment: string) => string;
   source: (source: Source, year: string) => string;
   changeNote: string;
   toEnter: string;
@@ -246,8 +245,6 @@ export const TEXT = texts<{
     debitAction: { change: 'Cambia', split: 'Dividi', assign: 'Assegna' },
     debitOf: (action, date) => `${action}: uscita del ${date}`,
     changeApartment: 'Cambia appartamento',
-    changeApartmentOf: (date, amount, apartment) =>
-      `Cambia appartamento: F24 del ${date}, ${amount}, ${apartment}`,
     source: (source, year) =>
       source === 'typed'
         ? 'stima tua'
@@ -416,8 +413,6 @@ export const TEXT = texts<{
     debitAction: { change: 'Change', split: 'Split', assign: 'Assign' },
     debitOf: (action, date) => `${action}: outgoing of ${date}`,
     changeApartment: 'Change apartment',
-    changeApartmentOf: (date, amount, apartment) =>
-      `Change apartment: F24 of ${date}, ${amount}, ${apartment}`,
     source: (source, year) =>
       source === 'typed'
         ? 'your estimate'

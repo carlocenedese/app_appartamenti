@@ -337,6 +337,27 @@ describe('movements data', () => {
     expect(await autoReconcile(io())).toEqual({ matched: 0, paid: 0, other: 0 });
   });
 
+  it('with nothing to write, reads each file and each folder once', async () => {
+    const calls: string[] = [];
+    const counted = new Proxy(store, {
+      get(target, key) {
+        const value: unknown = Reflect.get(target, key, target);
+        if (key !== 'readJson' && key !== 'list') return value;
+        return (path: string) => {
+          calls.push(`${key} ${path}`);
+          return (value as (path: string) => unknown).call(target, path);
+        };
+      },
+    });
+    expect(await autoReconcile({ ...io(), store: counted })).toEqual({
+      matched: 0,
+      paid: 0,
+      other: 0,
+    });
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.length).toBe(new Set(calls).size);
+  });
+
   it('registers alone a transfer of a remembered payer, and undoes that run once', async () => {
     const rows = await loadMovements(io());
     if (rows === 'refused') throw new Error('refused');
