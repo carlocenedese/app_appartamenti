@@ -308,9 +308,18 @@ function forgetPanel(
   take.className = 'btn btn-danger';
   take.textContent = TEXT.forget;
   take.removeAttribute('aria-label');
+  const shut = el('button', 'icon-button', '×');
+  shut.type = 'button';
+  shut.setAttribute('aria-label', TEXT.close);
+  shut.addEventListener('click', close);
+  const top = el('div', 'settle-head');
+  top.append(title, shut);
   const buttons = el('div', 'review-actions');
   buttons.append(cancel, take);
-  panel.append(title, el('p', 'setting-help', TEXT.forgetNote), buttons);
+  panel.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') close();
+  });
+  panel.append(top, el('p', 'setting-help', TEXT.forgetNote), buttons);
   return panel;
 }
 
@@ -429,7 +438,7 @@ function toleranceCard(state: Ready): HTMLElement {
     });
   });
   card.append(
-    el('h2', '', TEXT.rules),
+    withInfo(el('h2', '', TEXT.rules), 'regole-info', [TEXT.rulesInfo]),
     settingRow(
       TEXT.tolerance,
       TEXT.toleranceText(formatPercent(imuTolerance.bp), imuTolerance.isDefault),
@@ -442,7 +451,7 @@ function toleranceCard(state: Ready): HTMLElement {
 
 function thresholdsCard(state: Ready): HTMLElement {
   const card = el('section', 'card');
-  card.append(el('h2', '', TEXT.thresholds), el('p', 'setting-help', TEXT.thresholdsNote));
+  card.append(withInfo(el('h2', '', TEXT.thresholds), 'soglie-info', [TEXT.thresholdsNote]));
   const slot = el('div', 'payables-slot');
   for (const row of state.view.thresholds) {
     // An apartment on the common ones gets its own with «Soglie proprie» (16 Dec 2026).
@@ -596,7 +605,7 @@ function ruleText(rule: RuleRow): string {
 
 function rulesCard(state: Ready): HTMLElement {
   const card = el('section', 'card');
-  card.append(el('h2', '', TEXT.remembered), el('p', 'setting-help', TEXT.rememberedNote));
+  card.append(withInfo(el('h2', '', TEXT.remembered), 'ricordate-info', [TEXT.rememberedNote]));
   for (const rule of state.view.rules) {
     const name = rule.counterparty ?? TEXT.noCounterparty;
     const button = remover(state, 'ricordate', TEXT.remove, TEXT.removeRule(name), () =>
