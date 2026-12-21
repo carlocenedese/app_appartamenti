@@ -27,6 +27,7 @@ import type { Signed } from './signs';
 import { infoTip, withInfo } from './info-tip';
 import { day, el, list, robinBox } from './view-util';
 import { rowMenu } from './row-menu';
+import type { IconKind } from './icon-action';
 import { TEXT } from './payables.text';
 import { TEXT as INFO } from './info-tip.text';
 
@@ -1075,22 +1076,14 @@ function rowOf(row: PayableRow, open: Open, f24s: readonly F24View[]): HTMLEleme
 
   const more = el('td', 'more');
   if (row.edit !== undefined) {
-    const items: [string, PanelOf][] = [];
+    const items: MenuItem[] = [];
     if (unpaid && inCell?.[1] !== paidPanel) items.push([TEXT.markPaid, paidPanel]);
-    if (here) items.push([TEXT.edit, itemPanel]);
+    // «Modifica» with its pencil, as everywhere (owner rule, R601, R603).
+    if (here) items.push([TEXT.edit, itemPanel, 'edit']);
     if (row.edit.repeatable) items.push([TEXT.repeat, repeatPanel]);
-    if (items.length > 0)
-      more.append(
-        rowMenu(
-          name,
-          items.map(
-            ([label, panelOf]) =>
-              [label, (opener: HTMLElement) => open(panelOf, row, opener)] as const,
-          ),
-        ),
-      );
+    if (items.length > 0) more.append(rowMenu(name, items.map(menuItem(open, row))));
   } else if (row.imu !== undefined && here) {
-    const items: [string, PanelOf][] = [];
+    const items: MenuItem[] = [];
     // Those two checks are of a rate that has its F24, with an amount that does not prove it paid.
     const taken =
       row.state === 'pagata' || row.check === 'da-riconciliare' || row.check === 'importo-mancante';
@@ -1098,20 +1091,21 @@ function rowOf(row: PayableRow, open: Open, f24s: readonly F24View[]): HTMLEleme
       items.push([TEXT.assignF24, f24Panel]);
     }
     // Also on a paid rate: a wrong expected amount is corrected here.
-    items.push([TEXT.editImu, imuPanel]);
-    more.append(
-      rowMenu(
-        name,
-        items.map(
-          ([label, panelOf]) =>
-            [label, (opener: HTMLElement) => open(panelOf, row, opener)] as const,
-        ),
-      ),
-    );
+    items.push([TEXT.editImu, imuPanel, 'edit']);
+    more.append(rowMenu(name, items.map(menuItem(open, row))));
   }
   tr.append(what, due, amount, state, payment, more);
   return tr;
 }
+
+/** An item of the «⋯» of a row: its words, its panel, and the icon of its action if any. */
+type MenuItem = readonly [string, PanelOf, IconKind?];
+const menuItem =
+  (open: Open, row: PayableRow) =>
+  ([label, panelOf, icon]: MenuItem) => {
+    const run = (opener: HTMLElement): void => open(panelOf, row, opener);
+    return icon === undefined ? ([label, run] as const) : ([label, run, icon] as const);
+  };
 
 const FILTERS: readonly [PayablesView['filter'], string][] = [
   ['todo', TEXT.filters.todo],

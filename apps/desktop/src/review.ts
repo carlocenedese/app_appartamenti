@@ -357,7 +357,7 @@ function actionBar(
     // A document read has its name to open it (R584): not offered twice.
     ...(onOpenPdf === undefined || path === undefined || named(doc)
       ? []
-      : [[TEXT.openPdf, () => onOpenPdf(path)] as const]),
+      : [[TEXT.openPdf, () => onOpenPdf(path), 'pdf'] as const]),
   ]);
   const more = menu.querySelector('button') as HTMLButtonElement;
   // One name for the button and its menu.
