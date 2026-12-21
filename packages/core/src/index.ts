@@ -1,3 +1,4 @@
+export { foldText } from './text';
 export * from './model';
 export * from './iban';
 export * from './money';

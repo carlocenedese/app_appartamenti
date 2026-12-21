@@ -251,6 +251,8 @@ export interface ImportBillInput {
    * them). The proposal is made from `correctedReading`; the bytes are checked against `result`.
    */
   corrections?: BillCorrections;
+  /** R611: the utilities of a TARI notice whose apartment is not in Robin, as a person said. */
+  outside?: readonly string[];
   /**
    * Plan 30: with `auto`, never registered by itself, whatever the policy says: the file of an
    * undone registration (`inboxFileState` `undone`) goes to a person.
@@ -411,6 +413,7 @@ export async function importBill(
         (await loadAll(store, 'contract', ContractSchema)).records,
       ),
       supplies: (await loadAll(store, 'supply', SupplySchema)).records,
+      ...(input.outside === undefined ? {} : { outside: input.outside }),
       ...(legacy === undefined ? {} : { thresholds: legacy }),
     },
     newId,

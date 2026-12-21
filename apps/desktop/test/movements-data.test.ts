@@ -13,6 +13,7 @@ import {
   runReconciliation,
   undoBlockedBy,
   undoOperation,
+  BillMatchSchema,
 } from '@bollette/core';
 import type { Cents, ISODate } from '@bollette/core';
 
@@ -1329,6 +1330,47 @@ describe('an outgoing to classify (plan 48)', () => {
     if (row === undefined) throw new Error('no row');
     expect(row.proposal).toMatchObject({ kind: 'match', reason: 'no-supplier', expected: -5000 });
     expect(await confirmBill(io(), row)).toEqual({ status: 'done', undo: [expect.any(String)] });
+  });
+
+  it('R611: a TARI notice shared with a home not in Robin is matched for its share', async () => {
+    const notice = {
+      id: 'tari-1',
+      apartmentId: 'apt-1',
+      kind: 'tari',
+      esercizio: '2026',
+      rateIndex: 3,
+      rateCount: 3,
+      dueDate: '2026-11-10',
+      rata: 8000,
+      quotaProprieta: 0,
+      conguaglioPrec: 0,
+      coversFrom: '2026-09',
+      coversTo: '2026-12',
+      shared: {
+        groupId: 'g-1',
+        groupTotal: 15000,
+        weight: 8000,
+        outside: [{ label: '00000000000002', amount: 4000 }],
+      },
+    };
+    await put('instalment', notice);
+    await debit('tx-tari', '2026-11-10', -15000, { description: 'PAGOPA' });
+    const matches = async () => (await loadAll(store, 'match', BillMatchSchema)).records;
+    await autoReconcile(io());
+    const [auto] = await matches();
+    expect(auto).toMatchObject({ itemId: 'tari-1', amount: 10000, by: 'auto' });
+    // The match and the notice undone, and the notice registered again: the movement is a
+    // person's to match, and the row compares it with the whole notice.
+    const [done] = (await recentOperations(store)).filter((o) => o.undoable);
+    await undoAutomatic(store, done?.id ?? '', who());
+    expect(await matches()).toEqual([]);
+    await put('instalment', { ...notice, deleted: true });
+    await put('instalment', { ...notice, id: 'tari-2' });
+    const row = await rowOf('tx-tari');
+    if (row === undefined) throw new Error('no row');
+    expect(row.proposal).toMatchObject({ kind: 'match', itemId: 'tari-2', expected: 15000 });
+    expect(await confirmBill(io(), row)).toMatchObject({ status: 'done' });
+    expect(await matches()).toMatchObject([{ itemId: 'tari-2', amount: 10000, by: 'manual' }]);
   });
 
   it('a debit with a bill proposed keeps that row: one action for each row', async () => {

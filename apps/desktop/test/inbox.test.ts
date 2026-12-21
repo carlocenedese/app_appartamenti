@@ -11,9 +11,11 @@ import {
   pendingDocuments,
   readJournal,
   recordPath,
+  saveSupply,
   undoBillImport,
   BillSchema,
   InstalmentSchema,
+  SupplySchema,
   billFileMove,
   commitChange,
   loadAll,
@@ -847,6 +849,137 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     // Read again at the next opening, it waits again in «Da rivedere».
     await run();
     expect(await pendingDocuments(store)).toHaveLength(1);
+  });
+
+  describe('R611: a shared TARI notice whose utilities have no apartment yet', () => {
+    const who = { profileId: 'u-1', clock, newId };
+    const io = () => ({ store, readPdf, ...who });
+    const supplies = async () => (await loadAll(store, 'supply', SupplySchema)).records;
+    const waiting = async () => {
+      const first = await store.readJson(recordPath('apartment', 'apt-1'));
+      await store.writeJsonAtomic(recordPath('apartment', 'apt-2'), {
+        ...(first as object),
+        id: 'apt-2',
+        name: 'Appartamento Due',
+      });
+      await putPdf('tari.pdf', '%PDF avviso tari', 'da-confermare');
+      const path = `${INBOX}/tari.pdf`;
+      const read = readings.get(path) as ExtractionResult;
+      const parts = [
+        { label: '00000000000001', amount: cents(3000), source },
+        { label: '00000000000002', amount: cents(1620), source },
+      ];
+      readings.set(path, { ...read, kind: 'tari', documentKind: 'tari', category: null, parts });
+      await run();
+      const [doc] = await loadReviewDocs(io());
+      if (doc === undefined) throw new Error('no doc');
+      return doc;
+    };
+    const links = [
+      { label: '00000000000001', apartmentId: 'apt-1' },
+      { label: '00000000000002', apartmentId: 'apt-2' },
+    ];
+
+    it('links them and registers one instalment each; «Annulla» takes all of it back', async () => {
+      const doc = await waiting();
+      const choice = { apartmentId: 'apt-1', corrections: {} };
+      expect(await confirmDoc(io(), doc, choice)).toMatchObject({ status: 'rejected' });
+      const result = await confirmDoc(io(), doc, { ...choice, links });
+      expect(result).toMatchObject({ status: 'saved', moved: true });
+      const rate = (await loadAll(store, 'instalment', InstalmentSchema)).records;
+      expect(rate.map((r) => [r.apartmentId, r.rata]).sort()).toEqual([
+        ['apt-1', 3000],
+        ['apt-2', 1620],
+      ]);
+      const undo = result.status === 'saved' ? (result.undo ?? []) : [];
+      expect(undo).toHaveLength(3);
+      const { text } = await undoAll((id) => undoAutomatic(store, id, who), undo);
+      expect(text).not.toBe('');
+      expect(await supplies()).toEqual([]);
+      expect((await loadAll(store, 'instalment', InstalmentSchema)).records).toEqual([]);
+      expect(fs.files.has(`${INBOX}/tari.pdf`)).toBe(true);
+    });
+
+    it('registers only the apartment in Robin and remembers the other utility', async () => {
+      const doc = await waiting();
+      const mine = [{ label: '00000000000001', apartmentId: 'apt-1' }, { label: '00000000000002' }];
+      const choice = { apartmentId: 'apt-1', corrections: {}, links: mine };
+      const result = await confirmDoc(io(), doc, choice);
+      expect(result).toMatchObject({ status: 'saved', moved: true });
+      const rates = async () => (await loadAll(store, 'instalment', InstalmentSchema)).records;
+      expect(await rates()).toMatchObject([
+        {
+          apartmentId: 'apt-1',
+          rata: 3000,
+          shared: {
+            groupTotal: 4620,
+            weight: 3000,
+            outside: [{ label: '00000000000002', amount: 1620 }],
+          },
+        },
+      ]);
+      expect(await supplies()).toHaveLength(1);
+
+      // The next notice of the same utilities asks nothing: both are known.
+      await putPdf('tari-2.pdf', '%PDF secondo avviso', 'da-confermare');
+      const path = `${INBOX}/tari-2.pdf`;
+      const read = readings.get(path) as ExtractionResult;
+      const { parts } = doc.reading as ExtractionResult;
+      const fields = { ...read.fields, dueDate: field('2027-03-16') };
+      readings.set(path, {
+        ...read,
+        fields,
+        kind: 'tari',
+        documentKind: 'tari',
+        category: null,
+        parts,
+      } as ExtractionResult);
+      await run();
+      const [next] = await loadReviewDocs(io());
+      expect(next?.checks.flatMap((c) => (c.about?.what === 'unknown-part' ? c : []))).toEqual([]);
+
+      // «Annulla» forgets the answer with the notice.
+      const undo = result.status === 'saved' ? (result.undo ?? []) : [];
+      await undoAll((id) => undoAutomatic(store, id, who), undo);
+      expect(await rates()).toEqual([]);
+      expect(await supplies()).toEqual([]);
+    });
+
+    it('says that the PDF did not go back, though the links are undone after it', async () => {
+      const said: Record<string, 'undone' | 'undone-not-moved'> = { r: 'undone-not-moved' };
+      const { text } = await undoAll((id) => Promise.resolve(said[id] ?? 'undone'), ['l', 'r']);
+      expect(text).toContain('Da_smistare');
+    });
+
+    it('refuses the apartment another utility of the notice already has', async () => {
+      const doc = await waiting();
+      const choice = { apartmentId: 'apt-1', corrections: {} };
+      const row = [{ apartmentId: 'apt-1', basisPoints: 10000 }];
+      const known = { label: '00000000000001', rows: row, note: '' };
+      await saveSupply(store, known, 'u-1', clock, newId);
+      const second = (apartmentId: string) => [{ label: '00000000000002', apartmentId }];
+      expect(await confirmDoc(io(), doc, { ...choice, links: second('apt-1') })).toEqual({
+        status: 'apartment-taken',
+      });
+      expect(await supplies()).toHaveLength(1);
+      expect(await confirmDoc(io(), doc, { ...choice, links: second('apt-2') })).toMatchObject({
+        status: 'saved',
+      });
+    });
+
+    it('keeps no link when the notice is not registered, so another choice can be made', async () => {
+      const doc = await waiting();
+      const choice = { apartmentId: 'apt-1', corrections: {} };
+      // The PDF changed after it was read: the core refuses it.
+      const changed = { ...doc, bytes: new TextEncoder().encode('%PDF un altro') };
+      expect(await confirmDoc(io(), changed, { ...choice, links })).toMatchObject({
+        status: 'rejected',
+      });
+      expect(await supplies()).toEqual([]);
+      expect(await confirmDoc(io(), doc, { ...choice, links })).toMatchObject({
+        status: 'saved',
+      });
+    });
   });
 });
 

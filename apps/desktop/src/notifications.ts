@@ -109,6 +109,8 @@ const TENANT_PAYMENT = ['outgoing.tenant', 'deposit.keep'];
 const NEW_APARTMENT = [
   'apartment.save',
   'account.save',
+  // The apartment of a utility of a shared TARI notice, chosen while confirming it (R611).
+  'supply.link',
   'contract.save',
   'tenant.save',
   'tenancy.save',
@@ -1141,17 +1143,23 @@ export async function undoAll(
   ids: readonly string[],
 ): Promise<{ text: string; wrote: boolean }> {
   let said: UndoAutomaticResult = 'refused';
+  // A PDF that did not go back is said, whatever is undone after it (R611 review).
+  let left: UndoAutomaticResult | undefined;
   let wrote = false;
   for (const id of [...ids].reverse()) {
     said = await undo(id);
     if (!undoWrote(said)) {
       // Review M4: the newest went back, an older one did not; the page has changed anyway.
-      if (wrote) return { text: TEXT.partly(undoText(said)), wrote };
+      if (wrote) {
+        const pdf = left === undefined ? '' : ` ${undoText(left)}`;
+        return { text: `${TEXT.partly(undoText(said))}${pdf}`, wrote };
+      }
       break;
     }
+    if (said === 'undone-not-moved' || said === 'undone-empty-left') left = said;
     wrote = true;
   }
-  return { text: undoText(said), wrote };
+  return { text: undoText(left ?? said), wrote };
 }
 
 /** What an undo says, in Cronologia and wherever else it is asked (R518). */

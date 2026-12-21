@@ -6,7 +6,7 @@
  * goes only to bills.
  */
 import type { MatchItemRef } from './match';
-import type { BankTransaction, BillMatch } from './model';
+import type { BankTransaction, BillMatch, Instalment } from './model';
 import type { Cents } from './money';
 import { daysBetween } from './period';
 import { splitSharedDebit } from './split';
@@ -157,7 +157,7 @@ export interface CommissionPart {
 export function commissionParts(
   matches: BillMatch[],
   transactions: BankTransaction[],
-  sharedOf: (item: MatchItemRef) => { groupId: string; weight: Cents } | undefined,
+  sharedOf: (item: MatchItemRef) => NonNullable<Instalment['shared']> | undefined,
   fee?: FeeOf,
 ): CommissionPart[] {
   const links = commissionLinks(transactions, fee, matches);
@@ -185,7 +185,8 @@ export function commissionParts(
       itemId: m.itemId,
       weight: oneNotice ? (sharedOf(m)?.weight as Cents) : (Math.abs(m.amount) as Cents),
     }));
-    splitSharedDebit(own ?? row.amount, weights).forEach(({ amount }, index) => {
+    const outside = oneNotice ? sharedOf(paid[0] as BillMatch)?.outside : undefined;
+    splitSharedDebit(own ?? row.amount, weights, outside).forEach(({ amount }, index) => {
       const item = paid[index] as BillMatch;
       parts.push({ item: { itemType: item.itemType, itemId: item.itemId }, row, amount });
     });

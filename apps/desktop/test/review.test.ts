@@ -581,9 +581,7 @@ describe('renderReview', () => {
     expect(field('amount').disabled).toBe(true);
     // It says what it is and why its fields do not change.
     expect(outlet.querySelector('.review-nav .muted')?.textContent).toMatch(/^Avviso TARI/);
-    expect(outlet.textContent).toContain(
-      "I dati letti di un avviso TARI non si cambiano: scegli solo l'appartamento.",
-    );
+    expect(outlet.textContent).toContain('I dati letti di un avviso TARI non si cambiano.');
     // Only the apartment is chosen; the read fields carry no mark of required.
     expect(outlet.querySelector<HTMLSelectElement>('#campo-appartamento')?.disabled).toBe(false);
     expect(outlet.querySelector('label[for="campo-amount"]')?.textContent).toBe('Importo');
@@ -604,6 +602,112 @@ describe('renderReview', () => {
     });
     // Its PDF is filed (R396, R610): no word of Da_smistare.
     expect(input.toast).toHaveBeenCalledWith('Avviso TARI salvato in Appartamento Uno.');
+  });
+
+  it('R611: asks whose each utility of a shared TARI notice is, before confirming', async () => {
+    const part = (label: string, amount: number) => ({ label, amount, source: source(2) });
+    const tari = {
+      ...reading(),
+      kind: 'tari',
+      documentKind: 'tari',
+      category: null,
+      // The first is read twice: one utility, one choice.
+      parts: [
+        part('00000000000001', 1000),
+        part('00000000000001', 2000),
+        part('00000000000002', 1620),
+      ],
+    } as ExtractionResult;
+    const unknown = (label: string) => ({
+      code: 'unknown-part',
+      severity: 'fail' as const,
+      message: 'Collegala qui sotto.',
+      about: { what: 'unknown-part' as const, label },
+    });
+    input.docs = [
+      doc({
+        reading: tari,
+        checks: ['00000000000001', '00000000000001', '00000000000002'].map(unknown),
+      }),
+    ];
+    draw();
+    // The type is no datum of a TARI notice: no empty field that cannot be filled in.
+    expect(field('category')).toBeNull();
+    const selects = [...outlet.querySelectorAll<HTMLSelectElement>('select[id^="campo-utenza-"]')];
+    expect(selects).toHaveLength(2);
+    expect(outlet.querySelector('label[for="campo-utenza-0"]')?.textContent).toBe(
+      '00000000000001 · € 30,00 *',
+    );
+    button("Conferma l'avviso").click();
+    expect(input.onConfirm).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(selects[0]);
+    expect(outlet.querySelector('#campo-utenza-0-errore')?.textContent).toBe(
+      "Scegli l'appartamento.",
+    );
+    const choose = (...ids: string[]) => {
+      for (const [i, id] of ids.entries()) {
+        const select = selects[i] as HTMLSelectElement;
+        select.value = id;
+        select.dispatchEvent(new Event('input'));
+      }
+      button("Conferma l'avviso").click();
+    };
+    choose('a1', 'a1');
+    expect(input.onConfirm).not.toHaveBeenCalled();
+    expect(outlet.querySelector('#campo-utenza-1-errore')?.textContent).toBe(
+      "Questo appartamento è già scelto per un'altra utenza.",
+    );
+    choose('a1', 'a2');
+    await flush();
+    expect(input.onConfirm).toHaveBeenCalledWith(input.docs[0], {
+      apartmentId: 'a1',
+      corrections: {},
+      links: [
+        { label: '00000000000001', apartmentId: 'a1' },
+        { label: '00000000000002', apartmentId: 'a2' },
+      ],
+    });
+  });
+
+  it('R611: takes «Non è in Robin» for a utility, not for all of them', async () => {
+    const part = (label: string, amount: number) => ({ label, amount, source: source(2) });
+    const about = (what: 'unknown-part' | 'outside-part', label: string) => ({
+      code: what,
+      severity: what === 'unknown-part' ? ('fail' as const) : ('ok' as const),
+      message: '',
+      about: { what, label },
+    });
+    const parts = [part('00000000000001', 3000), part('00000000000002', 1620)];
+    input.docs = [
+      doc({
+        reading: {
+          ...reading(),
+          kind: 'tari',
+          documentKind: 'tari',
+          category: null,
+          parts,
+        } as ExtractionResult,
+        // The second was said not in Robin on an earlier notice.
+        checks: [about('unknown-part', '00000000000001'), about('outside-part', '00000000000002')],
+      }),
+    ];
+    draw();
+    const [one, two] = [
+      ...outlet.querySelectorAll<HTMLSelectElement>('select[id^="campo-utenza-"]'),
+    ] as [HTMLSelectElement, HTMLSelectElement];
+    expect(two.selectedOptions[0]?.textContent).toBe('Non è in Robin');
+    one.value = two.value;
+    button("Conferma l'avviso").click();
+    expect(input.onConfirm).not.toHaveBeenCalled();
+    expect(outlet.querySelector('#campo-utenza-0-errore')?.textContent).toBe(
+      "Almeno un'utenza deve essere di un appartamento in Robin.",
+    );
+    one.value = 'a1';
+    button("Conferma l'avviso").click();
+    await flush();
+    expect(input.onConfirm.mock.calls[0]?.[1]).toMatchObject({
+      links: [{ label: '00000000000001', apartmentId: 'a1' }, { label: '00000000000002' }],
+    });
   });
 
   it('keeps the preview of the field in focus when an older one arrives late', async () => {

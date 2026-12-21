@@ -1344,6 +1344,45 @@ describe('matchToTransactions: shared TARI notice', () => {
     expect(outside.pending).toEqual([{ itemType: 'instalment', itemId: 'tari-app-a' }]);
   });
 
+  // Invented: a notice of 150,00, with 80,00 of app-a and 40,00 of a utility that is not in Robin.
+  const aloneInRobin = (): Instalment => {
+    const [aptA] = tariShared() as [Instalment, Instalment];
+    return {
+      ...aptA,
+      shared: {
+        ...(aptA.shared as NonNullable<Instalment['shared']>),
+        groupTotal: cents(15000),
+        weight: cents(8000),
+        outside: [{ label: '00000000000002', amount: cents(4000) }],
+      },
+    };
+  };
+
+  it('R611: matches the whole debit and gives the one apartment in Robin only its share', () => {
+    const result = run({
+      instalments: [aloneInRobin()],
+      transactions: [
+        tx('t1', '2026-03-16', -15000, { dispCode: 'D7' }),
+        tx('t1c', '2026-03-16', -80, { dispCode: 'D7' }),
+      ],
+    });
+    expect(result.invalidGroups).toEqual([]);
+    expect(result.pending).toEqual([]);
+    // As with both apartments in Robin: the rest of the debit and of the fee is nobody's here.
+    expect(result.matches.map((m) => [m.part, m.amount, m.confirmed])).toEqual([
+      ['amount', 10000, true],
+      ['commission', 53, true],
+    ]);
+  });
+
+  it('R611: a debit of the share alone is not the debit of the notice', () => {
+    const result = run({
+      instalments: [aloneInRobin()],
+      transactions: [tx('t1', '2026-03-16', -10000)],
+    });
+    expect(result.matches).toEqual([]);
+  });
+
   it('leaves an inconsistent group pending and reports it', () => {
     const [aptA, aptB] = tariShared() as [Instalment, Instalment];
     const ownAccount: Instalment = { ...aptB };
@@ -1758,6 +1797,41 @@ describe('tariDebits and tariTenantNote (R609)', () => {
     expect(found.get('tari-app-b')).not.toHaveProperty('issueDate');
     expect(found.get('tari-app-b')).not.toHaveProperty('number');
     expect(found.get('tari-app-b')).not.toHaveProperty('period');
+  });
+
+  it('R611: says what part of the debit is of a utility not in Robin', () => {
+    const [aptA] = tariShared() as [Instalment, Instalment];
+    const alone: Instalment = {
+      ...aptA,
+      shared: {
+        ...(aptA.shared as NonNullable<Instalment['shared']>),
+        groupTotal: cents(15000),
+        weight: cents(8000),
+        outside: [{ label: '00000000000002', amount: cents(4000) }],
+      },
+    };
+    const transactions = [tx('t1', '2026-03-16', -15000)];
+    const { matches } = run({ instalments: [alone], transactions });
+    const debit = tariDebits({
+      instalments: [alone],
+      matches,
+      transactions,
+      accounts: [],
+      apartments: [{ id: 'app-a', name: 'Appartamento A' }],
+    }).get('tari-app-a') as TariDebit;
+    expect(debit).toMatchObject({
+      total: 15000,
+      share: 10000,
+      outside: { inNotice: 4000, share: 5000 },
+      debts: [],
+    });
+    expect(tariNote(debit)).toContain(
+      "Utenze: Appartamento A 80,00 €, non in Robin 40,00 €; riparto dell'addebito in proporzione: Appartamento A 100,00 €, non in Robin 50,00 €.",
+    );
+    // The tenants read the share of their apartment, not the whole debit as if it were theirs.
+    expect(tariTenantNote(debit)).toContain(
+      'quota di questo appartamento per questi mesi 100,00 €',
+    );
   });
 
   it('takes the paying apartment from the account of the debit, as the balances do', () => {

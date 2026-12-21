@@ -55,6 +55,8 @@ export type CheckAbout =
   | { what: 'missing-parts' }
   | { what: 'duplicate-supply'; label: string }
   | { what: 'unknown-part'; label: string }
+  /** R611: the apartment of the utility is not in Robin. */
+  | { what: 'outside-part'; label: string }
   | { what: 'part-amount'; label: string }
   | { what: 'part-share'; label: string }
   | { what: 'duplicate-apartment' }
@@ -99,6 +101,8 @@ export type ProposalContext = {
    * between by weight (basis points).
    */
   supplies?: Pick<Supply, 'id' | 'label' | 'apartments' | 'earlierApartments' | 'deleted'>[];
+  /** R611: the labels of the utilities a person said are not in Robin. */
+  outside?: readonly string[];
 };
 
 type Fields = ExtractionResult['fields'];
@@ -494,9 +498,26 @@ function tariProposal(
       coversFrom: YearMonth;
       coversTo: YearMonth;
     }[] = [];
+    // R611: the utilities chosen now, or in the notices already registered, as not in Robin. A
+    // supply linked since wins.
+    const notHere = new Set(
+      [
+        ...(ctx.outside ?? []),
+        ...ctx.instalments
+          .filter((i) => i.deleted !== true)
+          .flatMap((i) => (i.shared?.outside ?? []).map((o) => o.label)),
+      ].map(foldText),
+    );
+    const outside: { label: string; amount: Cents }[] = [];
     for (const part of result.parts) {
       const target = byLabel.get(foldText(part.label));
-      if (target === undefined || target.apartments.length === 0) {
+      if (target === undefined && part.amount > 0 && notHere.has(foldText(part.label))) {
+        outside.push({ label: part.label, amount: part.amount });
+        checks.push({
+          ...ok('outside-part', `L'utenza «${part.label}» non è di un appartamento in Robin.`),
+          about: { what: 'outside-part', label: part.label },
+        });
+      } else if (target === undefined || target.apartments.length === 0) {
         checks.push(
           fail(
             'unknown-part',
@@ -571,6 +592,13 @@ function tariProposal(
       }
       seen.add(key);
     }
+    // Only when every utility has an answer: with one left out, a notice with one apartment in
+    // Robin stays incomplete and its debit is not split (R611).
+    const answered = result.parts.every(
+      (part) =>
+        known.some((k) => k.supplyId === byLabel.get(foldText(part.label))?.id) ||
+        outside.some((o) => o.label === part.label),
+    );
     const groupId = newId();
     for (const { apartmentId, amount, supplyId, coversFrom, coversTo } of known) {
       instalments.push({
@@ -584,7 +612,12 @@ function tariProposal(
         coversFrom,
         coversTo,
         rata: amount,
-        shared: { groupId, groupTotal: total, weight: amount },
+        shared: {
+          groupId,
+          groupTotal: total,
+          weight: amount,
+          ...(outside.length === 0 || !answered ? {} : { outside }),
+        },
       });
     }
   }

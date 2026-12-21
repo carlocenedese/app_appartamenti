@@ -66,7 +66,9 @@ export const screenDate = (iso: string): string =>
 
 /** The fields of the reading, in the order of the screen. */
 export function reviewFields(result: ExtractionResult): ReviewField[] {
-  return ORDER.map((name): ReviewField => {
+  // A TARI notice has no type to read or choose (R611).
+  const shown = isTari(result) ? ORDER.filter((name) => name !== 'category') : ORDER;
+  return shown.map((name): ReviewField => {
     if (name === 'category') {
       return {
         name,

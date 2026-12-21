@@ -38,6 +38,7 @@ import {
   rentMonths,
   rentParts,
   runReconciliation,
+  splitSharedDebit,
   withContractEnds,
 } from '@bollette/core';
 import type {
@@ -323,7 +324,11 @@ export async function loadMovementsPage(
       itemId: p.itemId,
       reason: p.reason,
       what,
-      expected: expectedDebit(item),
+      // A shared notice has one debit for all its apartments (R611).
+      expected:
+        'shared' in item && item.shared !== undefined
+          ? item.shared.groupTotal
+          : expectedDebit(item),
     });
   }
   // An outgoing with a bill proposed keeps that row: one action for each row (R-G19).
@@ -589,22 +594,42 @@ export async function confirmMonths(
     : { status: 'done', warnings: result.warnings, ...undoOf(result) };
 }
 
-/** A debit matched to its bill, for the amount debited (R2: «importo diverso»). */
+/** R611: the parts of a whole debit of a shared notice, one for each apartment in Robin. */
+async function noticeParts(store: Store, itemId: string, debit: Cents) {
+  const all = (await loadAll(store, 'instalment', InstalmentSchema)).records;
+  const shared = all.find((i) => i.id === itemId)?.shared;
+  if (shared === undefined) return undefined;
+  // `loadAll` sorts by id, as the core does when it splits.
+  const members = all.filter((i) => i.shared?.groupId === shared.groupId);
+  return splitSharedDebit(
+    debit,
+    members.map((i) => ({ itemId: i.id, weight: i.shared?.weight ?? shared.weight })),
+    shared.outside,
+  );
+}
+
+/**
+ * A debit matched to its bill, for the amount debited (R2: «importo diverso»), or to every
+ * instalment of a shared notice, each for its share.
+ */
 export async function confirmBill(io: MovementsIo, row: MovementRow): Promise<ConfirmResult> {
   if (row.proposal.kind !== 'match') return { status: 'refused', reason: 'not-match' };
+  const { itemType, itemId } = row.proposal;
+  const parts = (itemType === 'instalment'
+    ? await noticeParts(io.store, itemId, row.amount)
+    : undefined) ?? [
+    // Negative for a credit note.
+    { itemId, amount: -row.amount as Cents },
+  ];
   const result = await confirmMatch(
     io.store,
     {
-      parts: [
-        {
-          itemType: row.proposal.itemType,
-          itemId: row.proposal.itemId,
-          transactionId: row.transactionId,
-          // Negative for a credit note.
-          amount: -row.amount as Cents,
-          part: 'amount',
-        },
-      ],
+      parts: parts.map((p) => ({
+        ...p,
+        itemType,
+        transactionId: row.transactionId,
+        part: 'amount' as const,
+      })),
     },
     io.profileId,
     io.clock,

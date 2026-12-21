@@ -697,6 +697,16 @@ export const InstalmentSchema = RecordBaseSchema.extend({
       groupTotal: CentsSchema,
       /** This apartment's share of the notice, by supply. */
       weight: CentsSchema,
+      /**
+       * R611: the utilities of the notice whose apartment is not in Robin, with their part, the
+       * same on every instalment of the notice. Their part of the debit goes to nobody.
+       */
+      outside: z
+        .array(
+          z.object({ label: NonEmptyString, amount: CentsSchema.refine((amount) => amount > 0) }),
+        )
+        .min(1)
+        .optional(),
     })
     .optional(),
   coversFrom: YearMonthSchema,

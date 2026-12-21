@@ -237,8 +237,8 @@ function tariDetail(tari: TariDebit, onClose: () => void): HTMLElement {
   line(TEXT.months, monthRange(tari.from, tari.to));
   line(TEXT.debitHead, TEXT.debitLine(euro(tari.total), day(tari.date), tari.payer.name));
   panel.append(title, lines);
-  const { parts, payer, debts } = tari;
-  if (parts.length > 1) panel.append(tariTable(parts, euro));
+  const { parts, outside, payer, debts } = tari;
+  if (parts.length > 1 || outside !== undefined) panel.append(tariTable(parts, outside, euro));
   for (const { apartmentName, amount, commission } of debts) {
     const fee = commission === 0 ? undefined : euro(commission);
     panel.append(el('p', '', TEXT.owes(apartmentName, euro(amount), payer.name, fee)));
@@ -247,7 +247,11 @@ function tariDetail(tari: TariDebit, onClose: () => void): HTMLElement {
 }
 
 /** The apartments of a shared notice: the part on the notice and the share of the debit. */
-function tariTable(parts: TariDebit['parts'], euro: (amount: Cents) => string): HTMLElement {
+function tariTable(
+  parts: TariDebit['parts'],
+  outside: TariDebit['outside'],
+  euro: (amount: Cents) => string,
+): HTMLElement {
   const head = el('tr');
   for (const [label, className] of [
     [TEXT.apartment, ''],
@@ -269,6 +273,15 @@ function tariTable(parts: TariDebit['parts'], euro: (amount: Cents) => string): 
       el('td', '', name),
       el('td', 'num', euro(p.inNotice)),
       el('td', 'num', euro(p.share)),
+    );
+    body.append(tr);
+  }
+  if (outside !== undefined) {
+    const tr = el('tr');
+    tr.append(
+      el('td', '', TEXT.notInRobin),
+      el('td', 'num', euro(outside.inNotice)),
+      el('td', 'num', euro(outside.share)),
     );
     body.append(tr);
   }

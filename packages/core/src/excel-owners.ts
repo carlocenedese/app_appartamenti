@@ -230,6 +230,8 @@ function tariSheet(
     notice.apartments.find((a) => a.id === id);
   const sum = (pick: (notice: (typeof notices)[number]) => number | undefined) =>
     euro(total(notices.map((n) => pick(n) ?? 0)));
+  // R611: the part of the utilities not in Robin, when a notice has one.
+  const outside = notices.some((n) => n.debit.outside !== undefined);
   const day = (value: ISODate | undefined) => (value === undefined ? null : date(value));
   const rows = notices.map((n): (XlsxCell | null)[] => [
     text(n.instalment.esercizio),
@@ -245,6 +247,7 @@ function tariSheet(
     date(n.debit.date),
     text(n.debit.payer.name),
     ...columns.flatMap(([id]) => [euro(partOf(n, id)?.inNotice), euro(partOf(n, id)?.share)]),
+    ...(outside ? [euro(n.debit.outside?.inNotice), euro(n.debit.outside?.share)] : []),
     text(tariNote(n.debit)),
   ]);
   return {
@@ -265,6 +268,7 @@ function tariSheet(
         'Data addebito',
         'Pagato dal conto di',
         ...columns.flatMap(([, name]) => [`${name}: nell'avviso`, `${name}: quota dell'addebito`]),
+        ...(outside ? ["Non in Robin: nell'avviso", "Non in Robin: quota dell'addebito"] : []),
         'Nota',
       ].map(text),
       ...rows,
@@ -278,6 +282,9 @@ function tariSheet(
           sum((n) => partOf(n, id)?.inNotice),
           sum((n) => partOf(n, id)?.share),
         ]),
+        ...(outside
+          ? [sum((n) => n.debit.outside?.inNotice), sum((n) => n.debit.outside?.share)]
+          : []),
       ],
     ],
     header: 1,
