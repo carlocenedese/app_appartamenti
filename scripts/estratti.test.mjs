@@ -1553,7 +1553,7 @@ describe('pnpm estratti uscite, giroconti e saldi (piano 3c, task 10)', () => {
   const noData = (text) => {
     for (const secret of SECRETS) expect(text).not.toContain(secret);
     expect(text).not.toMatch(
-      /(?<![0-9a-f-])(50000|45000|30000|20000|18600|10104|10000|8496|6300|5000|4000|1500|18576)(?![0-9a-f-])/,
+      /(?<![0-9a-f-])(50000|45000|30000|20000|16500|8947|10000|7553|6300|5000|4000|1500|17633)(?![0-9a-f-])/,
     );
     expect(text).not.toMatch(/[0-9],[0-9]{2}/);
     expect(scanText(text)).toEqual([]);
@@ -1789,7 +1789,7 @@ describe('pnpm estratti uscite, giroconti e saldi (piano 3c, task 10)', () => {
   );
 
   it(
-    'saldi --dettagli dà l’importo e le voci: Appartamento B deve a Appartamento A 185,76 € (esempio del disegno)',
+    'saldi --dettagli dà l’importo e le voci: Appartamento B deve a Appartamento A 176,33 € (esempio del disegno)',
     async () => {
       const dir = join(root, `d${String((counter += 1))}`);
       mkdirSync(dir);
@@ -1839,33 +1839,33 @@ describe('pnpm estratti uscite, giroconti e saldi (piano 3c, task 10)', () => {
         by: 'auto',
       });
       const tari = { kind: 'tari', esercizio: '2027', coversFrom: '2027-01', coversTo: '2027-12' };
-      const shared = (weight) => ({ groupId: 'avviso-1', groupTotal: 18600, weight });
+      const shared = (weight) => ({ groupId: 'avviso-1', groupTotal: 16500, weight });
       await putRecords(dir, {
         account: [account('acc-app-a', 'app-a'), account('acc-app-b', 'app-b')],
         instalment: [
           instalment('tari-b', {
             ...tari,
             apartmentId: 'app-a',
-            rata: 10104,
-            shared: shared(10104),
+            rata: 8947,
+            shared: shared(8947),
           }),
           instalment('tari-l', {
             ...tari,
             apartmentId: 'app-b',
             paidFromApartmentId: 'app-a',
-            rata: 8496,
-            shared: shared(8496),
+            rata: 7553,
+            shared: shared(7553),
           }),
           instalment('condo-l', { apartmentId: 'app-b', paidFromApartmentId: 'app-a' }),
         ],
         match: [
-          match('tari-b', 't-tari', '2027-03-31', 10104),
-          match('tari-l', 't-tari', '2027-03-31', 8496),
+          match('tari-b', 't-tari', '2027-03-31', 8947),
+          match('tari-l', 't-tari', '2027-03-31', 7553),
           match('condo-l', 't-condo', '2027-04-05', 30000),
           match('condo-l', 't-comm', '2027-04-05', 80, 'commission'),
         ],
         transaction: [
-          tx('t-tari', '2027-03-31', -18600),
+          tx('t-tari', '2027-03-31', -16500),
           tx('t-condo', '2027-04-05', -30000),
           tx('t-comm', '2027-04-05', -80),
           tx('t-forn', '2027-04-10', -5000),
@@ -1909,9 +1909,9 @@ describe('pnpm estratti uscite, giroconti e saldi (piano 3c, task 10)', () => {
         {
           creditorApartmentId: 'app-a',
           debtorApartmentId: 'app-b',
-          amount: 18576,
+          amount: 17633,
           items: [
-            expect.objectContaining({ kind: 'rata', amount: 8496, refId: 'tari-l' }),
+            expect.objectContaining({ kind: 'rata', amount: 7553, refId: 'tari-l' }),
             expect.objectContaining({ kind: 'commissione', amount: 80, refId: 'condo-l' }),
             expect.objectContaining({ kind: 'rata', amount: 30000, refId: 'condo-l' }),
             expect.objectContaining({ kind: 'giroconto', amount: -20000, refId: 'tr-1' }),

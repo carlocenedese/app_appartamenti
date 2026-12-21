@@ -197,7 +197,7 @@ cambiare layout. Per Tauri le icone vanno esportate come SVG con `shape-renderin
 
 Berchet (5 posti): Marco T., Sofia B., Luca P. (da dicembre, 9 mesi), Anna V., Pietro L.; quota
 per posto e mese € 65,20; costi totali € 3.912,00 = Elettricità € 1.178,88 (12 × € 98,24) + Gas
-€ 1.264,20 + Acqua € 312,48 + Internet € 359,40 (12 × € 29,95) + TARI € 404,16 (4 × € 101,04) +
-Condominio € 392,88; a carico inquilini € 3.716,40, posto libero 3 mesi € 195,60; forfait
+€ 1.264,20 + Acqua € 312,48 + Internet € 359,40 (12 × € 29,95) + TARI € 357,88 (4 × € 89,47) +
+Condominio € 439,16; a carico inquilini € 3.716,40, posto libero 3 mesi € 195,60; forfait
 incassato € 3.540,00; conguaglio totale € 176,40 (da - € 57,60 a € 62,40). Lovarini: Giulia R.
 non ha pagato l'affitto di novembre. Pulci: rata condominio del 05/11 scaduta, saldo - € 63,00.

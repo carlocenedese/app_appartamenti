@@ -38,7 +38,7 @@ stile più tre schermate statiche in SVG che mostrano come apparirebbe l'app.
    degli appartamenti con semaforo, le prossime scadenze, chi ha pagato questo mese.
 
 Dati inventati ma realistici e coerenti tra le schermate (5 inquilini a Berchet, importi in
-centesimi plausibili: luce 98,24 €, internet 29,95 €, TARI 101,04 €, conguaglio per inquilino
+centesimi plausibili: luce 98,24 €, internet 29,95 €, TARI 89,47 €, conguaglio per inquilino
 tra −60 € e +90 €). **Mai nomi, IBAN, codici fiscali o indirizzi di persone reali**: usa nomi
 inventati (es. Giulia R., Marco T., Sofia B., Luca P., Anna V.).
 

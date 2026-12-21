@@ -719,16 +719,16 @@ describe('Step 3b: items paid in instalments (R3)', () => {
       esercizio: '2027',
       rateIndex: 1,
       rateCount: 3,
-      rata: cents(10075),
+      rata: cents(9003),
       coversFrom: yearMonth('2027-01'),
       coversTo: yearMonth('2027-04'),
     });
     const result = calc({
       instalments: [quota],
-      matches: [match(quota, 10104)],
+      matches: [match(quota, 8947)],
       tenancies: FOUR_FULL_YEAR,
     });
-    expect(sum(result.tenants.map((t) => t.spese))).toBe(10104);
+    expect(sum(result.tenants.map((t) => t.spese))).toBe(8947);
   });
 });
 

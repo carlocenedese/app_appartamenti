@@ -303,7 +303,7 @@
 <circle cx="324" cy="560" r="15.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.7"/>
 <path d="M319.1 555.1 L328.9 564.9 M328.9 555.1 L319.1 564.9" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
 <text x="356" y="554" font-family="'Nunito Sans', 'Avenir Next', sans-serif" font-size="16" font-weight="800" fill="#0B2E4A" text-anchor="start" >TARI Pulci scaduta il 30/10</text>
-<text x="356" y="578" font-family="'Nunito Sans', 'Avenir Next', sans-serif" font-size="14" font-weight="400" fill="#3C5F78" text-anchor="start" >€ 101,04 · non ancora pagata dal conto Pulci</text>
+<text x="356" y="578" font-family="'Nunito Sans', 'Avenir Next', sans-serif" font-size="14" font-weight="400" fill="#3C5F78" text-anchor="start" >€ 89,47 · non ancora pagata dal conto Pulci</text>
 <rect x="800" y="547" width="68" height="26" rx="13.0" fill="#EEF4F8" stroke="#C5D6E2"/>
 <rect x="803" y="549" width="62" height="9.9" rx="4.9" fill="#FFFFFF" opacity="0.65"/>
 <circle cx="814" cy="560.0" r="3" fill="#3C5F78"/>

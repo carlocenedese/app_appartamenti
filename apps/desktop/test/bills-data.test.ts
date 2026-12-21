@@ -186,7 +186,7 @@ describe('loadBillsData', () => {
       rateIndex: 3,
       rateCount: 3,
       dueDate: '2026-11-16',
-      rata: 10104,
+      rata: 8947,
       quotaProprieta: 0,
       conguaglioPrec: 0,
       coversFrom: '2026-09',
@@ -322,7 +322,7 @@ describe('loadBillsData', () => {
       rateIndex: 3,
       rateCount: 3,
       dueDate: '2026-11-16',
-      rata: 10104,
+      rata: 8947,
       quotaProprieta: 0,
       conguaglioPrec: 0,
       coversFrom: '2026-09',
@@ -334,7 +334,7 @@ describe('loadBillsData', () => {
         itemType: 'instalment',
         category: 'tari',
         instalment: { index: 3, count: 3, esercizio: '2026' },
-        amount: 10104,
+        amount: 8947,
         state: 'waiting',
       }),
     ]);
@@ -362,25 +362,27 @@ describe('loadBillsData', () => {
         rata: weight,
         quotaProprieta: 0,
         conguaglioPrec: 0,
-        shared: { groupId: 'g1', groupTotal: 18600, weight },
+        shared: { groupId: 'g1', groupTotal: 16500, weight },
         coversFrom: '2026-09',
         coversTo: '2026-12',
       });
-    rate('i1', 'a1', 10075);
-    rate('i2', 'a2', 8471);
+    rate('i1', 'a1', 9003);
+    rate('i2', 'a2', 7600);
+    // R612: the share of the debit, not the part in the notice (since January).
+    expect((await loaded()).rows[0]).toMatchObject({ amount: 8947, state: 'waiting' });
     expect((await loaded()).rows[0]?.tari).toBeUndefined();
     put('transaction', {
       id: 'tx',
       apartmentId: 'a1',
       accountId: 'acc1',
       date: '2026-11-16',
-      amount: -18600,
+      amount: -16500,
       description: 'PAGOPA TARI',
       statementHash: 'hash-s1',
     });
     for (const [id, amount] of [
-      ['i1', 10104],
-      ['i2', 8496],
+      ['i1', 8947],
+      ['i2', 7553],
     ] as const) {
       put('match', {
         id: `m-${id}`,
@@ -395,16 +397,16 @@ describe('loadBillsData', () => {
       });
     }
     const [row] = (await loaded()).rows;
-    // The row stays as it is: the part in the notice, which the note shows too.
-    expect(row).toMatchObject({ id: 'i1', amount: 10075, state: 'paid' });
+    // The same amount once paid; the part in the notice is in the note.
+    expect(row).toMatchObject({ id: 'i1', amount: 8947, state: 'paid' });
     expect(row?.tari).toMatchObject({
       issueDate: '2026-10-05',
-      total: 18600,
+      total: 16500,
       date: '2026-11-16',
       payer: { name: 'Appartamento Uno' },
       parts: [
-        { apartmentName: 'Appartamento Uno', inNotice: 10075, share: 10104 },
-        { apartmentName: 'Appartamento Due', inNotice: 8471, share: 8496 },
+        { apartmentName: 'Appartamento Uno', inNotice: 9003, share: 8947 },
+        { apartmentName: 'Appartamento Due', inNotice: 7600, share: 7553 },
       ],
     });
   });

@@ -198,7 +198,7 @@ describe('scanText', () => {
     ]);
     expect(
       kinds(
-        'Berchet 2024-25, Pulci 2020-21, Berchet 100,75 €, Pulci 1.234,56 €, Berchet: 5, Berchet_Nord',
+        'Berchet 2024-25, Pulci 2020-21, Berchet 90,03 €, Pulci 1.234,56 €, Berchet: 5, Berchet_Nord',
       ),
     ).toEqual([]);
   });

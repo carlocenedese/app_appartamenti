@@ -513,6 +513,22 @@ describe('taxTable (plan 10, task 3)', () => {
     });
   });
 
+  it('R612: an unpaid shared TARI notice counts for the share of its debit', () => {
+    const shared = {
+      groupId: 'g1',
+      groupTotal: 15000,
+      weight: 20000,
+      outside: [{ label: '00000000000002', amount: 10000 }],
+    };
+    const tables = taxTable(
+      input({
+        matches: [],
+        instalments: parse('instalment', [{ ...tari('tari-n1', 'nord', 3, 20000), shared }]),
+      }),
+    );
+    expect(rowOf(tables, 'user1', 'tari')?.expected).toBe(10000);
+  });
+
   it('a «tasse» debit of the year without assignment flags cedolare, IMU and registro', () => {
     const tables = taxTable(
       input({

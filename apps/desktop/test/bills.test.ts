@@ -45,7 +45,7 @@ const list = (): BillsList => ({
       instalment: { index: 3, count: 3, esercizio: '2026' },
       from: ym('2026-09'),
       to: ym('2026-12'),
-      amount: c(10104),
+      amount: c(8947),
       debitDates: [d('2026-11-16')],
       state: 'paid',
     }),
@@ -114,32 +114,32 @@ const withTari = (over: Partial<TariDebit> = {}): BillsList => {
   const tari: TariDebit = {
     issueDate: d('2026-10-05'),
     ...months,
-    total: c(18600),
+    total: c(16500),
     commission: c(0),
     date: d('2026-11-16'),
-    share: c(10104),
+    share: c(8947),
     payer: { id: 'a1', name: 'Appartamento Uno' },
     parts: [
       {
         apartmentId: 'a1',
         apartmentName: 'Appartamento Uno',
         ...months,
-        inNotice: c(10075),
-        share: c(10104),
+        inNotice: c(9003),
+        share: c(8947),
       },
       {
         apartmentId: 'a2',
         apartmentName: 'Appartamento Due',
         ...months,
-        inNotice: c(8471),
-        share: c(8496),
+        inNotice: c(7600),
+        share: c(7553),
       },
     ],
     debts: [
       {
         apartmentId: 'a2',
         apartmentName: 'Appartamento Due',
-        amount: c(8496),
+        amount: c(7553),
         commission: c(0),
       },
     ],
@@ -186,14 +186,14 @@ describe('the note of a TARI notice (R609)', () => {
         'Mesi assegnati',
         'settembre–dicembre 2026',
         'Addebito',
-        '€ 186,00 il 16/11/2026, conto Appartamento Uno',
+        '€ 165,00 il 16/11/2026, conto Appartamento Uno',
       ],
       table: [
         ['Appartamento', "Nell'avviso", "Quota dell'addebito"],
-        ['Appartamento Uno', '€ 100,75', '€ 101,04'],
-        ['Appartamento Due', '€ 84,71', '€ 84,96'],
+        ['Appartamento Uno', '€ 90,03', '€ 89,47'],
+        ['Appartamento Due', '€ 76,00', '€ 75,53'],
       ],
-      owes: ['Appartamento Due deve € 84,96 a Appartamento Uno.'],
+      owes: ['Appartamento Due deve € 75,53 a Appartamento Uno.'],
     });
   });
 
@@ -222,7 +222,7 @@ describe('the note of a TARI notice (R609)', () => {
         'Mesi assegnati',
         'settembre–dicembre 2026',
         'Addebito',
-        '€ 186,00 il 16/11/2026, conto Appartamento Uno',
+        '€ 165,00 il 16/11/2026, conto Appartamento Uno',
       ],
       table: [],
       owes: [],
@@ -238,7 +238,7 @@ describe('the note of a TARI notice (R609)', () => {
       outside: { inNotice: c(4000), share: c(5000) },
     }).click();
     const text = outlet.querySelector('#tari-quota tbody')?.textContent?.replace(/\u00a0/g, ' ');
-    expect(text).toBe('Appartamento Uno€ 100,75€ 101,04Non in Robin€ 40,00€ 50,00');
+    expect(text).toBe('Appartamento Uno€ 90,03€ 89,47Non in Robin€ 40,00€ 50,00');
   });
 
   it('says the number of the notice when it is known', () => {
@@ -276,10 +276,10 @@ describe('the note of a TARI notice (R609)', () => {
       amount: c(amount),
       commission: c(commission),
     });
-    const debts = [debt('a2', 'Appartamento Due', 8533, 37), debt('a3', 'Appartamento Tre', 9, 0)];
+    const debts = [debt('a2', 'Appartamento Due', 7590, 37), debt('a3', 'Appartamento Tre', 9, 0)];
     drawTari({ debts }).click();
     expect(detail().owes).toEqual([
-      'Appartamento Due deve € 85,33 a Appartamento Uno (di cui € 0,37 di commissione).',
+      'Appartamento Due deve € 75,90 a Appartamento Uno (di cui € 0,37 di commissione).',
       'Appartamento Tre deve € 0,09 a Appartamento Uno.',
     ]);
   });
@@ -289,7 +289,7 @@ describe('the note of a TARI notice (R609)', () => {
     if (two === undefined) throw new Error('no part');
     drawTari({ parts: [two] }).click();
     expect(detail().table).toEqual([]);
-    expect(detail().owes).toEqual(['Appartamento Due deve € 84,96 a Appartamento Uno.']);
+    expect(detail().owes).toEqual(['Appartamento Due deve € 75,53 a Appartamento Uno.']);
   });
 
   it('closes with Esc from the «i» too, after the Esc that closes its tooltip', () => {

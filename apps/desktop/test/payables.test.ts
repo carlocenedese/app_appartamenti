@@ -62,7 +62,7 @@ const ROWS: PayableRow[] = [
     shared: true,
     state: 'pagata',
     dueDate: '2026-11-16',
-    expected: 10104 as Cents,
+    expected: 8947 as Cents,
     paidOn: '2026-11-16',
   }),
 ].map((r) => ({

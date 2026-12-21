@@ -71,13 +71,13 @@
     <use href="#warn" x="20" y="492" width="14" height="14"/>
     <text x="44" y="504" font-size="14" font-weight="600" fill="#1C2433">Rata condominio Lovarini</text>
     <text x="44" y="522" font-size="12" fill="#5C6370">10/12 · tra 29 giorni</text>
-    <text x="370" y="504" class="num" font-size="14" font-weight="600" fill="#1C2433" text-anchor="end">€ 186,00</text>
+    <text x="370" y="504" class="num" font-size="14" font-weight="600" fill="#1C2433" text-anchor="end">€ 165,00</text>
     <line x1="20" y1="536" x2="370" y2="536" stroke="#E3DCCB"/>
 
     <circle cx="27" cy="555" r="6.5" fill="none" stroke="#5C6370" stroke-width="1.4"/>
     <text x="44" y="560" font-size="14" font-weight="600" fill="#1C2433">TARI Berchet, rata 4</text>
     <text x="44" y="578" font-size="12" fill="#5C6370">16/12 · tra 35 giorni</text>
-    <text x="370" y="560" class="num" font-size="14" font-weight="600" fill="#1C2433" text-anchor="end">€ 101,04</text>
+    <text x="370" y="560" class="num" font-size="14" font-weight="600" fill="#1C2433" text-anchor="end">€ 89,47</text>
   </g>
 
   <!-- chi ha pagato -->

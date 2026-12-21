@@ -59,7 +59,7 @@ export interface BillRow {
   instalment?: { index: number; count: number; esercizio: string };
   from: YearMonth;
   to: YearMonth;
-  /** The amount of the document (`expectedDebit`). */
+  /** The amount of the document (`expectedDebit`); of a shared notice, the share (`expectedOf`). */
   amount: Cents;
   dueDate?: ISODate;
   debitDates: ISODate[];
@@ -107,7 +107,7 @@ const sum = (rows: readonly BillRow[]) => ({
 });
 
 export function billsList(
-  input: ConguaglioInput & Pick<ExcelInput, 'tari'>,
+  input: ConguaglioInput & Pick<ExcelInput, 'tari' | 'shares'>,
   result: ConguaglioResult,
 ): BillsList {
   const { apartment, period } = input;
@@ -195,6 +195,7 @@ export function billsList(
   };
   const instalmentRow = (i: Instalment): BillRow => {
     const tari = input.tari?.get(i.id);
+    const amount = input.shares?.get(i.id) ?? expectedDebit(i);
     return {
       itemType: 'instalment',
       id: i.id,
@@ -202,9 +203,9 @@ export function billsList(
       instalment: { index: i.rateIndex, count: i.rateCount, esercizio: i.esercizio },
       from: i.coversFrom,
       to: i.coversTo,
-      amount: expectedDebit(i),
+      amount,
       dueDate: i.dueDate,
-      ...stateOf('instalment', i.id, expectedDebit(i)),
+      ...stateOf('instalment', i.id, amount),
       ...(tari === undefined ? {} : { tari }),
     };
   };

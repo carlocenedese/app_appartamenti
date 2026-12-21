@@ -13,8 +13,8 @@ import { commitChange, latestOperationByPath, readJournal, writesBlocked } from 
 import {
   MATCH_WINDOW,
   expectedDebit,
+  expectedOf,
   matchToTransactions,
-  sharedGroupProblem,
   statementPeriodsOf,
   validateMatches,
   matchId,
@@ -395,27 +395,6 @@ export type ConfirmMatchResult =
         | 'class-has-dependents';
     }
   | { status: 'refused'; reason: 'invalid-matches'; errors: MatchCheckError[] };
-
-/** The expected amount of an item; for an instalment of a shared notice, its share of the total. */
-function expectedOf(item: Bill | Instalment, instalments: Instalment[]): Cents | undefined {
-  const shared = 'rata' in item ? item.shared : undefined;
-  if (shared === undefined) return expectedDebit(item);
-  const { groupId, groupTotal } = shared;
-  const group = instalments
-    .filter((i) => i.shared?.groupId === groupId)
-    .sort((a, b) => compareText(a.id, b.id));
-  // The same check as the automatic matching: an invalid notice has no share to confirm.
-  if (sharedGroupProblem(group) !== undefined) return undefined;
-  const shares = splitSharedDebit(
-    cents(-groupTotal),
-    group.map((i) => ({
-      itemId: i.id,
-      weight: (i.shared as NonNullable<Instalment['shared']>).weight,
-    })),
-    shared.outside,
-  );
-  return shares.find((s) => s.itemId === item.id)?.amount as Cents;
-}
 
 /**
  * Confirms by hand the matches of `parts` (several items, several movements), `by: 'manual'`, in

@@ -127,13 +127,13 @@ describe('«Bollette» in English', () => {
       number: '2026/1/00000',
       issueDate: d('2026-10-05'),
       ...months,
-      total: c(18600),
+      total: c(16500),
       commission: c(80),
       date: d('2026-11-16'),
-      share: c(10104),
+      share: c(8947),
       payer: { id: 'A', name: 'Flat A' },
-      parts: [part('A', 10075, 10104), part('B', 8471, 8496)],
-      debts: [{ apartmentId: 'B', apartmentName: 'Flat B', amount: c(8533), commission: c(37) }],
+      parts: [part('A', 9003, 8947), part('B', 7600, 7553)],
+      debts: [{ apartmentId: 'B', apartmentName: 'Flat B', amount: c(7590), commission: c(37) }],
     };
     const rows = [row({ category: 'tari', state: 'paid', ...months, tari })];
     renderBills(outlet, { kind: 'ready', list: { ...list(), rows }, annual: true });
@@ -147,11 +147,11 @@ describe('«Bollette» in English', () => {
       'Months assigned',
       'September–December 2026',
       'Debit',
-      '€ 186,00 on 16/11/2026, account Flat A',
+      '€ 165,00 on 16/11/2026, account Flat A',
       'Apartment',
       'On the notice',
       'Share of the debit',
-      'Flat B owes € 85,33 to Flat A (of which € 0,37 bank fee).',
+      'Flat B owes € 75,90 to Flat A (of which € 0,37 bank fee).',
     ]);
   });
 

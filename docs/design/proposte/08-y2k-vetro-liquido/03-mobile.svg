@@ -179,7 +179,7 @@
 <path d="M42.7 448.7 L49.3 455.3 M49.3 448.7 L42.7 455.3" stroke="#FFFFFF" stroke-width="2.0" stroke-linecap="round"/>
 <text x="68" y="448" font-family="'Nunito Sans', 'Avenir Next', sans-serif" font-size="15" font-weight="800" fill="#0B2E4A" text-anchor="start" >TARI Pulci</text>
 <text x="68" y="467" font-family="'Nunito Sans', 'Avenir Next', sans-serif" font-size="13" font-weight="600" fill="#A3201F" text-anchor="start" >scaduta il 30/10</text>
-<text x="352" y="454" font-family="'Nunito Sans', 'Avenir Next', sans-serif" font-size="15" font-weight="800" fill="#0B2E4A" text-anchor="end" >€ 101,04</text>
+<text x="352" y="454" font-family="'Nunito Sans', 'Avenir Next', sans-serif" font-size="15" font-weight="800" fill="#0B2E4A" text-anchor="end" >€ 89,47</text>
 <circle cx="46" cy="493.5" r="11" fill="#0B4A73" opacity="0.12"/>
 <circle cx="46" cy="492" r="11" fill="url(#orbY)"/>
 <ellipse cx="46" cy="486.7" rx="6.8" ry="3.7" fill="#FFFFFF" opacity="0.6"/>

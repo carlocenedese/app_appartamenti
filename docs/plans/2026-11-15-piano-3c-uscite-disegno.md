@@ -183,15 +183,15 @@ di un appartamento insieme). Per la coppia (X, Y), «Y deve a X» è:
 - \+ le `movementClass` confermate (non escluse) su un conto di X con `apartmentId` Y;
 - − i `transfer` `saldo` da un conto di Y a uno di X; + quelli da X a Y;
 - poi il netto con il verso opposto: si mostra una sola riga per coppia («Appartamento B deve a Appartamento A
-  185,76 €») con l'elenco delle voci (data, tipo, quota, `id` del documento o del movimento).
+  176,33 €») con l'elenco delle voci (data, tipo, quota, `id` del documento o del movimento).
 
 `toSplit` elenca gli F24 confermati senza importo. Le voci presunte (senza estratto) sono la domanda
 11. Le entrate (canoni) non entrano mai nel saldo.
 
-**Esempio (importi inventati).** Dal conto di Appartamento A: quota di Appartamento B della TARI comune 84,96 €
+**Esempio (importi inventati).** Dal conto di Appartamento A: quota di Appartamento B della TARI comune 75,53 €
 (l'esempio di R3), rata condominiale di Appartamento B 300,00 € con commissione 0,80 €, bonifico a un
 fornitore di 50,00 €; dal conto di Appartamento B a quello di Appartamento A un giroconto «saldo» di 200,00 €.
-Saldo: 84,96 + 300,00 + 0,80 − 200,00 = **Appartamento B deve a Appartamento A 185,76 €**. Il bonifico al
+Saldo: 75,53 + 300,00 + 0,80 − 200,00 = **Appartamento B deve a Appartamento A 176,33 €**. Il bonifico al
 fornitore non entra (è un'uscita di Appartamento A).
 
 Riga di comando `estratti saldi`: di default solo coppie di `id` di appartamento e numero di voci;
@@ -265,7 +265,7 @@ importi inventati.
     commissione: Appartamento B deve 300,80 €.
 11. **Le voci presunte (periodo senza estratto) entrano nel saldo?** Raccomando: no, elencate a parte
     «non verificate», senza importo nel netto. Esempio: rata di Appartamento B di 300,00 € del 2025, nessun
-    estratto di Appartamento A per quel mese: non entra nei 185,76 € dell'esempio, ma compare nell'elenco.
+    estratto di Appartamento A per quel mese: non entra nei 176,33 € dell'esempio, ma compare nell'elenco.
 
 ## Mie scelte (da controllare)
 
@@ -303,7 +303,7 @@ tabella:
   conflitto di regole; F24 mai automatico;
 - giroconti: due gambe legate, una gamba sola, verso opposto aumenta il debito, bonifico a un
   fornitore mai giroconto;
-- saldo dell'esempio: 185,76 € con l'elenco delle voci;
+- saldo dell'esempio: 176,33 € con l'elenco delle voci;
 - invariante «una sola categoria per movimento»; ingresso mescolato, stesso risultato; corsa ripetuta
   senza scritture, archivio identico byte per byte;
 - riga di comando: senza `--dettagli` `scanText` non trova nomi, IBAN, causali né importi;

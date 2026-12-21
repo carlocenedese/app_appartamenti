@@ -80,7 +80,7 @@ const SECRETS = [
 ];
 // Distinctive invented amounts in cents (rents 400,00/410,00/460,00, bills, F24...).
 const AMOUNTS =
-  /(?<![0-9a-f-])(40000|41000|46000|50000|12000|9000|4500|8000|18600|10075|8471|10104|8496|19800|15000|4800|100000|60000|40000|3500|2000|1500|35000|36000|5000|6000|70000|10000|6700|120000|80000|30000)(?![0-9a-f-])/;
+  /(?<![0-9a-f-])(40000|41000|46000|50000|12000|9000|4500|8000|16500|9003|7600|8947|7553|19800|15000|4800|100000|60000|40000|3500|2000|1500|35000|36000|5000|6000|70000|10000|6700|120000|80000|30000)(?![0-9a-f-])/;
 
 let root;
 let dir;
@@ -232,7 +232,7 @@ const rowsA = [
   ...MONTHS.slice(6).map((m) => [`${m}-06`, 'Bonifico da Sempronio Prova, affitto', 41000]),
   ['2025-10-10', 'ADDEBITO CONDOMINIO VIA INVENTATA', -19800],
   ['2026-01-20', 'ADDEBITO SDD Gas-Inventato', -12000],
-  ['2026-03-16', 'ADDEBITO TARI Comune-Inventato', -18600],
+  ['2026-03-16', 'ADDEBITO TARI Comune-Inventato', -16500],
   ['2026-04-15', 'ADDEBITO SDD Luce-Inventata', -9000, 'A123'],
   ['2026-04-15', 'Commissioni e spese', -80, 'A123'],
   ['2026-04-07', 'Bonifico a Caio Inventato restituzione caparra', -50000],
@@ -537,8 +537,8 @@ describe.sequential('ciclo completo con la CLI vera', () => {
       ]) {
         await run('utenza', ['--etichetta', label, '--appartamento', apt]);
       }
-      // The TARI notice of January–April 2026 shared by A and B (spec R3 example: 186,00 split
-      // as 101,04 / 84,96 by the supplies 100,75 / 84,71).
+      // The TARI notice of January–April 2026 shared by A and B (spec R3 example: 165,00 split
+      // as 89,47 / 75,53 by the supplies 90,03 / 76,00).
       const tari = await pdfWithReading('Appartamento-A', 'tari-2026-1.pdf', {
         kind: 'tari',
         category: null,
@@ -549,11 +549,11 @@ describe.sequential('ciclo completo con la CLI vera', () => {
           dueDate: '2026-03-16',
           periodStart: '2026-01-01',
           periodEnd: '2026-04-30',
-          amount: 18600,
+          amount: 16500,
         },
         parts: [
-          ['UTENZA-A', 10075],
-          ['UTENZA-B', 8471],
+          ['UTENZA-A', 9003],
+          ['UTENZA-B', 7600],
         ],
       });
       const t = await step(
@@ -1243,11 +1243,11 @@ describe.sequential('ciclo completo: verifiche incrociate', () => {
     expect([shared.negativeSpaced.code, shared.negativeSpaced.json.status]).toEqual([0, 'saved']);
   });
 
-  it('E1: l’avviso TARI comune si abbina da solo 101,04 / 84,96 (§42 R3)', () => {
+  it('E1: l’avviso TARI comune si abbina da solo 89,47 / 75,53 (§42 R3)', () => {
     expect(shared.tariInvalid).toEqual([]);
     expect(shared.tariMatches).toEqual([
-      ['apt-a', 10104, true],
-      ['apt-b', 8496, true],
+      ['apt-a', 8947, true],
+      ['apt-b', 7553, true],
     ]);
   });
 
@@ -1338,7 +1338,7 @@ describe.sequential('ciclo completo: verifiche incrociate', () => {
     const t = conguagliA();
     for (const id of Object.keys(t)) expect([id, t[id].excel]).toEqual([id, t[id].calc]);
     // Hand oracle (spec §42 R1, R3, R4, R7; posti 2, always two tenants). The TARI share of A,
-    // 101,04 over January–April, is 12,63 a tenant and month.
+    // 89,47 over January–April, is 12,63 a tenant and month.
     expect(Object.fromEntries(Object.entries(t).map(([id, v]) => [id, v.calc]))).toEqual({
       't-uno': {
         spese: 10500 + 40 + 1000 - 1500 + 5052,
@@ -1363,7 +1363,7 @@ describe.sequential('ciclo completo: verifiche incrociate', () => {
     const matched = shared.matches
       .filter((m) => items.has(m.itemId) && m.confirmed !== false)
       .reduce((sum, m) => sum + m.amount, 0);
-    expect(matched).toBe(12000 + 9000 + 80 + 19800 + 10104);
+    expect(matched).toBe(12000 + 9000 + 80 + 19800 + 8947);
     const carried = shared.calc['apt-a'].tenants.reduce(
       (sum, c) => sum + c.spese + c.commissione + c.condominio.rata + c.condominio.conguaglioPrec,
       shared.calc['apt-a'].unassigned,
@@ -1374,11 +1374,11 @@ describe.sequential('ciclo completo: verifiche incrociate', () => {
     const totals = shared.sheets['Appartamento-A'].Conguagli.find((r) => r[0] === 'Totale');
     expect([cents(totals[4]) + cents(totals[5])]).toEqual([carried + 1000 + 1000 - 1500]);
     // B: one tenant on two beds bears it all (plan 21, decided by user1 on 19 Nov 2026), nothing to
-    // the owners; TARI 84,96 = 21,24 a month.
+    // the owners; TARI 75,53 = 21,24 a month.
     expect(shared.calc['apt-b'].tenants[0]).toMatchObject({
-      spese: 8000 + 8496,
+      spese: 8000 + 7553,
       forfaitIncassato: 54000,
-      due: -50000 + 4000 + 8496,
+      due: -50000 + 4000 + 7553,
     });
     expect(shared.calc['apt-b'].unassigned).toBe(0);
   });
@@ -1387,8 +1387,8 @@ describe.sequential('ciclo completo: verifiche incrociate', () => {
     const [pair] = shared.saldi.json.pairs;
     expect([pair.creditorApartmentId, pair.debtorApartmentId]).toEqual(['apt-a', 'apt-b']);
     // B's IMU share of the F24 paid by A (400,00 of 1.000,00) + 300,00 sent by A to B + 50,00 by
-    // hand + B's share of the shared TARI paid by A (84,96).
-    expect(pair.amount).toBe(40000 + 30000 + 5000 + 8496);
+    // hand + B's share of the shared TARI paid by A (75,53).
+    expect(pair.amount).toBe(40000 + 30000 + 5000 + 7553);
   });
 
   it('tabella tasse coerente con le stime, le scadenze e il F24', () => {
@@ -1427,7 +1427,7 @@ describe.sequential('ciclo completo: verifiche incrociate', () => {
 
   it('tasse e scadenze: la TARI pagata con l’addebito comune non è «in ritardo» (E1)', () => {
     const rows = Object.fromEntries(shared.tasse.json.tables[0].rows.map((r) => [r.voce, r]));
-    expect(rows.tari.paid).toBe(18600);
+    expect(rows.tari.paid).toBe(16500);
     expect(shared.scadenze.json.items.filter((i) => i.kind === 'tari').map((i) => i.state)).toEqual(
       ['pagata', 'pagata'],
     );
@@ -1440,8 +1440,8 @@ describe.sequential('ciclo completo: verifiche incrociate', () => {
       { label: 'Interessi legali', amount: 450 },
       { label: 'Conguaglio bollette', amount: 11060 - 3789 },
     ]);
-    // B's tenant bears the empty bed too (plan 21): credit 500,00 − 40,00 − 84,96.
-    expect(shared.caparraB.json.statement.total).toBe(50000 + 650 + 50000 - 4000 - 8496);
+    // B's tenant bears the empty bed too (plan 21): credit 500,00 − 40,00 − 75,53.
+    expect(shared.caparraB.json.statement.total).toBe(50000 + 650 + 50000 - 4000 - 7553);
   });
 
   it('modulo Word scritto nella cartella dell’inquilino con i valori della scheda', () => {
@@ -1648,12 +1648,12 @@ describe('sonde fuori dal ciclo', () => {
             dueDate: '2026-03-16',
             periodStart: '2026-01-01',
             periodEnd: '2026-04-30',
-            amount: 18600,
+            amount: 16500,
           }).map(([k, v]) => [k, field(v)]),
         ),
         parts: [
-          ['UTENZA-X', 10075],
-          ['UTENZA-Y', 8471],
+          ['UTENZA-X', 9003],
+          ['UTENZA-Y', 7600],
         ].map(([label, amount]) => ({
           label,
           amount,

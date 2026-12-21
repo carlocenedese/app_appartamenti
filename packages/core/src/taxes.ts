@@ -7,7 +7,7 @@
 import { cedolareExpected, cedolareRateForYear } from './contract';
 import { ownerShareOf } from './excel-owners';
 import { imuRates } from './imu';
-import { expectedDebit } from './match';
+import { expectedDebit, expectedOf } from './match';
 import { TAX_VOICES, YearSchema } from './model';
 import type {
   Apartment,
@@ -223,6 +223,7 @@ export function taxTable(input: TaxTableInput): TaxpayerTable[] {
   const transactions = new Map(live(input.transactions).map((t) => [t.id, t]));
   const classes = live(input.classes);
   const classOf = new Map(classes.map((c) => [c.transactionId, c]));
+  const notices = live(input.instalments);
   const taxPayments = live(input.taxPayments);
   const assigned = new Set(taxPayments.map((p) => p.transactionId));
   const instalmentMatches = live(input.matches).filter(
@@ -288,7 +289,9 @@ export function taxTable(input: TaxTableInput): TaxpayerTable[] {
         at('tari').paid += instalmentMatches
           .filter((m) => m.itemId === instalment.id && m.by !== 'assumed')
           .reduce((sum, m) => sum + m.amount, 0);
-      } else if (own.length === 0) at('tari').expected += expectedDebit(instalment);
+      } else if (own.length === 0) {
+        at('tari').expected += expectedOf(instalment, notices) ?? expectedDebit(instalment);
+      }
     }
 
     // Condominio, the owners' part (R305): the tax year is the year of the debit (answer of

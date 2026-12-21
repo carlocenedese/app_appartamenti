@@ -257,6 +257,28 @@ describe('scadenzario (plan 9, task 2)', () => {
     ]);
   });
 
+  it('R612: expects of a shared notice the share of its debit, not the part since January', () => {
+    const shared = (weight: number, over = {}) => ({
+      groupId: 'g1',
+      groupTotal: 15000,
+      weight,
+      ...over,
+    });
+    const rate = (id: string, weight: number, over = {}) =>
+      instalment(id, { kind: 'tari', rata: weight, shared: shared(weight, over) });
+    const expected = (...instalments: ReturnType<typeof instalment>[]) =>
+      scadenzario({ ...empty, instalments }).items.map((i) => [i.id, i.expected]);
+    // The third notice of a year: 300,00 since January, 150,00 to pay.
+    expect(expected(rate('i-a', 20000), rate('i-b', 10000))).toEqual([
+      ['i-a', 10000],
+      ['i-b', 5000],
+    ]);
+    const outside = [{ label: '00000000000002', amount: 10000 }];
+    expect(expected(rate('i-a', 20000, { outside }))).toEqual([['i-a', 10000]]);
+    // An incomplete notice has no share: its own part, as before.
+    expect(expected(rate('i-a', 20000))).toEqual([['i-a', 20000]]);
+  });
+
   it('takes a confirmed debit on a shared notice as paid (sums checked when confirmed)', () => {
     const shared = { groupId: 'g1', groupTotal: 50000, weight: 1 };
     const { items } = scadenzario({

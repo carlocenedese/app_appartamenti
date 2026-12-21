@@ -30,7 +30,7 @@
 //                      than the placeholders user1, user2, <nome>, x.
 //   address            A house number after an apartment name (Berchet, Lovarini, Pulci):
 //                      "Berchet 3", "Pulci 2a", "Lovarini_5". Years ("Berchet 2024-25") and
-//                      amounts ("Berchet 100,75 €") are not house numbers. The bare names are fine.
+//                      amounts ("Berchet 90,03 €") are not house numbers. The bare names are fine.
 //
 // Addresses and private paths are not checked in the files that define them (NAME_CHECK_FILES):
 // their tests spell examples. Names are checked there too.
