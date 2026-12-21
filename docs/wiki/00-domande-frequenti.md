@@ -112,7 +112,7 @@ Sì, se non passa dal conto: premi «Registra un pagamento», in «Cosa» scegli
 
 ### Il contratto è scaduto: ne posso fare uno nuovo con un'altra durata?
 
-Sì. Apri l'appartamento e premi «Nuovo contratto» accanto a «Modifica». Scegli il tipo (anche diverso da quello di prima), controlla il primo mese, che Robin propone dopo la fine dell'ultimo contratto, e scrivi l'ultimo. In «Chi resta» gli inquilini del contratto di prima sono già spuntati: chi resta passa nel nuovo con lo stesso affitto. Il contratto di prima resta com'è. Se il nuovo comincia a metà annualità, quell'annualità ha un solo conguaglio, o due se gli inquilini cambiano al cambio di contratto. Vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md) e [Conguaglio ed Excel](10-conguaglio-ed-excel.md).
+Sì. Apri l'appartamento, vai in «Inquilini» e premi «Nuovo contratto», a destra di «Aggiungi inquilino». Scegli il tipo (anche diverso da quello di prima), controlla il primo mese, che Robin propone dopo la fine dell'ultimo contratto, e scrivi l'ultimo. In «Chi resta» gli inquilini del contratto di prima sono già spuntati: chi resta passa nel nuovo con lo stesso affitto. Il contratto di prima resta com'è. Se il nuovo comincia a metà annualità, quell'annualità ha un solo conguaglio, o due se gli inquilini cambiano al cambio di contratto. Vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md) e [Conguaglio ed Excel](10-conguaglio-ed-excel.md).
 
 ### Come vedo quanto restituire della caparra a chi esce?
 

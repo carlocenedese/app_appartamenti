@@ -1,4 +1,4 @@
-<!-- FONTE: 369a41388c396cc9 -->
+<!-- FONTE: 2475a53e7151919b -->
 
 # Frequently asked questions
 
@@ -114,7 +114,7 @@ Yes, if it does not go through the account: press «Record a payment», in «Wha
 
 ### The contract has ended: can I make a new one with a different length?
 
-Yes. Open the apartment and press «New contract» next to «Edit». Choose the type (even different from the earlier one), check the first month, which Robin proposes after the end of the last contract, and write the last one. In «Who stays» the tenants of the earlier contract are already ticked: whoever stays moves into the new one with the same rent. The earlier contract stays as it is. If the new one starts in the middle of a lease year, that lease year has a single settlement, or two if the tenants change at the change of contract. See [Apartments and utilities](02-appartamenti-e-utenze.md) and [Settlement and Excel](10-conguaglio-ed-excel.md).
+Yes. Open the apartment, go to «Tenants» and press «New contract», to the right of «Add tenant». Choose the type (even different from the earlier one), check the first month, which Robin proposes after the end of the last contract, and write the last one. In «Who stays» the tenants of the earlier contract are already ticked: whoever stays moves into the new one with the same rent. The earlier contract stays as it is. If the new one starts in the middle of a lease year, that lease year has a single settlement, or two if the tenants change at the change of contract. See [Apartments and utilities](02-appartamenti-e-utenze.md) and [Settlement and Excel](10-conguaglio-ed-excel.md).
 
 ### How do I see how much of the deposit to return to a tenant who leaves?
 
