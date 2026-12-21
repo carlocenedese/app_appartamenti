@@ -46,6 +46,7 @@ export const TEXT = texts<{
   shareOf: (title: string) => string;
   notice: string;
   issuedOn: (date: string) => string;
+  noticeOf: (number: string, date: string) => string;
   months: string;
   debitLine: (amount: string, date: string, account: string) => string;
   apartment: string;
@@ -136,6 +137,7 @@ export const TEXT = texts<{
     shareOf: (title) => `Come è calcolata la quota: ${title}`,
     notice: 'Avviso',
     issuedOn: (date) => `emesso il ${date}`,
+    noticeOf: (number, date) => `${number} del ${date}`,
     months: 'Mesi assegnati',
     debitLine: (amount, date, account) => `${amount} il ${date}, conto ${account}`,
     apartment: 'Appartamento',
@@ -231,6 +233,7 @@ export const TEXT = texts<{
     shareOf: (title) => `How the share is calculated: ${title}`,
     notice: 'Notice',
     issuedOn: (date) => `issued on ${date}`,
+    noticeOf: (number, date) => `${number}, issued on ${date}`,
     months: 'Months assigned',
     debitLine: (amount, date, account) => `${amount} on ${date}, account ${account}`,
     apartment: 'Apartment',

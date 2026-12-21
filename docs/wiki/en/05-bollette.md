@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 98ffe0a66c8f8896 -->
+<!-- FONTE: 59d24b5ada0fb5ac -->
 
 # Bills
 
@@ -154,7 +154,7 @@ A TARI notice for two apartments goes into the `Da_smistare` of one of the two. 
 
 When the debit of a TARI notice is in the bank statement, in «Bills» there is an «i» next to the name of the notice. Press it to open «How the share is calculated» under the row; press it again, or press Esc, to close it (from the «i» the first Esc closes only the tooltip). It shows:
 
-- **Notice**: the issue date, if Robin read it;
+- **Notice**: the number and the issue date, if Robin read them;
 - **Months assigned**: the months the notice covers in the settlement;
 - **Debit**: the whole amount, the date and the account that paid.
 
@@ -162,7 +162,9 @@ If the notice is for more than one apartment there is also a table, with each on
 
 If the account of another apartment paid, there is a line for each apartment that owes, with how much and to whom. The figure is what «Balance between accounts» counts for that notice: if the bank took a fee, the line says how much of it is included.
 
-There is no «i» if something is missing: the debit is not yet in the bank statement, the match with the debit is only proposed and not confirmed yet, another apartment's part of a shared notice is missing or not matched, the notice was confirmed by hand for a past year, it was paid with more than one debit, or the debit also pays other items. The number of the notice is not shown, because Robin does not keep it: you find it on the PDF.
+There is no «i» if something is missing: the debit is not yet in the bank statement, the match with the debit is only proposed and not confirmed yet, another apartment's part of a shared notice is missing or not matched, the notice was confirmed by hand for a past year, it was paid with more than one debit, or the debit also pays other items.
+
+For the notices recorded before Robin kept the number, the number is not shown: you find it on the PDF. The whole account of each notice is also in the «TARI» sheet of the file for the owners only (see [Settlement and Excel](10-conguaglio-ed-excel.md)).
 
 ## Undo a bill
 

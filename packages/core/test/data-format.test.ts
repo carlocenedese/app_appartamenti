@@ -78,6 +78,8 @@ const FINGERPRINTS: Record<number, string> = {
   19: '9229653b92250f5148d7c73e18d00bcf52f6b67833f8e7b3df0a2bb1a17a6db6',
   // R607 (user1, 21 Dec 2026): note of the paid mark of a payable.
   20: '6abc6da4ff33cf1864a31424f9fe84e20a483a55417cda188071c5cb940e6e90',
+  // R609 (user1, 21 Dec 2026): noticeNumber and declaredPeriod of a TARI instalment.
+  21: '20e66f4dc70341167bf3311ce5ee8877924b7ddbcc3fc97246d4e22e4af71e7c',
 };
 
 const SCHEMAS_DIR = fileURLToPath(new URL('../../../docs/schemas', import.meta.url));

@@ -676,6 +676,10 @@ export const InstalmentSchema = RecordBaseSchema.extend({
   dueDate: ISODateSchema,
   /** Date the notice was issued (data di emissione), written in the TARI note when present. */
   issueDate: ISODateSchema.optional(),
+  /** R609, TARI only: the number written on the notice; absent when it was not read. */
+  noticeNumber: NonEmptyString.optional(),
+  /** R609, TARI only: the period the notice declares, not the assigned months; both days or none. */
+  declaredPeriod: z.object({ start: ISODateSchema, end: ISODateSchema }).optional(),
   /** Amount of this instalment; it may differ from one instalment to the next. */
   rata: CentsSchema,
   /** Condominium only: the owner's yearly total for this apartment, 0 if absent. */

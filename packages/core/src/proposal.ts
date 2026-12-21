@@ -438,6 +438,7 @@ function tariProposal(
     );
   }
   const issueDate = valueOf(fields.issueDate);
+  const noticeNumber = valueOf(fields.number)?.trim() ?? '';
   const base = {
     kind: 'tari' as const,
     esercizio: rate.esercizio,
@@ -445,6 +446,11 @@ function tariProposal(
     rateCount: 3,
     dueDate,
     ...(issueDate === undefined ? {} : { issueDate }),
+    // R609: as read; a blank number or a period turned round is not a datum.
+    ...(noticeNumber === '' ? {} : { noticeNumber }),
+    ...(declaredStart === undefined || declaredEnd === undefined || declaredEnd < declaredStart
+      ? {}
+      : { declaredPeriod: { start: declaredStart, end: declaredEnd } }),
     quotaProprieta: 0 as Cents,
     conguaglioPrec: 0 as Cents,
     coversFrom: rate.coversFrom,

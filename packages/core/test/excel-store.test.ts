@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildConguaglioWorkbook,
+  buildOwnersWorkbook,
   commitChange,
   loadExcelInput,
   planMatch,
@@ -76,6 +77,9 @@ describe('loadExcelInput', () => {
         "Addebito 180,00 € il 16/11/2026 per l'intero avviso; " +
         'quota di questo appartamento per questi mesi 100,00 €.',
     });
+    // The owners' file has the same notice, with every apartment and the debt.
+    const owners = buildOwnersWorkbook(loaded.input).sheets[1]?.rows[2] ?? [];
+    expect(owners.at(-1)?.value).toMatch(/ sul conto di Nord\. Utenze: Nord .*Storno: Sud deve /);
     // The share of the note is the amount of the row.
     expect(row?.[7]).toEqual({ kind: 'euro', value: 10000 });
     expect(row?.[11]?.value).not.toMatch(/Nord|Sud|deve/);

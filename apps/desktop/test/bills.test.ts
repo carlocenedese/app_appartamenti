@@ -115,6 +115,7 @@ const withTari = (over: Partial<TariDebit> = {}): BillsList => {
     issueDate: d('2026-10-05'),
     ...months,
     total: c(18600),
+    commission: c(0),
     date: d('2026-11-16'),
     share: c(10104),
     payer: { id: 'a1', name: 'Appartamento Uno' },
@@ -226,6 +227,16 @@ describe('the note of a TARI notice (R609)', () => {
       table: [],
       owes: [],
     });
+  });
+
+  it('says the number of the notice when it is known', () => {
+    const notice = (over: Partial<TariDebit>) => {
+      drawTari(over).click();
+      return detail().lines.slice(0, 2);
+    };
+    const number = '2026/1/00000';
+    expect(notice({ number })).toEqual(['Avviso', '2026/1/00000 del 05/10/2026']);
+    expect(notice({ number, issueDate: undefined })).toEqual(['Avviso', '2026/1/00000']);
   });
 
   it('names the months of each part when they differ', () => {

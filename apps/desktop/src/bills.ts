@@ -213,8 +213,8 @@ export function crossingText(row: BillRow): string | undefined {
 const TARI_DETAIL = 'tari-quota';
 
 /**
- * R609: how a TARI notice was split, under its row. The number of the notice is not stored, so it
- * is not here. An amount never breaks across lines.
+ * R609: how a TARI notice was split, under its row. A notice registered before format 21 has no
+ * number. An amount never breaks across lines.
  */
 function tariDetail(tari: TariDebit, onClose: () => void): HTMLElement {
   const euro = (amount: Cents): string => formatEuro(amount).replace(/([-€]) /g, '$1\u00a0');
@@ -230,7 +230,10 @@ function tariDetail(tari: TariDebit, onClose: () => void): HTMLElement {
   const lines = el('dl', 'new-summary');
   const line = (label: string, value: string): void =>
     lines.append(el('dt', '', label), el('dd', '', value));
-  if (tari.issueDate !== undefined) line(TEXT.notice, TEXT.issuedOn(day(tari.issueDate)));
+  const issued = tari.issueDate === undefined ? undefined : day(tari.issueDate);
+  if (tari.number !== undefined) {
+    line(TEXT.notice, issued === undefined ? tari.number : TEXT.noticeOf(tari.number, issued));
+  } else if (issued !== undefined) line(TEXT.notice, TEXT.issuedOn(issued));
   line(TEXT.months, monthRange(tari.from, tari.to));
   line(TEXT.debitHead, TEXT.debitLine(euro(tari.total), day(tari.date), tari.payer.name));
   panel.append(title, lines);

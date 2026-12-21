@@ -273,6 +273,7 @@ const NOT_LABELS = new Set([
   'Classificate le uscite…',
   'Affitti versati',
   'Versamenti conguaglio',
+  'Condominio',
   'Nota',
   'Conguaglio chiuso il 05/12/2026',
   'Conguaglio provvisorio: voci in attesa 2',

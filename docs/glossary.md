@@ -63,7 +63,7 @@ prima di usarlo nel codice. Le parole inglesi che si leggono sulle schermate son
 | stato del conguaglio               | settlement status (`settlementStatus`)                           | saldato, parziale, da pagare, da restituire, versato in più (R178)                   |
 | periodo di un versamento           | settlement period of a payment (`settlementPeriodOf`)            | senza mese indicato: fino alla fine del periodo successivo (R177)                    |
 | motivo dell'attesa                 | pending reason (`reason`)                                        | in attesa di pagamento, importo diverso, quota maggiore della rata (R179)            |
-| Excel dei proprietari              | owners' file (`buildOwnersWorkbook`)                             | riservato, mai agli inquilini (sezione 12, R174)                                     |
+| Excel dei proprietari              | owners' file (`buildOwnersWorkbook`)                             | riservato, mai agli inquilini (R174); fogli «Condominio» e «TARI» (R609)             |
 | preventivo, consuntivo             | condominium budget, final account (`condoDocument`)              | documenti dell'esercizio; consuntivo = rendiconto (R190)                             |
 | piano rate                         | instalment plan                                                  | le `Instalment` dello stesso appartamento ed esercizio (R190)                        |
 | quota conduttore                   | tenants' share (`quotaConduttore`)                               | dal documento dell'amministratore, che vince (R192)                                  |

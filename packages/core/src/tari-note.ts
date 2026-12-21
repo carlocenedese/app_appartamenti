@@ -6,7 +6,7 @@
 import { sharedGroupProblem } from './match';
 import type { Account, Apartment, BankTransaction, BillMatch, Instalment } from './model';
 import type { Cents } from './money';
-import { MONTH_NAMES } from './period';
+import { MONTH_NAMES, lastDayOfMonth } from './period';
 import type { ISODate, YearMonth } from './period';
 import { compareText } from './text';
 
@@ -41,70 +41,75 @@ export function monthRangeLabel(from: YearMonth, to: YearMonth): string {
   return `${start.name} ${start.year}–${end.name} ${end.year}`;
 }
 
-export interface TariNotePart {
-  apartmentName: string;
-  /** Total of this supply on the notice. */
-  utenzaTotal: Cents;
-  /** This apartment's share of the debit, from `splitSharedDebit`. */
-  share: Cents;
-  /** True when the debit left another apartment's account, which this one must pay back. */
-  paidFromOtherAccount: boolean;
+/** `periodo gennaio–aprile 2026`, or its days when it is not whole months. */
+function periodText({ start, end }: { start: ISODate; end: ISODate }): string {
+  const from = start.slice(0, 7) as YearMonth;
+  const to = end.slice(0, 7) as YearMonth;
+  const whole = start.endsWith('-01') && end === lastDayOfMonth(to) && from <= to;
+  return `periodo ${whole ? monthRangeLabel(from, to) : `dal ${noteDate(start)} al ${noteDate(end)}`}`;
+}
+
+/** The assigned months of the whole notice, and what each apartment has in it over its stretches. */
+export function tariNotice({ parts, from, to }: TariDebit): {
+  from: YearMonth;
+  to: YearMonth;
+  apartments: { id: string; name: string; inNotice: Cents; share: Cents }[];
+} {
+  const apartments = new Map<string, { id: string; name: string; inNotice: Cents; share: Cents }>();
+  for (const p of parts) {
+    const known = apartments.get(p.apartmentId);
+    apartments.set(p.apartmentId, {
+      id: p.apartmentId,
+      name: p.apartmentName,
+      inNotice: ((known?.inNotice ?? 0) + p.inNotice) as Cents,
+      share: ((known?.share ?? 0) + p.share) as Cents,
+    });
+  }
+  return {
+    from: parts.reduce((min, p) => (p.from < min ? p.from : min), from),
+    to: parts.reduce((max, p) => (p.to > max ? p.to : max), to),
+    apartments: [...apartments.values()],
+  };
 }
 
 /**
- * The Italian note of a TARI notice: number, date of issue when known, declared period, assigned months, the debit with its
- * date and account; with more than one part, the supply totals, the shares of the debit and one
- * "Storno" sentence for each apartment that owes its share to the paying account.
- * Throws a `RangeError` unless exactly one part is paid from its own account and the shares sum
- * to the debit.
+ * The whole Italian note of a TARI notice, for the owners: number, date of issue and declared
+ * period when known, assigned months, the debit with its date and account, the part of each
+ * apartment; with more than one, the shares of the debit; one "Storno" sentence for each apartment
+ * that owes the paying account, with the commission it includes, as the screen says it.
  */
-export function tariNote(input: {
-  avviso: { number: string; periodLabel: string; dueDate: ISODate; issueDate?: ISODate };
-  months: { from: YearMonth; to: YearMonth };
-  transaction: BankTransaction;
-  parts: TariNotePart[];
-}): string {
-  const { avviso, months, transaction, parts } = input;
-  const payers = parts.filter((part) => !part.paidFromOtherAccount);
-  const [payer] = payers;
-  if (payers.length !== 1 || payer === undefined) {
-    throw new RangeError('A TARI notice is paid from exactly one account');
-  }
-  const debit = Math.abs(transaction.amount) as Cents;
-  if (parts.reduce((sum, part) => sum + part.share, 0) !== debit) {
-    throw new RangeError('The shares of a TARI notice must sum to its debit');
-  }
-
-  const sentences = [
-    `Avviso ${avviso.number}${avviso.issueDate === undefined ? '' : ` del ${noteDate(avviso.issueDate)}`}, periodo ${avviso.periodLabel}, mesi assegnati ${monthRangeLabel(months.from, months.to)}.`,
-    `Addebito ${noteEuro(debit)} il ${noteDate(transaction.date)} sul conto di ${payer.apartmentName}.`,
-  ];
-  const list = (amountOf: (part: TariNotePart) => Cents): string =>
-    parts.map((part) => `${part.apartmentName} ${noteEuro(amountOf(part))}`).join(', ');
-  if (parts.length === 1) {
-    sentences.push(`Utenze: ${list((part) => part.utenzaTotal)}.`);
-  } else {
-    sentences.push(
-      `Utenze: ${list((part) => part.utenzaTotal)}; riparto dell'addebito in proporzione: ` +
-        `${list((part) => part.share)}.`,
-    );
-    for (const part of parts.filter((p) => p.paidFromOtherAccount)) {
-      sentences.push(
-        `Storno: ${part.apartmentName} deve ${noteEuro(part.share)} a ${payer.apartmentName}.`,
-      );
-    }
-  }
-  return sentences.join(' ');
+export function tariNote(debit: TariDebit): string {
+  const { from, to, apartments } = tariNotice(debit);
+  const list = (of: 'inNotice' | 'share'): string =>
+    apartments.map((a) => `${a.name} ${noteEuro(a[of])}`).join(', ');
+  const issued = debit.issueDate === undefined ? '' : ` del ${noteDate(debit.issueDate)}`;
+  const period = debit.period === undefined ? '' : `, ${periodText(debit.period)}`;
+  const split =
+    apartments.length === 1 ? '' : `; riparto dell'addebito in proporzione: ${list('share')}`;
+  return [
+    `Avviso ${debit.number ?? 'TARI'}${issued}${period}, mesi assegnati ${monthRangeLabel(from, to)}.`,
+    `Addebito ${noteEuro(debit.total)} il ${noteDate(debit.date)} sul conto di ${debit.payer.name}.`,
+    `Utenze: ${list('inNotice')}${split}.`,
+    ...debit.debts.map(({ apartmentName, amount, commission }) => {
+      const fee = commission === 0 ? '' : ` (di cui ${noteEuro(commission)} di commissione)`;
+      return `Storno: ${apartmentName} deve ${noteEuro(amount)} a ${debit.payer.name}${fee}.`;
+    }),
+  ].join(' ');
 }
 
-/** What is known of the debit of one TARI instalment (R609); the notice number is not stored. */
+/** What is known of the debit of one TARI instalment (R609). */
 export interface TariDebit {
+  /** The number and the declared period of the notice, when they were read. */
+  number?: string;
+  period?: { start: ISODate; end: ISODate };
   issueDate?: ISODate;
   /** The assigned months of this instalment. */
   from: YearMonth;
   to: YearMonth;
   /** The whole debit, positive. */
   total: Cents;
+  /** The bank commission of the whole notice, on the same account; no part of `total`. */
+  commission: Cents;
   date: ISODate;
   /** This instalment's share of the debit. */
   share: Cents;
@@ -201,14 +206,16 @@ export function tariDebits(input: {
           compareText(a.from, b.from),
       );
     const debts = new Map<string, TariDebit['debts'][number]>();
+    let allCommission = 0;
     for (const i of notice) {
-      if (i.apartmentId === payerId) continue;
       const commission = (commissions.get(i.id) ?? [])
         .filter((m) => {
           const row = transactions.get(m.transactionId);
           return row !== undefined && payerOf(row) === payerId;
         })
         .reduce((sum, m) => sum + m.amount, 0);
+      allCommission += commission;
+      if (i.apartmentId === payerId) continue;
       const known = debts.get(i.apartmentId);
       debts.set(i.apartmentId, {
         apartmentId: i.apartmentId,
@@ -223,10 +230,13 @@ export function tariDebits(input: {
     );
     for (const i of notice) {
       out.set(i.id, {
+        ...(i.noticeNumber === undefined ? {} : { number: i.noticeNumber }),
+        ...(i.declaredPeriod === undefined ? {} : { period: i.declaredPeriod }),
         ...(i.issueDate === undefined ? {} : { issueDate: i.issueDate }),
         from: i.coversFrom,
         to: i.coversTo,
         total: -tx.amount as Cents,
+        commission: allCommission as Cents,
         date: tx.date,
         share: shareOf(i),
         payer: { id: payerId, name: payerName },
@@ -244,13 +254,14 @@ export function tariDebits(input: {
  * debt between accounts.
  */
 export function tariTenantNote(debit: TariDebit): string {
+  const number = debit.number === undefined ? '' : ` ${debit.number}`;
   const issued = debit.issueDate === undefined ? '' : ` del ${noteDate(debit.issueDate)}`;
   const share =
     debit.parts.length === 1
       ? ''
       : ` per l'intero avviso; quota di questo appartamento per questi mesi ${noteEuro(debit.share)}`;
   return (
-    `Avviso TARI${issued}, mesi assegnati ${monthRangeLabel(debit.from, debit.to)}. ` +
+    `Avviso TARI${number}${issued}, mesi assegnati ${monthRangeLabel(debit.from, debit.to)}. ` +
     `Addebito ${noteEuro(debit.total)} il ${noteDate(debit.date)}${share}.`
   );
 }

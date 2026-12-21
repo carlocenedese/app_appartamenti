@@ -124,9 +124,11 @@ describe('«Bollette» in English', () => {
       share: c(share),
     });
     const tari = {
+      number: '2026/1/00000',
       issueDate: d('2026-10-05'),
       ...months,
       total: c(18600),
+      commission: c(80),
       date: d('2026-11-16'),
       share: c(10104),
       payer: { id: 'A', name: 'Flat A' },
@@ -141,7 +143,7 @@ describe('«Bollette» in English', () => {
     ).toEqual([
       'How the share is calculated',
       'Notice',
-      'issued on 05/10/2026',
+      '2026/1/00000, issued on 05/10/2026',
       'Months assigned',
       'September–December 2026',
       'Debit',
