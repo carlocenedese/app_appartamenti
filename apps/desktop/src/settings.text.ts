@@ -61,7 +61,6 @@ export const TEXT = texts({
     thresholdsOwn:
       'In percentuale, come 20,00. Vuota: nessuna soglia. Salvando, questo appartamento non usa più le soglie comuni, anche se lasci tutto vuoto.',
     removeOwn: 'Togli le soglie proprie',
-    removeOwnOf: (name: string) => `Togli le soglie proprie: ${name}`,
     year: 'Anno',
     yearHelp: 'Come 2026.',
     rate: 'Tasso',
@@ -76,7 +75,6 @@ export const TEXT = texts({
     rateUse: (value: string) => `${value} · interessi della caparra`,
     rateName: (year: string) => `tasso del ${year}`,
     remove: 'Togli',
-    removeRate: (year: string) => `Togli il tasso del ${year}`,
     addRate: 'Aggiungi un tasso',
     rateLower: 'tasso legale',
     imuF24: (flats: string) => `F24 dell’IMU${flats === '' ? '' : ` di ${flats}`}`,
@@ -89,7 +87,6 @@ export const TEXT = texts({
     rememberedNote:
       'Con «Togli» Robin non usa più quella regola: le uscite già classificate restano come sono. Una regola finita perché un’altra ne ha preso il posto resta finita.',
     noCounterparty: 'F24 senza controparte',
-    removeRule: (name: string) => `Togli la regola: ${name}`,
   },
   en: {
     metrics: { consumption: 'Consumption', amount: 'Amount', unitPrice: 'Unit price' },
@@ -152,7 +149,6 @@ export const TEXT = texts({
     thresholdsOwn:
       'As a percentage, such as 20,00. Empty: no threshold. Once saved, this apartment no longer uses the common thresholds, even if you leave everything empty.',
     removeOwn: 'Remove custom thresholds',
-    removeOwnOf: (name: string) => `Remove custom thresholds: ${name}`,
     year: 'Year',
     yearHelp: 'Such as 2026.',
     rate: 'Rate',
@@ -167,7 +163,6 @@ export const TEXT = texts({
     rateUse: (value: string) => `${value} · interest on the deposit`,
     rateName: (year: string) => `rate for ${year}`,
     remove: 'Remove',
-    removeRate: (year: string) => `Remove the rate for ${year}`,
     addRate: 'Add a rate',
     rateLower: 'statutory interest rate',
     imuF24: (flats: string) => `IMU F24${flats === '' ? '' : ` of ${flats}`}`,
@@ -180,6 +175,5 @@ export const TEXT = texts({
     rememberedNote:
       'With «Remove» Robin no longer uses that rule: the outgoings already classified stay as they are. A rule ended because another one took its place stays ended.',
     noCounterparty: 'F24 without counterparty',
-    removeRule: (name: string) => `Remove the rule: ${name}`,
   },
 });

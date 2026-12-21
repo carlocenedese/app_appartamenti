@@ -1109,7 +1109,7 @@ body:has(.shell) {
   cursor: default;
 }
 /* The tooltip of «⋯» would cover its open list. */
-.row-menu.row-menu-open .legend {
+.legend-host.row-menu.row-menu-open .legend {
   display: none;
 }
 /* The list of «⋯»: placed by `rowMenu` when it opens; fixed, so the box of the table does not

@@ -16,6 +16,8 @@ import { signOf } from './signs';
 import { screenDate } from './review-model';
 import { withInfo } from './info-tip';
 import { el, formatPercent } from './view-util';
+import { iconAction } from './icon-action';
+import { rowMenu } from './row-menu';
 
 export interface SettingsActions {
   tolerance: (bp: number | null) => Promise<ActionOutcome>;
@@ -355,33 +357,37 @@ const panelActions = (
   reload: () => actions.reload(section),
 });
 
-/** «Togli»: one undoable write, said in a message; no panel and no confirmation (plan 63). */
-function remover(
+/**
+ * «Togli», an item of the row's «⋯» (choice 13, R601): one undoable write, said in a message; no
+ * panel and no confirmation (plan 63). Refused, the keyboard goes back to «⋯».
+ */
+function removeItem(
   state: Ready,
   section: string,
   label: string,
-  name: string,
   run: () => Promise<ActionOutcome>,
-): HTMLButtonElement {
-  const button = el('button', 'btn btn-small btn-danger', label);
-  button.type = 'button';
-  button.setAttribute('aria-label', name);
+): readonly [string, (opener: HTMLElement) => void, 'remove'] {
   const { toast, reload } = panelActions(state, section);
-  button.addEventListener('click', () => {
+  const take = (more: HTMLElement): void => {
+    const button = more as HTMLButtonElement;
+    const back = (): void => {
+      button.disabled = false;
+      button.focus();
+    };
     button.disabled = true;
     run().then(
       (outcome) => {
         toast(outcome.text);
         if (outcome.ok) reload();
-        else button.disabled = false;
+        else back();
       },
       () => {
         toast(TEXT.tryAgain);
-        button.disabled = false;
+        back();
       },
     );
-  });
-  return button;
+  };
+  return [label, take, 'remove'];
 }
 
 /** The panel of the page: one at a time; closing it gives the keyboard back to its button. */
@@ -390,11 +396,10 @@ function opener(
   name: string,
   slot: HTMLElement,
   panelOf: (close: () => void) => HTMLElement,
-): HTMLButtonElement {
-  const button = el('button', 'btn btn-small btn-secondary', label);
-  button.type = 'button';
-  button.setAttribute('aria-label', `${label}: ${name}`);
-  button.addEventListener('click', () => {
+  /** «Modifica» is the pencil with its tooltip (R601). */
+  edit = false,
+): HTMLElement {
+  const show = (): void => {
     for (const other of document.querySelectorAll('.settings .payables-slot')) {
       other.replaceChildren();
     }
@@ -404,39 +409,54 @@ function opener(
     });
     slot.replaceChildren(panel);
     panel.querySelector<HTMLElement>('h2')?.focus();
-  });
-  return button;
+  };
+  const node = edit
+    ? iconAction('edit', `${label}: ${name}`, show)
+    : el('button', 'btn btn-small btn-secondary', label);
+  const button = node.querySelector('button') ?? node;
+  if (!edit) {
+    node.setAttribute('type', 'button');
+    node.setAttribute('aria-label', `${label}: ${name}`);
+    node.addEventListener('click', show);
+  }
+  return node;
 }
 
 function toleranceCard(state: Ready): HTMLElement {
   const { imuTolerance } = state.view;
   const card = el('section', 'card');
   const slot = el('div', 'payables-slot');
-  const button = opener(TEXT.edit, TEXT.tolerance, slot, (close) => {
-    const field = percentField(
-      'impostazione-tolleranza',
-      TEXT.toleranceField,
-      imuTolerance.isDefault ? undefined : imuTolerance.bp,
-      {
-        max: 10000,
-        help: TEXT.toleranceHelp,
-      },
-    );
-    return formPanel({
-      title: TEXT.tolerance,
-      // Its reach is said where the change is made (R542).
-      intro: TEXT.toleranceIntro,
-      fields: [field.wrap],
-      submit: TEXT.save,
-      allOptional: true,
-      run: () => {
-        const bp = field.read();
-        return bp === null ? undefined : state.actions.tolerance(bp ?? null);
-      },
-      actions: panelActions(state, 'regole'),
-      onClose: close,
-    });
-  });
+  const button = opener(
+    TEXT.edit,
+    TEXT.tolerance,
+    slot,
+    (close) => {
+      const field = percentField(
+        'impostazione-tolleranza',
+        TEXT.toleranceField,
+        imuTolerance.isDefault ? undefined : imuTolerance.bp,
+        {
+          max: 10000,
+          help: TEXT.toleranceHelp,
+        },
+      );
+      return formPanel({
+        title: TEXT.tolerance,
+        // Its reach is said where the change is made (R542).
+        intro: TEXT.toleranceIntro,
+        fields: [field.wrap],
+        submit: TEXT.save,
+        allOptional: true,
+        run: () => {
+          const bp = field.read();
+          return bp === null ? undefined : state.actions.tolerance(bp ?? null);
+        },
+        actions: panelActions(state, 'regole'),
+        onClose: close,
+      });
+    },
+    true,
+  );
   card.append(
     withInfo(el('h2', '', TEXT.rules), 'regole-info', [TEXT.rulesInfo]),
     settingRow(
@@ -512,6 +532,7 @@ function thresholdsCard(state: Ready): HTMLElement {
           onClose: close,
         });
       },
+      own,
     );
     const { apartmentId } = row;
     card.append(
@@ -523,9 +544,11 @@ function thresholdsCard(state: Ready): HTMLElement {
         ...(apartmentId === undefined || row.limits === undefined
           ? []
           : [
-              remover(state, 'soglie', TEXT.removeOwn, TEXT.removeOwnOf(row.name), () =>
-                state.actions.removeThresholds(apartmentId),
-              ),
+              rowMenu(row.name, [
+                removeItem(state, 'soglie', TEXT.removeOwn, () =>
+                  state.actions.removeThresholds(apartmentId),
+                ),
+              ]),
             ]),
       ),
     );
@@ -578,10 +601,10 @@ function ratesCard(state: Ready): HTMLElement {
       settingRow(
         row.year,
         TEXT.rateUse(formatPercent(row.bp)),
-        opener(TEXT.edit, TEXT.rateName(row.year), slot, (close) => panel(close, row)),
-        remover(state, 'tassi', TEXT.remove, TEXT.removeRate(row.year), () =>
-          state.actions.removeRate(row.year),
-        ),
+        opener(TEXT.edit, TEXT.rateName(row.year), slot, (close) => panel(close, row), true),
+        rowMenu(TEXT.rateName(row.year), [
+          removeItem(state, 'tassi', TEXT.remove, () => state.actions.removeRate(row.year)),
+        ]),
       ),
     );
   }
@@ -608,10 +631,11 @@ function rulesCard(state: Ready): HTMLElement {
   card.append(withInfo(el('h2', '', TEXT.remembered), 'ricordate-info', [TEXT.rememberedNote]));
   for (const rule of state.view.rules) {
     const name = rule.counterparty ?? TEXT.noCounterparty;
-    const button = remover(state, 'ricordate', TEXT.remove, TEXT.removeRule(name), () =>
-      state.actions.removeRule(rule),
-    );
-    card.append(settingRow(name, ruleText(rule), button));
+    // Even alone, «Togli» is in the «⋯» (choice 13, R601): fewer clicks by mistake.
+    const menu = rowMenu(name, [
+      removeItem(state, 'ricordate', TEXT.remove, () => state.actions.removeRule(rule)),
+    ]);
+    card.append(settingRow(name, ruleText(rule), menu));
   }
   return card;
 }

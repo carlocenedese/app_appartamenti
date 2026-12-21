@@ -101,7 +101,7 @@ describe('rowMenu with the icon action (R601)', () => {
   });
 
   it('hides the tooltip while the list is open', () => {
-    expect(shellCss).toMatch(/\.row-menu\.row-menu-open \.legend \{\s*display: none;/);
+    expect(shellCss).toMatch(/\.legend-host\.row-menu\.row-menu-open \.legend \{\s*display: none;/);
     const node = rowMenu('x', [['Togli', () => undefined]]);
     document.body.replaceChildren(node);
     node.querySelector<HTMLButtonElement>('.row-menu-button')?.click();
