@@ -48,6 +48,10 @@
   .shell .payables-table .more {
     padding-left: 0;
   }
+  /* The € of «Segna pagata» keeps 8 px from the «⋯» (two icon targets, R601). */
+  .shell .payables-table .payment > .icon-action-host {
+    margin-right: var(--spazio-8);
+  }
 }
 
 /* The writes (plan 44): the kind and «Aggiungi voce» side by side, as in Figma. */
