@@ -260,6 +260,13 @@ describe('renderCondo', () => {
     expect(infoText(outlet, 'Informazioni su Consuntivo 2026-27')).toBe('Qui non si scrive nulla.');
     // When a rate counts is in the «i» beside the title of the rates (R542).
     expect(outlet.querySelector('.condo-heading p')).toBeNull();
+    // C-L14: «Amministratore» and «Consuntivo» one under the other, on the page itself.
+    expect(outlet.querySelector('.condo-cards')).toBeNull();
+    expect(
+      [...outlet.children]
+        .filter((c) => c.matches('section.card'))
+        .map((c) => c.querySelector('h3')?.firstChild?.textContent),
+    ).toEqual(['Amministratore', 'Consuntivo 2026-27']);
     expect(
       infoText(
         outlet.querySelector('.condo-heading') ?? outlet,
@@ -712,6 +719,9 @@ describe('renderCondo: «Fornitori» (R565)', () => {
       [...section().querySelectorAll<HTMLButtonElement>('.row-menu-item')].find(
         (b) => b.textContent === label,
       );
+    // The icons of the same actions elsewhere (R601).
+    expect(item('Modifica')?.querySelector('.icon-pencil')).not.toBeNull();
+    expect(item('Togli')?.querySelector('.icon-trash')).not.toBeNull();
     menu?.click();
     item('Modifica')?.click();
     expect(outlet.querySelector<HTMLInputElement>('#forn-nome')?.value).toBe('Idraulico Prova');
