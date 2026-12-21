@@ -833,7 +833,9 @@ describe('renderNotifications', () => {
       op({ id: 'old', at: '2026-11-30T09:00:00.000Z', undoable: true }),
       op({ id: 'new', at: '2026-11-30T11:00:00.000Z', undoable: true }),
     ];
-    const onUndo = vi.fn((_id: string) => Promise.resolve<UndoAutomaticResult>('undone-change'));
+    const onUndo = vi.fn<(id: string) => Promise<UndoAutomaticResult>>(() =>
+      Promise.resolve('undone-change'),
+    );
     renderNotifications(outlet, { operations: ops, onUndo, toast, today: TODAY });
     selectFirst();
     checks()[1]?.click();
