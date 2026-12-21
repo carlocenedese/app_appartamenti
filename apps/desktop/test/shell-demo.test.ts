@@ -28,6 +28,12 @@ const hoisted = vi.hoisted(() => ({
   reviewDocs: undefined as (() => Promise<unknown>) | undefined,
   /** The movements cannot be read. */
   movementsFail: false,
+  /** What «Importa da un’altra cartella» picks, or null when the dialog is cancelled. */
+  pdfs: null as unknown,
+}));
+vi.mock('../src/pdf-pick-tauri', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/pdf-pick-tauri')>()),
+  pickPdfs: () => Promise.resolve(hoisted.pdfs),
 }));
 vi.mock('../src/review-data', async (importOriginal) => {
   const real = await importOriginal<typeof import('../src/review-data')>();
@@ -141,6 +147,7 @@ beforeEach(async () => {
   hoisted.homeFails = false;
   hoisted.reviewDocs = undefined;
   hoisted.movementsFail = false;
+  hoisted.pdfs = null;
   document.body.replaceChildren();
 });
 
@@ -1056,6 +1063,25 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     expect(tip()).toBe('Controlla Da_smistare');
   });
 
+  it('says how many are new after an import from another folder too (UI audit B 8)', async () => {
+    const inbox = vi.fn(() => Promise.resolve<unknown>(read(0)));
+    hoisted.inbox = inbox;
+    await open();
+    hoisted.pdfs = {
+      files: [{ name: 'altra.pdf', bytes: new TextEncoder().encode('%PDF altra') }],
+      unreadable: 0,
+    };
+    inbox.mockImplementation(() => Promise.resolve(read(1)));
+    location.hash = '#/appartamenti/apt-1/bollette';
+    const importOther = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent === 'Importa da un’altra cartella',
+      );
+    await vi.waitFor(() => expect(importOther()).toBeDefined());
+    importOther()?.click();
+    await vi.waitFor(() => expect(toastText()).toContain('1 documento nuovo.'));
+  });
+
   it('reads again, says how many are new, and never reads twice at once', async () => {
     fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
     const inbox = vi.fn(() => Promise.resolve<unknown>(read(0)));
@@ -1126,6 +1152,9 @@ describe('the message of a reading of Da_smistare', () => {
     expect(scanSaid(read)).toContain('2 documenti nuovi.');
     const none = { status: 'read', registered: [], waiting: 0, skipped: [] } as never;
     expect(scanSaid(none)).toContain('Nessun documento nuovo.');
+    // A reading that stopped does not know whether something is new: no count.
+    const stopped = { status: 'refused', registered: [], waiting: 0, skipped: [] } as never;
+    expect(scanSaid(stopped)).not.toContain('Nessun documento nuovo.');
   });
 });
 
