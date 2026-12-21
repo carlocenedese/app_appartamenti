@@ -57,7 +57,6 @@ const PERIODS = [
 let outlet: HTMLElement;
 const actions = {
   period: vi.fn(),
-  exportExcel: vi.fn(),
   markSent: vi.fn(),
   markSettled: vi.fn(),
   copy: vi.fn(),

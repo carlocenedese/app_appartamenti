@@ -32,7 +32,6 @@ import {
   closeSettlement,
   depositTenancies,
   excelText,
-  exportExcel,
   loadSettlementData,
   markSent,
   markSettled,
@@ -1478,18 +1477,15 @@ describe('loadSettlementData', () => {
 
   it('plan 90: closing again after a reopening keeps the old Excel as a version', async () => {
     const query = { apartmentId: 'a1', periodLabel: '2025-26' };
-    const input = {
-      apartmentId: 'a1',
-      period: { label: '2025-26', from: '2025-10' as YearMonth },
-      today: TODAY,
-    };
+    // The tenants' file, as the Excel tab writes it.
+    const input = { apartmentId: 'a1', periodLabel: '2025-26', owners: false, today: TODAY };
     expect((await closeSettlement(io, query)).ok).toBe(true);
     const path = 'Appartamento-Uno/2025-26/Excel/Conguaglio_Appartamento-Uno_2025-26.xlsx';
-    expect(await exportExcel(io, input)).toEqual({ ok: true, text: `Excel salvato in ${path}.` });
+    expect(await writeExcel(io, input)).toEqual({ ok: true, text: `Excel salvato in ${path}.` });
     const first = fs.files.get(`${ROOT}/${path}`);
     expect(first).toBeDefined();
     // The same Excel again: nothing new to keep.
-    expect(await exportExcel(io, input)).toEqual({
+    expect(await writeExcel(io, input)).toEqual({
       ok: true,
       text: `L'Excel in ${path} è già aggiornato: non c'era niente di nuovo da salvare.`,
     });
@@ -1498,7 +1494,7 @@ describe('loadSettlementData', () => {
     );
     expect((await closeSettlement(io, query)).ok).toBe(true);
     // Another day: other bytes. The old file goes to _app/excel_versioni, the new one in its place.
-    expect(await exportExcel(io, { ...input, today: '2026-12-09' as ISODate })).toEqual({
+    expect(await writeExcel(io, { ...input, today: '2026-12-09' as ISODate })).toEqual({
       ok: true,
       text: `Excel salvato in ${path}. La versione di prima è in _app/excel_versioni. Se l'Excel era aperto, chiudilo senza salvare e riaprilo.`,
     });
@@ -1548,7 +1544,14 @@ describe('loadSettlementData', () => {
       today: TODAY,
     };
     const name = 'Conguaglio_Appartamento-Uno_2025-26.xlsx';
-    expect(await exportExcel(io, input)).toEqual({
+    expect(
+      await writeExcel(io, {
+        apartmentId: 'a1',
+        periodLabel: '2025-26',
+        owners: false,
+        today: TODAY,
+      }),
+    ).toEqual({
       ok: true,
       text: `Excel salvato in Appartamento-Uno/2025-26/Excel/${name}.`,
     });

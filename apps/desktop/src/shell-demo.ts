@@ -111,7 +111,6 @@ import { loadBillsData, loadChosenBills, outOfPeriods } from './bills-data';
 import { renderSettlement } from './settlement';
 import type { SettlementState } from './settlement';
 import {
-  exportExcel,
   loadSettlementData,
   markSent,
   closeSettlement,
@@ -1752,17 +1751,6 @@ export async function showShellDemo(
               settlementPeriod.set(apartmentId, label);
               showSettlement(outlet, apartmentId, true);
             },
-            exportExcel:
-              io === undefined
-                ? none
-                : trial !== undefined
-                  ? noFiles
-                  : () =>
-                      exportExcel(io, {
-                        apartmentId,
-                        period: { label: result.view.label, from: result.view.from },
-                        today,
-                      }),
             markSent: io === undefined ? none : () => markSent(io, { ...q, on: today }),
             markSettled:
               io === undefined

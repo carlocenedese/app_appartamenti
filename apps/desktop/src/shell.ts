@@ -154,11 +154,6 @@ export interface ShellInput {
   autoIcons?: boolean;
   /** «Modifica» in the head of an apartment (R479); absent: no button. */
   onEdit?: (apartmentId: string) => void;
-  /**
-   * Unused: «Nuovo contratto» moved to the Inquilini bar (choice 5, R602). Kept until the frame
-   * stops passing it; the integration commit removes it.
-   */
-  onNewContract?: (apartmentId: string) => void;
   /** The known groups (R541): with two or more, a selector under the brand. */
   groups?: readonly { folder: string; label: string; current: boolean }[];
   /** Another group chosen in the selector. */

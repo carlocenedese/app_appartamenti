@@ -323,7 +323,7 @@ describe('renderShell', () => {
   it('keeps only «Modifica» in the head: «Nuovo contratto» is in Inquilini (choice 5)', () => {
     render(
       { page: 'appartamento', apartmentId: 'a1', tab: 'affitti' },
-      { onEdit: () => undefined, onNewContract: () => undefined },
+      { onEdit: () => undefined },
     );
     const buttons = [...root.querySelectorAll<HTMLButtonElement>('.apartment-head button')];
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Modifica Appartamento Uno']);
