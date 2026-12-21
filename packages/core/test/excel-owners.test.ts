@@ -402,8 +402,8 @@ describe('the sheet «TARI» of the owners file (R609)', () => {
       "Non in Robin: quota dell'addebito",
       'Nota',
     ]);
-    expect(row?.slice(-3, -1)).toEqual([5, 5.01]);
-    expect(sum?.slice(-2)).toEqual([5, 5.01]);
+    expect(row?.slice(-3, -1)).toEqual([500, 501]);
+    expect(sum?.slice(-2)).toEqual([500, 501]);
   });
 
   it('has one row for each notice, the parts of each apartment and the whole sentence', () => {
