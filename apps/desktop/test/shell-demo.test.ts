@@ -33,7 +33,19 @@ const hoisted = vi.hoisted(() => ({
   pdfs: null as unknown,
   /** How many times the PDF dialog opened. */
   picks: 0,
+  /** What the dashboard counts in «Da rivedere», when a test decides it. */
+  review: undefined as { documents: number; movements: number } | undefined,
 }));
+vi.mock('../src/home-model', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/home-model')>();
+  return {
+    ...real,
+    homeModel: (...args: Parameters<typeof real.homeModel>) => {
+      const model = real.homeModel(...args);
+      return hoisted.review === undefined ? model : { ...model, review: hoisted.review };
+    },
+  };
+});
 vi.mock('../src/pdf-pick-tauri', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/pdf-pick-tauri')>()),
   pickPdfs: () => {
@@ -152,6 +164,7 @@ beforeEach(async () => {
   hoisted.inbox = undefined;
   hoisted.homeFails = false;
   hoisted.reviewDocs = undefined;
+  hoisted.review = undefined;
   hoisted.movementsFail = false;
   hoisted.pdfs = null;
   hoisted.picks = 0;
@@ -1365,7 +1378,8 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     location.hash = '#/da-rivedere';
     await vi.waitFor(() => expect(rescan()).not.toBeNull());
     expect(strip()).toBeNull();
-  });
+    // Five pages drawn: about 1 s here, over the 5 s limit on a loaded Linux runner.
+  }, 20_000);
 
   it('is busy during the reading at start, and stops with it', async () => {
     fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
@@ -1442,6 +1456,36 @@ describe('«Da rivedere» while it loads, and when the movements fail (UI audit 
     expect(chip()).toBe(String(DEMO_REVIEW.length));
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(chip()).toBe(String(DEMO_REVIEW.length));
+  });
+
+  it('a dashboard that changed after a list was read wins for the other tab: new work is not hidden (R606 F)', async () => {
+    hoisted.review = { documents: 0, movements: 0 };
+    let found = (): void => undefined;
+    await group();
+    hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
+    hoisted.tauri = true;
+    // The reading of Da_smistare at start, which this test ends later.
+    hoisted.inbox = () =>
+      new Promise((resolve) => {
+        found = () => resolve({ status: 'read', registered: [], waiting: 1, skipped: [] });
+      });
+    history.replaceState(null, '', '/#/movimenti');
+    await showShellDemo(false);
+    const chip = () =>
+      document.querySelector('nav.tabs a[data-tab="movimenti"] .review-count')?.textContent;
+    // The list of «Movimenti» is read: nothing waits.
+    await vi.waitFor(() => {
+      expect(document.querySelector('nav.tabs')).not.toBeNull();
+      expect(document.querySelector('main .placeholder')).toBeNull();
+    });
+    expect(chip()).toBeUndefined();
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(document.querySelector('.rescan-button')).not.toBeNull());
+    expect(chip()).toBeUndefined();
+    // Something arrives meanwhile: the data read again count five movements.
+    hoisted.review = { documents: 0, movements: 5 };
+    found();
+    await vi.waitFor(() => expect(chip()).toBe('5'));
   });
 
   it('says a movement list that cannot be read with «Riprova», as the other pages', async () => {
