@@ -972,8 +972,10 @@ describe('wave 2 of the UI review (R603)', () => {
     ]);
   });
 
-  it('choice 3: a same-period warning goes to the strip, not into the message', async () => {
-    const onWarn = vi.fn();
+  it('choice 3: a same-period warning goes to the strip; the message points to it', async () => {
+    const onWarn = vi.fn((lines: readonly string[]) =>
+      lines.length === 0 ? '' : 'C’è 1 avviso in «Da rivedere».',
+    );
     input.onWarn = onWarn;
     input.onConfirm.mockResolvedValueOnce({
       status: 'saved',
@@ -984,7 +986,9 @@ describe('wave 2 of the UI review (R603)', () => {
     draw();
     button('Conferma la bolletta').click();
     await flush();
-    expect(input.toast).toHaveBeenCalledWith('Bolletta salvata in Appartamento Uno.');
+    expect(input.toast).toHaveBeenCalledWith(
+      'Bolletta salvata in Appartamento Uno. C’è 1 avviso in «Da rivedere».',
+    );
     expect(onWarn).toHaveBeenCalledWith(['Attenzione: c’è già una bolletta dello stesso tipo.']);
   });
 

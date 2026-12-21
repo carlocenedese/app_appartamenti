@@ -62,7 +62,8 @@ export interface ReviewInput {
    * Choice 3 (R603): a warning of a confirmation or of «Registra le N» goes to the strip of the
    * page; absent, it stays in the message.
    */
-  onWarn?: (lines: readonly string[]) => void;
+  /** Puts the lines in the strip; returns the words that point to it, for the message. */
+  onWarn?: (lines: readonly string[]) => string;
   /** R568: registers the documents marked `trusted`; absent, no button. */
   onRegisterTrusted?: (docs: readonly ReviewDoc[]) => Promise<TrustedResult>;
   /** R569: opens a PDF of the group with the system app (plan 79); absent, no «Apri il PDF». */
@@ -283,10 +284,7 @@ function trustedBar(input: ReviewInput): HTMLElement | undefined {
         const { onWarn } = input;
         if (onWarn === undefined)
           told(input.toast, [TEXT.trusted(result), ...same].join(' '), result.undo);
-        else {
-          told(input.toast, TEXT.trusted(result), result.undo);
-          if (same.length > 0) onWarn(same);
-        }
+        else told(input.toast, [TEXT.trusted(result), onWarn(same)].join(' ').trim(), result.undo);
         input.onDone();
       },
       () => {
@@ -789,10 +787,7 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
             const { onWarn } = input;
             const warning = result.warning === undefined ? [] : [result.warning];
             if (onWarn === undefined) told(input.toast, [done, ...warning].join(' '), result.undo);
-            else {
-              told(input.toast, done, result.undo);
-              if (warning.length > 0) onWarn(warning);
-            }
+            else told(input.toast, [done, onWarn(warning)].join(' ').trim(), result.undo);
             input.onDone();
             return;
           }
