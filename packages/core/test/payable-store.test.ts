@@ -530,6 +530,39 @@ describe('setPayablePaid', () => {
     });
   });
 
+  it('R607: keeps the note of a payment by hand, trimmed, in the record and in the summary; a blank one is no note; undo takes it back', async () => {
+    const { store } = await setup();
+    await savePayable(store, input, 'user1', clock, ids('n'));
+    const marked = await setPayablePaid(
+      store,
+      { payableId: 'scad-n-1', date: isoDate('2026-11-11'), note: '  pagata in posta ' },
+      'user1',
+      clock,
+      ids('q'),
+    );
+    expect((await payables(store))[0]?.paid).toEqual({
+      date: '2026-11-11',
+      note: 'pagata in posta',
+    });
+    expect(
+      (await readJournal(store)).operations.find((o) => o.kind === 'payable.paid')?.summary,
+    ).toBe('Segnata pagata una scadenza: pagata in posta');
+    await undoOperation(store, op(marked) ?? '', 'user1', clock, ids('u'));
+    expect((await payables(store))[0]?.paid).toBeUndefined();
+    await setPayablePaid(
+      store,
+      { payableId: 'scad-n-1', date: isoDate('2026-11-11'), note: ' ' },
+      'user1',
+      clock,
+      ids('r'),
+    );
+    expect((await payables(store))[0]?.paid).toEqual({ date: '2026-11-11' });
+    const summaries = (await readJournal(store)).operations
+      .filter((o) => o.kind === 'payable.paid')
+      .map((o) => o.summary);
+    expect(summaries.at(-1)).toBe('Segnata pagata una scadenza.');
+  });
+
   it('refuses both a date and a movement, writing nothing', async () => {
     const { store } = await setup();
     await savePayable(store, input, 'user1', clock, ids('n'));

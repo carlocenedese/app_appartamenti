@@ -91,6 +91,8 @@ export const TEXT = texts<{
   amountAbout: string;
   saveAmount: string;
   paymentDate: string;
+  /** «Nota» of «Segna pagata», in «Bollette» too (R607). */
+  note: string;
   markPaidOf: (title: string) => string;
   markPaid: string;
   repeatOf: (title: string) => string;
@@ -229,6 +231,7 @@ export const TEXT = texts<{
     amountAbout: 'L’importo atteso, come lo leggi sul documento.',
     saveAmount: 'Salva importo',
     paymentDate: 'Data del pagamento',
+    note: 'Nota',
     markPaidOf: (title) => `Segna pagata · ${title}`,
     markPaid: 'Segna pagata',
     repeatOf: (title) => `Ripeti · ${title}`,
@@ -374,6 +377,7 @@ export const TEXT = texts<{
     amountAbout: 'The expected amount, as you read it on the document.',
     saveAmount: 'Save amount',
     paymentDate: 'Payment date',
+    note: 'Note',
     markPaidOf: (title) => `Mark as paid · ${title}`,
     markPaid: 'Mark as paid',
     repeatOf: (title) => `Repeat · ${title}`,

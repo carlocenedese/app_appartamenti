@@ -251,10 +251,11 @@ export async function repeatPayable(
  * movimento, un uso). Refused without writing, in this order: `inconsistent-store`,
  * `unknown-payable`, `already-paid` (undo first), `date-and-transaction` (both given), `unknown-transaction` (absent, deleted or not a
  * debit), `transaction-not-classified`, `transaction-used`, `bad-date` (neither date nor movement).
+ * An optional `note` (R607) is kept with the payment and said in the summary.
  */
 export async function setPayablePaid(
   store: Store,
-  input: { payableId: string; date?: ISODate; transactionId?: string },
+  input: { payableId: string; date?: ISODate; transactionId?: string; note?: string },
   profileId: string,
   clock: () => string,
   newId: () => string,
@@ -281,14 +282,17 @@ export async function setPayablePaid(
     date = tx.date;
   }
   if (date === undefined) return refuse('bad-date');
+  // R607: the note without spaces at its ends; an empty one is not saved (as `markBillPaid`).
+  const note = input.note?.trim() ?? '';
   const paid = {
     date,
     ...(input.transactionId === undefined ? {} : { transactionId: input.transactionId }),
+    ...(note === '' ? {} : { note }),
   };
   return write(
     store,
     'payable.paid',
-    'Segnata pagata una scadenza.',
+    note === '' ? 'Segnata pagata una scadenza.' : `Segnata pagata una scadenza: ${note}`,
     before,
     { ...before, paid },
     profileId,

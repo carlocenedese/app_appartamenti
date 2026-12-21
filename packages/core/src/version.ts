@@ -67,7 +67,10 @@ export const OPEN_STAY_CALC_VERSIONS: readonly string[] = ['0.1.0', '0.2.0'];
 // 19: R590 (approved by user1, 20 Dec 2026): kind `mutuo` of a movement class and of a rule.
 // Additive: an app of format 18 would not read such a class; it reads the folder and goes
 // read-only.
-export const DATA_FORMAT = 19;
+// 20: R607 (user1, 21 Dec 2026: «aggiungi nota»): note of the paid mark of a payable. Additive: an
+// app of format 19 would drop the note when it writes the payable again; it reads the folder and
+// goes read-only.
+export const DATA_FORMAT = 20;
 
 /**
  * A plain `MAJOR.MINOR.PATCH` version: three numbers without leading zeros, digits `0-9` only

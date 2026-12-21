@@ -111,6 +111,12 @@ describe('«Scadenze e pagamenti» in English', () => {
       'Mark as paid: Registration tax, Flat One, due 30/10/2026',
     );
     expect(euro?.parentElement?.querySelector('[role=tooltip]')?.textContent).toBe('Mark as paid');
+    // R607: the same «Note» as in «Bills».
+    (euro as HTMLElement | null)?.click();
+    expect([...outlet.querySelectorAll('.payable-panel label')].map((l) => l.textContent)).toEqual([
+      'Payment date *',
+      'Note',
+    ]);
     button('Add item')?.click();
     const panel = outlet.querySelector('.payable-panel');
     expect(panel?.querySelector('h2')?.textContent).toBe('Add item');

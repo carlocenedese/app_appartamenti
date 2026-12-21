@@ -12,12 +12,12 @@ import {
   amountField,
   dateField,
   dueField,
-  fieldOf,
   formPanel,
+  lineField,
   paidDateField,
+  paidNoteField,
   proposedDay,
   selectField,
-  textInput,
 } from './payables';
 import { CATEGORY_LABELS, PERIOD_ORDER, parseDate } from './review-model';
 import { billTitle } from './bills';
@@ -43,22 +43,6 @@ export interface BillAddActions {
 }
 
 const UNREAD = TEXT.unreadPdf;
-
-/** A line of text; with `missing`, the error of a line left empty (then it is required). */
-function lineField(id: string, label: string, missing?: string, help?: string) {
-  const required = missing !== undefined;
-  const read = (): string | undefined | null => {
-    const text = input.value.trim();
-    if (text === '') return say(missing ?? '') ? undefined : null;
-    return say('') ? text : null;
-  };
-  const input = textInput('', read);
-  const { wrap, say } = fieldOf(id, label, input, {
-    required,
-    ...(help === undefined ? {} : { help }),
-  });
-  return { wrap, read };
-}
 
 /** A box to tick, with its label beside it. */
 function checkRow(id: string, label: string) {
@@ -348,7 +332,7 @@ function paidPanel(
   onClose: () => void,
 ): HTMLElement {
   const on = paidDateField('bolletta-pagata-data', row.dueDate, today);
-  const note = lineField('bolletta-pagata-nota', TEXT.note);
+  const note = paidNoteField('bolletta-pagata-nota');
   return formPanel({
     title: TEXT.markTitle(billTitle(row)),
     about: [TEXT.markAbout],

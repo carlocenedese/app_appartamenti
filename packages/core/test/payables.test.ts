@@ -301,7 +301,11 @@ describe('scadenzario (plan 9, task 2)', () => {
       ],
       payables: [
         payable('scad-a', { expected: 6700, paid: { date: '2026-11-10', transactionId: 't1' } }),
-        payable('scad-b', { paid: { date: '2026-11-01' }, kind: 'bollo', repeatYearly: true }),
+        payable('scad-b', {
+          paid: { date: '2026-11-01', note: 'in posta' },
+          kind: 'bollo',
+          repeatYearly: true,
+        }),
         payable('scad-c', { paid: { date: '2026-11-11', transactionId: 't2' } }),
         payable('scad-d', { previousId: 'scad-b', dueDate: '2027-11-16', kind: 'bollo' }),
         payable('scad-e', { deleted: true }),
@@ -322,6 +326,8 @@ describe('scadenzario (plan 9, task 2)', () => {
         id: 'scad-b',
         state: 'pagata',
         paidOn: '2026-11-01',
+        // R607: the note of the payment, as a bill paid by hand shows its own.
+        paidNote: 'in posta',
         repeatYearly: true,
         repeated: true,
       }),
@@ -332,6 +338,7 @@ describe('scadenzario (plan 9, task 2)', () => {
       expect.objectContaining({ id: 'scad-d', kind: 'bollo', state: 'da-pagare' }),
     ]);
     expect(items[2]).not.toHaveProperty('paidOn');
+    expect(items[0]).not.toHaveProperty('paidNote');
     expect(items[1]?.taxpayers).toEqual(['Locatore Due']);
   });
 

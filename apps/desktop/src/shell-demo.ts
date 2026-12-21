@@ -2410,7 +2410,7 @@ export async function showShellDemo(
             add: io === undefined ? none : (fields) => addPayable(io, fields),
             edit: io === undefined ? none : (id, fields) => editPayable(io, id, fields),
             amount: io === undefined ? none : (id, expected) => setPayableAmount(io, id, expected),
-            paid: io === undefined ? none : (id, on) => markPayablePaid(io, id, on),
+            paid: io === undefined ? none : (id, on, note) => markPayablePaid(io, id, on, note),
             repeat: io === undefined ? none : (id, next) => repeatPayableItem(io, id, next),
             imu: io === undefined ? none : (fields) => saveImuYear(io, fields),
             ...(io === undefined ? {} : { imuEffects: (fields) => previewImuYear(io, fields) }),

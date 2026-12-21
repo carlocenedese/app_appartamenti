@@ -461,6 +461,7 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
         row({
           state: 'pagata',
           paidOn: '2026-11-02',
+          paidNote: 'In posta',
           edit: { apartmentId: 'a3', kind: 'registro', repeatYearly: true, repeatable: true },
         }),
         row({
@@ -483,6 +484,12 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
       ['pagata il 02/11/2026', 'Modifica Ripeti'],
       ['—', 'Segna pagata Modifica'],
     ]);
+    // R607: the note of a payment under the name of the item, as a bill paid by hand.
+    expect(
+      [...outlet.querySelectorAll('tbody tr')].map(
+        (tr) => tr.querySelector('.bill-hand-note')?.textContent,
+      ),
+    ).toEqual(['In posta', undefined]);
     // An item whose apartment left the group is still paid, not changed: the core would refuse.
     renderPayables(
       outlet,
@@ -791,14 +798,15 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(input('voce-data').value).toBe('24/11/2026');
     const euro = rowOf('Imposta di registro').querySelector<HTMLButtonElement>('.icon-action');
     euro?.click();
-    // Under its row, which is marked; the same fields in the same order as «Bollette», less the
-    // note (an item has nowhere to keep one).
+    // Under its row, which is marked; the same fields in the same order as «Bollette»: the day
+    // and the optional «Nota» (R607).
     expect(rowOf('Imposta di registro').getAttribute('aria-current')).toBe('true');
     expect(
       rowOf('Imposta di registro').nextElementSibling?.querySelector('.payable-panel'),
     ).not.toBeNull();
     expect([...outlet.querySelectorAll('.payable-panel label')].map((l) => l.textContent)).toEqual([
       'Data del pagamento *',
+      'Nota',
     ]);
     expect(panelTitle()).toBe('Segna pagata · Imposta di registro');
     // What it acts on stays in sight (R542); «Si annulla da Cronologia» is in the message only
@@ -815,7 +823,11 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(actions.paid).not.toHaveBeenCalled();
     type('voce-data', '20/11/2026');
     await submit();
-    expect(actions.paid).toHaveBeenCalledWith('scad-1', '2026-11-20');
+    // No note typed, no note sent.
+    expect(actions.paid.mock.calls).toEqual([['scad-1', '2026-11-20']]);
+    type('voce-nota', '  In posta ');
+    await submit();
+    expect(actions.paid).toHaveBeenLastCalledWith('scad-1', '2026-11-20', 'In posta');
     // Closed, the keyboard is back on the €.
     euro?.click();
     outlet
