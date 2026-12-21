@@ -56,7 +56,7 @@ describe('«Condominio» in English', () => {
       '3rd instalment',
     ]);
     expect(texts('tbody .list-detail')[0]).toMatch(/^from [A-Z][a-z]+ \d{4} to [A-Z][a-z]+ \d{4}$/);
-    expect(texts('.condo-cards h3')[0]).toBe('Building manager');
+    expect(texts('section.card > h3')[0]).toBe('Building manager');
     expect(outlet.textContent).toContain('Not arrived yet');
     expect(
       infoText(

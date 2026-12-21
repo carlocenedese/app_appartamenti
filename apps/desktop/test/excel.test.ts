@@ -133,6 +133,8 @@ describe('renderExcel', () => {
     };
   };
   const settle = () => new Promise((done) => setTimeout(done));
+  const texts = (root: ParentNode, selector: string) =>
+    [...root.querySelectorAll(selector)].map((n) => n.textContent);
 
   it('creates the file of its card and reads the page again', async () => {
     const { actions, buttons, outlet } = draw([false, false]);
@@ -155,7 +157,14 @@ describe('renderExcel', () => {
       ['Crea di nuovo', false],
       ['Crea', false],
     ]);
-    expect(outlet.textContent).toContain('Robin tiene quello di prima in _app/excel_versioni');
+    // Choice 31: «Crea di nuovo» is discreet; what remaking keeps is in the folder's «i».
+    expect(buttons.map((b) => b.classList.contains('btn-link'))).toEqual([true, false]);
+    const kept = 'Rifacendolo, Robin tiene quello di prima in _app/excel_versioni.';
+    const [first, second] = [...outlet.querySelectorAll<HTMLElement>('.excel-path')];
+    const name = (p?: HTMLElement) => `Cartella di ${p?.firstChild?.textContent ?? ''}`;
+    expect(infoText(first as HTMLElement, name(first))?.split('\n')[1]).toBe(kept);
+    expect(infoText(second as HTMLElement, name(second))).not.toContain(kept);
+    expect(texts(outlet, '.list-detail')).not.toContain(kept);
     expect(outlet.textContent).not.toContain('sposta o rinomina');
     buttons[1]?.click();
     await settle();
@@ -165,13 +174,15 @@ describe('renderExcel', () => {
   it('opens a file that is there with «Apri», and «Crea» alone goes busy (plan 79)', async () => {
     const open = vi.fn();
     const { buttons, outlet } = draw([true, false], { open });
-    expect(buttons.map((b) => b.textContent)).toEqual(['Crea di nuovo', 'Apri', 'Crea']);
+    // Choice 31: «Apri» first, the secondary; «Crea di nuovo» after it, discreet.
+    expect(buttons.map((b) => b.textContent)).toEqual(['Apri', 'Crea di nuovo', 'Crea']);
+    expect(buttons[0]?.className).toBe('btn btn-secondary');
     const data = demoExcel(FLAT);
     if (data.status !== 'loaded') throw new Error(data.status);
-    buttons[1]?.click();
+    buttons[0]?.click();
     expect(open).toHaveBeenCalledWith(data.view.files[0]?.path);
     buttons[2]?.click();
-    expect(buttons.map((b) => b.disabled)).toEqual([true, false, true]);
+    expect(buttons.map((b) => b.disabled)).toEqual([false, true, true]);
     await settle();
     expect(outlet.querySelectorAll('button:not(.info-button)')).toHaveLength(3);
     // Without the action (the fixed data, the trial folder) there is no «Apri».

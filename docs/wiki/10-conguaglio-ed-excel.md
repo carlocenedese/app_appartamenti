@@ -13,9 +13,9 @@ Quando serve: vuoi sapere quanto deve ogni inquilino.
 1. Apri «Appartamenti», scegli l'appartamento e premi «Conguaglio».
 2. Scegli il «Periodo».
 3. Leggi i riquadri in alto: «Costi del periodo» (o «Costi dell'annualità»), «Forfait incassato», «Differenza» (costi meno forfait incassato), «Da ricevere» e «Da restituire».
-4. Sotto, la tabella «Inquilini» ha una riga per ognuno: «Dovuto», «Versato», «Residuo» e «Stato». Premi su una riga per aprire il dettaglio: mesi di presenza, «Quota costi», «Forfait incassato» e il collegamento «Vedi le bollette».
+4. Sotto, la tabella «Inquilini» ha una riga per ognuno: «Dovuto», «Versato», «Residuo» e «Stato». Premi su una riga per aprire il dettaglio: mesi di presenza, «Quota costi», «Forfait incassato», il collegamento «Vedi le bollette» e, se all'inquilino resta qualcosa da segnare, l'icona € («Segna saldato»), che apre «Segna un saldo» già su di lui.
 
-Gli stati sono «Saldato», «Parziale», «Da incassare» (l'inquilino deve ancora versare), «Versato in più», «Da restituire» e «Si restituisce con la caparra». Il «—» nel totale dei residui è voluto: i residui non si sommano.
+Gli stati sono «Saldato», «Parziale», «Da incassare» (l'inquilino deve ancora versare), «Versato in più», «Da restituire» e «Si restituisce con la caparra». Il «—» nel totale dei residui è voluto: i residui non si sommano. Anche il totale di «Dovuto» è «—»: la stessa cifra è già nel riquadro «Differenza».
 
 Più in basso trovi «Bollette incluse, per tipologia» e il «Messaggio agli inquilini», pronto da mandare: «Copia il testo» lo copia, «Salva come .txt» lo salva. L'invio lo fai tu.
 
@@ -73,7 +73,7 @@ Cosa succede dopo: il passo diventa «Inviato il …» e il messaggio dice «Con
 
 Quando serve: un inquilino ha pagato quello che doveva (tutto o una parte), o hai restituito quello che gli spettava (tutto o a rate).
 
-1. Nel periodo chiuso premi «Segna un saldo».
+1. Nel periodo chiuso premi «Segna un saldo». Oppure apri la riga dell'inquilino nella tabella e premi l'icona €: il pannello si apre sotto la riga, già su di lui.
 2. Scegli l'«Inquilino». L'elenco dice quanto resta da saldare o da restituire e, se c'è già un saldo in parte, anche quanto è «segnati».
 3. In «Importo» Robin scrive tutto quello che resta, e sotto dice «Resta da segnare € 550,00». Per un saldo in parte scrivi l'importo ricevuto o restituito.
 4. Scrivi la «Data» (gg/mm/aaaa, non dopo oggi).
@@ -127,7 +127,7 @@ Quando serve: vuoi il file da mandare agli inquilini o quello riservato ai propr
 
 Ogni scheda mostra il nome del file; la cartella in cui si trova è nella «i» accanto al nome.
 
-Il file per gli inquilini è anche nel pulsante «Esporta Excel» della scheda «Conguaglio». Il file riservato ai proprietari sta in `Riservato_proprietari` e non va mai agli inquilini.
+Dalla scheda «Conguaglio» il collegamento «Vai alla scheda Excel» porta qui, sullo stesso periodo. Il file riservato ai proprietari sta in `Riservato_proprietari` e non va mai agli inquilini.
 
 Finché ci sono voci in attesa, la prima riga di ogni foglio dice «Conguaglio provvisorio: voci in attesa 2». A periodo chiuso dice «Conguaglio chiuso il 05/12/2026», seguito da invio e saldi. In fondo a ogni foglio c'è «Generato il» con la data di oggi.
 
@@ -137,7 +137,7 @@ Il file per il commercialista, con le tasse dell'anno, è un'altra cosa: si crea
 
 ## Rifare un Excel: le versioni
 
-Se rifai un Excel che esiste già, il pulsante diventa «Crea di nuovo». Robin tiene il file di prima in `_app/excel_versioni` e scrive quello nuovo al suo posto. Il messaggio dice «Excel salvato in …. La versione di prima è in _app/excel_versioni. Se l'Excel era aperto, chiudilo senza salvare e riaprilo.» Le versioni non si cancellano mai.
+Se rifai un Excel che esiste già, il pulsante diventa «Crea di nuovo», più discreto, dopo «Apri». Robin tiene il file di prima in `_app/excel_versioni` e scrive quello nuovo al suo posto. Il messaggio dice «Excel salvato in …. La versione di prima è in _app/excel_versioni. Se l'Excel era aperto, chiudilo senza salvare e riaprilo.» Le versioni non si cancellano mai.
 
 Se non c'è niente di nuovo, il messaggio dice «L'Excel in … è già aggiornato: non c'era niente di nuovo da salvare.» e non cambia nulla.
 

@@ -138,9 +138,20 @@ const cells = () =>
         ? (td.querySelector('[role=img], button')?.getAttribute('aria-label') ?? '')
         : td.classList.contains('voce')
           ? (td.querySelector('.list-title-plain')?.textContent ?? '')
-          : td.textContent,
+          : td.querySelector('.row-menu') !== null
+            ? // Choice 8: the actions of a voce are in its «⋯».
+              [...td.querySelectorAll('.row-menu-item')].map((b) => b.textContent).join(' · ')
+            : td.textContent,
     ),
   );
+/** An item of the «⋯» of a voce (choice 8). */
+const item = (voce: string, label: string) =>
+  [
+    ...(outlet
+      .querySelector(`button[aria-label="Azioni: ${voce}"]`)
+      ?.closest('.row-menu')
+      ?.querySelectorAll<HTMLButtonElement>('.row-menu-item') ?? []),
+  ].find((b) => b.textContent === label);
 const notices = () => [...outlet.querySelectorAll('.taxes-notice p')].map((n) => n.textContent);
 const button = (text: string) =>
   [...outlet.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === text);
@@ -303,7 +314,15 @@ describe('«Tasse e stime» (plan 49)', () => {
         'Discrepanza',
         'Stima',
       ],
-      ['TARI', '€ 200,00', '€ 202,08', '€ 0,00', '+ € 2,08', 'Differenza confermata', 'Stima'],
+      [
+        'TARI',
+        '€ 200,00',
+        '€ 202,08',
+        '€ 0,00',
+        '+ € 2,08',
+        'Differenza confermata',
+        'Stima · Cambia la nota',
+      ],
       [
         'Condominio, quota proprietario',
         '€ 560,00',
@@ -437,9 +456,7 @@ describe('«Tasse e stime» (plan 49)', () => {
   it('«Stima»: a field for each apartment, and only what changes is written', async () => {
     const act = actions();
     renderTaxes(outlet, ready({ actions: act }));
-    const imu = outlet.querySelector<HTMLButtonElement>(
-      'button[aria-label="Stima di inizio anno: IMU"]',
-    );
+    const imu = item('IMU', 'Stima');
     imu?.click();
     expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(
       'Stima di inizio anno: IMU, 2026',
@@ -486,9 +503,7 @@ describe('«Tasse e stime» (plan 49)', () => {
   it('«Stima» without estimates: empty stays without, and the contracts only suggest', () => {
     const act = actions();
     renderTaxes(outlet, ready({ actions: act }));
-    outlet
-      .querySelector<HTMLButtonElement>('button[aria-label="Stima di inizio anno: Cedolare secca"]')
-      ?.click();
+    item('Cedolare secca', 'Stima')?.click();
     expect(
       [...outlet.querySelectorAll<HTMLInputElement>('[role=dialog] input')].map((i) => i.value),
     ).toEqual(['', '']);
@@ -508,16 +523,13 @@ describe('«Tasse e stime» (plan 49)', () => {
     expect(outlet.querySelector('[role=dialog]')).toBe(dialog);
     // Otherwise Esc closes, and the keyboard goes back to the button of the row.
     renderTaxes(outlet, ready({ actions: act }));
-    outlet
-      .querySelector<HTMLButtonElement>('button[aria-label="Stima di inizio anno: Cedolare secca"]')
-      ?.click();
+    item('Cedolare secca', 'Stima')?.click();
     outlet
       .querySelector('[role=dialog]')
       ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(outlet.querySelector('[role=dialog]')).toBeNull();
-    expect(document.activeElement?.getAttribute('aria-label')).toBe(
-      'Stima di inizio anno: Cedolare secca',
-    );
+    // The «⋯» of the row.
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Azioni: Cedolare secca');
   });
 
   it('«Va bene così» asks for a note, on the open discrepancy only', () => {
@@ -567,10 +579,12 @@ describe('«Tasse e stime» (plan 49)', () => {
     );
     // «Cambia la nota» of the confirmed row: the same write, from the note there is (#55).
     renderTaxes(outlet, ready({ actions: act }));
-    expect(
-      [...outlet.querySelectorAll('tbody th button')].map((b) => b.getAttribute('aria-label')),
-    ).toEqual(['Cambia la nota: TARI']);
-    button('Cambia la nota')?.click();
+    // Choice 8: in the «⋯» of the row, no link under the name (R604).
+    expect(outlet.querySelectorAll('tbody th button')).toHaveLength(0);
+    // The pencil only on «Stima», the value that is edited (R604).
+    expect(item('TARI', 'Stima')?.querySelector('.icon-pencil')).not.toBeNull();
+    expect(item('TARI', 'Cambia la nota')?.querySelector('.icon')).toBeNull();
+    item('TARI', 'Cambia la nota')?.click();
     expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe(
       'Cambia la nota: TARI, 2026',
     );
@@ -661,9 +675,7 @@ describe('«Tasse e stime» (plan 49)', () => {
     // A file is no data: written, the page is not read again and an open panel stays.
     const fine = actions();
     renderTaxes(outlet, ready({ actions: fine }));
-    outlet
-      .querySelector<HTMLButtonElement>('button[aria-label="Stima di inizio anno: IMU"]')
-      ?.click();
+    item('IMU', 'Stima')?.click();
     button('Esporta per il commercialista')?.click();
     await settled();
     expect(fine.toast).toHaveBeenCalledWith('Fatto.');

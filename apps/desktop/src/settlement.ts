@@ -27,13 +27,18 @@ import type {
   TenantState,
 } from './settlement-data';
 import { tabInfo, withInfo } from './info-tip';
+import { iconAction } from './icon-action';
 import { day, el, italian } from './view-util';
 import { TEXT } from './settlement.text';
 
 export interface SettlementActions {
   /** Shows another period of the apartment. */
   period: (label: string) => void;
-  exportExcel: () => Promise<ActionOutcome>;
+  /**
+   * Unused since choice 7 (R604): the file is made in the «Excel» tab. Optional until the frame
+   * stops passing it; then it goes.
+   */
+  exportExcel?: () => Promise<ActionOutcome>;
   markSent: () => Promise<ActionOutcome>;
   /** #29: `amount` (cents) only for a part; absent, all that is left. */
   markSettled: (row: TenantRow, on: ISODate, amount?: Cents) => Promise<ActionOutcome>;
@@ -450,7 +455,14 @@ function box(view: SettlementView, annual: boolean): HTMLElement {
   return section;
 }
 
-function tenantsTable(view: SettlementView, bills: string | undefined): HTMLElement[] {
+/** Opens «Segna un saldo» on a tenant, from `opener`, under the row `after` (choices 30, 11). */
+type OnSettle = (row: TenantRow, opener: HTMLElement, after: HTMLElement) => void;
+
+function tenantsTable(
+  view: SettlementView,
+  bills: string | undefined,
+  onSettle: OnSettle | undefined,
+): HTMLElement[] {
   const months = view.rows.reduce((t, r) => t + r.months, 0);
   const head = el('div', 'section-head');
   const title = el('h2', '', TEXT.tenants);
@@ -528,6 +540,16 @@ function tenantsTable(view: SettlementView, bills: string | undefined): HTMLElem
       link.href = bills;
       td.append(link);
     }
+    // Choice 30: what is left is marked from its row too, the € of «paid» (R604).
+    const settle = row.settle === undefined ? undefined : onSettle;
+    if (settle !== undefined) {
+      const box = el('div', 'settlement-detail-actions');
+      const host = iconAction('markSettled', TEXT.markSettledOf(row.name), () =>
+        settle(row, host.querySelector('button') ?? host, detail),
+      );
+      box.append(host);
+      td.append(box);
+    }
     detail.append(td);
     // The whole row opens it (REGOLE: what can be clicked is the whole row); the button for the
     // keyboard.
@@ -552,7 +574,8 @@ function tenantsTable(view: SettlementView, bills: string | undefined): HTMLElem
   };
   total.append(
     label,
-    sumCell(money(view.difference)),
+    // The rule of 26 November (choice 6): the difference is in the box, not here again.
+    sumCell('—'),
     sumCell(view.rows.some((r) => r.paid !== undefined) ? money(paid) : '—'),
     // The rule of 26 November: the total of what is left nets nothing out.
     sumCell('—'),
@@ -625,6 +648,7 @@ const leftOf = (r: TenantRow): number => (r.settle?.main ?? 0) + (r.settle?.supp
 function settlePanel(
   state: Extract<SettlementState, { kind: 'ready' }>,
   onClose: () => void,
+  tenantId?: string,
 ): HTMLElement {
   const { view, actions, apartmentName, today } = state;
   const shown = state.periods.find((p) => p.label === view.label);
@@ -673,6 +697,8 @@ function settlePanel(
     sumField.say('');
   };
   who.addEventListener('change', showLeft);
+  // From a row (choice 30): that tenant, and its amount.
+  if (tenantId !== undefined) who.value = tenantId;
   showLeft();
   const date = el('input');
   date.type = 'text';
@@ -774,8 +800,10 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
   );
   const chosen = choice.querySelector('select');
   if (chosen !== null) chosen.value = view.label;
-  const excel = btn(TEXT.exportExcel, 'btn-secondary');
-  act(excel, actions, actions.exportExcel);
+  // Choice 7 (R604): the file is made in one place, the «Excel» tab, which shows the period of
+  // this tab (the frame shares it). A link: it goes there, it does not export.
+  const excel = el('a', 'link', TEXT.toExcel);
+  excel.href = routeHash({ page: 'appartamento', apartmentId, tab: 'excel' });
   // The «i» of the tab before the period (R542).
   bar.append(
     tabInfo(TEXT.tab, 'settlement-info', [TEXT.info]),
@@ -784,22 +812,59 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
     excel,
   );
   const slot = el('div');
-  if (view.rows.some((r) => r.settle !== undefined)) {
-    const settle = btn(TEXT.settle, 'btn-primary');
-    settle.addEventListener('click', () => {
-      // Open already: keep what was chosen.
-      const shown = slot.querySelector<HTMLElement>('.settle-panel h2');
-      if (shown !== null) {
-        shown.focus();
-        return;
+  // One panel at a time: above the table from the top button, under its row from a row's €
+  // (choice 11's rule, R604); the keyboard goes back to the one that asked last.
+  let shown: HTMLElement | undefined;
+  let panelRow: HTMLElement | undefined;
+  let returnTo: HTMLElement | undefined;
+  const clear = (): void => {
+    panelRow?.remove();
+    panelRow = undefined;
+    slot.replaceChildren();
+  };
+  const place = (panel: HTMLElement, after?: HTMLElement): void => {
+    clear();
+    if (after === undefined) {
+      slot.append(panel);
+      return;
+    }
+    panelRow = el('tr', 'settlement-panel-row');
+    const td = el('td');
+    td.colSpan = 6;
+    td.append(panel);
+    panelRow.append(td);
+    after.after(panelRow);
+  };
+  const openSettle = (opener: HTMLElement, tenantId?: string, after?: HTMLElement): void => {
+    returnTo = opener;
+    if (shown !== undefined) {
+      // Open already: keep what was chosen, unless a row asks for its tenant.
+      const who = shown.querySelector<HTMLSelectElement>('#saldo-inquilino');
+      if (tenantId !== undefined && who !== null && who.value !== tenantId) {
+        who.value = tenantId;
+        who.dispatchEvent(new Event('change'));
       }
-      const panel = settlePanel(state, () => {
-        slot.replaceChildren();
-        settle.focus();
-      });
-      slot.replaceChildren(panel);
-      panel.querySelector<HTMLElement>('h2')?.focus();
-    });
+      place(shown, after);
+      shown.querySelector<HTMLElement>('h2')?.focus();
+      return;
+    }
+    const panel = settlePanel(
+      state,
+      () => {
+        clear();
+        shown = undefined;
+        returnTo?.focus();
+      },
+      tenantId,
+    );
+    shown = panel;
+    place(panel, after);
+    panel.querySelector<HTMLElement>('h2')?.focus();
+  };
+  const settling = view.rows.some((r) => r.settle !== undefined);
+  if (settling) {
+    const settle = btn(TEXT.settle, 'btn-primary');
+    settle.addEventListener('click', () => openSettle(settle));
     bar.append(settle);
   }
 
@@ -812,7 +877,13 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
       el('p', 'muted', TEXT.noTenant(current === undefined ? view.label : periodName(current))),
     );
   } else {
-    parts.push(...tenantsTable(view, bills));
+    parts.push(
+      ...tenantsTable(
+        view,
+        bills,
+        settling ? (row, opener, after) => openSettle(opener, row.tenantId, after) : undefined,
+      ),
+    );
   }
   parts.push(...categories(view, bills));
   if (view.rows.length > 0) parts.push(...message(view, apartmentName, actions));

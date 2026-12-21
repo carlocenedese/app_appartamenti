@@ -52,7 +52,8 @@ import { localTime } from './folder-status';
 import type { TauriStore } from './tauri-store';
 import type { Toast, ToastAction } from './toast';
 import { withInfo } from './info-tip';
-import { DATE_LOCALE, el, italian, list } from './view-util';
+import { DATE_LOCALE, el, italian, list, robinBox } from './view-util';
+import type { IconKind } from './icon-action';
 import { JOURNAL, TEXT } from './notifications.text';
 import { rowMenu } from './row-menu';
 import { CATEGORIES } from './bills';
@@ -1480,6 +1481,22 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
   for (const b of [undoChosen, done]) b.type = 'button';
   const problem = el('p', 'field-error log-problem');
   problem.setAttribute('role', 'alert');
+  // Choice 32 (R604): «Annulla N» asks first, with the number; «No» and «Sì, annulla N», not a
+  // second «Annulla» that would mean «close» (X6).
+  const confirmLine = el('p', 'log-confirm');
+  confirmLine.hidden = true;
+  const question = el('span', 'log-confirm-text');
+  // Read with its question when the keyboard lands on «No».
+  question.id = 'cronologia-conferma';
+  confirmLine.setAttribute('role', 'group');
+  confirmLine.setAttribute('aria-labelledby', question.id);
+  const no = el('button', 'btn btn-small btn-secondary log-confirm-no', TEXT.no);
+  const yes = el('button', 'btn btn-small btn-danger log-confirm-yes');
+  for (const b of [no, yes]) b.type = 'button';
+  confirmLine.append(question, no, yes);
+  const unask = (): void => {
+    confirmLine.hidden = true;
+  };
   const warnings = el('div', 'log-conflicts');
   warnings.setAttribute('role', 'status');
   let conflicts: readonly SelectionConflict[] = [];
@@ -1489,6 +1506,8 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
   let asked = 0;
   const count = (): void => {
     const n = chosen.size;
+    // The number asked about would be old.
+    unask();
     // R563: the button says only «Annulla N»; its name keeps the whole words.
     undoChosen.textContent = TEXT.undoChosen(n);
     undoChosen.setAttribute('aria-label', TEXT.undoChosenName(n));
@@ -1644,14 +1663,33 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
         if (undoing === run) undoing = undefined;
       });
   };
-  undoChosen.addEventListener('click', () => undo([...chosen], () => undoChosen));
+  undoChosen.addEventListener('click', () => {
+    const n = chosen.size;
+    if (n === 0) return;
+    question.textContent = TEXT.confirmUndo(n);
+    yes.textContent = TEXT.yesUndo(n);
+    confirmLine.hidden = false;
+    no.focus();
+  });
+  const back = (): void => {
+    unask();
+    undoChosen.focus();
+  };
+  no.addEventListener('click', back);
+  confirmLine.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') back();
+  });
+  // The same ids, in the same order, as the click alone did before.
+  yes.addEventListener('click', () => {
+    unask();
+    undo([...chosen], () => undoChosen);
+  });
   if (input.operations.length === 0) {
+    // A page with nothing yet has Robin asleep (choice 25, L-1); a filter with nothing, a line.
     section.append(
-      el(
-        'p',
-        'muted',
-        filter.apartment === '' && filter.who === '' ? TEXT.noChanges : TEXT.noFiltered,
-      ),
+      filter.apartment === '' && filter.who === ''
+        ? robinBox('sleep', el('p', 'muted', TEXT.noChanges))
+        : el('p', 'muted', TEXT.noFiltered),
     );
   } else {
     // Review I3: the line of each closed period whose «Annulla» is off, once.
@@ -1707,7 +1745,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       mark.setAttribute('aria-hidden', 'true');
       row.append(mark, body);
       const name = screenDates(op.summary);
-      const items: [string, (opener: HTMLElement) => void][] = [];
+      const items: [string, (opener: HTMLElement) => void, IconKind?][] = [];
       if (op.undoable) {
         const box = el('input', 'log-check');
         box.type = 'checkbox';
@@ -1721,7 +1759,8 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
           boxes.set(op.id, box);
           row.prepend(box);
           items.push(
-            [TEXT.undoLabel, (button) => undo([op.id], () => button)],
+            // The icon of the same action elsewhere (R601).
+            [TEXT.undoLabel, (button) => undo([op.id], () => button), 'undo'],
             [
               TEXT.select,
               (button) => {
@@ -1807,7 +1846,7 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
       const actions = el('span', 'log-actions');
       actions.append(undoChosen, done);
       head.append(actions);
-      section.prepend(problem, warnings);
+      section.prepend(confirmLine, problem, warnings);
       selecting(false);
       // Drawn again while an undo is under way: not a second one at the same time.
       const pending = undoing;

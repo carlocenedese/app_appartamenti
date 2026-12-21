@@ -315,6 +315,39 @@ describe('renderModules', () => {
     expect(actions.create).toHaveBeenCalledWith(choice, { canone_massimo: '400' });
     expect(actions.reload).toHaveBeenCalledWith('promessa');
   });
+  it('C-L4: «Indietro» on step 2 shows step 1 again with the tenant and template kept', async () => {
+    const actions = ready(
+      { filled: ['inquilino'], asked: ['canone_massimo'], note: false },
+      { templates: vi.fn(() => Promise.resolve(['M/a.docx', 'M/b.docx'])) },
+    );
+    q<HTMLButtonElement>('[aria-label^="Prepara"]').click();
+    await settle();
+    q<HTMLSelectElement>('#modulo-inquilino').value = 'p1';
+    q<HTMLSelectElement>('#modulo-modello').value = 'M/b.docx';
+    submit();
+    await settle();
+    const names = () =>
+      [...document.querySelectorAll('.review-actions button')].map((b) => b.textContent);
+    expect(names()).toEqual(['Annulla', 'Indietro', 'Crea il modulo']);
+    const back = [...document.querySelectorAll<HTMLButtonElement>('.review-actions button')][1];
+    expect(back?.className).toBe('btn btn-secondary');
+    back?.click();
+    expect(q<HTMLSelectElement>('#modulo-inquilino').value).toBe('p1');
+    expect(q<HTMLSelectElement>('#modulo-modello').value).toBe('M/b.docx');
+    expect(document.activeElement).toBe(q('.payable-panel h2'));
+    expect(names()).toEqual(['Annulla', 'Continua']);
+    // Nothing written going back; «Continua» reads the same choice again.
+    expect(actions.create).not.toHaveBeenCalled();
+    submit();
+    await settle();
+    expect(actions.needs).toHaveBeenLastCalledWith({
+      kind: 'promessa',
+      tenancyId: 'p1',
+      templatePath: 'M/b.docx',
+    });
+    expect(q('#modulo-canone_massimo')).not.toBeNull();
+  });
+
   it('gives the advance and its note only when the template prints the note', async () => {
     const actions = ready({
       filled: ['acconto_spese_mensile', ADVANCE_NOTE],

@@ -11,6 +11,7 @@ export const ICON_KINDS = [
   'folder',
   'undo',
   'markPaid',
+  'markSettled',
   'download',
   'add',
   'close',
@@ -26,6 +27,8 @@ const GLYPHS: Readonly<Record<IconKind, string>> = {
   folder: 'icon-folder',
   undo: 'icon-undo',
   markPaid: 'icon-euro',
+  // A settlement (R604): the € of «paid», with its own word.
+  markSettled: 'icon-euro',
   download: 'icon-download',
   add: 'icon-plus',
   close: '×',

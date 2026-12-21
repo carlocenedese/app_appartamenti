@@ -59,6 +59,8 @@ describe('Storico, a bill outside every annualità (plan 88)', () => {
     expect(row?.getAttribute('aria-controls')).toBe(detail?.id);
     // Nothing on the row itself.
     expect(row?.querySelector('button')).toBeNull();
+    // Choice 29: the whole row opens it, with its chevron.
+    expect(row?.querySelector('.icon-chevron-down')?.getAttribute('aria-hidden')).toBe('true');
     row?.click();
     expect(row?.getAttribute('aria-expanded')).toBe('true');
     expect(detail?.hidden).toBe(false);
@@ -378,6 +380,9 @@ describe('Storico, the bills of each period (plan 96)', () => {
     expect(bills).not.toHaveBeenCalled();
     const [newer, older] = toggles();
     expect(newer?.getAttribute('aria-expanded')).toBe('false');
+    // Choice 29: a chevron; the row itself stays the link to its Conguaglio, so only this opens.
+    expect(newer?.querySelector('.icon-chevron-down')).not.toBeNull();
+    expect(newer?.closest('tr')?.classList.contains('clickable')).toBe(false);
     newer?.click();
     await flush();
     older?.click();
@@ -452,6 +457,17 @@ describe('Storico, the bills of each period (plan 96)', () => {
     expect(opens[0]?.getAttribute('aria-expanded')).toBe('false');
     // Nothing on the row itself: the actions are inside, once it is opened.
     expect(outlet.querySelectorAll('.history-bill-actions:not([hidden])')).toHaveLength(0);
+    // Choice 29: the whole row of a bill opens it too, with a chevron; the title is the button.
+    expect(opens[0]?.querySelector('.icon-chevron-down')).not.toBeNull();
+    const billRow = opens[0]?.closest('tr');
+    expect(billRow?.classList.contains('clickable')).toBe(true);
+    billRow?.querySelector('td')?.click();
+    expect(opens[0]?.getAttribute('aria-expanded')).toBe('true');
+    // A click beside its buttons, in the box it opened, leaves it open.
+    billRow?.querySelector<HTMLElement>('.history-bill-actions')?.click();
+    expect(opens[0]?.getAttribute('aria-expanded')).toBe('true');
+    billRow?.querySelector('td')?.click();
+    expect(opens[0]?.getAttribute('aria-expanded')).toBe('false');
     for (const o of opens) o.click();
     expect(opens[0]?.getAttribute('aria-expanded')).toBe('true');
     const actions = [...outlet.querySelectorAll<HTMLButtonElement>('.history-bill-actions button')];
@@ -582,6 +598,14 @@ describe('Storico, the bills of each period (plan 96)', () => {
       link: vi.fn(),
     });
     expect(texts('.past-annualita .history-bills-toggle')).toEqual(['Bollette (2)']);
+    // Choice 29: an imported year has no link, so its whole row opens the bills, chevron and all.
+    const pastRow = toggles()[0]?.closest('tr');
+    expect(toggles()[0]?.querySelector('.icon-chevron-down')).not.toBeNull();
+    expect(pastRow?.classList.contains('clickable')).toBe(true);
+    pastRow?.querySelector('td')?.click();
+    expect(toggles()[0]?.getAttribute('aria-expanded')).toBe('true');
+    pastRow?.querySelector('td')?.click();
+    expect(toggles()[0]?.getAttribute('aria-expanded')).toBe('false');
     expect(
       infoText(
         outlet.querySelector('.past-annualita') ?? outlet,

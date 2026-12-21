@@ -173,7 +173,8 @@ describe('renderSettlement', () => {
     expect(rows[1]?.querySelector('.amount.negative')?.textContent).toBe('- € 54,60');
     expect(rows[1]?.textContent).toContain('Si restituisce con la caparra');
     expect(rows[0]?.textContent).toContain('—');
-    expect(texts('tfoot td')).toEqual(['€ 133,00', '€ 86,85', '—', '', '']);
+    // The rule of 26 November (choice 6): «Differenza» is in the box, the total of «Dovuto» is «—».
+    expect(texts('tfoot td')).toEqual(['—', '€ 86,85', '—', '', '']);
     const more = rows[0]?.querySelector('button');
     const detail = rows[0]?.nextElementSibling as HTMLElement;
     expect(detail.hidden).toBe(true);
@@ -206,18 +207,89 @@ describe('renderSettlement', () => {
     expect(actions.saveMessage).toHaveBeenCalled();
   });
 
-  it('exports the Excel and marks sent, saying the outcome and reading again', async () => {
+  it('marks sent, saying the outcome and reading again', async () => {
     draw({ step: { state: 'closed', closedOn: '2026-10-12', settled: 0 } });
     expect(texts('.steps .step-text')[1]).toBe('Da inviare');
     button('Segna inviato').click();
     await flush();
     expect(actions.markSent).toHaveBeenCalledOnce();
     expect(actions.reload).toHaveBeenCalledOnce();
-    actions.exportExcel.mockResolvedValueOnce({ ok: false, text: "L'Excel c'è già." });
-    button('Esporta Excel').click();
+  });
+
+  it('choice 7: no «Esporta Excel», a link to the «Excel» tab (the same period, shared)', () => {
+    draw();
+    expect(texts('button')).not.toContain('Esporta Excel');
+    const link = outlet.querySelector<HTMLAnchorElement>('.settlement-bar a.link');
+    expect(link?.textContent).toBe('Vai alla scheda Excel');
+    expect(link?.getAttribute('href')).toBe('#/appartamenti/a1/excel');
+    expect(actions.exportExcel).not.toHaveBeenCalled();
+  });
+
+  it('choice 30: «Segna saldato» in the details of a row opens the panel on that tenant', async () => {
+    const second = row({
+      tenantId: 't4',
+      name: 'Luca B.',
+      due: c(2000),
+      remaining: c(2000),
+      settle: { main: c(2000), supplementary: c(0) },
+    });
+    const rows = [...view().rows, second];
+    draw({ rows });
+    // Only rows with something to mark have it: Marco and Luca.
+    const marks = [
+      ...outlet.querySelectorAll<HTMLButtonElement>('.settlement-detail .icon-action'),
+    ];
+    expect(marks.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Segna saldato: Marco T.',
+      'Segna saldato: Luca B.',
+    ]);
+    // Its tooltip says what it does, not the word of a bill (kind `markSettled`).
+    expect(marks[0]?.parentElement?.querySelector('[role=tooltip]')?.textContent).toBe(
+      'Segna saldato',
+    );
+    marks[1]?.click();
+    // Choice 11's rule: under the row it came from, not above the table.
+    const under = () => outlet.querySelector('.settle-panel')?.closest('tr');
+    expect(under()?.previousElementSibling?.id).toBe('dettaglio-t4');
+    const who = outlet.querySelector<HTMLSelectElement>('#saldo-inquilino');
+    expect(who?.value).toBe('t4');
+    // The amount is the one of the tenant chosen, not of the first.
+    expect(outlet.querySelector<HTMLInputElement>('#saldo-importo')?.value).toBe('€ 20,00');
+    expect(document.activeElement).toBe(outlet.querySelector('.settle-panel h2'));
+    // Open already: another row switches the tenant.
+    marks[0]?.click();
+    expect(who?.value).toBe('t1');
+    expect(outlet.querySelector<HTMLInputElement>('#saldo-importo')?.value).toBe('€ 58,60');
+    // The same panel moves under that row; one panel at a time.
+    expect(under()?.previousElementSibling?.id).toBe('dettaglio-t1');
+    expect(outlet.querySelectorAll('.settle-panel')).toHaveLength(1);
+    // Closing gives the keyboard back to the € that asked last.
+    button('Annulla').click();
+    expect(document.activeElement).toBe(marks[0]);
+    expect(outlet.querySelector('.settlement-panel-row')).toBeNull();
+    marks[1]?.click();
+    button('Segna saldato').click();
     await flush();
-    expect(actions.toast).toHaveBeenLastCalledWith("L'Excel c'è già.");
-    expect(actions.reload).toHaveBeenCalledOnce();
+    const fromRow = actions.markSettled.mock.calls[0];
+    // The bar path with the same tenant chosen gives the same arguments.
+    draw({ rows });
+    button('Segna un saldo').click();
+    // From the top button: above the table, as before.
+    expect(outlet.querySelector('.settle-panel')?.closest('table')).toBeNull();
+    const select = outlet.querySelector<HTMLSelectElement>('#saldo-inquilino');
+    if (select === null) throw new Error('no select');
+    select.value = 't4';
+    select.dispatchEvent(new Event('change'));
+    button('Segna saldato').click();
+    await flush();
+    expect(actions.markSettled.mock.calls[1]).toEqual(fromRow);
+    expect(fromRow?.[0]).toMatchObject({ tenantId: 't4' });
+    // Closing gives the keyboard back to the icon it came from.
+    draw({ rows });
+    const again = outlet.querySelectorAll<HTMLButtonElement>('.settlement-detail .icon-action')[0];
+    again?.click();
+    button('Annulla').click();
+    expect(document.activeElement).toBe(again);
   });
 
   it('marks a settlement from the panel, with a checked date', async () => {
@@ -799,7 +871,6 @@ describe('renderSettlement', () => {
     draw({ step: { state: 'closed', closedOn: '2026-10-12', settled: 0 } });
     expect(button('Segna inviato').disabled).toBe(false);
     expect(button('Segna un saldo').disabled).toBe(false);
-    expect(button('Esporta Excel').disabled).toBe(false);
   });
 
   it('shows loading, the error with Riprova and each state without data', () => {
