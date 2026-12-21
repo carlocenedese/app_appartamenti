@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: First steps -->
-<!-- FONTE: fbf4a7cd166fdc20 -->
+<!-- FONTE: c9a492e97aed2fb1 -->
 
 # Getting started
 
@@ -102,7 +102,7 @@ The strip has no screens of its own: it takes you to the screens that are alread
 | 4 of 5 · Bank statement | Import the bank statement (see [Accounts and bank statements](04-conti-ed-estratti.md)).                                                                        | **Go to the transactions**             |
 | 5 of 5 · Bills          | Import the bills of the current year from the Home page, or put the PDFs in the apartment's `Da_smistare` folder (files to sort) (see [Bills](05-bollette.md)). | **Go to Home** or **Import the bills** |
 
-1. Press the button of the strip to go to the page of the step. If you are already on the right page, the button does not appear. At step 5, if only one apartment is waiting for its bills, the button is **Import the bills** and does at once what «Import from another folder» does on the Home page; with more apartments, on the Home page the button is not there: choose the apartment in the «This year’s bills» box (see [Home, Search, Past periods and Settings](15-home-ricerca-storico.md)).
+1. Press the button of the strip to go to the page of the step. If you are already on the right page, the button does not appear. At step 5, on the Home page, if only one apartment is waiting for its bills, the button is **Import the bills** and does at once what «Import from another folder» does on the Home page; with more apartments, on the Home page the button is not there: choose the apartment in the «This year’s bills» box (see [Home, Search, Past periods and Settings](15-home-ricerca-storico.md)).
 2. Do what the strip asks you.
 3. When it is done, the strip moves on to the next step by itself.
 

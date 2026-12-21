@@ -83,7 +83,7 @@ Nell'elenco, la colonna **Caparra** di chi ha lasciato tutta la caparra a te ha 
 
 Al cambio di contratto l'annualità resta una sola se gli inquilini sono gli stessi, altrimenti si divide (per esempio «2026-27, fino a marzo» e «2026-27, da aprile»). Così **Aggiungi inquilino**, **Modifica**, **Registra un subentro** e **Nuovo contratto** (con **Chi resta**) possono dividere o riunire un periodo. Quando succede e una spesa da recuperare è nel periodo che cambia, al primo salvataggio il pannello mostra cosa dipende dai periodi di prima, come in **Modifica** dell'appartamento (vedi [Appartamenti e utenze](02-appartamenti-e-utenze.md)): scegli il periodo nuovo della spesa e salva di nuovo. Spesa e presenza si salvano insieme e si annullano con un solo **Annulla**. Un conguaglio chiuso, anche riaperto, tiene il suo periodo: in quel caso la modifica non si può fare, salvo quando una delle parti ha proprio i suoi mesi (vedi [Conguaglio ed Excel](10-conguaglio-ed-excel.md)). Allora la chiusura passa alla parte, il pannello lo dice («La chiusura di … diventa …: stessi mesi.»), e le sue spese da recuperare la seguono senza scelta («segue la chiusura in …»).
 
-La pagina di chi esce mostra anche **All'uscita, il …**, che dice se il saldo è da ricevere o da bonificare, e **Vedi il prospetto**, che porta al prospetto della caparra, dove c'è la cifra (vedi [Caparra e moduli Word](11-caparra-e-moduli.md)).
+La pagina di chi esce mostra anche **All'uscita, il …**, che dice che il saldo è nel prospetto, e **Vedi il prospetto**, che porta al prospetto della caparra, dove c'è la cifra (vedi [Caparra e moduli Word](11-caparra-e-moduli.md)).
 
 ## Preparare un sollecito
 

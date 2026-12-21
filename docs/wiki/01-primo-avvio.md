@@ -101,7 +101,7 @@ La striscia non ha schermate sue: ti porta alle schermate che ci sono già. Ogni
 | 4 di 5 · Estratto conto | Importa l'estratto conto della banca (vedi [Conti ed estratti](04-conti-ed-estratti.md)).                                                               | **Vai ai movimenti**                        |
 | 5 di 5 · Bollette       | Importa le bollette dell'anno in corso dalla Home, oppure metti i PDF nella cartella `Da_smistare` dell'appartamento (vedi [Bollette](05-bollette.md)). | **Vai alla Home** o **Importa le bollette** |
 
-1. Premi il pulsante della striscia per andare alla pagina del passo. Se sei già sulla pagina giusta, il pulsante non compare. Al passo 5, se un solo appartamento aspetta le sue bollette, il pulsante è **Importa le bollette** e fa subito quello che fa «Importa da un’altra cartella» nella Home; con più appartamenti, sulla Home il pulsante non c'è: scegli l'appartamento nel riquadro «Le bollette dell’anno in corso» (vedi [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md)).
+1. Premi il pulsante della striscia per andare alla pagina del passo. Se sei già sulla pagina giusta, il pulsante non compare. Al passo 5, sulla Home, se un solo appartamento aspetta le sue bollette, il pulsante è **Importa le bollette** e fa subito quello che fa «Importa da un’altra cartella» nella Home; con più appartamenti, sulla Home il pulsante non c'è: scegli l'appartamento nel riquadro «Le bollette dell’anno in corso» (vedi [Home, Cerca, Storico e Impostazioni](15-home-ricerca-storico.md)).
 2. Fai la cosa che la striscia ti chiede.
 3. Quando la cosa è fatta, la striscia passa da sola al passo dopo.
 

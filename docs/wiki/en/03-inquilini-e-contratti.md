@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: First steps -->
-<!-- FONTE: 69d247ba0093a6c0 -->
+<!-- FONTE: d559990744530c2a -->
 
 # Tenants and contracts
 
@@ -84,7 +84,7 @@ In the list, the **Deposit** column of a tenant who left the whole deposit to yo
 
 At a change of contract the lease year stays one if the tenants are the same, otherwise it is split (for example «2026-27, until March» and «2026-27, from April»). So **Add tenant**, **Edit**, **Record a tenant change** and **New contract** (with **Who stays**) can split or join a period. When that happens and an expense to recover is in the period that changes, at the first save the panel shows what depends on the earlier periods, as in the apartment's **Edit** (see [Apartments and utilities](02-appartamenti-e-utenze.md)): choose the new period of the expense and save again. Expense and stay are saved together and undone with a single **Undo**. A closed settlement, even reopened, keeps its period: in that case the change cannot be made, except when one of the parts has exactly its months (see [Settlement and Excel](10-conguaglio-ed-excel.md)). Then the closing moves to the part, the panel says so («The closing of … becomes …: same months.»), and its expenses to recover follow it without a choice («follows the closing into …»).
 
-The page of the tenant who leaves also shows **At the exit, on …**, which says whether the balance is to receive or to transfer, and **See the statement**, which leads to the deposit statement, where the figure is (see [Deposit and Word forms](11-caparra-e-moduli.md)).
+The page of the tenant who leaves also shows **At the exit, on …**, which says that the balance is in the statement, and **See the statement**, which leads to the deposit statement, where the figure is (see [Deposit and Word forms](11-caparra-e-moduli.md)).
 
 ## Prepare a reminder
 
