@@ -42,12 +42,11 @@ describe('the page of a tenant in English', () => {
     );
     renderTenant(outlet, { kind: 'ready', page: page({ exitTotal: -1250 as Cents }) });
     expect(text('.tenant-exit')).toContain('to receive from Anna V., according to');
-    expect([...outlet.querySelectorAll('[role=tab]')].map((t) => t.textContent)).toEqual([
-      'Payments',
-      'Documents',
-      'Notes 3',
-      'Data',
-    ]);
+    expect(
+      [...outlet.querySelectorAll('[role=tab]')].map(
+        (t) => t.getAttribute('aria-label') ?? t.textContent,
+      ),
+    ).toEqual(['Payments', 'Documents', 'Notes 3', 'Data']);
     expect(text('.tenant-months h2')).toBe('Months of Anna V.');
     expect(text('#conguagli-inquilino')).toBe('Settlements');
     renderTenant(outlet, { kind: 'ready', page: page({ notes: [] }) });

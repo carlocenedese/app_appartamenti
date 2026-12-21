@@ -755,10 +755,20 @@ function tabbed(
   };
   for (const [id, label] of TABS) {
     const n = counts[id] ?? 0;
-    const tab = button(n > 0 ? `${label} ${String(n)}` : label, () => {
+    // A plain button: the house button (`.shell .btn-secondary`) would make it a pill.
+    const tab = el('button', '', label);
+    tab.type = 'button';
+    tab.addEventListener('click', () => {
       select(id);
       tab.focus();
     });
+    if (n > 0) {
+      // The count as the chip of the tabs of «Da rivedere» (R606), read through the name.
+      const chip = el('span', 'review-count', String(n));
+      chip.setAttribute('aria-hidden', 'true');
+      tab.append(chip);
+      tab.setAttribute('aria-label', `${label} ${String(n)}`);
+    }
     tab.id = `scheda-${id}`;
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-controls', `pannello-${id}`);
