@@ -1150,8 +1150,8 @@ export async function showShellDemo(
   const listed: { documenti?: number; movimenti?: number } = {};
   let lastReview: { documents: number; movements: number } | undefined;
   const reviewTabs = (current: 'documenti' | 'movimenti', own?: number): HTMLElement => {
-    if (home.kind === 'ready') {
-      const now = home.model.review;
+    const now = home.kind === 'ready' ? home.model.review : undefined;
+    if (now !== undefined) {
       if (lastReview !== undefined) {
         if (current !== 'documenti' && now.documents !== lastReview.documents) {
           delete listed.documenti;
