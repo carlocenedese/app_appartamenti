@@ -1037,6 +1037,10 @@ describe('«Tasse e stime» (plan 49)', () => {
     button('Cambia')?.click();
     const text = outlet.querySelector('[role=dialog]')?.textContent;
     expect(text).toContain('prima togli l’assegnazione');
+    // The warning on the IMU stays in sight (R542); how a part is counted is in the «i» (H7).
+    expect(outlet.querySelector('[role=dialog] > .field-help')?.textContent).toContain(
+      'prima togli l’assegnazione',
+    );
     // How a part is counted is in the «i», not under the title (audit H7).
     expect(outlet.querySelector('[role=dialog] > .field-help')?.textContent).not.toContain(
       'Pagato finora',

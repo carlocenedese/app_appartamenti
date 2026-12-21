@@ -388,6 +388,7 @@ export function formPanel(input: {
     all.unshift(take);
   }
   buttons.append(...all);
+  // «×» stays on: a panel waiting on a read (Moduli «Continua») can still be left (review of R600).
   const busy = (on: boolean): void => {
     for (const button of all) button.disabled = on;
   };
@@ -433,7 +434,15 @@ export function formPanel(input: {
   panel.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !cancel.disabled) input.onClose();
   });
-  panel.append(top, ...(input.intro ? [el('p', 'field-help', input.intro)] : []), form);
+  const intro: HTMLElement[] = [];
+  if (input.intro) {
+    // The intro describes the dialog for a screen reader.
+    const text = el('p', 'field-help', input.intro);
+    text.id = `${id}-testo`;
+    panel.setAttribute('aria-describedby', text.id);
+    intro.push(text);
+  }
+  panel.append(top, ...intro, form);
   return panel;
 }
 

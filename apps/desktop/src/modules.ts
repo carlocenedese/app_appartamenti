@@ -165,7 +165,8 @@ function choicePanel(
   let step: HTMLElement | undefined;
   const panel = formPanel({
     title: form.title,
-    // The row says when it is used; how it works is in the «i» (audit M6).
+    // When it is used stays in sight (R542); how it works is in the «i» (audit M6).
+    intro: TEXT.when[form.kind],
     about: [TEXT.choiceAbout],
     fields: [stay.wrap, template.wrap],
     submit: TEXT.next,
@@ -287,17 +288,13 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
   if (view.stays.length === 0) notes.push(el('p', 'page-note', TEXT.noTenant));
   const add = actions.importTemplates;
   const bar = el('div', 'condo-bar');
-  bar.append(
-    tabInfo(TEXT.tab, 'modules-info', [
-      TEXT.tabAbout,
-      ...(add === undefined ? [] : [TEXT.onlyModelli]),
-    ]),
-  );
+  bar.append(tabInfo(TEXT.tab, 'modules-info', [TEXT.tabAbout]));
   if (add !== undefined) {
     const copy = el('button', 'btn btn-secondary', TEXT.importTemplates);
     copy.type = 'button';
     copy.addEventListener('click', add);
-    bar.append(el('span', 'spacer'), copy);
+    // In sight beside the button (R542: a tooltip cannot hold a button).
+    bar.append(el('span', 'spacer'), el('span', 'muted', TEXT.onlyModelli), copy);
   }
   outlet.replaceChildren(bar, slot, list, ...notes);
   back?.focus();

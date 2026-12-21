@@ -407,14 +407,16 @@ function assignPanel(
   show();
   return formPanel({
     title: TEXT.assignTitle(debit.imu, screenDate(debit.date), whole),
-    // In sight what the write takes and replaces (R542); how it is counted in the «i» (audit H7).
+    // In sight what the write takes and replaces, and the warning on the IMU (R542); how a part
+    // is counted in the «i» (audit H7).
     intro: [
       TEXT.assignIntro(debit.imu, whole),
+      !debit.f24 ? '' : TEXT.imuFirst(debit.parts.length > 0),
       debit.parts.length === 0 && debit.other === undefined ? '' : TEXT.replaces,
     ]
       .filter((text) => text !== '')
       .join(' '),
-    about: [...(debit.f24 ? [TEXT.imuFirst(debit.parts.length > 0)] : []), TEXT.counted],
+    about: [TEXT.counted],
     // An F24 on an IMU rate does pay a tax.
     fields: debit.imu ? [body] : [what.wrap, body, reason.wrap],
     ...(debit.parts.length === 0 && debit.other === undefined

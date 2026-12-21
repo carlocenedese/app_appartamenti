@@ -592,7 +592,9 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     expect(outlet.lastElementChild).toBe(section());
     expect(section().querySelector('h2')?.textContent).toBe('Fornitori');
     expect(
-      [...section().querySelectorAll('button')].some((b) => b.textContent === 'Aggiungi fornitore'),
+      [...section().querySelectorAll('button')].some(
+        (b) => b.textContent === '+ Aggiungi fornitore',
+      ),
     ).toBe(true);
     const text = section().textContent ?? '';
     for (const t of [
@@ -656,14 +658,14 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     const text = section().textContent ?? '';
     expect(text).toContain('Ancora nessuna bolletta per questo appartamento.');
     expect(text).toContain(
-      'Nessun contatto. Aggiungi l’idraulico o l’elettricista di fiducia con «Aggiungi fornitore».',
+      'Nessun contatto. Aggiungi l’idraulico o l’elettricista di fiducia con «+ Aggiungi fornitore».',
     );
   });
 
   it('adds a supplier: required fields, at least one apartment, this one ticked', async () => {
     const a = show(demo());
     const add = [...section().querySelectorAll('button')].find(
-      (b) => b.textContent === 'Aggiungi fornitore',
+      (b) => b.textContent === '+ Aggiungi fornitore',
     );
     add?.click();
     const form = section().querySelector('form');
@@ -765,7 +767,7 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     expect(boxes.every((b) => b.disabled)).toBe(true);
     expect(section().querySelector('.row-menu')).toBeNull();
     const add = [...section().querySelectorAll<HTMLButtonElement>('button')].find(
-      (b) => b.textContent === 'Aggiungi fornitore',
+      (b) => b.textContent === '+ Aggiungi fornitore',
     );
     expect(add?.disabled).toBe(true);
   });

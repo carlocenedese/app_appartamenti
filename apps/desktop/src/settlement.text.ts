@@ -17,6 +17,8 @@ export const TEXT = texts<{
   closeText: string;
   closeWarning: string;
   cancel: string;
+  /** In sight on a closed period, under the steps (R542). */
+  closedNote: string;
   reopen: string;
   reopenTitle: (period: string) => string;
   reopenReason: string;
@@ -111,6 +113,7 @@ export const TEXT = texts<{
       'Gli importi di questo conguaglio non cambieranno più. Presenze, contratti, bollette, rate e pagamenti del periodo non si potranno più modificare (la caparra sì); quello che arriva dopo va nel conguaglio supplementare.',
     closeWarning: 'Si annulla con «Riapri il conguaglio».',
     cancel: 'Annulla',
+    closedNote: 'Periodo chiuso: per cambiarlo riaprilo con «Riapri il conguaglio».',
     reopen: 'Riapri il conguaglio',
     reopenTitle: (period) => `Riaprire il conguaglio · ${period}?`,
     reopenReason: 'Scrivi il motivo della riapertura.',
@@ -213,6 +216,7 @@ export const TEXT = texts<{
       'The amounts of this settlement will not change any more. Stays, contracts, bills, instalments and payments of the period can no longer be changed (the deposit can); what comes later goes into the supplementary settlement.',
     closeWarning: 'It can be undone with «Reopen the settlement».',
     cancel: 'Cancel',
+    closedNote: 'Closed period: to change it, reopen it with «Reopen the settlement».',
     reopen: 'Reopen the settlement',
     reopenTitle: (period) => `Reopen the settlement · ${period}?`,
     reopenReason: 'Write the reason for reopening.',

@@ -1379,7 +1379,8 @@ function filterMenu(
     panel.hidden = false;
     button.setAttribute('aria-expanded', 'true');
     document.addEventListener('mousedown', outside, true);
-    if (focus) panel.querySelector<HTMLElement>('button, select')?.focus();
+    // The first filter, not the «×» before it (review of R600).
+    if (focus) panel.querySelector<HTMLElement>('select, button:not(.log-filter-close)')?.focus();
   };
   // WebKit does not focus a pressed button: without this the control in the open panel loses
   // the focus to nothing, the panel closes on that, and the click opens it again.

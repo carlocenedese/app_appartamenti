@@ -64,6 +64,10 @@ describe('«Moduli» in English', () => {
     expect(text).toContain(
       'Robin puts the data of the records in your template; the text does not change.',
     );
+    // When it is used stays in sight (R542).
+    expect(outlet.querySelector('.payable-panel > p.field-help')?.textContent).toBe(
+      'A new tenant reserves the room, before signing',
+    );
     expect(text).toContain('user1, camera 1 (from October 2026 to September 2027)');
     expect(text).toContain(
       'The Modelli folder has no Word template (.docx) yet: put one there or copy it with «Import templates».',

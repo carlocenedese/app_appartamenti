@@ -686,9 +686,13 @@ describe('renderSettlement', () => {
 
   it('plan 88: a closed period has «Riapri il conguaglio», with a reason required', async () => {
     draw({ step: { state: 'closed', closedOn: '2026-10-12', settled: 0 } });
-    // Audit H4: the step says it is closed, the button how to reopen; no note repeats them.
-    expect(outlet.querySelector('.settlement-closed-note')).toBeNull();
-    expect(texts('.steps .step-text')[0]).toBe('Chiuso il 12/10/2026');
+    // R542: the note of a closed period stays in sight, on its own line under the steps.
+    expect(texts('.settlement-closed-note')).toEqual([
+      'Periodo chiuso: per cambiarlo riaprilo con «Riapri il conguaglio».',
+    ]);
+    expect(outlet.querySelector('.steps')?.nextElementSibling?.className).toContain(
+      'settlement-closed-note',
+    );
     button('Riapri il conguaglio').click();
     expect(actions.reopen).not.toHaveBeenCalled();
     expect(texts('.reopen-panel h2')).toEqual(['Riaprire il conguaglio · Annualità 2025-26?']);
@@ -743,6 +747,7 @@ describe('renderSettlement', () => {
     // An open period has none.
     draw(provisional);
     expect(texts('button')).not.toContain('Riapri il conguaglio');
+    expect(outlet.querySelector('.settlement-closed-note')).toBeNull();
   });
 
   it('plan 88: the marks stay on a closed period (they do not change what was closed)', () => {

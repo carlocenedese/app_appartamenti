@@ -235,13 +235,15 @@ function closePanel(
     allOptional: true,
   });
   panel.classList.add('close-panel');
+  // The warning of the closing is body text, not a hint (R542, R544).
+  const text = panel.querySelector('#chiusura-testo');
+  if (text !== null) text.className = 'close-panel-text';
   return panel;
 }
 
 /**
  * «Riapri il conguaglio» on a closed period (plan 88, answers 1 and 7 of user1): a panel with the
- * reason, required (R5); reopened, the data are read again. The step «Chiuso il …» says the period
- * is closed: no note repeats it (audit H4).
+ * reason, required (R5); reopened, the data are read again.
  */
 function reopenButton(state: Ready): HTMLElement {
   const wrap = el('div', 'settlement-close');
@@ -352,7 +354,13 @@ function steps(state: Ready): HTMLElement {
     item(step.state === 'settled', 3, TEXT.paidInFull(step.settled, view.rows.length)),
   );
   const wrap = el('div');
-  wrap.append(list, reopenButton(state));
+  // The note of a closed period stays in sight (R542), on its own line under the steps, not as
+  // prose beside «Riapri» (audit H4).
+  wrap.append(
+    list,
+    el('p', 'page-note settlement-closed-note', TEXT.closedNote),
+    reopenButton(state),
+  );
   return wrap;
 }
 

@@ -39,6 +39,32 @@ describe('formPanel', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('M14: Esc works again after a refusal; «×» stays on to leave a panel that waits', async () => {
+    const onClose = vi.fn();
+    const panel = formPanel({
+      title: 'Titolo',
+      intro: 'Cosa fa.',
+      fields: [],
+      submit: 'Salva',
+      run: () => Promise.resolve({ ok: false as const, text: 'No.' }),
+      actions: { toast: vi.fn(), reload: vi.fn() },
+      onClose,
+      allOptional: true,
+      id: 'prova',
+    });
+    document.body.replaceChildren(panel);
+    // The intro describes the dialog.
+    expect(panel.getAttribute('aria-describedby')).toBe('prova-testo');
+    expect(document.getElementById('prova-testo')?.textContent).toBe('Cosa fa.');
+    panel.querySelector<HTMLButtonElement>('.btn-primary')?.click();
+    expect(panel.querySelector<HTMLButtonElement>('.icon-button')?.disabled).toBe(false);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(panel.querySelector<HTMLButtonElement>('.icon-button')?.disabled).toBe(false);
+    escape(panel);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('takes an id prefix for its title and «i», `voce` by default', () => {
     expect(panelOf(() => Promise.resolve(undefined)).panel.querySelector('h2')?.id).toBe(
       'voce-titolo',
@@ -70,11 +96,13 @@ describe('figure', () => {
 });
 
 describe('shared button rules', () => {
-  it('puts the red «Togli» away from «Annulla», and gives a row link a 32 px target', () => {
+  it('puts the red «Togli» away from «Annulla», and keeps dense table cells at their height', () => {
     expect(payablesCss).toMatch(/\.form-remove\s*\{[^}]*margin-right:\s*auto/);
     // M15: the × of a Cronologia chip has the 32 px target too.
     expect(shellCss).toMatch(/\.log-chip-remove\s*\{[^}]*min-height:\s*var\(--bersaglio-riga\)/);
-    expect(settlementCss).toMatch(/td \.btn-link[^{]*\{[^}]*min-height:\s*var\(--bersaglio-riga\)/);
+    // No 32 px on every link of a table: dense cells keep their height; a row action uses
+    // `row-action` (review of R600).
+    expect(settlementCss).not.toMatch(/td \.btn-link/);
   });
 });
 

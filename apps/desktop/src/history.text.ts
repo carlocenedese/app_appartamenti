@@ -183,8 +183,8 @@ export const TEXT = texts<{
     },
     reopenedOn: (date) => `reopened on ${date}`,
     closedOn: (date, settled, of) =>
-      `closed on ${date}, paid in full ${String(settled)}/${String(of)}`,
-    sentOn: (date, settled, of) => `sent on ${date}, paid in full ${String(settled)}/${String(of)}`,
+      `closed on ${date}, ${String(settled)}/${String(of)} paid in full`,
+    sentOn: (date, settled, of) => `sent on ${date}, ${String(settled)}/${String(of)} paid in full`,
     bills: (n) => `Bills (${String(n)})`,
     loadingBills: 'Loading the bills…',
     retry: 'Try again',

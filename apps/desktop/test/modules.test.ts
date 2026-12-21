@@ -372,11 +372,11 @@ describe('renderModules', () => {
     const button = [...document.querySelectorAll('button')].find(
       (b) => b.textContent === 'Importa modelli',
     );
-    // In the bar of the tab, beside its «i», which says where templates are looked for (M6).
-    expect(button?.closest('.condo-bar')).not.toBeNull();
-    expect(infoText(document.body, 'Informazioni su Moduli')).toContain(
+    // In the bar of the tab, with the line on where templates are looked for in sight (R542).
+    expect(button?.closest('.condo-bar')?.textContent).toContain(
       'I modelli Word si cercano solo nella cartella Modelli.',
     );
+    expect(infoText(document.body, 'Informazioni su Moduli')).not.toContain('cartella Modelli.');
     button?.click();
     expect(actions.importTemplates).toHaveBeenCalledTimes(1);
     document.body.replaceChildren();
