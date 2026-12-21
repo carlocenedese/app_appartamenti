@@ -29,6 +29,7 @@ import { AGAIN } from './payables-data';
 import { rowMenu } from './row-menu';
 import { day, el, monthName } from './view-util';
 import { TEXT } from './condo.text';
+import { TEXT as PAY } from './payables.text';
 
 export interface CondoActions {
   addDocument: (input: NewCondoDocument) => Promise<ActionOutcome>;
@@ -216,7 +217,10 @@ function cards(view: CondoView): HTMLElement {
   grid.append(admin);
   if (view.esercizio === undefined) return grid;
   const final = el('section', 'card');
-  final.append(el('h3', '', TEXT.finalOf(view.esercizio)));
+  // What the card does not do, in its «i» (audit L8).
+  final.append(
+    withInfo(el('h3', '', TEXT.finalOf(view.esercizio)), 'consuntivo-info', [TEXT.readOnly]),
+  );
   const tenants = view.differenceTo === 'tenants';
   if (!view.hasConsuntivo) {
     final.append(
@@ -550,7 +554,8 @@ function supplierPanel(
   const email = optional('forn-email', TEXT.email, row?.email);
   email.input.type = 'email';
   const served = el('fieldset', 'field');
-  served.append(el('legend', 'field-label', TEXT.served));
+  // Required, starred as `fieldOf` does (audit M10).
+  served.append(el('legend', 'field-label', PAY.required(TEXT.served)));
   const ticks = view.apartments.map((a) => {
     const box = el('input');
     box.type = 'checkbox';
@@ -753,7 +758,12 @@ export function renderCondo(outlet: HTMLElement, state: CondoState): void {
   if (view.canAddRate) buttons.append(opener(TEXT.addRate, false, ratePanel));
   buttons.append(opener(TEXT.addDocument, true, documentPanel));
   bar.append(buttons);
-  const body: HTMLElement[] = [bar, slot];
+  // Why «Aggiungi rata» is missing, right under the bar where it would be (audit L7).
+  const body: HTMLElement[] = [
+    bar,
+    ...(view.canAddRate ? [] : [el('p', 'page-note', TEXT.noStart)]),
+    slot,
+  ];
   if (view.esercizio === undefined) {
     body.push(el('p', 'muted', TEXT.nothing));
   } else {
@@ -765,9 +775,6 @@ export function renderCondo(outlet: HTMLElement, state: CondoState): void {
       body.push(el('p', 'page-note', TEXT.recoveryAbove));
     }
     body.push(...lines(view));
-  }
-  if (!view.canAddRate) {
-    body.push(el('p', 'page-note', TEXT.noStart));
   }
   body.push(cards(view), suppliers.section);
   outlet.replaceChildren(...body);

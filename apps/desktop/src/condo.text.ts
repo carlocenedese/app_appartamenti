@@ -14,6 +14,13 @@ const ordinal = (n: number): string => {
 };
 
 /** The texts of condo.ts, the tab «Condominio» and its «Fornitori». */
+/** The rule of the apartment for the difference: one sentence, said the same in both states of
+ * the card (audit L8). */
+const rule = (tenants: boolean, lang: 'it' | 'en'): string =>
+  lang === 'it'
+    ? `Regola dell’appartamento per la differenza: ${tenants ? 'agli inquilini' : 'al proprietario'}.`
+    : `Rule of the apartment for the difference: ${tenants ? 'to the tenants' : 'to the owner'}.`;
+
 export const TEXT = texts<{
   states: Record<CondoCheckRow['status'], string>;
   kinds: Record<Kind, string>;
@@ -60,6 +67,8 @@ export const TEXT = texts<{
   difference: string;
   shareDifference: string;
   rule: (tenants: boolean) => string;
+  /** In the «i» of the card of the final accounts (audit L8). */
+  readOnly: string;
   yearError: string;
   year: string;
   yearHelp: string;
@@ -168,12 +177,12 @@ export const TEXT = texts<{
     finalOf: (esercizio) => `Consuntivo ${esercizio}`,
     notArrived: 'Non ancora arrivato',
     whenArrives: (tenants) =>
-      `Quando arriva si vede la differenza col preventivo. Regola dell’appartamento: ${tenants ? 'agli inquilini' : 'al proprietario'}.`,
+      `Quando arriva si vede la differenza col preventivo. ${rule(tenants, 'it')}`,
     noBudget: 'Senza il preventivo non c’è una differenza da mostrare.',
     difference: 'Differenza col preventivo: ',
     shareDifference: 'Quota conduttore: ',
-    rule: (tenants) =>
-      `Regola dell’appartamento per la differenza: ${tenants ? 'agli inquilini' : 'al proprietario'}. Qui non si scrive nulla.`,
+    rule: (tenants) => rule(tenants, 'it'),
+    readOnly: 'Qui non si scrive nulla.',
     yearError: 'Scrivi un esercizio come 2026-27 o 2026.',
     year: 'Esercizio',
     yearHelp: 'Come 2026-27, o 2026 per quello che comincia nel 2026.',
@@ -217,18 +226,18 @@ export const TEXT = texts<{
     writeName: 'Scrivi il nome.',
     phone: 'Telefono',
     email: 'Email',
-    served: 'Appartamenti serviti *',
+    served: 'Appartamenti serviti',
     chooseApartment: 'Scegli almeno un appartamento.',
     notes: 'Note',
     notesHelp: 'Riservate ai proprietari: interventi, costi, orari.',
     image: 'Immagine',
     supplierTitle: (name) => (name === undefined ? 'Aggiungi fornitore' : `Modifica · ${name}`),
     save: 'Salva',
-    addSupplier: '+ Aggiungi fornitore',
+    addSupplier: 'Aggiungi fornitore',
     suppliers: 'Fornitori',
     hired: 'Manutenzione e altri contatti',
     noContacts:
-      'Nessun contatto. Aggiungi l’idraulico o l’elettricista di fiducia con «+ Aggiungi fornitore».',
+      'Nessun contatto. Aggiungi l’idraulico o l’elettricista di fiducia con «Aggiungi fornitore».',
     also: (names) => `anche ${names.join(', ')}`,
     edit: 'Modifica',
     remove: 'Togli',
@@ -291,12 +300,12 @@ export const TEXT = texts<{
     finalOf: (esercizio) => `Final accounts ${esercizio}`,
     notArrived: 'Not arrived yet',
     whenArrives: (tenants) =>
-      `When they arrive, the difference from the budget is shown. Rule of the apartment: ${tenants ? 'to the tenants' : 'to the owner'}.`,
+      `When they arrive, the difference from the budget is shown. ${rule(tenants, 'en')}`,
     noBudget: 'Without the budget there is no difference to show.',
     difference: 'Difference from the budget: ',
     shareDifference: 'Tenants’ share: ',
-    rule: (tenants) =>
-      `Rule of the apartment for the difference: ${tenants ? 'to the tenants' : 'to the owner'}. Nothing is written here.`,
+    rule: (tenants) => rule(tenants, 'en'),
+    readOnly: 'Nothing is written here.',
     yearError: 'Write a financial year such as 2026-27 or 2026.',
     year: 'Financial year',
     yearHelp: 'Such as 2026-27, or 2026 for one that starts in 2026.',
@@ -341,17 +350,17 @@ export const TEXT = texts<{
     writeName: 'Write the name.',
     phone: 'Phone',
     email: 'Email',
-    served: 'Apartments served *',
+    served: 'Apartments served',
     chooseApartment: 'Choose at least one apartment.',
     notes: 'Notes',
     notesHelp: 'For the owners only: jobs, costs, hours.',
     image: 'Image',
     supplierTitle: (name) => (name === undefined ? 'Add supplier' : `Edit · ${name}`),
     save: 'Save',
-    addSupplier: '+ Add supplier',
+    addSupplier: 'Add supplier',
     suppliers: 'Suppliers',
     hired: 'Maintenance and other contacts',
-    noContacts: 'No contacts. Add your trusted plumber or electrician with «+ Add supplier».',
+    noContacts: 'No contacts. Add your trusted plumber or electrician with «Add supplier».',
     also: (names) => `also ${list(names)}`,
     edit: 'Edit',
     remove: 'Remove',

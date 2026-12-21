@@ -255,6 +255,9 @@ describe('renderCondo', () => {
     expect(outlet.querySelectorAll('tbody tr')).toHaveLength(3);
     expect(text).toContain('Studio Ferri');
     expect(text).toContain('Non ancora arrivato');
+    // The rule said once; what the card does not do in its «i» (audit L8).
+    expect(text).toContain('Regola dell’appartamento per la differenza: agli inquilini.');
+    expect(infoText(outlet, 'Informazioni su Consuntivo 2026-27')).toBe('Qui non si scrive nulla.');
     // When a rate counts is in the «i» beside the title of the rates (R542).
     expect(outlet.querySelector('.condo-heading p')).toBeNull();
     expect(
@@ -293,6 +296,10 @@ describe('renderCondo', () => {
     show(view);
     expect(outlet.textContent).toContain('Non c’è ancora nessun documento');
     expect(outlet.textContent).toContain('serve il mese in cui comincia');
+    // Right under the bar, where «Aggiungi rata» would be (audit L7).
+    expect(outlet.querySelector('.condo-bar')?.nextElementSibling?.textContent).toContain(
+      'serve il mese in cui comincia',
+    );
     expect(outlet.textContent).toContain('Non è ancora nella rubrica');
     expect(outlet.querySelector('select')).toBeNull();
   });
@@ -585,9 +592,7 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     expect(outlet.lastElementChild).toBe(section());
     expect(section().querySelector('h2')?.textContent).toBe('Fornitori');
     expect(
-      [...section().querySelectorAll('button')].some(
-        (b) => b.textContent === '+ Aggiungi fornitore',
-      ),
+      [...section().querySelectorAll('button')].some((b) => b.textContent === 'Aggiungi fornitore'),
     ).toBe(true);
     const text = section().textContent ?? '';
     for (const t of [
@@ -651,19 +656,19 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     const text = section().textContent ?? '';
     expect(text).toContain('Ancora nessuna bolletta per questo appartamento.');
     expect(text).toContain(
-      'Nessun contatto. Aggiungi l’idraulico o l’elettricista di fiducia con «+ Aggiungi fornitore».',
+      'Nessun contatto. Aggiungi l’idraulico o l’elettricista di fiducia con «Aggiungi fornitore».',
     );
   });
 
   it('adds a supplier: required fields, at least one apartment, this one ticked', async () => {
     const a = show(demo());
     const add = [...section().querySelectorAll('button')].find(
-      (b) => b.textContent === '+ Aggiungi fornitore',
+      (b) => b.textContent === 'Aggiungi fornitore',
     );
     add?.click();
     const form = section().querySelector('form');
     expect(form?.textContent).toContain('Mestiere *');
-    expect(form?.textContent).toContain('Appartamenti serviti *');
+    expect(form?.querySelector('legend')?.textContent).toBe('Appartamenti serviti *');
     expect(form?.textContent).toContain('Riservate ai proprietari: interventi, costi, orari.');
     const ticks = [...section().querySelectorAll<HTMLInputElement>('fieldset input')];
     expect(ticks.map((t) => t.checked)).toEqual([true, false]);
@@ -760,7 +765,7 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     expect(boxes.every((b) => b.disabled)).toBe(true);
     expect(section().querySelector('.row-menu')).toBeNull();
     const add = [...section().querySelectorAll<HTMLButtonElement>('button')].find(
-      (b) => b.textContent === '+ Aggiungi fornitore',
+      (b) => b.textContent === 'Aggiungi fornitore',
     );
     expect(add?.disabled).toBe(true);
   });

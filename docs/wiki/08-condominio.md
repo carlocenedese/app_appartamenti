@@ -98,7 +98,7 @@ In fondo alla scheda «Condominio» la parte «Fornitori» raccoglie chi serve l
 Quando serve: vuoi avere a portata di mano l'idraulico, l'elettricista o un'altra persona di fiducia dell'appartamento.
 
 1. Apri la scheda «Condominio» dell'appartamento e scorri fino a «Fornitori».
-2. Premi «+ Aggiungi fornitore».
+2. Premi «Aggiungi fornitore».
 3. Scegli il «Mestiere»: «Idraulico», «Elettricista», «Fabbro», «Pulizie» o «Altro».
 4. Scrivi il «Nome» e, se li hai, «Telefono» ed «Email».
 5. In «Appartamenti serviti» lascia spuntato questo appartamento e spunta gli altri che il fornitore serve: ne serve almeno uno.

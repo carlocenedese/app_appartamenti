@@ -10,7 +10,7 @@ This page says where you see the building managers and how you set the threshold
 The contacts hold building managers and suppliers, with their contact details. Robin shows them in the «Building fees» tab of an apartment (see [Building fees](08-condominio.md)):
 
 - in the «Building manager» box, with name, phone and email; if the contact is not there, the box says «Not in the contacts yet.»;
-- in «Suppliers · Maintenance and other contacts», with the suppliers you write yourself: you add them with «+ Add supplier» and change or remove them with «⋯» on their row.
+- in «Suppliers · Maintenance and other contacts», with the suppliers you write yourself: you add them with «Add supplier» and change or remove them with «⋯» on their row.
 
 The building managers, on the other hand, do not have a screen yet to add or change them: ask whoever looks after Robin.
 

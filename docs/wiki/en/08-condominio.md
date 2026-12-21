@@ -99,7 +99,7 @@ At the bottom of the «Building fees» tab, the «Suppliers» part gathers whoev
 When: you want to have the apartment's plumber, electrician or another trusted person close at hand.
 
 1. Open the apartment's «Building fees» tab and scroll down to «Suppliers».
-2. Press «+ Add supplier».
+2. Press «Add supplier».
 3. Choose the «Trade»: «Plumber», «Electrician», «Locksmith», «Cleaning» or «Other».
 4. Write the «Name» and, if you have them, «Phone» and «Email».
 5. In «Apartments served» leave this apartment ticked and tick the others the supplier serves: at least one is needed.
