@@ -15,8 +15,6 @@ const hoisted = vi.hoisted(() => ({
   inbox: undefined as (() => Promise<unknown>) | undefined,
   /** The Home data stop loading (a folder detached), from the next reading on. */
   homeFails: false,
-  /** How many times the whole folder was read for the frame. */
-  homeLoads: 0,
   tauri: false,
   /** The folder the dialog gives, or null when it is cancelled (plan 104). */
   pick: null as string | null,
@@ -108,12 +106,8 @@ vi.mock('../src/home-data', async (importOriginal) => {
   const real = await importOriginal<typeof import('../src/home-data')>();
   return {
     ...real,
-    loadHomeData: (...args: Parameters<typeof real.loadHomeData>) => {
-      hoisted.homeLoads += 1;
-      return hoisted.homeFails
-        ? Promise.resolve({ status: 'unreachable' })
-        : real.loadHomeData(...args);
-    },
+    loadHomeData: (...args: Parameters<typeof real.loadHomeData>) =>
+      hoisted.homeFails ? Promise.resolve({ status: 'unreachable' }) : real.loadHomeData(...args),
   };
 });
 vi.mock('../src/pdf-view', () => ({
@@ -156,7 +150,6 @@ beforeEach(async () => {
   hoisted.check = vi.fn(() => Promise.resolve(null));
   hoisted.inbox = undefined;
   hoisted.homeFails = false;
-  hoisted.homeLoads = 0;
   hoisted.reviewDocs = undefined;
   hoisted.movementsFail = false;
   hoisted.pdfs = null;
@@ -394,7 +387,19 @@ describe('showShellDemo: «Nuovo contratto» (choice 5, R602)', () => {
       );
     await vi.waitFor(() => expect(open()).toBeDefined());
     const opener = open();
-    const before = hoisted.homeLoads;
+    // The drawings of this frame from now on (each puts a new skip link): a reading of the data
+    // draws it twice, when it starts and when it ends.
+    let draws = 0;
+    const frame = document.body.firstElementChild;
+    if (frame === null) throw new Error('no frame');
+    const watch = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof HTMLElement && node.classList.contains('skip')) draws += 1;
+        }
+      }
+    });
+    watch.observe(frame, { childList: true });
     opener?.click();
     // The reading ends while the panel is still reading its choices: the click is not lost.
     expect(document.querySelector('.over-panel h2')).toBeNull();
@@ -410,7 +415,7 @@ describe('showShellDemo: «Nuovo contratto» (choice 5, R602)', () => {
     expect(document.querySelector('.over-panel')).toBe(panel);
     expect([field.isConnected, field.value]).toEqual([true, 'scritto a metà']);
     expect(open()).toBe(opener);
-    expect(hoisted.homeLoads).toBe(before);
+    expect(draws).toBe(0);
     // «Annulla»: the reading that waited runs now, once.
     [...(panel?.querySelectorAll('button') ?? [])]
       .find((b) => b.textContent === 'Annulla')
@@ -418,12 +423,13 @@ describe('showShellDemo: «Nuovo contratto» (choice 5, R602)', () => {
     expect(document.querySelector('.over-panel')).toBeNull();
     // Drawn again with the data read: the button is a new one.
     await vi.waitFor(() => {
-      expect(hoisted.homeLoads).toBe(before + 1);
+      expect(draws).toBe(2);
       expect(open()).toBeDefined();
       expect(open()).not.toBe(opener);
     });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(hoisted.homeLoads).toBe(before + 1);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(draws).toBe(2);
+    watch.disconnect();
   });
 });
 
