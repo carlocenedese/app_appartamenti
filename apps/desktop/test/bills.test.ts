@@ -134,6 +134,14 @@ const withTari = (over: Partial<TariDebit> = {}): BillsList => {
         share: c(8496),
       },
     ],
+    debts: [
+      {
+        apartmentId: 'a2',
+        apartmentName: 'Appartamento Due',
+        amount: c(8496),
+        commission: c(0),
+      },
+    ],
     ...over,
   };
   const all = list();
@@ -207,7 +215,7 @@ describe('the note of a TARI notice (R609)', () => {
   it('has only the lines for one apartment, and no line for an issue date not known', () => {
     const [part] = withTari().rows[2]?.tari?.parts ?? [];
     if (part === undefined) throw new Error('no part');
-    drawTari({ issueDate: undefined, parts: [part] }).click();
+    drawTari({ issueDate: undefined, parts: [part], debts: [] }).click();
     expect(detail()).toEqual({
       lines: [
         'Mesi assegnati',
@@ -220,7 +228,7 @@ describe('the note of a TARI notice (R609)', () => {
     });
   });
 
-  it('names the months of each part when they differ, and adds up what one apartment owes', () => {
+  it('names the months of each part when they differ', () => {
     const [one, two] = withTari().rows[2]?.tari?.parts ?? [];
     if (one === undefined || two === undefined) throw new Error('no parts');
     drawTari({
@@ -236,7 +244,80 @@ describe('the note of a TARI notice (R609)', () => {
       'Appartamento Due, settembre–ottobre 2026',
       'Appartamento Due, novembre–dicembre 2026',
     ]);
+  });
+
+  it('says the commission in the debt, one line for each apartment that owes', () => {
+    const debt = (id: string, name: string, amount: number, commission: number) => ({
+      apartmentId: id,
+      apartmentName: name,
+      amount: c(amount),
+      commission: c(commission),
+    });
+    const debts = [debt('a2', 'Appartamento Due', 8533, 37), debt('a3', 'Appartamento Tre', 9, 0)];
+    drawTari({ debts }).click();
+    expect(detail().owes).toEqual([
+      'Appartamento Due deve € 85,33 a Appartamento Uno (di cui € 0,37 di commissione).',
+      'Appartamento Tre deve € 0,09 a Appartamento Uno.',
+    ]);
+  });
+
+  it('says the debt of a notice of one apartment paid from the account of another', () => {
+    const two = withTari().rows[2]?.tari?.parts[1];
+    if (two === undefined) throw new Error('no part');
+    drawTari({ parts: [two] }).click();
+    expect(detail().table).toEqual([]);
     expect(detail().owes).toEqual(['Appartamento Due deve € 84,96 a Appartamento Uno.']);
+  });
+
+  it('closes with Esc from the «i» too, after the Esc that closes its tooltip', () => {
+    const info = drawTari();
+    info.click();
+    info.focus();
+    const esc = () =>
+      info.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      );
+    esc();
+    esc();
+    expect(outlet.querySelector('#tari-quota')).toBeNull();
+    expect(info.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(info);
+    // Closed, Esc opens nothing.
+    esc();
+    expect(outlet.querySelector('#tari-quota')).toBeNull();
+  });
+
+  it('gives way to another «i» and to «Segna pagata»: one panel, the first «i» closed', () => {
+    const all = withTari();
+    const tari = all.rows[2];
+    if (tari === undefined) throw new Error('no TARI');
+    const paid = () => {
+      const panel = document.createElement('section');
+      panel.id = 'segna-pagata';
+      panel.append(document.createElement('h2'));
+      return panel;
+    };
+    renderBills(
+      outlet,
+      { kind: 'ready', list: { ...all, rows: [...all.rows, { ...tari, id: 'i2' }] }, annual: true },
+      undefined,
+      undefined,
+      undefined,
+      { panel: paid, paid },
+    );
+    const [one, two] = [
+      ...outlet.querySelectorAll<HTMLButtonElement>('button[aria-controls="tari-quota"]'),
+    ];
+    const expanded = () => [one, two].map((n) => n?.getAttribute('aria-expanded'));
+    one?.click();
+    expect(expanded()).toEqual(['true', 'false']);
+    two?.click();
+    expect(expanded()).toEqual(['false', 'true']);
+    expect(outlet.querySelectorAll('#tari-quota')).toHaveLength(1);
+    outlet.querySelector<HTMLButtonElement>('button[aria-label^="Segna pagata"]')?.click();
+    expect(outlet.querySelector('#segna-pagata')).not.toBeNull();
+    expect(outlet.querySelector('#tari-quota')).toBeNull();
+    expect(expanded()).toEqual(['false', 'false']);
   });
 
   it('has no «i» without the data of the note', () => {

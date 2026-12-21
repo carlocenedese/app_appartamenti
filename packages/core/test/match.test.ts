@@ -4,6 +4,7 @@ import {
   BillMatchSchema,
   MATCH_WINDOW,
   StatementSchema,
+  accountBalances,
   cents,
   expectedDebit,
   isoDate,
@@ -17,7 +18,14 @@ import {
   validateMatches,
   yearMonth,
 } from '../src/index';
-import type { BankTransaction, Bill, BillMatch, Instalment, TariDebit } from '../src/index';
+import type {
+  Account,
+  BankTransaction,
+  Bill,
+  BillMatch,
+  Instalment,
+  TariDebit,
+} from '../src/index';
 
 type MatchInput = Parameters<typeof matchToTransactions>[0];
 
@@ -1708,6 +1716,14 @@ describe('tariDebits and tariTenantNote (R609)', () => {
           share: 8496,
         },
       ],
+      debts: [
+        {
+          apartmentId: 'app-b',
+          apartmentName: 'Appartamento B',
+          amount: 8496,
+          commission: 0,
+        },
+      ],
     });
     expect(found.get('tari-app-b')?.share).toBe(8496);
     expect(found.get('tari-app-b')?.issueDate).toBeUndefined();
@@ -1766,6 +1782,92 @@ describe('tariDebits and tariTenantNote (R609)', () => {
       ['app-b', '2026-03', 4650],
     ]);
     expect(note?.share).toBe(4650);
+    expect(note?.debts).toEqual([
+      { apartmentId: 'app-b', apartmentName: 'Appartamento B', amount: 4650, commission: 0 },
+    ]);
+  });
+
+  /** What the note says each apartment owes, checked against «Saldo tra conti» on the same data. */
+  const debtsAsBalances = (data: ReturnType<typeof input>, id: string) => {
+    const note = tariDebits(data).get(id);
+    const debts = (note?.debts ?? []).map((x) => [x.apartmentId, x.amount, x.commission]);
+    const { pairs } = accountBalances({
+      accounts: data.accounts as Account[],
+      instalments: [...data.instalments],
+      matches: [...data.matches],
+      transactions: [...data.transactions],
+      bills: [],
+      unverified: [],
+      classes: [],
+      transfers: [],
+      imuYears: [],
+    });
+    expect(pairs.map((x) => [x.debtorApartmentId, x.creditorApartmentId, x.amount]).sort()).toEqual(
+      debts.map(([debtor, amount]) => [debtor, note?.payer.id, amount]).sort(),
+    );
+    return debts;
+  };
+  const fee = tx('t-fee', '2026-03-16', -80, { dispCode: 'D7' });
+  const withFee = [{ ...debit, dispCode: 'D7' }, fee];
+
+  it('counts the bank commission in what an apartment owes, as the balances do', () => {
+    expect(debtsAsBalances(input({ transactions: withFee }), 'tari-app-a')).toEqual([
+      ['app-b', 8533, 37],
+    ]);
+    expect(debtsAsBalances(input(), 'tari-app-a')).toEqual([['app-b', 8496, 0]]);
+    // The commission is no part of the debit of the notice, nor of the share.
+    expect(tariDebits(input({ transactions: withFee })).get('tari-app-b')).toMatchObject({
+      total: 18600,
+      share: 8496,
+    });
+    // A commission whose movement is gone counts in neither.
+    const { matches } = input({ transactions: withFee });
+    expect(
+      debtsAsBalances(
+        input({ matches, transactions: [debit, { ...fee, deleted: true }] }),
+        'tari-app-a',
+      ),
+    ).toEqual([['app-b', 8496, 0]]);
+  });
+
+  it('a notice of one apartment on the account of another is a debt too', () => {
+    const b = tariShared()[1] as Instalment;
+    const alone = { ...b, shared: undefined, rata: cents(9800) };
+    const transactions = [{ ...debit, amount: cents(-9800) }];
+    expect(debtsAsBalances(input({ instalments: [alone], transactions }), 'tari-app-b')).toEqual([
+      ['app-b', 9800, 0],
+    ]);
+  });
+
+  it('three apartments, and a payer outside the notice: one debt for each that owes', () => {
+    const [a, b] = tariShared() as [Instalment, Instalment];
+    const instalments = [
+      a,
+      { ...b, rata: cents(4000), shared: { ...a.shared, weight: cents(4000) } },
+      {
+        ...b,
+        id: 'tari-app-c',
+        apartmentId: 'app-c',
+        rata: cents(4471),
+        shared: { ...a.shared, weight: cents(4471) },
+      },
+    ] as Instalment[];
+    const apartments = [
+      ...names,
+      { id: 'app-c', name: 'Appartamento C' },
+      { id: 'app-d', name: 'Appartamento D' },
+    ];
+    const three = input({ instalments, apartments, transactions: withFee });
+    expect(debtsAsBalances(three, 'tari-app-a').map(([id]) => id)).toEqual(['app-b', 'app-c']);
+    const outside = {
+      ...three,
+      transactions: withFee.map((t) => ({ ...t, accountId: 'acc-d' })),
+      accounts: [{ id: 'acc-d', apartmentId: 'app-d' }],
+    };
+    const debts = debtsAsBalances(outside, 'tari-app-a');
+    expect(debts.map(([id]) => id)).toEqual(['app-a', 'app-b', 'app-c']);
+    // The whole debit and its commission.
+    expect(debts.reduce((sum, x) => sum + Number(x[1]), 0)).toBe(18680);
   });
 
   it('writes the tenants the notice, the months, the debit and this share only', () => {

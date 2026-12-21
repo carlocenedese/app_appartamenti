@@ -131,6 +131,7 @@ describe('«Bollette» in English', () => {
       share: c(10104),
       payer: { id: 'A', name: 'Flat A' },
       parts: [part('A', 10075, 10104), part('B', 8471, 8496)],
+      debts: [{ apartmentId: 'B', apartmentName: 'Flat B', amount: c(8533), commission: c(37) }],
     };
     const rows = [row({ category: 'tari', state: 'paid', ...months, tari })];
     renderBills(outlet, { kind: 'ready', list: { ...list(), rows }, annual: true });
@@ -148,7 +149,7 @@ describe('«Bollette» in English', () => {
       'Apartment',
       'On the notice',
       'Share of the debit',
-      'Flat B owes € 84,96 to Flat A.',
+      'Flat B owes € 85,33 to Flat A (of which € 0,37 bank fee).',
     ]);
   });
 

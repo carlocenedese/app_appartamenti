@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 8f81770cee8f9055 -->
+<!-- FONTE: 9b1f0e66999b3e5b -->
 
 # Bills
 
@@ -152,15 +152,17 @@ A TARI notice for two apartments goes into the `Da_smistare` of one of the two. 
 
 ### How the share is calculated
 
-When the debit of a TARI notice is in the bank statement, in «Bills» there is an «i» next to the name of the notice. Press it to open «How the share is calculated» under the row; press it again, or press Esc, to close it. It shows:
+When the debit of a TARI notice is in the bank statement, in «Bills» there is an «i» next to the name of the notice. Press it to open «How the share is calculated» under the row; press it again, or press Esc, to close it (from the «i» the first Esc closes only the tooltip). It shows:
 
 - **Notice**: the issue date, if Robin read it;
 - **Months assigned**: the months the notice covers in the settlement;
 - **Debit**: the whole amount, the date and the account that paid.
 
-If the notice is for more than one apartment there is also a table, with each one's part on the notice and its share of the debit, and a line saying how much one apartment owes the other.
+If the notice is for more than one apartment there is also a table, with each one's part on the notice and its share of the debit.
 
-There is no «i» if something is missing: the debit is not yet in the bank statement, the notice was confirmed by hand for a past year, it was paid with more than one debit, or the debit also pays other items. The number of the notice is not shown, because Robin does not keep it: you find it on the PDF.
+If the account of another apartment paid, there is a line for each apartment that owes, with how much and to whom. The figure is the one of «Balance between accounts»: if the bank took a fee, the line says how much of it is included.
+
+There is no «i» if something is missing: the debit is not yet in the bank statement, the match with the debit is only proposed and not confirmed yet, another apartment's part of a shared notice is missing or not matched, the notice was confirmed by hand for a past year, it was paid with more than one debit, or the debit also pays other items. The number of the notice is not shown, because Robin does not keep it: you find it on the PDF.
 
 ## Undo a bill
 

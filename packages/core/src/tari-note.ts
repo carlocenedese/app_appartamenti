@@ -120,6 +120,14 @@ export interface TariDebit {
     inNotice: Cents;
     share: Cents;
   }[];
+  /** What each other apartment owes the payer for this notice, as `accountBalances` counts it. */
+  debts: {
+    apartmentId: string;
+    apartmentName: string;
+    /** Its shares and its part of the bank commission. */
+    amount: Cents;
+    commission: Cents;
+  }[];
 }
 
 /**
@@ -141,11 +149,15 @@ export function tariDebits(input: {
   const transactions = new Map(
     input.transactions.filter((t) => t.deleted !== true).map((t) => [t.id, t]),
   );
+  const payerOf = (tx: BankTransaction): string =>
+    (tx.accountId === undefined ? undefined : accounts.get(tx.accountId)) ?? tx.apartmentId;
   const matches = new Map<string, BillMatch[]>();
+  const commissions = new Map<string, BillMatch[]>();
   for (const m of input.matches) {
     if (m.deleted === true || !m.confirmed || m.by === 'assumed') continue;
-    if (m.itemType !== 'instalment' || m.part !== 'amount') continue;
-    matches.set(m.itemId, [...(matches.get(m.itemId) ?? []), m]);
+    if (m.itemType !== 'instalment') continue;
+    const of = m.part === 'commission' ? commissions : matches;
+    of.set(m.itemId, [...(of.get(m.itemId) ?? []), m]);
   }
   const notices = new Map<string, Instalment[]>();
   for (const i of input.instalments) {
@@ -168,8 +180,7 @@ export function tariDebits(input: {
     ) {
       continue;
     }
-    const payerId =
-      (tx.accountId === undefined ? undefined : accounts.get(tx.accountId)) ?? tx.apartmentId;
+    const payerId = payerOf(tx);
     const payerName = names.get(payerId);
     if (payerName === undefined || notice.some((i) => !names.has(i.apartmentId))) continue;
     const shareOf = (i: Instalment) => matches.get(i.id)?.[0]?.amount as Cents;
@@ -189,6 +200,27 @@ export function tariDebits(input: {
           compareText(a.apartmentId, b.apartmentId) ||
           compareText(a.from, b.from),
       );
+    const debts = new Map<string, TariDebit['debts'][number]>();
+    for (const i of notice) {
+      if (i.apartmentId === payerId) continue;
+      const commission = (commissions.get(i.id) ?? [])
+        .filter((m) => {
+          const row = transactions.get(m.transactionId);
+          return row !== undefined && payerOf(row) === payerId;
+        })
+        .reduce((sum, m) => sum + m.amount, 0);
+      const known = debts.get(i.apartmentId);
+      debts.set(i.apartmentId, {
+        apartmentId: i.apartmentId,
+        apartmentName: names.get(i.apartmentId) as string,
+        amount: ((known?.amount ?? 0) + shareOf(i) + commission) as Cents,
+        commission: ((known?.commission ?? 0) + commission) as Cents,
+      });
+    }
+    const debtRows = [...debts.values()].sort(
+      (a, b) =>
+        compareText(a.apartmentName, b.apartmentName) || compareText(a.apartmentId, b.apartmentId),
+    );
     for (const i of notice) {
       out.set(i.id, {
         ...(i.issueDate === undefined ? {} : { issueDate: i.issueDate }),
@@ -199,6 +231,7 @@ export function tariDebits(input: {
         share: shareOf(i),
         payer: { id: payerId, name: payerName },
         parts,
+        debts: debtRows,
       });
     }
   }

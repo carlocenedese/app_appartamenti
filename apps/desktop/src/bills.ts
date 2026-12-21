@@ -234,9 +234,17 @@ function tariDetail(tari: TariDebit, onClose: () => void): HTMLElement {
   line(TEXT.months, monthRange(tari.from, tari.to));
   line(TEXT.debitHead, TEXT.debitLine(euro(tari.total), day(tari.date), tari.payer.name));
   panel.append(title, lines);
-  const { parts, payer } = tari;
-  if (parts.length === 1) return panel;
+  const { parts, payer, debts } = tari;
+  if (parts.length > 1) panel.append(tariTable(parts, euro));
+  for (const { apartmentName, amount, commission } of debts) {
+    const fee = commission === 0 ? undefined : euro(commission);
+    panel.append(el('p', '', TEXT.owes(apartmentName, euro(amount), payer.name, fee)));
+  }
+  return panel;
+}
 
+/** The apartments of a shared notice: the part on the notice and the share of the debit. */
+function tariTable(parts: TariDebit['parts'], euro: (amount: Cents) => string): HTMLElement {
   const head = el('tr');
   for (const [label, className] of [
     [TEXT.apartment, ''],
@@ -248,35 +256,24 @@ function tariDetail(tari: TariDebit, onClose: () => void): HTMLElement {
     head.append(cell);
   }
   const sameMonths = parts.every((p) => p.from === parts[0]?.from && p.to === parts[0].to);
-  const owed = new Map<string, { name: string; amount: number }>();
   const body = el('tbody');
   for (const p of parts) {
+    const name = sameMonths
+      ? p.apartmentName
+      : TEXT.partOf(p.apartmentName, monthRange(p.from, p.to));
     const tr = el('tr');
     tr.append(
-      el(
-        'td',
-        '',
-        sameMonths ? p.apartmentName : TEXT.partOf(p.apartmentName, monthRange(p.from, p.to)),
-      ),
+      el('td', '', name),
       el('td', 'num', euro(p.inNotice)),
       el('td', 'num', euro(p.share)),
     );
     body.append(tr);
-    if (p.apartmentId === payer.id) continue;
-    const amount = (owed.get(p.apartmentId)?.amount ?? 0) + p.share;
-    owed.set(p.apartmentId, { name: p.apartmentName, amount });
   }
   const thead = el('thead');
   thead.append(head);
   const table = el('table', 'table');
   table.append(thead, body);
-  panel.append(
-    table,
-    ...[...owed.values()].map(({ name, amount }) =>
-      el('p', '', TEXT.owes(name, euro(amount as Cents), payer.name)),
-    ),
-  );
-  return panel;
+  return table;
 }
 
 function rowOf(
@@ -341,6 +338,10 @@ function rowOf(
     const info = host.querySelector('button');
     info?.setAttribute('aria-expanded', 'false');
     info?.setAttribute('aria-controls', TARI_DETAIL);
+    // Esc closes the detail from the «i» too; the first one closes its tooltip (info-tip.ts).
+    host.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && info?.getAttribute('aria-expanded') === 'true') info.click();
+    });
     title.append(host);
   }
   const detail = el('span', 'list-detail', monthRange(row.from, row.to));

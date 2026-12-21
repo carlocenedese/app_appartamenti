@@ -53,7 +53,8 @@ export const TEXT = texts<{
   debitShare: string;
   /** An apartment and the months of its part, when the parts have different ones. */
   partOf: (apartment: string, months: string) => string;
-  owes: (debtor: string, amount: string, creditor: string) => string;
+  /** `fee`: the bank commission inside `amount`, when there is one. */
+  owes: (debtor: string, amount: string, creditor: string, fee?: string) => string;
   bills: (n: number) => string;
   noneFiltered: string;
   type: string;
@@ -141,7 +142,8 @@ export const TEXT = texts<{
     inNotice: "Nell'avviso",
     debitShare: "Quota dell'addebito",
     partOf: (apartment, months) => `${apartment}, ${months}`,
-    owes: (debtor, amount, creditor) => `${debtor} deve ${amount} a ${creditor}.`,
+    owes: (debtor, amount, creditor, fee) =>
+      `${debtor} deve ${amount} a ${creditor}${fee === undefined ? '' : ` (di cui ${fee} di commissione)`}.`,
     bills: (n) => `${String(n)} ${n === 1 ? 'bolletta' : 'bollette'}`,
     noneFiltered: 'Nessuna bolletta con questi filtri.',
     type: 'Tipologia',
@@ -235,7 +237,8 @@ export const TEXT = texts<{
     inNotice: 'On the notice',
     debitShare: 'Share of the debit',
     partOf: (apartment, months) => `${apartment}, ${months}`,
-    owes: (debtor, amount, creditor) => `${debtor} owes ${amount} to ${creditor}.`,
+    owes: (debtor, amount, creditor, fee) =>
+      `${debtor} owes ${amount} to ${creditor}${fee === undefined ? '' : ` (of which ${fee} bank fee)`}.`,
     bills: (n) => `${String(n)} ${n === 1 ? 'bill' : 'bills'}`,
     noneFiltered: 'No bill with these filters.',
     type: 'Type',
