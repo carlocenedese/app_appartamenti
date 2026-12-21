@@ -354,3 +354,7 @@
   flex-direction: column;
   gap: var(--spazio-8);
 }
+/* The pencil of an apartment or a tenant (R602) at the end of its head, as «Modifica» was. */
+.shell .head-edit {
+  margin-left: auto;
+}

@@ -5,6 +5,7 @@
  * a count, a name or a search the caller does not have are left out, never invented.
  */
 import type { AvatarOf } from './avatar';
+import { iconAction } from './icon-action';
 import { button, el } from './view-util';
 import { GUIDE_SLUG } from './guide-markdown';
 import { KEYS, TEXT } from './shell.text';
@@ -433,10 +434,9 @@ function apartmentHead(
     avatar(apartment.name);
   head.append(face, el('h1', '', apartment.name));
   if (onEdit !== undefined) {
-    const edit = button(TEXT.edit, () => onEdit(apartment.id));
-    edit.className = 'btn btn-secondary btn-small apartment-edit';
-    edit.setAttribute('aria-label', TEXT.editOf(apartment.name));
-    edit.prepend(icon('pencil'));
+    // The pencil with its tooltip (owner rule of 21 Dec 2026, R602), at the end of the head.
+    const edit = iconAction('edit', TEXT.editOf(apartment.name), () => onEdit(apartment.id));
+    edit.classList.add('head-edit');
     head.append(edit);
   }
 

@@ -464,10 +464,15 @@ describe('the takeover on the page (plan 56)', () => {
     expect(outlet.querySelector('.statement .negative')?.textContent).toBe('- € 50,00');
     // Lighter than the actions: a link-like button (audit A15).
     expect(button('Aggiungi una trattenuta').className).toBe('btn btn-secondary');
-    expect(button('Togli le trattenute aggiunte').className).toBe('row-action');
-    button('Togli le trattenute aggiunte').click();
+    // The trash with its tooltip, named in full (R602).
+    const take = () =>
+      outlet.querySelector<HTMLButtonElement>(
+        '.deposit-actions .icon-action[aria-label="Togli le trattenute aggiunte"]',
+      );
+    expect(take()?.querySelector('.icon-trash')).not.toBeNull();
+    take()?.click();
     await vi.waitFor(() => expect(outlet.textContent).toContain('Saldo, da bonificare€ 900,00'));
-    expect(() => button('Togli le trattenute aggiunte')).toThrow();
+    expect(take()).toBeNull();
   });
 
   it('keeps only the last answer, and what is on screen when one fails', async () => {

@@ -53,6 +53,8 @@ describe('the frame in English', () => {
     expect([...root.querySelectorAll('[role="tab"], .tabs a')].map((t) => t.textContent)).toEqual(
       expect.arrayContaining(['Rents and payments', 'Bills', 'Settlement', 'Past periods']),
     );
-    expect(root.querySelector('.apartment-edit')?.getAttribute('aria-label')).toBe('Edit Flat One');
+    expect(root.querySelector('.apartment-head .icon-action')?.getAttribute('aria-label')).toBe(
+      'Edit Flat One',
+    );
   });
 });

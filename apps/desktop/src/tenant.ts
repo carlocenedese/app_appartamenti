@@ -25,6 +25,7 @@ import type { PaymentsInput } from './payment-panel';
 import { reminderText } from './tenant-data';
 import { PAGE_TODO } from './tenants';
 import type { MonthTile, SettlementLine, TenantPage } from './tenant-data';
+import { iconAction } from './icon-action';
 import { button, day, el, italian, monthName, monthOnly } from './view-util';
 import { TEXT as MODULES } from './modules-data.text';
 import { TEXT } from './tenant.text';
@@ -354,13 +355,9 @@ function head(page: TenantPage, onEdit?: () => void): HTMLElement {
   );
   box.append(face, text);
   if (onEdit !== undefined) {
-    // As «Modifica» of an apartment (R479): the pencil before the word, at the end of the head.
-    const edit = button(TEXT.edit, onEdit);
-    edit.className = 'btn btn-secondary btn-small apartment-edit';
-    edit.setAttribute('aria-label', TEXT.editOf(page.name));
-    const pencil = el('span', 'icon icon-pencil');
-    pencil.setAttribute('aria-hidden', 'true');
-    edit.prepend(pencil);
+    // As «Modifica» of an apartment: the pencil with its tooltip, at the end of the head (R602).
+    const edit = iconAction('edit', TEXT.editOf(page.name), onEdit);
+    edit.classList.add('head-edit');
     box.append(edit);
   }
   return box;

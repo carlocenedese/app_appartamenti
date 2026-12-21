@@ -307,8 +307,12 @@ describe('renderShell', () => {
       { page: 'appartamento', apartmentId: 'a1', tab: 'bollette' },
       { onEdit: (id) => edited.push(id) },
     );
-    const edit = root.querySelector('.apartment-head button') as HTMLButtonElement;
-    expect(edit.textContent).toBe('Modifica');
+    // The pencil with its tooltip (owner rule of 21 Dec 2026, R602).
+    const edit = root.querySelector('.apartment-head button.icon-action') as HTMLButtonElement;
+    expect(edit.querySelector('.icon-pencil')).not.toBeNull();
+    expect(edit.closest('.icon-action-host')?.querySelector('[role=tooltip]')?.textContent).toBe(
+      'Modifica',
+    );
     expect(edit.getAttribute('aria-label')).toBe('Modifica Appartamento Uno');
     edit.click();
     expect(edited).toEqual(['a1']);

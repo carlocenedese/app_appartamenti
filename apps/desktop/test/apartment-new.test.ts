@@ -754,6 +754,7 @@ describe('the panel of a new apartment, in steps (plan 57, plan 93)', () => {
     );
     const pencil = room.querySelector<HTMLButtonElement>('.new-room-done button');
     expect(pencil?.getAttribute('aria-label')).toBe('Modifica mansarda');
+    expect(pencil?.className).toBe('icon-action');
     expect(document.activeElement).toBe(pencil);
     pencil?.click();
     expect(room.querySelector<HTMLElement>('.new-room-edit')?.hidden).toBe(false);

@@ -417,6 +417,10 @@ describe('the codes of the utilities in «Modifica» (R571)', () => {
     expect(
       [...(list?.querySelectorAll('li') ?? [])].map((li) => li.firstChild?.textContent),
     ).toEqual([POD, PDR]);
+    // The trash with its tooltip (R602).
+    expect(
+      outlet.querySelector(`button[aria-label="Togli il codice ${PDR}"] .icon-trash`),
+    ).not.toBeNull();
     outlet.querySelector<HTMLButtonElement>(`button[aria-label="Togli il codice ${PDR}"]`)?.click();
     expect(list?.querySelectorAll('li')).toHaveLength(1);
     expect(document.activeElement?.getAttribute('aria-label')).toBe(`Togli il codice ${POD}`);

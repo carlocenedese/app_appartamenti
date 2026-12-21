@@ -58,11 +58,12 @@ describe('renderTenant', () => {
 
   it('has «Modifica» only with a folder to write to (plan 72)', () => {
     renderTenant(outlet, { kind: 'ready', page: page('t4') });
-    expect(outlet.querySelector('.apartment-edit')).toBeNull();
+    expect(outlet.querySelector('.tenant-head .icon-action')).toBeNull();
     const onEdit = vi.fn();
     renderTenant(outlet, { kind: 'ready', page: page('t4'), onEdit });
-    const edit = outlet.querySelector<HTMLButtonElement>('.tenant-head .apartment-edit');
-    expect(edit?.textContent).toBe('Modifica');
+    // The pencil, as for an apartment (R602).
+    const edit = outlet.querySelector<HTMLButtonElement>('.tenant-head .icon-action');
+    expect(edit?.querySelector('.icon-pencil')).not.toBeNull();
     expect(edit?.getAttribute('aria-label')).toBe('Modifica Anna V.');
     edit?.click();
     expect(onEdit).toHaveBeenCalledOnce();
