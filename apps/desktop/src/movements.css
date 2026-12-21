@@ -197,6 +197,22 @@
   padding: var(--spazio-8) var(--spazio-16);
   border: 1px solid var(--neutri-filo-forte);
   border-radius: var(--raggio-grande);
+  flex-wrap: wrap;
   background: var(--neutri-superficie);
   box-shadow: var(--ombra-piccola);
+}
+.movements-selection > .field-error {
+  flex-basis: 100%;
+}
+.movements-selection > .field-error:empty {
+  display: none;
+}
+/* While the bar is in sight (its height and the 16 px under it, with air): what scrolls into view
+   (the row just ticked, a button of a panel under a row that takes the keyboard) stops above it,
+   and the message after an action goes above it too. */
+.shell-content:has(.movements-selection:not([hidden])) {
+  scroll-padding-bottom: calc(var(--pulsante-altezza-piccolo) + var(--spazio-48));
+}
+body:has(.movements-selection:not([hidden])) .toast-region {
+  bottom: calc(var(--pulsante-altezza-piccolo) + var(--spazio-48));
 }

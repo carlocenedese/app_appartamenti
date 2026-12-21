@@ -2206,9 +2206,9 @@ export async function showShellDemo(
   ): void => {
     const io = settlementIo;
     if (io === undefined) return;
-    // R605: the panel counts as open from the click (`PANEL_OPEN`), so a reading that ends while
+    // R605: the panel counts as open from the click (`panelOpen`), so a reading that ends while
     // its choices are read does not draw the page again and lose the click.
-    const pending = el('span', 'over-panel');
+    const pending = el('span', 'over-pending');
     pending.hidden = true;
     outlet.before(pending);
     read(io.store).then(
@@ -3174,25 +3174,38 @@ export async function showShellDemo(
   // after it, a new version found) waits for the panel to go, by «Annulla», a save or another
   // page, and runs once then. Read from the page, never from a flag that could stay up: a
   // panel of the house (`formPanel` and the like), one over a tab, the row with a panel under it.
+  // One inside something hidden (the tab of an inquilino left for another) does not count; a
+  // panel over a tab still reading its choices (`over-pending`, hidden itself) does.
   const PANEL_OPEN = '.over-panel, .settle-panel, tr[aria-current="true"]';
+  const panelOpen = (): boolean =>
+    root.querySelector('.over-pending') !== null ||
+    [...root.querySelectorAll(PANEL_OPEN)].some((panel) => panel.closest('[hidden]') === null);
   let held: { run: () => void; load: boolean } | undefined;
   const release = (): void => {
     held = undefined;
     freed.disconnect();
   };
   const freed = new MutationObserver(() => {
-    if (held === undefined || root.querySelector(PANEL_OPEN) !== null) return;
+    if (held === undefined || panelOpen()) return;
     const { run } = held;
     release();
     run();
   });
+  // The frame goes (R583): nothing is left waiting on it.
+  window.addEventListener('pagehide', release, { once: true });
   /** Runs `run` now, or when no panel is open; a load waiting covers a drawing, never the reverse. */
   const whenFree = (run: () => void, isLoad = false): void => {
-    if (root.querySelector(PANEL_OPEN) === null) {
+    if (!panelOpen()) {
       run();
       return;
     }
-    if (held === undefined) freed.observe(root, { childList: true, subtree: true });
+    if (held === undefined) {
+      freed.observe(root, {
+        childList: true,
+        subtree: true,
+        attributeFilter: ['hidden', 'aria-current'],
+      });
+    }
     if (held?.load !== true) held = { run, load: isLoad };
   };
   /** The data again after something the person did not ask for now. */

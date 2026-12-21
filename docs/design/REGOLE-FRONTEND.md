@@ -187,7 +187,7 @@ Una pagina che legge mostra sagome grigie con la forma di quello che arriverà (
 
 ### Barra della selezione
 
-Compare con la prima spunta e prima non occupa spazio. In «Movimenti» sta dopo la tabella e resta sul bordo in basso della finestra, sopra le righe, finché l'elenco continua: nessuna riga si sposta sotto il puntatore e in fondo all'elenco la barra è sotto l'ultima riga (R606).
+Compare con la prima spunta e prima non occupa spazio. In «Movimenti» sta dopo la tabella e resta sul bordo in basso della finestra, sopra le righe, finché l'elenco continua: la riga appena spuntata, se la barra le compare sopra, viene portata sopra la barra, le altre non si muovono; in fondo all'elenco la barra è sotto l'ultima riga. Il conto è detto da uno stato che c'è già prima della barra, l'errore di un'esclusione sta nella barra, e il messaggio a comparsa sale sopra la barra finché c'è (R606).
 
 ### Sezioni che si aprono
 

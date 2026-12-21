@@ -193,7 +193,13 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
   // R606: it comes with the first tick and takes no room before (movements.css).
   const bar = el('div', 'selection-bar movements-selection');
   const count = el('span', 'selection-count', TEXT.selected(0));
-  count.setAttribute('aria-live', 'polite');
+  // The count for a screen reader, in a status that is there before the bar: a live region that
+  // has just appeared is often not read, and the first tick would be the silent one.
+  const said = el('p', 'visually-hidden selection-said');
+  said.setAttribute('role', 'status');
+  // A failed exclusion is said in the bar, beside its button: above a long table it is out of sight.
+  const barProblem = el('p', 'field-error');
+  barProblem.setAttribute('role', 'alert');
   const reason = el('select', 'field-input select-small');
   reason.setAttribute('aria-label', TEXT.reason);
   for (const [value, label] of Object.entries(EXCLUDE_REASONS)) {
@@ -211,6 +217,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
       selected.size === 1 ? rows.find((r) => r.transactionId === only)?.proposal : undefined;
     if (proposal?.kind === 'exclude') reason.value = proposal.suggested;
     count.textContent = TEXT.selected(selected.size);
+    said.textContent = selected.size === 0 ? '' : TEXT.selected(selected.size);
     exclude.disabled = excluding || selected.size === 0;
     // Choice 21 (R603): the bar only with a tick.
     bar.hidden = selected.size === 0;
@@ -222,7 +229,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
     const ids = [...selected];
     excluding = true;
     exclude.disabled = true;
-    problem.textContent = '';
+    barProblem.textContent = '';
     const wrote: string[] = [];
     input.onExclude(ids, reason.value as ExcludeReason, wrote).then(
       (left) => {
@@ -234,7 +241,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         if (done === 0) {
           exclude.disabled = selected.size === 0;
           exclude.focus();
-          problem.textContent = failed.join('');
+          barProblem.textContent = failed.join('');
           return;
         }
         // One message, as the page is drawn again: it says both what was done and what was not.
@@ -245,11 +252,11 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         excluding = false;
         exclude.disabled = selected.size === 0;
         exclude.focus();
-        problem.textContent = TEXT.excludeFailed;
+        barProblem.textContent = TEXT.excludeFailed;
       },
     );
   });
-  bar.append(count, el('span', 'spacer'), reason, exclude);
+  bar.append(count, el('span', 'spacer'), reason, exclude, barProblem);
   bar.hidden = true;
 
   const effect = el('section', 'effect');
@@ -303,7 +310,11 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
     check.addEventListener('change', () => {
       if (check.checked) selected.add(row.transactionId);
       else selected.delete(row.transactionId);
+      const appears = bar.hidden;
       refreshBar();
+      // The bar has just come over the bottom of the window: the row ticked goes above it if it
+      // was under it (`scroll-padding-bottom`, movements.css); a row already clear does not move.
+      if (appears && !bar.hidden) tr.scrollIntoView({ block: 'nearest' });
     });
     const what = el('td');
     what.append(
@@ -544,7 +555,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
   wrap.append(table);
 
   // The bar after the table: showing it moves no row, and the keyboard finds it after the rows.
-  outlet.replaceChildren(...notice, problem, wrap, bar, effect);
+  outlet.replaceChildren(...notice, problem, said, wrap, bar, effect);
 }
 
 /**
