@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 39bc4d489069226e -->
+<!-- FONTE: eb53baa33e4257f9 -->
 
 # Bills
 
@@ -12,7 +12,7 @@ When: to see all the bills of an apartment.
 1. In the menu on the left open «Apartments» and choose the apartment.
 2. Open the «Bills» tab.
 
-The tab shows three boxes («Bills of the lease year», or «Bills of the period» if the settlement is not yearly; «Count in the settlement»; «Awaiting payment») and the list, most recent first. Each row has the supplier with the icon of its PDF, the months covered, the status, the amount and the debit. Under «Awaiting payment» there is how many items are waiting; what the boxes count is in the «i» beside «Bills». A period with no bills shows Robin asleep. The status is a coloured «€»: green «Paid»; yellow «Awaiting payment», «To verify» or «To check»; orange «Different amount»; grey «Outside the settlement» or «Credit note». Move the mouse over the «€» to read the status, or over the «i» of the «Status» column for the legend. With the «Type» and «Status» filters you narrow the list. If the apartment has more than one period, the «Period» selector chooses which one to look at: you also find the past lease years in [Past periods](15-home-ricerca-storico.md). With a settlement every 3 or every 6 months the selector also offers the whole lease year («Lease year 2024-25», before its quarters or half-years): the list puts together the bills of its periods, those spanning two periods only once too, and the boxes add them up only once, under the name «Bills of the lease year».
+The tab shows three boxes («Bills of the lease year», or «Bills of the period» if the settlement is not yearly; «Count in the settlement»; «Awaiting payment») and the list, most recent first. Each row has the supplier with the icon of its PDF, the months covered, the amount, the status and the debit. Under «Awaiting payment» there is how many items are waiting; what the boxes count is in the «i» beside «Bills». A period with no bills shows Robin asleep. The status is a coloured «€»: green «Paid»; yellow «Awaiting payment», «To verify» or «To check»; orange «Different amount»; grey «Outside the settlement» or «Credit note». Move the mouse over the «€» to read the status, or over the «i» of the «Status» column for the legend. With the «Type» and «Status» filters you narrow the list. If the apartment has more than one period, the «Period» selector chooses which one to look at: you also find the past lease years in [Past periods](15-home-ricerca-storico.md). With a settlement every 3 or every 6 months the selector also offers the whole lease year («Lease year 2024-25», before its quarters or half-years): the list puts together the bills of its periods, those spanning two periods only once too, and the boxes add them up only once, under the name «Bills of the lease year».
 
 A negative amount, in red, is a credit note.
 
