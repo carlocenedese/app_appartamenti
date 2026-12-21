@@ -633,9 +633,21 @@ describe('renderTenant', () => {
     const exit = outlet.querySelector('.tenant-exit');
     expect(exit?.querySelector('.figure-label')?.textContent).toBe("All'uscita, il 31/12/2026");
     expect(exit?.querySelector('.figure-value')).toBeNull();
-    expect(exit?.textContent).toContain(
-      'Il saldo da bonificare ad Anna V. è nel prospetto della caparra.',
+    // No direction: deductions added in the statement may turn it (R602 round 1).
+    expect(exit?.querySelector('.list-detail')?.textContent).toBe(
+      'Il saldo è nel prospetto della caparra.',
     );
+    // A statement refused draws no total: the box keeps the figure (R602 round 1).
+    renderTenant(outlet, {
+      kind: 'ready',
+      page: page('t4'),
+      takeover: {
+        ...takeover,
+        data: { statement: { state: 'refused' as const, text: 'No.', toRequest: [] } },
+      },
+    });
+    expect(outlet.querySelector('.tenant-exit .figure-value')).not.toBeNull();
+    renderTenant(outlet, { kind: 'ready', page: page('t4'), takeover });
     [...outlet.querySelectorAll<HTMLButtonElement>('[role=tab]')][1]?.click();
     [...outlet.querySelectorAll('button')]
       .find((b) => b.textContent === 'Vedi il prospetto')

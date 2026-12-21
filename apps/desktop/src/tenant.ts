@@ -900,17 +900,19 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
     const first = page.name;
     // The total of the core holds more than deposit and settlements (rents, recoveries): the
     // sentence says where it comes from, not what is in it. With the statement on the page the
-    // figure is there only (choice 6): the box says which way it goes and leads to it.
+    // figure is there only (choice 6), when it shows a total (not refused): the box leads to it,
+    // with no direction, which a deduction added there may turn (R602 round 1).
     const statement = takeover.find((card) => card.classList.contains('deposit'));
+    const shown = statement?.querySelector('.statement-total') != null;
     const owed = page.exitTotal < 0;
     box.append(
       el('span', 'figure-label', TEXT.atExitOn(day(page.exit))),
-      ...(statement === undefined
+      ...(!shown
         ? [
             money(Math.abs(page.exitTotal) as Cents, 'figure-value'),
             el('span', 'list-detail', TEXT.exitSentence(owed, first)),
           ]
-        : [el('span', 'list-detail', TEXT.exitInStatement(owed, first))]),
+        : [el('span', 'list-detail', TEXT.exitInStatement)]),
     );
     if (statement !== undefined) {
       const see = button(TEXT.seeStatement, () => {

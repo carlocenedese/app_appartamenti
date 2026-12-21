@@ -111,7 +111,8 @@ export const TEXT = texts<{
     tableOf: (period) => `Inquilini, ${period}`,
     loading: 'Caricamento dei dati…',
     notInGroup: 'Questo appartamento non è nel gruppo.',
-    noPeriod: 'Questo appartamento non ha ancora un periodo: serve un contratto.',
+    noPeriod:
+      'Questo appartamento non ha ancora un periodo: serve un contratto, aggiungilo da «Modifica».',
     period: 'Periodo',
     tenants: 'Inquilini',
     about:
@@ -185,7 +186,7 @@ export const TEXT = texts<{
     tableOf: (period) => `Tenants, ${period}`,
     loading: 'Loading the data…',
     notInGroup: 'This apartment is not in the group.',
-    noPeriod: 'This apartment has no period yet: it needs a contract.',
+    noPeriod: 'This apartment has no period yet: it needs a contract, add it from «Edit».',
     period: 'Period',
     tenants: 'Tenants',
     about:

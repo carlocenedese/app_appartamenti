@@ -351,6 +351,9 @@ describe('renderShell', () => {
       // Only the icons are left: their names come on hover.
       expect(root.querySelector('.nav-item')?.getAttribute('title')).toBe('Home');
       expect(root.querySelector('.account')?.getAttribute('title')).toBe('Impostazioni');
+      expect(root.querySelector('.brand-link')?.getAttribute('title')).toBe(
+        'Robin · 2 appartamenti',
+      );
       toggle().click();
       expect(root.dataset.sidebar).toBe('hidden');
       expect(document.activeElement).toBe(show());
@@ -358,6 +361,7 @@ describe('renderShell', () => {
       expect(root.dataset.sidebar).toBe('full');
       expect(document.activeElement).toBe(toggle());
       expect(root.querySelector('.nav-item')?.hasAttribute('title')).toBe(false);
+      expect(root.querySelector('.brand-link')?.hasAttribute('title')).toBe(false);
       expect(chosen).toEqual(['icons', 'hidden', 'full']);
       root.remove();
     });
@@ -458,7 +462,7 @@ describe('the window does not scroll as a whole', () => {
 });
 
 describe('selectorTarget (#67)', () => {
-  it('keeps the tab inside an apartment, drops tenant and period, falls back to Affitti elsewhere', () => {
+  it('keeps the tab inside an apartment, drops tenant and period; the list off an apartment', () => {
     const at = (route: Route) => selectorTarget(route, 'a2');
     expect(at({ page: 'appartamento', apartmentId: 'a1', tab: 'bollette' })).toEqual({
       page: 'appartamento',
@@ -471,11 +475,8 @@ describe('selectorTarget (#67)', () => {
     expect(at({ page: 'appartamento', apartmentId: 'a1', tab: 'inquilini', tenant: 't1' })).toEqual(
       { page: 'appartamento', apartmentId: 'a2', tab: 'inquilini' },
     );
-    expect(at({ page: 'home' })).toEqual({
-      page: 'appartamento',
-      apartmentId: 'a2',
-      tab: 'affitti',
-    });
+    // The select is only on the pages of an apartment (m-A28): elsewhere, the list.
+    expect(at({ page: 'home' })).toEqual({ page: 'appartamenti' });
     expect(
       selectorTarget({ page: 'appartamento', apartmentId: 'a1', tab: 'bollette' }, null),
     ).toEqual({

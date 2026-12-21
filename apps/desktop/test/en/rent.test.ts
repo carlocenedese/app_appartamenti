@@ -46,7 +46,7 @@ describe('«Affitti e pagamenti» in English', () => {
     expect(outlet.textContent).toContain('€ 480,00 per month');
     expect(outlet.querySelector('#rent-deposit-legend')?.textContent).toContain('Deposit not set');
     expect(outlet.querySelector('tfoot td[aria-label]')?.getAttribute('aria-label')).toBe(
-      '1/1 received',
+      '1 of 1 received',
     );
     expect(outlet.querySelector('#rent-months-legend')?.textContent).toContain('Not due yet');
     expect(outlet.querySelector('abbr')?.getAttribute('title')).toBe('October 2026');

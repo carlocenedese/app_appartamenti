@@ -96,14 +96,14 @@ export function routeHash(route: Route): string {
     : `#/${route.page}`;
 }
 
-/** #67: where the top-bar selector leads. Inside an apartment, the same tab of the one chosen (no tenant, no period); elsewhere its «Affitti» (proposta); `null` the list. */
+/**
+ * #67: where the top-bar selector leads: the same tab of the apartment chosen (no tenant, no
+ * period); `null` the list. The selector is only on the pages of an apartment (m-A28): from any
+ * other route, the list.
+ */
 export function selectorTarget(route: Route, apartmentId: string | null): Route {
-  if (apartmentId === null) return { page: 'appartamenti' };
-  return {
-    page: 'appartamento',
-    apartmentId,
-    tab: route.page === 'appartamento' ? route.tab : 'affitti',
-  };
+  if (apartmentId === null || route.page !== 'appartamento') return { page: 'appartamenti' };
+  return { page: 'appartamento', apartmentId, tab: route.tab };
 }
 
 /**
@@ -324,6 +324,7 @@ function sidebarSize(
     b.setAttribute('aria-keyshortcuts', onMac() ? SIDEBAR_KEYS.mac : SIDEBAR_KEYS.other);
   }
   const named = [...nav.querySelectorAll<HTMLElement>('.nav-item, .account')];
+  const brand = nav.querySelector<HTMLElement>('.brand-link');
   const apply = (mode: SidebarMode): void => {
     root.dataset.sidebar = mode;
     const label = SIDEBAR_NEXT[mode === 'hidden' ? 'icons' : mode];
@@ -338,6 +339,9 @@ function sidebarSize(
       if (mode === 'icons' || item.querySelector('.avatar') !== null) item.title = name;
       else item.removeAttribute('title');
     }
+    // The brand too, its words hidden (R602 round 1).
+    if (mode === 'icons') brand?.setAttribute('title', brand.getAttribute('aria-label') ?? '');
+    else brand?.removeAttribute('title');
   };
   let chosen = input.sidebar ?? 'full';
   let auto = input.autoIcons === true;

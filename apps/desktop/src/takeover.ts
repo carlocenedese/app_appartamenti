@@ -20,7 +20,6 @@ import type {
   TakeoverOptions,
 } from './takeover-data';
 import type { Toast } from './toast';
-import { iconAction } from './icon-action';
 import { button, day, el, italian, monthName } from './view-util';
 import { TEXT } from './takeover.text';
 
@@ -334,19 +333,20 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
       }
     }
     if (charges.length > 0) {
-      // The trash with its tooltip, named in full (R602); lighter than the actions (audit A15).
-      const host = iconAction('remove', TEXT.removeDeductions, () => {
-        const remove = host.querySelector('button');
-        if (remove !== null) remove.disabled = true;
+      const remove = button(TEXT.removeDeductions, () => {
+        remove.disabled = true;
         recompute([]).then(
           (outcome) => actions.toast(outcome.text),
           () => {
-            if (remove !== null) remove.disabled = false;
+            remove.disabled = false;
             actions.toast(TEXT.notRecomputed);
           },
         );
       });
-      buttons.append(host);
+      // A word, as its neighbours: a trash would say only «Togli» (R602 round 1). Lighter than
+      // the actions, 32 px target (audit A15).
+      remove.className = 'row-action';
+      buttons.append(remove);
     }
     if (buttons.childElementCount > 0) parts.push(buttons);
     body.replaceChildren(...parts);

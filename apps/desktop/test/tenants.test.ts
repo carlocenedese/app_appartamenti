@@ -364,7 +364,7 @@ describe('renderTenants', () => {
     expect(texts('p.muted')).toEqual(['Questo appartamento non è nel gruppo.']);
     renderTenants(outlet, { kind: 'no-period' });
     expect(texts('p.muted')).toEqual([
-      'Questo appartamento non ha ancora un periodo: serve un contratto.',
+      'Questo appartamento non ha ancora un periodo: serve un contratto, aggiungilo da «Modifica».',
     ]);
   });
 });
