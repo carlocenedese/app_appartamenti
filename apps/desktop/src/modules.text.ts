@@ -29,7 +29,8 @@ export const TEXT = texts<{
   template: string;
   /** `importable`: «Importa modelli» is on the page; `remembered`: the template used last time. */
   templateHelp: (help: TemplateHelp, importable: boolean, remembered: string | undefined) => string;
-  choiceIntro: (when: string) => string;
+  /** How the form is made, in the «i» of the first step (audit M6). */
+  choiceAbout: string;
   next: string;
   chooseTenant: string;
   chooseTemplate: string;
@@ -83,7 +84,7 @@ export const TEXT = texts<{
     choose: 'Scegli',
     template: 'Modello Word',
     templateHelp: (help, importable, remembered) => {
-      const via = importable ? ' o copialo con «Importa modelli» in fondo alla pagina' : '';
+      const via = importable ? ' o copialo con «Importa modelli»' : '';
       switch (help) {
         case 'none':
           return `La cartella Modelli non ha ancora nessun modello Word (.docx): mettine uno lì${importable ? via : ' e riapri'}.`;
@@ -95,8 +96,7 @@ export const TEXT = texts<{
           return `Il modello usato l’ultima volta (${remembered ?? ''}) non è nella cartella Modelli: scegline un altro, oppure mettine uno nella cartella Modelli${via}.`;
       }
     },
-    choiceIntro: (when) =>
-      `${when}. Robin mette i dati delle schede nel vostro modello; il testo non cambia.`,
+    choiceAbout: 'Robin mette i dati delle schede nel vostro modello; il testo non cambia.',
     next: 'Continua',
     chooseTenant: 'Scegli l’inquilino.',
     chooseTemplate: 'Scegli il modello.',
@@ -117,7 +117,7 @@ export const TEXT = texts<{
     tabAbout:
       'Il file va nella cartella dell’inquilino, Contratti/<annualità>/Inquilini/<nome>; il contratto in Contratti/<annualità>/Contratto. Solo Word: il PDF si fa da lì.',
     importTemplates: 'Importa modelli',
-    onlyModelli: 'I modelli Word si cercano solo nella cartella Modelli. ',
+    onlyModelli: 'I modelli Word si cercano solo nella cartella Modelli.',
   },
   en: {
     when: {
@@ -156,7 +156,7 @@ export const TEXT = texts<{
     choose: 'Choose',
     template: 'Word template',
     templateHelp: (help, importable, remembered) => {
-      const via = importable ? ' or copy it with «Import templates» at the bottom of the page' : '';
+      const via = importable ? ' or copy it with «Import templates»' : '';
       switch (help) {
         case 'none':
           return `The Modelli folder has no Word template (.docx) yet: put one there${importable ? via : ' and open this again'}.`;
@@ -168,8 +168,7 @@ export const TEXT = texts<{
           return `The template used last time (${remembered ?? ''}) is not in the Modelli folder: choose another one, or put one in the Modelli folder${via}.`;
       }
     },
-    choiceIntro: (when) =>
-      `${when}. Robin puts the data of the records in your template; the text does not change.`,
+    choiceAbout: 'Robin puts the data of the records in your template; the text does not change.',
     next: 'Continue',
     chooseTenant: 'Choose the tenant.',
     chooseTemplate: 'Choose the template.',
@@ -190,6 +189,6 @@ export const TEXT = texts<{
     tabAbout:
       'The file goes in the folder of the tenant, Contratti/<lease year>/Inquilini/<name>; the contract in Contratti/<lease year>/Contratto. Word only: the PDF is made from there.',
     importTemplates: 'Import templates',
-    onlyModelli: 'Word templates are looked for only in the Modelli folder. ',
+    onlyModelli: 'Word templates are looked for only in the Modelli folder.',
   },
 });

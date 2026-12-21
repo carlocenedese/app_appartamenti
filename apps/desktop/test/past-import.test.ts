@@ -121,6 +121,7 @@ describe('the old Excel read for the review (plan 95)', () => {
     );
     const panel = pastImportPanel(file(), { run, toast: vi.fn(), reload: vi.fn() }, vi.fn());
     document.body.append(panel);
+    expect(panel.classList.contains('wide')).toBe(true);
     expect(infoText(panel, 'Informazioni su Importa annualità conclusa')).toBe(
       'Robin la tiene chiusa e in sola lettura: non entra in nessun conguaglio né calcolo, solo nello Storico e nel confronto dei consumi. Si annulla da Cronologia.',
     );
@@ -342,6 +343,8 @@ describe('the import and Storico (plan 95)', () => {
     renderHistory(outlet, { kind: 'not-computable', past, importPast });
     expect(outlet.textContent).toContain('I conguagli non si possono calcolare');
     expect(outlet.querySelector('.past-annualita tbody th')?.textContent).toContain('importata');
-    expect(outlet.querySelector('button')?.textContent).toBe('Importa annualità conclusa');
+    expect(outlet.querySelector('button:not(.info-button)')?.textContent).toBe(
+      'Importa annualità conclusa',
+    );
   });
 });

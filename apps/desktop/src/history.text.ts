@@ -98,10 +98,8 @@ export const TEXT = texts<{
       unknown: 'Non si può calcolare ora',
     },
     reopenedOn: (date) => `riaperto il ${date}`,
-    closedOn: (date, settled, of) =>
-      `chiuso il ${date}, saldati ${String(settled)} di ${String(of)}`,
-    sentOn: (date, settled, of) =>
-      `inviato il ${date}, saldati ${String(settled)} di ${String(of)}`,
+    closedOn: (date, settled, of) => `chiuso il ${date}, saldati ${String(settled)}/${String(of)}`,
+    sentOn: (date, settled, of) => `inviato il ${date}, saldati ${String(settled)}/${String(of)}`,
     bills: (n) => `Bollette (${String(n)})`,
     loadingBills: 'Caricamento delle bollette…',
     retry: 'Riprova',
@@ -185,9 +183,8 @@ export const TEXT = texts<{
     },
     reopenedOn: (date) => `reopened on ${date}`,
     closedOn: (date, settled, of) =>
-      `closed on ${date}, ${String(settled)} of ${String(of)} paid in full`,
-    sentOn: (date, settled, of) =>
-      `sent on ${date}, ${String(settled)} of ${String(of)} paid in full`,
+      `closed on ${date}, ${String(settled)}/${String(of)} paid in full`,
+    sentOn: (date, settled, of) => `sent on ${date}, ${String(settled)}/${String(of)} paid in full`,
     bills: (n) => `Bills (${String(n)})`,
     loadingBills: 'Loading the bills…',
     retry: 'Try again',

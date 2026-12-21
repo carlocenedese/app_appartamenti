@@ -264,6 +264,8 @@ describe('renderShell', () => {
     expect(main.tabIndex).toBe(-1);
     const skip = root.querySelector('button.skip') as HTMLButtonElement;
     expect(skip.textContent).toBe('Vai al contenuto');
+    // Its own look only, not the one of a house button (review of R600).
+    expect(skip.className).toBe('skip');
     expect(root.firstElementChild).toBe(skip);
     document.body.append(root);
     skip.click();

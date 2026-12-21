@@ -255,6 +255,9 @@ describe('renderCondo', () => {
     expect(outlet.querySelectorAll('tbody tr')).toHaveLength(3);
     expect(text).toContain('Studio Ferri');
     expect(text).toContain('Non ancora arrivato');
+    // The rule said once; what the card does not do in its «i» (audit L8).
+    expect(text).toContain('Regola dell’appartamento per la differenza: agli inquilini.');
+    expect(infoText(outlet, 'Informazioni su Consuntivo 2026-27')).toBe('Qui non si scrive nulla.');
     // When a rate counts is in the «i» beside the title of the rates (R542).
     expect(outlet.querySelector('.condo-heading p')).toBeNull();
     expect(
@@ -293,6 +296,10 @@ describe('renderCondo', () => {
     show(view);
     expect(outlet.textContent).toContain('Non c’è ancora nessun documento');
     expect(outlet.textContent).toContain('serve il mese in cui comincia');
+    // Right under the bar, where «Aggiungi rata» would be (audit L7).
+    expect(outlet.querySelector('.condo-bar')?.nextElementSibling?.textContent).toContain(
+      'serve il mese in cui comincia',
+    );
     expect(outlet.textContent).toContain('Non è ancora nella rubrica');
     expect(outlet.querySelector('select')).toBeNull();
   });
@@ -663,7 +670,7 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     add?.click();
     const form = section().querySelector('form');
     expect(form?.textContent).toContain('Mestiere *');
-    expect(form?.textContent).toContain('Appartamenti serviti *');
+    expect(form?.querySelector('legend')?.textContent).toBe('Appartamenti serviti *');
     expect(form?.textContent).toContain('Riservate ai proprietari: interventi, costi, orari.');
     const ticks = [...section().querySelectorAll<HTMLInputElement>('fieldset input')];
     expect(ticks.map((t) => t.checked)).toEqual([true, false]);

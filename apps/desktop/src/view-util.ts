@@ -54,8 +54,9 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** A house button (audit L12): secondary, or primary; a caller may still set its own classes. */
 export function button(label: string, onClick: () => void, primary = false): HTMLButtonElement {
-  const b = el('button', primary ? 'primary' : '', label);
+  const b = el('button', primary ? 'btn btn-primary' : 'btn btn-secondary', label);
   b.type = 'button';
   b.addEventListener('click', onClick);
   return b;

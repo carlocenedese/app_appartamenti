@@ -32,7 +32,7 @@ Quando serve: vuoi sapere se c'è una versione nuova, o hai visto l'avviso «È 
 
 1. Premi **Aggiorna** nell'avviso: Impostazioni si apre direttamente sulla scheda **Aggiornamenti**. Oppure vai tu in **Impostazioni** e scorri fino alla scheda **Aggiornamenti**.
 2. Premi **Controlla ora**.
-3. Se c'è una versione nuova compare «È disponibile la versione …», con la versione nuova e quella che stai usando.
+3. Se c'è una versione nuova compare «È disponibile la versione …»; quella che stai usando è scritta accanto, nella stessa riga.
 4. Premi **Installa e riavvia**. Robin scarica e installa la versione, poi si riapre da solo.
 
 Mentre Robin controlla o installa, i pulsanti sono spenti. Non chiudere l'app finché non ha finito.

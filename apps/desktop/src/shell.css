@@ -922,8 +922,9 @@ body:has(.shell) {
   font-size: var(--tipo-piccolo);
 }
 .shell .log-chip-remove {
-  min-width: 28px;
-  min-height: 28px;
+  /* The 32 px target of every icon button (audit M15). */
+  min-width: var(--bersaglio-riga);
+  min-height: var(--bersaglio-riga);
   border: 0;
   border-radius: 999px;
   background: none;

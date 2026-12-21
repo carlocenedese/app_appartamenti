@@ -25,6 +25,7 @@ import {
 } from './payables';
 import { screenDate } from './review-model';
 import type { ActionOutcome } from './settlement-data';
+import { rowMenu } from './row-menu';
 import { routeHash } from './shell';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
@@ -406,14 +407,16 @@ function assignPanel(
   show();
   return formPanel({
     title: TEXT.assignTitle(debit.imu, screenDate(debit.date), whole),
+    // In sight what the write takes and replaces, and the warning on the IMU (R542); how a part
+    // is counted in the «i» (audit H7).
     intro: [
       TEXT.assignIntro(debit.imu, whole),
       !debit.f24 ? '' : TEXT.imuFirst(debit.parts.length > 0),
       debit.parts.length === 0 && debit.other === undefined ? '' : TEXT.replaces,
-      TEXT.counted,
     ]
       .filter((text) => text !== '')
       .join(' '),
+    about: [TEXT.counted],
     // An F24 on an IMU rate does pay a tax.
     fields: debit.imu ? [body] : [what.wrap, body, reason.wrap],
     ...(debit.parts.length === 0 && debit.other === undefined
@@ -517,11 +520,10 @@ function reassignPanel(
 function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
   const section = el('section', 'taxes-debits');
   const title = TEXT.debitsTitle(state.year);
-  section.append(
-    el('h2', '', title),
-    // Only a debit with no rate and no parts keeps the voci «da verificare».
-    el('p', 'muted', TEXT.debitsNote(view.debits.some((d) => toAssign(d)))),
-  );
+  // What the list is, in the «i» (audit M2); only a debit with no rate and no parts keeps the
+  // voci «da verificare», said in sight while there is one (R542).
+  section.append(withInfo(el('h2', '', title), 'uscite-tasse-info', [TEXT.debitsAbout]));
+  if (view.debits.some((d) => toAssign(d))) section.append(el('p', 'muted', TEXT.debitsToAssign));
   const table = el('table', 'table taxes-debits-table');
   table.append(el('caption', 'visually-hidden', `${title}, ${view.taxpayer}`));
   const head = el('thead');
@@ -584,7 +586,6 @@ function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
       button.addEventListener('click', () =>
         open((onClose) => assignPanel(state, view, debit, onClose), button),
       );
-      action.append(button);
       const { reassign } = state.actions;
       if (
         reassign !== undefined &&
@@ -593,17 +594,23 @@ function debitsOf(state: Ready, view: TaxpayerView, open: Open): HTMLElement {
         debit.parts.length === 0 &&
         debit.other === undefined
       ) {
-        const other = el('button', 'btn-link row-action', TEXT.changeApartment);
-        other.type = 'button';
-        other.setAttribute(
-          'aria-label',
-          TEXT.changeApartmentOf(screenDate(debit.date), formatEuro(debit.amount), debit.apartment),
+        // Two actions on a row: the «⋯» of Scadenze and Condominio (audit M5).
+        const name = [screenDate(debit.date), formatEuro(debit.amount), debit.description]
+          .filter((text) => text !== '')
+          .join(', ');
+        action.append(
+          rowMenu(name, [
+            [
+              label,
+              (opener) => open((onClose) => assignPanel(state, view, debit, onClose), opener),
+            ],
+            [
+              TEXT.changeApartment,
+              (opener) => open((onClose) => reassignPanel(state, debit, reassign, onClose), opener),
+            ],
+          ]),
         );
-        other.addEventListener('click', () =>
-          open((onClose) => reassignPanel(state, debit, reassign, onClose), other),
-        );
-        action.append(other);
-      }
+      } else action.append(button);
     }
     tr.append(el('td', '', screenDate(debit.date)), what, money, assigned, action);
     body.append(tr);
@@ -817,20 +824,25 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
     const names = list(view.apartments.map((a) => a.name));
     flats.textContent = names;
     const parts: HTMLElement[] = [];
-    // The panel of a row or of a warning, under the table; another taxpayer closes it.
+    // A panel opens where its button is (audit M4): a warning's above the table, a row's under it,
+    // a debit's under the list of the debits; another taxpayer closes it.
+    const noticeSlot = el('div', 'payables-slot');
     const slot = el('div', 'payables-slot');
-    // The panel of a debit opens under the list of the debits, where its button is.
     const debitSlot = el('div', 'payables-slot');
-    const open: Open = (panelOf, opener) => {
-      // One panel at a time: they share the id of their title.
-      debitSlot.replaceChildren();
-      const panel = panelOf(() => {
-        slot.replaceChildren();
-        opener.focus();
-      });
-      slot.replaceChildren(panel);
-      panel.querySelector<HTMLElement>('h2')?.focus();
-    };
+    const openIn =
+      (target: HTMLElement): Open =>
+      (panelOf, opener) => {
+        // One panel at a time: they share the id of their title.
+        for (const other of [noticeSlot, slot, debitSlot]) other.replaceChildren();
+        const panel = panelOf(() => {
+          target.replaceChildren();
+          opener.focus();
+        });
+        target.replaceChildren(panel);
+        panel.querySelector<HTMLElement>('h2')?.focus();
+      };
+    const open = openIn(slot);
+    const openNotice = openIn(noticeSlot);
     const notice = (text: string, button?: HTMLButtonElement): HTMLElement => {
       const box = el('div', 'taxes-notice');
       box.append(el('p', '', text));
@@ -853,7 +865,7 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
               return;
             }
             const replaces = outcome.replaces;
-            open(
+            openNotice(
               (onClose) =>
                 formPanel({
                   title: TEXT.copy(before),
@@ -896,7 +908,7 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
       fine.type = 'button';
       fine.setAttribute('aria-label', TEXT.fineOf(VOCI[row.voce]));
       fine.addEventListener('click', () =>
-        open((onClose) => confirmPanel(state, view, row, onClose), fine),
+        openNotice((onClose) => confirmPanel(state, view, row, onClose), fine),
       );
       const box = notice(discrepancyText(row), fine);
       const causes = row.causes ?? [];
@@ -905,7 +917,7 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
         change.type = 'button';
         change.setAttribute('aria-label', TEXT.changeEstimateOf(VOCI[row.voce]));
         change.addEventListener('click', () =>
-          open((onClose) => estimatePanel(state, view, row, onClose), change),
+          openNotice((onClose) => estimatePanel(state, view, row, onClose), change),
         );
         box.append(change);
       }
@@ -917,17 +929,10 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
       }
       parts.push(box);
     }
-    const openDebit: Open = (panelOf, opener) => {
-      slot.replaceChildren();
-      const panel = panelOf(() => {
-        debitSlot.replaceChildren();
-        opener.focus();
-      });
-      debitSlot.replaceChildren(panel);
-      panel.querySelector<HTMLElement>('h2')?.focus();
-    };
+    const openDebit = openIn(debitSlot);
     body.replaceChildren(
       ...parts,
+      noticeSlot,
       tableOf(state, view, open),
       slot,
       ...(view.debits.length === 0 ? [] : [debitsOf(state, view, openDebit), debitSlot]),

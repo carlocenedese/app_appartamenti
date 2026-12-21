@@ -60,6 +60,8 @@ export const TEXT = texts<{
   difference: string;
   shareDifference: string;
   rule: (tenants: boolean) => string;
+  /** In the «i» of the card of the final accounts (audit L8). */
+  readOnly: string;
   yearError: string;
   year: string;
   yearHelp: string;
@@ -168,12 +170,13 @@ export const TEXT = texts<{
     finalOf: (esercizio) => `Consuntivo ${esercizio}`,
     notArrived: 'Non ancora arrivato',
     whenArrives: (tenants) =>
-      `Quando arriva si vede la differenza col preventivo. Regola dell’appartamento: ${tenants ? 'agli inquilini' : 'al proprietario'}.`,
+      `Quando arriva si vede la differenza col preventivo. Regola dell’appartamento per la differenza: ${tenants ? 'agli inquilini' : 'al proprietario'}.`,
     noBudget: 'Senza il preventivo non c’è una differenza da mostrare.',
     difference: 'Differenza col preventivo: ',
     shareDifference: 'Quota conduttore: ',
     rule: (tenants) =>
-      `Regola dell’appartamento per la differenza: ${tenants ? 'agli inquilini' : 'al proprietario'}. Qui non si scrive nulla.`,
+      `Regola dell’appartamento per la differenza: ${tenants ? 'agli inquilini' : 'al proprietario'}.`,
+    readOnly: 'Qui non si scrive nulla.',
     yearError: 'Scrivi un esercizio come 2026-27 o 2026.',
     year: 'Esercizio',
     yearHelp: 'Come 2026-27, o 2026 per quello che comincia nel 2026.',
@@ -217,7 +220,7 @@ export const TEXT = texts<{
     writeName: 'Scrivi il nome.',
     phone: 'Telefono',
     email: 'Email',
-    served: 'Appartamenti serviti *',
+    served: 'Appartamenti serviti',
     chooseApartment: 'Scegli almeno un appartamento.',
     notes: 'Note',
     notesHelp: 'Riservate ai proprietari: interventi, costi, orari.',
@@ -291,12 +294,13 @@ export const TEXT = texts<{
     finalOf: (esercizio) => `Final accounts ${esercizio}`,
     notArrived: 'Not arrived yet',
     whenArrives: (tenants) =>
-      `When they arrive, the difference from the budget is shown. Rule of the apartment: ${tenants ? 'to the tenants' : 'to the owner'}.`,
+      `When they arrive, the difference from the budget is shown. Rule of the apartment for the difference: ${tenants ? 'to the tenants' : 'to the owner'}.`,
     noBudget: 'Without the budget there is no difference to show.',
     difference: 'Difference from the budget: ',
     shareDifference: 'Tenants’ share: ',
     rule: (tenants) =>
-      `Rule of the apartment for the difference: ${tenants ? 'to the tenants' : 'to the owner'}. Nothing is written here.`,
+      `Rule of the apartment for the difference: ${tenants ? 'to the tenants' : 'to the owner'}.`,
+    readOnly: 'Nothing is written here.',
     yearError: 'Write a financial year such as 2026-27 or 2026.',
     year: 'Financial year',
     yearHelp: 'Such as 2026-27, or 2026 for one that starts in 2026.',
@@ -341,7 +345,7 @@ export const TEXT = texts<{
     writeName: 'Write the name.',
     phone: 'Phone',
     email: 'Email',
-    served: 'Apartments served *',
+    served: 'Apartments served',
     chooseApartment: 'Choose at least one apartment.',
     notes: 'Notes',
     notesHelp: 'For the owners only: jobs, costs, hours.',

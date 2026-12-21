@@ -51,7 +51,8 @@ main:has(.supply, .rows) {
 .error {
   color: light-dark(#b00020, #ff8a80);
 }
-button.primary {
+/* The primary button of the demo views, outside the shell (`.shell .btn-primary` wins inside). */
+button.btn-primary {
   font-weight: 600;
   padding: 0.5rem 1rem;
 }

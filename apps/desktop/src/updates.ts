@@ -223,7 +223,7 @@ export async function renderUpdatesPanel(
       const install = button(TEXT.install, () => void runInstall(update));
       install.className = 'btn btn-small btn-primary';
       installButton = install;
-      show(TEXT.available(update.version, update.currentVersion), install);
+      show(TEXT.available(update.version), install);
     } else {
       show({ none: TEXT.none, error: TEXT.checkError }[result.kind]);
     }

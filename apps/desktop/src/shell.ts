@@ -485,7 +485,7 @@ export function renderShell(
   main.append(outlet);
 
   const skip = button(TEXT.skip, () => main.focus());
-  skip.classList.add('skip');
+  skip.className = 'skip';
   const content = el('div', 'shell-content');
   const bar = topbar(input);
   const show = el('button', 'sidebar-show');

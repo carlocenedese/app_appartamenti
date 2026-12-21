@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Property and taxes -->
-<!-- FONTE: f3327f11f022498d -->
+<!-- FONTE: a97069805e82d50b -->
 
 # Due dates and taxes
 
@@ -126,7 +126,7 @@ What happens next: Robin counts each part in the «Paid so far» of its item and
 
 When: you confirmed an F24 for Appartamento A, but it had been paid for Appartamento B.
 
-1. In «Taxes and estimates», in the list `«Taxes» outgoings`, find the row of the F24 and press «Change apartment». The button is there on F24s that are not yet on an IMU instalment and have no parts.
+1. In «Taxes and estimates», in the list `«Taxes» outgoings`, find the row of the F24, open «⋯» and choose «Change apartment». The choice is there on F24s that are not yet on an IMU instalment and have no parts; «Assign» is beside it.
 2. Choose the «Apartment».
 3. Read «What changes»: before writing, Robin says how the balance between accounts of the two apartments changes.
 4. Press «Change».

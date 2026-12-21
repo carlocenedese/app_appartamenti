@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Tools -->
-<!-- FONTE: 4a61d1895fb6fefa -->
+<!-- FONTE: 7f9cb8b1eb7db8ee -->
 
 # Home, Search, Past periods and Settings
 
@@ -81,7 +81,7 @@ When: you want to see how the past years of an apartment went.
 3. The status says how far it has got: «Paid in full by everyone», «Paid in full, a supplementary settlement is left», «Sent, balances to receive or to refund», «Closed, to send», «Finished, to close», «Reopened, to close again», «In progress, provisional calculation».
 4. Press «Bills (4)» under the period to see its bills, with the columns «Date», «Bill», «Months» and «Amount». Press the title of a bill to see «Document» (opens the PDF) and «Link the PDF» (see [Bills](05-bollette.md)). In a closed period «Link the PDF» is not there.
 
-At the bottom, if there are bills that fall in no period, the «Bills outside every recorded lease year» section warns you: they go into no settlement, check the dates or the contracts.
+At the top, right under the row of buttons, if there are bills that fall in no period, the «Bills outside every recorded lease year» section warns you: they go into no settlement, check the dates or the contracts.
 
 ### Compare two lease years
 

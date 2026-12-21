@@ -77,7 +77,10 @@ export const TEXT = texts<{
   change: string;
   chooseApartmentError: string;
   debitsTitle: (year: string) => string;
-  debitsNote: (toAssign: boolean) => string;
+  /** What the list of the debits is, in the «i» of its title (audit M2). */
+  debitsAbout: string;
+  /** In sight while a debit is «da assegnare». */
+  debitsToAssign: string;
   debitsColumns: readonly [string, string, string, string];
   action: string;
   debit: string;
@@ -172,7 +175,7 @@ export const TEXT = texts<{
     proposal: (amount) => `I contratti propongono ${amount}: scrivilo tu, se ti torna.`,
     estimateTitle: (voce, year) => `Stima di inizio anno: ${voce}, ${year}`,
     estimateAbout:
-      'Quanto pensi di pagare nell’anno per questa voce, appartamento per appartamento: Robin lo confronta con quanto hai pagato e quanto è ancora previsto. Per confrontare la voce serve la stima di ogni appartamento; zero è una stima. Va nel registro delle modifiche: si annulla da Cronologia.',
+      'Quanto pensi di pagare nell’anno per questa voce, appartamento per appartamento: Robin lo confronta con quanto hai pagato e quanto è ancora previsto. Per confrontare la voce serve la stima di ogni appartamento; zero è una stima.',
     save: 'Salva',
     noteLabel: 'Nota',
     noteHelp: 'Perché la differenza ti torna: resta nei dati con la conferma.',
@@ -182,8 +185,8 @@ export const TEXT = texts<{
       'Dici che questa differenza la conosci: la riga diventa «Differenza confermata» e l’avviso sparisce.',
     confirmAbout: (change) =>
       change
-        ? 'La nota resta con la conferma della differenza. Va nel registro delle modifiche: si annulla da Cronologia.'
-        : 'Se la differenza cambia, Robin avvisa di nuovo. Va nel registro delle modifiche: si annulla da Cronologia.',
+        ? 'La nota resta con la conferma della differenza.'
+        : 'Se la differenza cambia, Robin avvisa di nuovo.',
     confirmSubmit: (change) => (change ? 'Salva la nota' : 'Conferma la differenza'),
     imuRate: 'rata IMU',
     otherPart: (what) => `altro: ${what}`,
@@ -219,8 +222,7 @@ export const TEXT = texts<{
         ? 'Se questo F24 paga anche l’IMU, prima togli l’assegnazione: poi lo assegni alla sua rata in «Scadenze e pagamenti».'
         : 'Se questo F24 paga anche l’IMU, assegnalo prima alla sua rata in «Scadenze e pagamenti»: con le parti scritte qui non si può più.',
     replaces: '«Salva» mette la scelta al posto di quella di prima.',
-    counted:
-      'Robin conta ogni parte nel «Pagato finora» della sua voce e del suo anno. Va nel registro delle modifiche: si annulla da Cronologia.',
+    counted: 'Robin conta ogni parte nel «Pagato finora» della sua voce e del suo anno.',
     unassign: 'Togli l’assegnazione',
     writePays: 'Scrivi che cosa paga.',
     chooseVoceError: 'Scegli la voce.',
@@ -232,17 +234,13 @@ export const TEXT = texts<{
     reassignTitle: (date, amount) => `Cambia appartamento all’F24 del ${date}, ${amount}`,
     reassignIntro:
       'L’F24 passa nelle tasse dell’altro appartamento e il saldo tra conti si ricalcola.',
-    reassignAbout:
-      'Robin lo dice qui sotto prima di scrivere. Va nel registro delle modifiche: si annulla da Cronologia.',
+    reassignAbout: 'Robin lo dice qui sotto prima di scrivere.',
     change: 'Cambia',
     chooseApartmentError: 'Scegli l’appartamento.',
     debitsTitle: (year) => `Uscite «Tasse» del ${year}`,
-    debitsNote: (toAssign) =>
-      `Le uscite «Tasse» di questi appartamenti, e quelle con parti assegnate.${
-        toAssign
-          ? ' Finché una è «da assegnare», Robin non sa a quale voce va: cedolare secca, IMU e imposta di registro restano «da verificare».'
-          : ''
-      }`,
+    debitsAbout: 'Le uscite «Tasse» di questi appartamenti, e quelle con parti assegnate.',
+    debitsToAssign:
+      'Finché una è «da assegnare», Robin non sa a quale voce va: cedolare secca, IMU e imposta di registro restano «da verificare».',
     debitsColumns: ['Giorno', 'Movimento', 'Importo', 'Assegnata a'],
     action: 'Azione',
     debit: 'Uscita',
@@ -350,7 +348,7 @@ export const TEXT = texts<{
     proposal: (amount) => `The contracts propose ${amount}: write it yourself, if it is right.`,
     estimateTitle: (voce, year) => `Start-of-year estimate: ${voce}, ${year}`,
     estimateAbout:
-      'How much you expect to pay in the year for this item, apartment by apartment: Robin compares it with what you have paid and what is still expected. To compare the item, every apartment needs an estimate; zero is an estimate. It goes into the change log: it can be undone from History.',
+      'How much you expect to pay in the year for this item, apartment by apartment: Robin compares it with what you have paid and what is still expected. To compare the item, every apartment needs an estimate; zero is an estimate.',
     save: 'Save',
     noteLabel: 'Note',
     noteHelp: 'Why the difference is right: it stays in the data with the confirmation.',
@@ -360,8 +358,8 @@ export const TEXT = texts<{
       'You say you know about this difference: the row becomes «Difference confirmed» and the warning goes away.',
     confirmAbout: (change) =>
       change
-        ? 'The note stays with the confirmation of the difference. It goes into the change log: it can be undone from History.'
-        : 'If the difference changes, Robin warns you again. It goes into the change log: it can be undone from History.',
+        ? 'The note stays with the confirmation of the difference.'
+        : 'If the difference changes, Robin warns you again.',
     confirmSubmit: (change) => (change ? 'Save the note' : 'Confirm the difference'),
     imuRate: 'IMU instalment',
     otherPart: (what) => `other: ${what}`,
@@ -397,8 +395,7 @@ export const TEXT = texts<{
         ? 'If this F24 also pays the IMU, first remove the assignment: then assign it to its instalment in «Due dates and payments».'
         : 'If this F24 also pays the IMU, first assign it to its instalment in «Due dates and payments»: once parts are written here, that is no longer possible.',
     replaces: '«Save» puts this choice in place of the previous one.',
-    counted:
-      'Robin counts each part in the «Paid so far» of its item and its year. It goes into the change log: it can be undone from History.',
+    counted: 'Robin counts each part in the «Paid so far» of its item and its year.',
     unassign: 'Remove the assignment',
     writePays: 'Write what it pays.',
     chooseVoceError: 'Choose the item.',
@@ -409,17 +406,13 @@ export const TEXT = texts<{
     reassignTitle: (date, amount) => `Change the apartment of the F24 of ${date}, ${amount}`,
     reassignIntro:
       'The F24 moves to the taxes of the other apartment and the balance between accounts is recalculated.',
-    reassignAbout:
-      'Robin says it below before writing. It goes into the change log: it can be undone from History.',
+    reassignAbout: 'Robin says it below before writing.',
     change: 'Change',
     chooseApartmentError: 'Choose the apartment.',
     debitsTitle: (year) => `${year} «Taxes» outgoings`,
-    debitsNote: (toAssign) =>
-      `The «Taxes» outgoings of these apartments, and those with parts assigned.${
-        toAssign
-          ? ' While one is «to assign», Robin does not know which item it goes to: cedolare secca, IMU and registration tax stay «to verify».'
-          : ''
-      }`,
+    debitsAbout: 'The «Taxes» outgoings of these apartments, and those with parts assigned.',
+    debitsToAssign:
+      'While one is «to assign», Robin does not know which item it goes to: cedolare secca, IMU and registration tax stay «to verify».',
     debitsColumns: ['Day', 'Transaction', 'Amount', 'Assigned to'],
     action: 'Action',
     debit: 'Outgoing',

@@ -191,9 +191,14 @@ export function fieldOf(
     help.id = `${id}-aiuto`;
     wrap.append(help);
   }
+  // The «i» describes the field too, as the help does.
   control.setAttribute(
     'aria-describedby',
-    options.help === undefined ? error.id : `${id}-aiuto ${error.id}`,
+    [
+      ...(options.help === undefined ? [] : [`${id}-aiuto`]),
+      ...(options.info === undefined ? [] : [`${id}-info`]),
+      error.id,
+    ].join(' '),
   );
   wrap.append(error);
   return {
@@ -352,19 +357,22 @@ export function formPanel(input: {
   allOptional?: boolean;
   /** «Togli» (plan 63): takes away what the panel shows. */
   remove?: { label: string; run: () => Promise<ActionOutcome> | undefined };
+  /** Prefix of the ids of title and «i» (default `voce`): two panels can be open at once. */
+  id?: string;
 }): HTMLElement {
+  const id = input.id ?? 'voce';
   const panel = el('section', 'card settle-panel payable-panel');
   panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-labelledby', 'voce-titolo');
+  panel.setAttribute('aria-labelledby', `${id}-titolo`);
   const title = el('h2', '', input.title);
-  title.id = 'voce-titolo';
+  title.id = `${id}-titolo`;
   title.tabIndex = -1;
   const close = el('button', 'icon-button', '×');
   close.type = 'button';
   close.setAttribute('aria-label', TEXT.close);
   close.addEventListener('click', input.onClose);
   const top = el('div', 'settle-head');
-  top.append(input.about === undefined ? title : withInfo(title, 'voce-info', input.about), close);
+  top.append(input.about === undefined ? title : withInfo(title, `${id}-info`, input.about), close);
   const cancel = el('button', 'btn btn-secondary', TEXT.cancel);
   cancel.type = 'button';
   cancel.addEventListener('click', input.onClose);
@@ -380,6 +388,7 @@ export function formPanel(input: {
     all.unshift(take);
   }
   buttons.append(...all);
+  // «×» stays on: a panel waiting on a read (Moduli «Continua») can still be left (review of R600).
   const busy = (on: boolean): void => {
     for (const button of all) button.disabled = on;
   };
@@ -421,10 +430,19 @@ export function formPanel(input: {
     event.preventDefault();
     attempt(input.run());
   });
+  // Not while the write runs (audit M14): the outcome still has to come back to the panel.
   panel.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') input.onClose();
+    if (event.key === 'Escape' && !cancel.disabled) input.onClose();
   });
-  panel.append(top, ...(input.intro ? [el('p', 'field-help', input.intro)] : []), form);
+  const intro: HTMLElement[] = [];
+  if (input.intro) {
+    // The intro describes the dialog for a screen reader.
+    const text = el('p', 'field-help', input.intro);
+    text.id = `${id}-testo`;
+    panel.setAttribute('aria-describedby', text.id);
+    intro.push(text);
+  }
+  panel.append(top, ...intro, form);
   return panel;
 }
 

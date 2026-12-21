@@ -51,7 +51,9 @@ describe('«Storico» in English (Past periods)', () => {
     renderHistory(outlet, { kind: 'missing' });
     expect(outlet.textContent).toBe('This apartment is not in the group.');
     renderHistory(outlet, { kind: 'ready', apartmentId: 'a', rows: [] });
-    expect(outlet.textContent).toBe('No settlement period has started yet.');
+    expect(outlet.querySelector('p.muted')?.textContent).toBe(
+      'No settlement period has started yet.',
+    );
     renderHistory(outlet, { kind: 'loading' });
     expect(outlet.querySelector('[role="status"]')?.textContent).toBe('Loading the data…');
   });

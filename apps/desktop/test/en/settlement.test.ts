@@ -98,9 +98,7 @@ describe('«Conguaglio» in English', () => {
       'Costs of the lease year',
       '31 items found in the bank statement',
       'Flat-rate contribution received',
-      'monthly payments of the tenants',
       'Difference',
-      'costs minus flat-rate contribution received',
       'To receive',
       'from Marco',
       'To refund',
@@ -124,6 +122,10 @@ describe('«Conguaglio» in English', () => {
     const message = outlet.querySelector('.message-text');
     expect(message?.textContent).toMatch(/^Ciao a tutti/);
     expect(message?.getAttribute('lang')).toBe('it');
+    // The notes of the figures are in their «i» (audit H2).
+    expect(infoText(outlet, 'About Difference')).toBe(
+      'Costs minus flat-rate contribution received.',
+    );
     expect(infoText(outlet, 'About Settlement')).toBe(
       'Only the items found in the bank statement go into the settlement. You mark «Paid in full» yourself.',
     );
@@ -134,7 +136,7 @@ describe('«Conguaglio» in English', () => {
       toReceive: { amount: c(100), names: ['Marco T.', 'Luca P.', 'Irene C.'] },
       toReturn: { amount: c(5560), names: ['Anna V.', 'Sofia B.'], deposit: ['Anna V.'] },
     });
-    expect(texts('.settlement-box .figure-label').filter((_, i) => i === 7 || i === 9)).toEqual([
+    expect(texts('.settlement-box .figure-label').filter((_, i) => i === 5 || i === 7)).toEqual([
       // A name not among the rows is said whole.
       'from Marco, Luca P. and Irene C.',
       'to Anna\u00a0(with\u00a0the\u00a0deposit) and Sofia B.',

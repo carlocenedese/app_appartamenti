@@ -343,8 +343,8 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
           },
         );
       });
-      // Lighter than the actions (audit A15).
-      remove.className = 'btn-link';
+      // Lighter than the actions, 32 px target (audit A15).
+      remove.className = 'row-action';
       buttons.append(remove);
     }
     if (buttons.childElementCount > 0) parts.push(buttons);
