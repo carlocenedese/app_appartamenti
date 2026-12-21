@@ -2210,8 +2210,14 @@ export async function showShellDemo(
   ): void => {
     const io = settlementIo;
     if (io === undefined) return;
+    // R605: the panel counts as open from the click (`PANEL_OPEN`), so a reading that ends while
+    // its choices are read does not draw the page again and lose the click.
+    const pending = el('span', 'over-panel');
+    pending.hidden = true;
+    outlet.before(pending);
     read(io.store).then(
       (choices) => {
+        pending.remove();
         if (!outlet.isConnected) return;
         if (choices === undefined) {
           toast(gone);
@@ -2227,7 +2233,10 @@ export async function showShellDemo(
         outlet.before(panel);
         panel.querySelector<HTMLElement>('h2')?.focus();
       },
-      () => toast(unread),
+      () => {
+        pending.remove();
+        toast(unread);
+      },
     );
   };
   const editApartment = (outlet: HTMLElement, apartmentId: string): void =>

@@ -394,16 +394,18 @@ describe('showShellDemo: «Nuovo contratto» (choice 5, R602)', () => {
       );
     await vi.waitFor(() => expect(open()).toBeDefined());
     const opener = open();
+    const before = hoisted.homeLoads;
     opener?.click();
+    // The reading ends while the panel is still reading its choices: the click is not lost.
+    expect(document.querySelector('.over-panel h2')).toBeNull();
+    release();
     await vi.waitFor(() => expect(document.querySelector('.over-panel h2')).not.toBeNull());
     const panel = document.querySelector('.over-panel');
     const field = panel?.querySelector<HTMLInputElement>('input:not([type=checkbox])');
     if (field == null) throw new Error('no field');
     field.value = 'scritto a metà';
-    const before = hoisted.homeLoads;
-    // The reading ends and finds something (without the fix the frame is drawn again within
-    // this wait, and the panel is gone): the page is not drawn again.
-    release();
+    // The reading found something (without the fix the frame is drawn again within this wait,
+    // and the panel is gone): the page is not drawn again.
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(document.querySelector('.over-panel')).toBe(panel);
     expect([field.isConnected, field.value]).toEqual([true, 'scritto a metà']);
