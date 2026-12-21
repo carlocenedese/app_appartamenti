@@ -367,10 +367,15 @@ describe('renderModules', () => {
     await settle();
     expect(q<HTMLSelectElement>('#modulo-modello').value).toBe('');
     expect(q('.payable-panel').textContent).toContain(
-      'Il modello usato l’ultima volta (Esempio [user1]/promessa.docx) non è nella cartella Modelli: scegline un altro, oppure mettine uno nella cartella Modelli o copialo con «Importa modelli» in fondo alla pagina.',
+      'Il modello usato l’ultima volta (Esempio [user1]/promessa.docx) non è nella cartella Modelli: scegline un altro, oppure mettine uno nella cartella Modelli o copialo con «Importa modelli».',
     );
     const button = [...document.querySelectorAll('button')].find(
       (b) => b.textContent === 'Importa modelli',
+    );
+    // In the bar of the tab, beside its «i», which says where templates are looked for (M6).
+    expect(button?.closest('.condo-bar')).not.toBeNull();
+    expect(infoText(document.body, 'Informazioni su Moduli')).toContain(
+      'I modelli Word si cercano solo nella cartella Modelli.',
     );
     button?.click();
     expect(actions.importTemplates).toHaveBeenCalledTimes(1);
@@ -453,9 +458,10 @@ describe('renderModules', () => {
     const data = demoModules(FLAT);
     if (data.status !== 'loaded') throw new Error();
     renderModules(outlet, { kind: 'ready', view: data.view, actions: {} as ModulesActions });
-    expect(outlet.querySelector('button')).toBeNull();
+    expect(outlet.querySelector('button:not(.info-button)')).toBeNull();
     expect(outlet.textContent).toContain('almeno un inquilino');
-    expect(outlet.querySelector('.info-button')).toBeNull();
+    // The «i» of the tab is there in every state (audit L3).
+    expect(outlet.querySelector('.condo-bar .info-button')).not.toBeNull();
     expect(fieldLabel('canone_massimo')).toBe('Canone massimo');
   });
 });

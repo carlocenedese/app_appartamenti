@@ -165,7 +165,8 @@ function choicePanel(
   let step: HTMLElement | undefined;
   const panel = formPanel({
     title: form.title,
-    intro: TEXT.choiceIntro(TEXT.when[form.kind]),
+    // The row says when it is used; how it works is in the «i» (audit M6).
+    about: [TEXT.choiceAbout],
     fields: [stay.wrap, template.wrap],
     submit: TEXT.next,
     run: () => {
@@ -280,27 +281,25 @@ export function renderModules(outlet: HTMLElement, state: ModulesState): void {
     }
     list.append(row);
   }
-  // Without a tenant the note says what is missing; otherwise how it works goes in the «i» of the
-  // tab (R542), in a row of its own: the tab has no other.
+  // How it works goes in the «i» of the tab (R542), in a row of its own with «Importa modelli»,
+  // in every state (audit M6, L3); without a tenant the note says what is missing.
   const notes: HTMLElement[] = [];
-  const top: HTMLElement[] = [];
-  if (view.stays.length === 0) {
-    notes.push(el('p', 'page-note', TEXT.noTenant));
-  } else {
-    const bar = el('div', 'condo-bar');
-    bar.append(tabInfo(TEXT.tab, 'modules-info', [TEXT.tabAbout]));
-    top.push(bar);
-  }
+  if (view.stays.length === 0) notes.push(el('p', 'page-note', TEXT.noTenant));
   const add = actions.importTemplates;
+  const bar = el('div', 'condo-bar');
+  bar.append(
+    tabInfo(TEXT.tab, 'modules-info', [
+      TEXT.tabAbout,
+      ...(add === undefined ? [] : [TEXT.onlyModelli]),
+    ]),
+  );
   if (add !== undefined) {
     const copy = el('button', 'btn btn-secondary', TEXT.importTemplates);
     copy.type = 'button';
     copy.addEventListener('click', add);
-    const line = el('p', 'page-note', TEXT.onlyModelli);
-    line.append(copy);
-    notes.push(line);
+    bar.append(el('span', 'spacer'), copy);
   }
-  outlet.replaceChildren(...top, slot, list, ...notes);
+  outlet.replaceChildren(bar, slot, list, ...notes);
   back?.focus();
   autoOpen?.click();
 }
