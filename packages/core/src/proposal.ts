@@ -592,8 +592,8 @@ function tariProposal(
       }
       seen.add(key);
     }
-    // Only when every utility has an answer: with one left out, the notice stays incomplete and
-    // its debit is not split among the others (R611).
+    // Only when every utility has an answer: with one left out, a notice with one apartment in
+    // Robin stays incomplete and its debit is not split (R611).
     const answered = result.parts.every(
       (part) =>
         known.some((k) => k.supplyId === byLabel.get(foldText(part.label))?.id) ||
