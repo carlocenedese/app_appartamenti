@@ -70,6 +70,20 @@ avvengono in un comando solo; resta la finestra di pochi microsecondi tra la let
 (un file scambiato all'origine si sposterebbe, qualcosa scritto nel file vuoto prenotato verrebbe
 sostituito).
 
+Mettere nel Cestino un PDF rimasto in `Da_smistare` (R610): il comando proprio `trash_pdf`
+(`trash_pdf.rs`) riceve il PDF, la copia archiviata e l'impronta, e nello stesso comando, subito
+prima, controlla: nessuno dei due è un link; tutti e due sono `.pdf` che ci sono, dentro l'ambito
+dopo aver risolto i link; il primo è in `<gruppo>/<appartamento>/Da_smistare/`, la copia in
+`<gruppo>/<appartamento>/Bollette/…` dello stesso gruppo, mai in `_app` o `Riservato_proprietari`;
+non sono lo stesso file (nemmeno un hard link, `same-file`); la copia non è vuota e ha
+quell'impronta; il PDF ha quell'impronta. A ogni dubbio o errore il file resta. Il Cestino: su macOS
+`NSFileManager trashItemAtURL` (niente Finder, quindi nessun permesso da chiedere; senza Cestino sul
+disco dà errore), su Windows `IFileOperation`, fermato in `PreDeleteItem` quando Windows non
+metterebbe il file nel Cestino (per esempio un disco di rete). Mai una cancellazione definitiva.
+Nessun pacchetto nuovo: `same-file` `=1.0.6`, `objc2-foundation` `=0.3.2`, `windows` e
+`windows-core` `=0.62.2` erano già nel `Cargo.lock`. Nessun permesso nuovo. Resta la finestra di
+pochi microsecondi tra la lettura e il Cestino, da cui il file si riprende.
+
 ## Permessi
 
 `apps/desktop/src-tauri/capabilities/default.json`:

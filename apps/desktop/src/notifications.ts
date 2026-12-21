@@ -19,7 +19,6 @@ import {
   MovementClassSchema,
   PaymentSchema,
   TransferSchema,
-  billPdf,
   cancelAutomaticClass,
   cancelAutomaticMatch,
   cancelAutomaticPayment,
@@ -31,6 +30,7 @@ import {
   readJournal,
   StaleWriteError,
   recordPath,
+  registeredPdf,
   DISMISS_KIND,
   setTransferPurpose,
   undoBillImport,
@@ -1036,21 +1036,15 @@ export async function undoAutomatic(
     throw error;
   }
   if (undone.status !== 'undone') return 'refused';
-  // Only the whole file of a bill was moved when it was read (inbox.ts): nothing else goes back.
-  const bill = (await loadAll(store, 'bill', BillSchema, { includeDeleted: true })).records.find(
-    (b) => b.id === after.id,
-  );
-  if (bill === undefined || bill.fileDocument !== undefined) return 'undone';
-  const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
-    (a) => a.id === bill.apartmentId,
-  );
-  if (apartment === undefined) return 'undone-not-moved';
-  // An automatic registration always has its PDF; plan 87 bills without one never come here.
-  const pdf = billPdf(apartment, bill);
-  if (pdf === undefined) return 'undone';
+  // Only a whole file was moved when it was read (inbox.ts), a bill or a TARI notice (R396):
+  // nothing else goes back.
+  const ids = new Set(operation.changes.map((c) => (c.after as After | undefined)?.id));
+  const placed = await registeredPdf(store, (r) => ids.has(r.id), { includeDeleted: true });
+  if (placed === undefined) return 'undone';
+  if (placed.pdf === undefined) return 'undone-not-moved';
   // Plan 94: a PDF filed in a folder of the owners (before plan 94) is never read or moved again.
-  if (bill.folder !== undefined) return 'undone-owners';
-  const { filed, inbox, fileHash } = pdf;
+  if (placed.owners) return 'undone-owners';
+  const { filed, inbox, fileHash } = placed.pdf;
   try {
     // Only the PDF Robin filed goes back, never a file that had its name first (R502): read and
     // moved in one step (plan 80).

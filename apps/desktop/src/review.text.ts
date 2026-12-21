@@ -36,6 +36,8 @@ export const TEXT = texts<{
   trustedSame: (n: number) => string;
   /** Choice 3 (R603): the strip of the warnings of a reading or an import. */
   warnings: string;
+  /** R610: opens the names of the files of a warning. */
+  showFiles: string;
   closeWarnings: string;
   warningsPointer: (n: number) => string;
   trustedLine: (n: number) => string;
@@ -130,6 +132,7 @@ export const TEXT = texts<{
     trustedSame: (n) =>
       `Attenzione: per ${n === 1 ? 'una' : String(n)} c’è già una bolletta dello stesso tipo e dello stesso periodo: controlla in Bollette.`,
     warnings: 'Avvisi',
+    showFiles: 'Mostra i file',
     closeWarnings: 'Chiudi gli avvisi',
     warningsPointer: (n) =>
       n === 1 ? 'C’è 1 avviso in «Da rivedere».' : `Ci sono ${String(n)} avvisi in «Da rivedere».`,
@@ -239,6 +242,7 @@ export const TEXT = texts<{
     trustedSame: (n) =>
       `Note: for ${n === 1 ? 'one' : String(n)} there is already a bill of the same type and the same period: check in Bills.`,
     warnings: 'Warnings',
+    showFiles: 'Show the files',
     closeWarnings: 'Close the warnings',
     warningsPointer: (n) =>
       n === 1

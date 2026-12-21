@@ -8,6 +8,8 @@ import type { FsBackend } from './tauri-store';
 export class MemoryFs implements FsBackend {
   readonly files = new Map<string, Uint8Array>();
   readonly dirs = new Set<string>(['/']);
+  /** The system trash, by the path each file had. */
+  readonly trash = new Map<string, Uint8Array>();
 
   private parent(path: string): string {
     return path.slice(0, path.lastIndexOf('/')) || '/';
@@ -95,6 +97,36 @@ export class MemoryFs implements FsBackend {
     if (await this.exists(to)) return 'file-exists';
     await this.rename(from, to);
     return 'moved';
+  }
+
+  /** The same checks as `trash_checked` (trash_pdf.rs); there are no links in memory. */
+  async trashIfFiled(
+    from: string,
+    kept: string,
+    fileHash: string,
+  ): Promise<'trashed' | 'not-the-file' | 'no-copy'> {
+    const [bytes, copy] = [this.file(from), this.file(kept)];
+    const group = this.parent(this.parent(this.parent(from)));
+    const [source, target] = [from, kept].map((p) =>
+      p
+        .slice(group.length + 1)
+        .toLowerCase()
+        .split('/'),
+    );
+    if (
+      !kept.startsWith(`${group}/`) ||
+      source?.[1] !== 'da_smistare' ||
+      target?.[1] !== 'bollette' ||
+      ![from, kept].every((p) => p.toLowerCase().endsWith('.pdf')) ||
+      [...source, ...target].some((p) => p === '_app' || p === 'riservato_proprietari')
+    ) {
+      throw new Error('path-forbidden');
+    }
+    if (copy.length === 0 || (await hashBytes(copy)) !== fileHash) return 'no-copy';
+    if ((await hashBytes(bytes)) !== fileHash) return 'not-the-file';
+    this.files.delete(from);
+    this.trash.set(from, bytes);
+    return 'trashed';
   }
 
   async writeNew(path: string, bytes: Uint8Array): Promise<void> {

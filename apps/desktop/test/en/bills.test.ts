@@ -164,6 +164,9 @@ describe('messages of the bills in English', () => {
       status: 'read' as const,
       registered: [one, { ...one, filedTo: 'a/b.pdf', samePeriod: undefined }],
       waiting: 0,
+      trashed: 0,
+      filed: 0,
+      emptyFiles: [],
       skipped: [],
     };
     expect(inboxMessage(read)).toBe(
@@ -183,6 +186,9 @@ describe('messages of the bills in English', () => {
           { apartmentName: 'Flat One', what: 'TARI notice', operationId: 'o', filedTo: 'a/b.pdf' },
         ],
         waiting: 0,
+        trashed: 0,
+        filed: 0,
+        emptyFiles: [],
         skipped: [],
       }),
     ).toBe('Robin recorded one bill by itself and moved its PDF: you will find it in History.');

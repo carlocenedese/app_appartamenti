@@ -2,6 +2,7 @@ mod move_pdf;
 mod open_file;
 mod pick_pdfs;
 mod python_reader;
+mod trash_pdf;
 
 use python_reader::ReadError;
 use std::path::Path;
@@ -144,6 +145,28 @@ async fn move_pdf(
     .map_err(|error| error.to_value())
 }
 
+/// Puts in the system trash (R610, never a permanent delete) the PDF `from` left in a Da_smistare,
+/// only when the filed copy `kept` is there with the same bytes (`trash_pdf::trash_checked`).
+/// Resolves with `trashed`, `not-the-file` or `no-copy`; on any other doubt it fails and the file
+/// stays.
+#[tauri::command]
+async fn trash_pdf(
+    app: tauri::AppHandle,
+    from: String,
+    kept: String,
+    file_hash: String,
+) -> Result<String, serde_json::Value> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let scope = app.try_fs_scope().ok_or(ReadError::Internal)?;
+        let allowed = |p: &Path| scope.is_allowed(p);
+        trash_pdf::trash_checked(&from, &kept, &file_hash, &allowed, &trash_pdf::system_trash)
+            .map(|t| t.code().to_owned())
+    })
+    .await
+    .unwrap_or(Err(ReadError::Internal))
+    .map_err(|error| error.to_value())
+}
+
 /// The PDFs of «Importa da un'altra cartella» (several) and of «Aggiungi bolletta» and «Collega il
 /// PDF» (one) (plan 94), and with `word` the Word templates of «Importa modelli» (R521): the
 /// system dialog, shown from Rust over the window so nothing picked enters the file scope or
@@ -257,7 +280,7 @@ async fn pick_statement(
 /// registered after the file plugin, whose scope it reads at setup. The updater checks for a new
 /// version (the app's only network call) and the process plugin restarts after installing it.
 /// `read_bill_pdf` (plan 23), `read_file_text` (plan 76), `open_path` (plan 79), `move_pdf`
-/// (plan 80), `pick_pdfs` and `pick_statement` (plan 94) are its own commands.
+/// (plan 80), `trash_pdf` (R610), `pick_pdfs` and `pick_statement` (plan 94) are its own commands.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -272,6 +295,7 @@ pub fn run() {
             read_file_text,
             open_path,
             move_pdf,
+            trash_pdf,
             pick_pdfs
         ])
         .run(tauri::generate_context!())

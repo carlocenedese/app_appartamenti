@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 9e52bdbef1f0b955 -->
+<!-- FONTE: f3c932d9f51898a0 -->
 
 # Bills
 
@@ -38,7 +38,17 @@ What happens next, two cases:
 - The reading passes all the checks and the apartment's codes match: Robin records the bill by itself and moves the PDF into the apartment's `Bollette` folder, in a subfolder by type and year of issue, for example `Bollette/Gas/2026/`. A message says «Robin recorded one bill by itself and moved its PDF: you will find it in History.» It can be undone from there (see below).
 - Something does not add up: the bill waits in «To review · Documents» (see below).
 
-The same PDF put in twice is recognised and not recorded again. Robin never reads a file whose name ends with `_archivio`. Robin learns the apartment's codes by itself: when you confirm a bill in «To review», its POD or PDR become codes of the apartment (see below and [Apartments and utilities](02-appartamenti-e-utenze.md)).
+The same PDF put in twice is recognised and not recorded again. Robin never reads or moves a file whose name ends with `_archivio`. Robin learns the apartment's codes by itself: when you confirm a bill in «To review», its POD or PDR become codes of the apartment (see below and [Apartments and utilities](02-appartamenti-e-utenze.md)).
+
+## What stays in Da_smistare
+
+When Robin reads `Da_smistare` and finds the PDF of a bill already recorded:
+
+- if the same copy, identical, is in `Bollette`, it moves the one in `Da_smistare` to the computer's Trash (on Windows the Recycle Bin). The message says, for example, «28 PDFs already recorded, moved to the Trash.» Robin never deletes the file: you can put it back from the Trash;
+- if the copy in `Bollette` is missing, it moves it there: «1 PDF already recorded, moved from Da_smistare to Bollette.»;
+- if it cannot (there is no Trash, as on some network drives, another file has the place in `Bollette`, the folder is read-only), the PDF stays where it is and Robin tells you.
+
+What stays and Robin does not read or cannot file is in the yellow strip at the top of «To review», one line per reason: a recorded PDF that could not be moved, a PDF that may be of a bill already recorded but with a different file, a PDF that cannot be read, a file that does not end in `.pdf`. An Excel file in `Da_smistare` is not read: a bank statement is imported in «Transactions» (see [Accounts and bank statements](04-conti-ed-estratti.md)). With more than three files, «Show the files» opens the names. Hidden files and those that end with `_archivio` are not in the list. A document waiting in «To review», or one you set aside with «Not a bill», stays in `Da_smistare`: Robin never puts it in the Trash.
 
 ## Check Da_smistare without opening Robin again
 
@@ -47,7 +57,7 @@ When: you put a PDF in `Da_smistare` while Robin was open.
 1. In the menu on the left open «To review».
 2. Next to the title press the round button with the tray and the arrow («Check Da_smistare» when you move the mouse over it or reach it with the Tab key).
 
-What happens next: Robin reads the `Da_smistare` folders of all the apartments again, as when it opens; while it reads, the arrow keeps going down into the tray and the button cannot be pressed again. At the end a message says «No new documents.», or «1 new document.» or «3 new documents.», and the list is updated. The bills Robin records by itself are named in the same message, as at opening. The warnings of the reading (an empty file to remove by hand, a bill of the same type and period as another, a reading that stopped) are not in the message: they stay in a yellow strip at the top of «To review», in both tabs, until you close it with «×». A later reading or import adds its warnings to the strip. Each time warnings arrive, the message at the bottom says how many there are and that they are in «To review», so you know it from another page too. When you close Robin the strip is gone. When there is no PDF in any `Da_smistare` the button is off and says «Da_smistare is empty»: it comes on again by itself when a PDF arrives and you go back to Robin. The button is busy, with the arrow going down, also while Robin reads at opening or after «Import from another folder». With the folder read-only the button is off and says «Read-only».
+What happens next: Robin reads the `Da_smistare` folders of all the apartments again, as when it opens; while it reads, the arrow keeps going down into the tray and the button cannot be pressed again. At the end a message says «No new documents.», or «1 new document.» or «3 new documents.», and the list is updated. The bills Robin records by itself are named in the same message, as at opening. The warnings of the reading (an empty file to remove by hand, a bill of the same type and period as another, a reading that stopped) are not in the message: they stay in a yellow strip at the top of «To review», in both tabs, until you close it with «×». A later reading or import adds its warnings to the strip; the list of what stays in `Da_smistare` is always that of the latest reading. Each time warnings arrive, the message at the bottom says how many there are and that they are in «To review», so you know it from another page too. When you close Robin the strip is gone. When no `Da_smistare` holds a file to read or to point out the button is off and says «Da_smistare is empty»: it comes on again by itself when a file arrives and you go back to Robin. The button is busy, with the arrow going down, also while Robin reads at opening or after «Import from another folder». With the folder read-only the button is off and says «Read-only».
 
 ## Review a document
 
@@ -146,7 +156,7 @@ When a bill has the same type and the same start and end months as another, Robi
 
 ## Shared TARI notice
 
-A TARI notice for two apartments goes into the `Da_smistare` of one of the two. The utilities on the notice must be linked to the apartments (see [Apartments and utilities](02-appartamenti-e-utenze.md)). Robin creates an instalment for each apartment, with its share (more instalments if the notice is split into stretches of months). If the notice waits in «To review», choose the apartment and press «Confirm». The PDF of a TARI notice stays in `Da_smistare`.
+A TARI notice for two apartments goes into the `Da_smistare` of one of the two. The utilities on the notice must be linked to the apartments (see [Apartments and utilities](02-appartamenti-e-utenze.md)). Robin creates an instalment for each apartment, with its share (more instalments if the notice is split into stretches of months). If the notice waits in «To review», choose the apartment and press «Confirm». The PDF goes, like the other bills, into `Bollette/Rifiuti/` of the apartment you put it in (or chose in «To review»), in the folder of the year: it is one file only, there is no copy in the other apartment. The notices recorded when the PDF stayed in `Da_smistare` are filed at the first reading.
 
 **Example.** A notice for January–April 2026 of € 186,00, with `UTENZA-A` at € 100,75 and `UTENZA-B` at € 85,25. It gives one instalment for Appartamento A and one for Appartamento B.
 

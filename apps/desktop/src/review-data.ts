@@ -7,13 +7,13 @@
 import {
   ApartmentSchema,
   BillSchema,
-  billPdf,
   dismissPendingDocument,
   hashBytes,
   importBill,
   isArchived,
   loadAll,
   pendingDocuments,
+  registeredPdf,
   undoneIndex,
 } from '@bollette/core';
 import type {
@@ -241,7 +241,7 @@ export async function confirmDoc(
   if (!('ids' in result)) {
     return { status: result.status === 'possible-duplicate' ? 'possible-duplicate' : 'duplicate' };
   }
-  const { bill, moved } = await fileRegistered(io, doc, apartment, result.ids);
+  const { bill, moved } = await fileRegistered(io, doc, result.ids);
   const apartmentName = apartment?.name ?? '';
   const warning = bill === undefined ? '' : await samePeriodOf(store, bill);
   return {
@@ -254,22 +254,15 @@ export async function confirmDoc(
 }
 
 /**
- * After a registration: the PDF of a whole-file bill goes where the bill says (R315). `moved` is
- * `undefined` when nothing was to move (a TARI notice, a part of a file).
+ * After a registration: the PDF of a whole-file bill or TARI notice goes where its record says
+ * (R315, R396). `moved` is `undefined` when nothing was to move (a part of a file).
  */
-async function fileRegistered(
-  io: ReviewIo,
-  doc: ReviewDoc,
-  apartment: Parameters<typeof billPdf>[0] | undefined,
-  ids: readonly string[],
-) {
+async function fileRegistered(io: ReviewIo, doc: ReviewDoc, ids: readonly string[]) {
   const bill = (await loadAll(io.store, 'bill', BillSchema)).records.find((b) =>
     ids.includes(b.id),
   );
-  const pdf = apartment === undefined || bill === undefined ? undefined : billPdf(apartment, bill);
-  if (pdf === undefined || bill?.fileDocument !== undefined || doc.path === undefined) {
-    return { bill };
-  }
+  const pdf = (await registeredPdf(io.store, (r) => ids.includes(r.id)))?.pdf;
+  if (pdf === undefined || doc.path === undefined) return { bill };
   let moved = false;
   try {
     moved = (await io.store.moveFiled(doc.path, pdf.filed, pdf.fileHash)) === 'moved';
@@ -301,7 +294,6 @@ export async function registerTrustedDocs(
   docs: readonly ReviewDoc[],
 ): Promise<TrustedResult> {
   const out: TrustedResult = { registered: 0, stayed: 0, notMoved: 0, samePeriod: 0, undo: [] };
-  const apartments = (await loadAll(io.store, 'apartment', ApartmentSchema)).records;
   for (const doc of docs) {
     if (doc.trusted !== true) continue;
     try {
@@ -316,10 +308,9 @@ export async function registerTrustedDocs(
       if (result.status !== 'registrata-automaticamente') throw new Error(result.status);
       out.registered += 1;
       out.undo.push(result.operationId);
-      const apartment = apartments.find((a) => a.id === doc.apartmentId);
       // Registered: from here a failure leaves its PDF where it is, never the bill unsaid.
       try {
-        const { bill, moved } = await fileRegistered(io, doc, apartment, result.ids);
+        const { bill, moved } = await fileRegistered(io, doc, result.ids);
         if (moved === false) out.notMoved += 1;
         if (bill !== undefined && (await samePeriodOf(io.store, bill)) !== '') out.samePeriod += 1;
       } catch {

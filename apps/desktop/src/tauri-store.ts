@@ -28,7 +28,10 @@ import {
 } from '@bollette/core';
 import type { FileAccessCode, Store } from '@bollette/core';
 
-/** The file operations `TauriStore` uses, on absolute paths. Nothing deletes: the app never does. */
+/**
+ * The file operations `TauriStore` uses, on absolute paths. Nothing deletes: only `trashIfFiled`
+ * takes a file away, into the system trash.
+ */
 export interface FsBackend {
   readText(path: string): Promise<string>;
   writeText(path: string, text: string): Promise<void>;
@@ -52,6 +55,16 @@ export interface FsBackend {
     to: string,
     fileHash: string,
   ): Promise<'moved' | 'not-the-file' | 'file-exists' | 'reserved-left'>;
+  /**
+   * R610: puts in the system trash the PDF `from` of a Da_smistare, only when its SHA-256 is
+   * `fileHash` and the file filed at `kept`, another one, has the same; checked and trashed in one
+   * step. On an error the file stays.
+   */
+  trashIfFiled(
+    from: string,
+    kept: string,
+    fileHash: string,
+  ): Promise<'trashed' | 'not-the-file' | 'no-copy'>;
 }
 
 /** The real backend: the Tauri file plugin. */
@@ -68,6 +81,7 @@ export const tauriFsBackend: FsBackend = {
   writeNew: (path, bytes) => writeFile(path, bytes, { createNew: true }),
   // The app's own command (plan 80): the file plugin cannot read and move in one step.
   moveIfHash: (from, to, fileHash) => invoke('move_pdf', { from, to, fileHash }),
+  trashIfFiled: (from, kept, fileHash) => invoke('trash_pdf', { from, kept, fileHash }),
 };
 
 /**
@@ -410,6 +424,23 @@ export class TauriStore implements Store {
       throw new FileAccessError(rel, accessCode(error));
     }
     return this.fs.moveIfHash(source.file, file, fileHash);
+  }
+
+  /**
+   * R610: puts in the system trash the leftover `from` of a Da_smistare whose PDF is filed at
+   * `kept` with the same bytes (`fileHash`); every check is made by the backend, right before.
+   * `no-copy`: nothing at `kept`, or not this PDF. Any other failure throws; the file stays.
+   */
+  async trashFiled(
+    from: string,
+    kept: string,
+    fileHash: string,
+  ): Promise<'trashed' | 'missing' | 'not-the-file' | 'no-copy'> {
+    const source = await this.locate(from);
+    const copy = await this.locate(kept);
+    if (!(await this.fs.exists(source.file))) return 'missing';
+    if (!(await this.fs.exists(copy.file))) return 'no-copy';
+    return this.fs.trashIfFiled(source.file, copy.file, fileHash);
   }
 
   /** The absolute path of `path`, for the PDF reader (it accepts only paths inside the folder). */

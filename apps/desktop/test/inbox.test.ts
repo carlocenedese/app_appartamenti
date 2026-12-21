@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  DATA_FORMAT,
   ExtractionResultSchema,
   FileAccessError,
   cents,
@@ -16,8 +17,9 @@ import {
   loadAll,
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
-import { inboxIsEmpty, inboxMessage, inboxWarnings, readInbox } from '../src/inbox';
+import { inboxIsEmpty, inboxLeft, inboxMessage, inboxWarnings, readInbox } from '../src/inbox';
 import type { InboxResult } from '../src/inbox';
+import { assessFolder } from '../src/folder-data';
 import { canUndo, recentOperations, undoAll, undoAutomatic } from '../src/notifications';
 import { renderReview } from '../src/review';
 import { confirmDoc, dismissDoc, loadReviewDocs, registerTrustedDocs } from '../src/review-data';
@@ -29,6 +31,13 @@ const ROOT = '/Dropbox/Gruppo';
 const POD = 'IT001E12345678';
 const FOLDER = apartmentFolder('Appartamento Uno');
 const INBOX = `${ROOT}/${FOLDER}/Da_smistare`;
+const WORKSPACE = {
+  workspaceId: 'gruppo-1',
+  name: 'Gruppo',
+  schemaVersion: DATA_FORMAT,
+  minAppVersion: '0.1.0',
+  createdAt: '2026-01-01T00:00:00.000Z',
+};
 const source = { page: 1, box: [1, 2, 3, 4] as [number, number, number, number], text: 't' };
 const field = (value: unknown) => ({ value, confidence: 'high', source });
 
@@ -101,6 +110,8 @@ beforeEach(async () => {
   tick = 0;
   ids = 0;
   readPdf.mockClear();
+  // A writable group: a folder that is not one is left as it is (R610).
+  await store.writeJsonAtomic('_app/workspace.json', WORKSPACE);
   await store.writeJsonAtomic(recordPath('apartment', 'apt-1'), {
     id: 'apt-1',
     v: 1,
@@ -140,13 +151,19 @@ beforeEach(async () => {
   );
 });
 
+/** The PDFs filed in the Bollette of the first apartment. */
+const underBollette = () =>
+  [...fs.files.keys()].filter((k) => k.startsWith(`${ROOT}/${FOLDER}/Bollette/`));
+
 describe('inboxIsEmpty (R583)', () => {
-  it('looks at the names only: empty with no PDF, or only _archivio and other files', async () => {
+  it('looks at the names only: empty with nothing Robin reads or lists (R610)', async () => {
     expect(await inboxIsEmpty(store)).toBe(true);
-    fs.put(`${INBOX}/note.txt`, 'non un pdf');
+    fs.put(`${INBOX}/.DS_Store`, 'x');
+    fs.put(`${INBOX}/desktop.ini`, 'x');
     fs.put(`${INBOX}/vecchia_archivio.pdf`, new TextEncoder().encode('%PDF archivio'));
     expect(await inboxIsEmpty(store)).toBe(true);
-    fs.put(`${INBOX}/nuova.PDF`, new TextEncoder().encode('%PDF nuova'));
+    // Listed by the reading, so there is something to check.
+    fs.put(`${INBOX}/note.txt`, 'non un pdf');
     expect(await inboxIsEmpty(store)).toBe(false);
     const read = vi.spyOn(store, 'readBytes');
     await inboxIsEmpty(store);
@@ -195,7 +212,15 @@ describe('readInbox', () => {
     await run();
     readPdf.mockClear();
     const again = await run();
-    expect(again).toEqual({ status: 'read', registered: [], waiting: 0, skipped: [] });
+    expect(again).toEqual({
+      status: 'read',
+      registered: [],
+      waiting: 0,
+      trashed: 0,
+      filed: 0,
+      emptyFiles: [],
+      skipped: [],
+    });
     expect(fs.files.has(`${INBOX}/dubbio.pdf`)).toBe(true);
     expect(readPdf).not.toHaveBeenCalled();
   });
@@ -216,7 +241,10 @@ describe('readInbox', () => {
       status: 'read',
       registered: [],
       waiting: 1,
-      skipped: [{ file: 'rotto.pdf', why: 'unreadable' }],
+      skipped: [
+        { file: 'note.txt', why: 'other' },
+        { file: 'rotto.pdf', why: 'unreadable' },
+      ],
     });
     expect(await pendingDocuments(store)).toHaveLength(1);
     expect(fs.files.has(`${INBOX}/dubbio.pdf`)).toBe(true);
@@ -305,7 +333,15 @@ describe('readInbox', () => {
   it('stops when the data of the group do not read, writing nothing', async () => {
     await putPdf('bolletta.pdf', '%PDF luce ottobre');
     fs.put(`${ROOT}/_app/dati/apartment/apt-1.json`, '{}');
-    expect(await run()).toEqual({ status: 'refused', registered: [], waiting: 0, skipped: [] });
+    expect(await run()).toEqual({
+      status: 'refused',
+      registered: [],
+      waiting: 0,
+      trashed: 0,
+      filed: 0,
+      emptyFiles: [],
+      skipped: [],
+    });
     expect((await readJournal(store)).operations).toEqual([]);
     expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
   });
@@ -317,7 +353,9 @@ describe('readInbox, the hard cases', () => {
     await putPdf('b.pdf', '%PDF luce ottobre');
     const result = await run();
     expect(result.registered).toHaveLength(1);
-    expect(result.skipped).toEqual([{ file: 'b.pdf', why: 'duplicate' }]);
+    // The second copy is not needed: its PDF is filed (R610).
+    expect(result).toMatchObject({ trashed: 1, skipped: [] });
+    expect([...fs.trash.keys()]).toEqual([`${INBOX}/b.pdf`]);
 
     await putPdf('c.pdf', '%PDF dubbio', 'da-confermare');
     await putPdf('d.pdf', '%PDF dubbio', 'da-confermare');
@@ -411,7 +449,15 @@ describe('inboxMessage', () => {
     ...over,
   });
   const result = (registered: InboxResult['registered'], status: 'read' | 'refused' = 'read') =>
-    ({ status, registered, waiting: 0, skipped: [] }) as InboxResult;
+    ({
+      status,
+      registered,
+      waiting: 0,
+      trashed: 0,
+      filed: 0,
+      emptyFiles: [],
+      skipped: [],
+    }) as InboxResult;
 
   it('has nothing to say when nothing happened', () => {
     expect(inboxMessage(result([]))).toBeUndefined();
@@ -752,7 +798,7 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     );
   });
 
-  it('R518: a TARI notice confirmed by hand is taken back by «Annulla», its PDF where it was', async () => {
+  it('R518: a TARI notice confirmed by hand is taken back by «Annulla», its PDF filed and back (R396, R610)', async () => {
     await putPdf('tari.pdf', '%PDF avviso tari', 'da-confermare');
     const path = `${INBOX}/tari.pdf`;
     const read = readings.get(path) as ExtractionResult;
@@ -762,7 +808,10 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     const [doc] = await loadReviewDocs(io);
     if (doc === undefined) throw new Error('no doc');
     const result = await confirmDoc(io, doc, { apartmentId: 'apt-1', corrections: {} });
-    expect(result).toMatchObject({ status: 'saved', moved: false });
+    expect(result).toMatchObject({ status: 'saved', moved: true });
+    expect(fs.files.has(path)).toBe(false);
+    expect(underBollette()).toHaveLength(1);
+    expect(underBollette()[0]).toContain('/Bollette/Rifiuti/2026/');
     const op = (await readJournal(store)).operations.find((o) => o.kind === 'instalment.register');
     expect(result.status === 'saved' && result.undo).toEqual([op?.id]);
     const [row] = await recentOperations(store, 1);
@@ -974,5 +1023,312 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
       ((await store.readJson(path)) as { supplyCodes?: string[] }).supplyCodes,
     ).toBeUndefined();
     expect((await loadAll(store, 'bill', BillSchema)).records).toHaveLength(1);
+  });
+});
+
+describe('R610: what is left in Da_smistare', () => {
+  const who = { profileId: 'u-1', clock, newId };
+  const text = '%PDF luce ottobre';
+  /** A bill registered and filed, with the same PDF put back by hand in Da_smistare. */
+  const putBack = async (name = 'copia.pdf') => {
+    await putPdf('bolletta.pdf', text);
+    const first = await run();
+    fs.put(`${INBOX}/${name}`, text);
+    return first.registered[0]?.operationId ?? '';
+  };
+  const untouched = () => {
+    expect(fs.trash.size).toBe(0);
+    expect(fs.files.has(`${INBOX}/copia.pdf`)).toBe(true);
+  };
+
+  it('puts in the trash a PDF whose bill is registered and filed, and says how many once', async () => {
+    await putBack();
+    fs.put(`${INBOX}/copia 2.pdf`, text);
+    readPdf.mockClear();
+    const result = await run();
+    expect(result).toMatchObject({ registered: [], waiting: 0, trashed: 2, filed: 0, skipped: [] });
+    expect(inboxMessage(result)).toBe('2 PDF già registrati, spostati nel Cestino.');
+    expect(inboxLeft(result)).toEqual([]);
+    expect([...fs.trash.keys()].sort()).toEqual([`${INBOX}/copia 2.pdf`, `${INBOX}/copia.pdf`]);
+    expect(underBollette()).toHaveLength(1);
+    expect(readPdf).not.toHaveBeenCalled();
+    expect(inboxMessage(await run())).toBeUndefined();
+  });
+
+  it('undoes the registration after its leftover went to the trash', async () => {
+    const op = await putBack();
+    await run();
+    expect(await undoAutomatic(store, op, who)).toBe('undone');
+    expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
+    // Held for a person now: never trashed.
+    expect(await run()).toMatchObject({ waiting: 1, trashed: 0 });
+    expect(await run()).toMatchObject({ waiting: 0, trashed: 0 });
+    expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
+  });
+
+  it('files it again when the filed copy is missing', async () => {
+    await putBack();
+    const [filed] = underBollette();
+    fs.files.delete(filed ?? '');
+    const result = await run();
+    expect(result).toMatchObject({ trashed: 0, filed: 1, skipped: [] });
+    expect(inboxMessage(result)).toBe('1 PDF già registrato, spostato da Da_smistare in Bollette.');
+    expect(underBollette()).toEqual([filed]);
+    expect(fs.trash.size).toBe(0);
+  });
+
+  it('leaves and lists it when another file has the place of the filed copy', async () => {
+    await putBack();
+    fs.put(underBollette()[0] ?? '', '%PDF un altro');
+    const result = await run();
+    expect(result).toMatchObject({ trashed: 0, filed: 0 });
+    expect(inboxLeft(result)).toEqual([
+      '1 PDF già registrato è rimasto in Da_smistare: Robin non è riuscito a spostarlo. copia.pdf (Appartamento Uno).',
+    ]);
+    untouched();
+  });
+
+  it('leaves and lists it when the trash is not available, never deleting', async () => {
+    await putBack();
+    vi.spyOn(fs, 'trashIfFiled').mockRejectedValue(new Error('no trash'));
+    const result = await run();
+    expect(result.skipped).toEqual([
+      { file: 'copia.pdf', apartmentName: 'Appartamento Uno', why: 'not-moved' },
+    ]);
+    untouched();
+  });
+
+  it('says where a new move left an empty file', async () => {
+    await putBack();
+    fs.files.delete(underBollette()[0] ?? '');
+    const half = Object.assign(Object.create(store) as TauriStore, {
+      moveFiled: () => Promise.resolve('reserved-left' as const),
+    });
+    const result = await readInbox({ store: half, readPdf, ...who });
+    expect(result.skipped).toMatchObject([{ why: 'not-moved' }]);
+    expect(inboxWarnings(result)[0]).toContain('Togli a mano il file vuoto in');
+  });
+
+  it.each([
+    ['newer format', { ...WORKSPACE, schemaVersion: DATA_FORMAT + 1 }],
+    ['older format', { ...WORKSPACE, schemaVersion: DATA_FORMAT - 1 }],
+    ['newer app asked', { ...WORKSPACE, minAppVersion: '9.0.0' }],
+    ['not a group', {}],
+  ])('touches nothing in a read-only folder: %s', async (_, workspace) => {
+    await putBack();
+    await store.writeJsonAtomic('_app/workspace.json', workspace);
+    expect(await run()).toMatchObject({ trashed: 0, filed: 0, skipped: [{ why: 'not-moved' }] });
+    untouched();
+    // Nor is a missing copy filed.
+    fs.files.delete(underBollette()[0] ?? '');
+    expect(await run()).toMatchObject({ trashed: 0, filed: 0 });
+    untouched();
+  });
+
+  it('touches nothing in a folder with a conflict copy', async () => {
+    await putBack();
+    const [bill] = [...fs.files.keys()].filter((k) => k.includes('/_app/dati/bill/'));
+    fs.put(
+      (bill ?? '').replace('.json', ' (Copia in conflitto di Uno 2026-12-01).json'),
+      fs.files.get(bill ?? '') ?? '',
+    );
+    expect((await run()).trashed).toBe(0);
+    untouched();
+  });
+
+  it('never trashes a document waiting, set aside, undone or not registered', async () => {
+    await putPdf('dubbio.pdf', '%PDF dubbio', 'da-confermare');
+    await putPdf('via.pdf', '%PDF non una bolletta', 'da-confermare');
+    await run();
+    const io = { store, readPdf, ...who };
+    const doc = (await loadReviewDocs(io)).find((d) => d.fileName === 'via.pdf');
+    if (doc === undefined) throw new Error('no doc');
+    await dismissDoc(io, doc);
+    fs.put(`${INBOX}/sconosciuto.pdf`, '%PDF mai visto');
+    const trash = vi.spyOn(fs, 'trashIfFiled');
+    const result = await run();
+    expect(result.trashed).toBe(0);
+    expect(trash).not.toHaveBeenCalled();
+    expect(result.skipped).toMatchObject([{ file: 'sconosciuto.pdf', why: 'unreadable' }]);
+    expect(fs.files.has(`${INBOX}/dubbio.pdf`)).toBe(true);
+    expect(fs.files.has(`${INBOX}/via.pdf`)).toBe(true);
+  });
+
+  it('never trashes a file with a part registered or waiting', async () => {
+    await putBack();
+    const fileHash = await hashBytes(new TextEncoder().encode(text));
+    const waiting = recordPath('pendingDocument', 'doc-parte');
+    await store.writeJsonAtomic(waiting, {
+      id: 'doc-parte',
+      v: 1,
+      rev: 1,
+      apartmentId: 'apt-1',
+      fileHash,
+      pages: [2, 2],
+      documentKind: 'bill',
+    });
+    expect((await inboxFileState(store, fileHash)) === 'registered').toBe(true);
+    expect(await run()).toMatchObject({ trashed: 0, filed: 0, skipped: [] });
+    untouched();
+    fs.files.delete(`${ROOT}/${waiting}`);
+    // The same file, registered in part too.
+    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
+    await store.writeJsonAtomic(recordPath('bill', 'bill-parte'), {
+      ...bill,
+      id: 'bill-parte',
+      fileDocument: { pages: [2, 2], documentKind: 'bill' },
+    });
+    // By design: nothing to do by hand, so nothing said.
+    expect(await run()).toMatchObject({ trashed: 0, filed: 0, skipped: [] });
+    untouched();
+  });
+
+  it('never touches a PDF filed in a folder of the owners (before plan 94)', async () => {
+    await putBack();
+    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
+    await store.writeJsonAtomic(recordPath('bill', bill?.id ?? ''), {
+      ...bill,
+      folder: 'Proprietari/Bollette',
+      inbox: 'Proprietari/Da_smistare',
+    });
+    // Old data: no operation that says otherwise, so the folder stays writable.
+    for (const key of [...fs.files.keys()])
+      if (key.includes('/_app/journal/')) fs.files.delete(key);
+    expect(await assessFolder(store)).toEqual([]);
+    const trash = vi.spyOn(store, 'trashFiled');
+    const move = vi.spyOn(store, 'moveFiled');
+    expect(await run()).toMatchObject({ trashed: 0, filed: 0, skipped: [{ why: 'not-moved' }] });
+    expect(trash).not.toHaveBeenCalled();
+    expect(move).not.toHaveBeenCalled();
+    untouched();
+  });
+
+  it('lists a PDF of a bill registered from another file, and other files, once per reason', async () => {
+    await putPdf('bolletta.pdf', text);
+    await run();
+    await putPdf('riscaricata.pdf', '%PDF luce ottobre, scaricata di nuovo');
+    const path = `${INBOX}/riscaricata.pdf`;
+    const read = readings.get(path) as ExtractionResult;
+    // The same supplier, number, period and amount in other bytes.
+    readings.set(path, {
+      ...read,
+      fields: { ...read.fields, number: field('bolletta.pdf') },
+    } as ExtractionResult);
+    for (const name of ['a', 'b.txt', 'c.docx', 'd.jpg']) fs.put(`${INBOX}/${name}`, 'x');
+    fs.put(`${INBOX}/estratto.xlsx`, 'x');
+    for (const name of ['.DS_Store', '~$c.docx', 'nota_archivio.txt', 'Thumbs.db']) {
+      fs.put(`${INBOX}/${name}`, 'x');
+    }
+    const result = await run();
+    expect(result.trashed).toBe(0);
+    expect(inboxLeft(result)).toEqual([
+      '1 PDF in Da_smistare forse è di una bolletta già registrata, ma il file è diverso: controlla in Bollette. riscaricata.pdf (Appartamento Uno).',
+      '1 file Excel è in Da_smistare, dove Robin legge solo i PDF: un estratto conto si importa in «Movimenti». estratto.xlsx (Appartamento Uno).',
+      {
+        text: '4 file in Da_smistare non finiscono con «.pdf»: Robin non li legge.',
+        files: ['a', 'b.txt', 'c.docx', 'd.jpg'].map((n) => `${n} (Appartamento Uno)`),
+      },
+    ]);
+    expect(inboxMessage(result)).toBeUndefined();
+    // A reading that stopped does not know them all.
+    expect(inboxLeft({ ...result, status: 'refused' })).toBeUndefined();
+  });
+
+  describe('a TARI notice (R396)', () => {
+    const tari = async (name = 'tari.pdf', status?: ExtractionResult['status']) => {
+      await putPdf(name, '%PDF avviso tari', status);
+      const path = `${INBOX}/${name}`;
+      const read = readings.get(path) as ExtractionResult;
+      // The four months of its instalment: a clean reading.
+      const fields = {
+        ...read.fields,
+        periodStart: field('2026-09-01'),
+        periodEnd: field('2026-12-31'),
+      };
+      readings.set(path, {
+        ...read,
+        fields,
+        kind: 'tari',
+        documentKind: 'tari',
+        category: null,
+      } as ExtractionResult);
+    };
+
+    it('registered by itself: its PDF is filed, a second notice under a free name', async () => {
+      await tari();
+      const first = await run();
+      expect(first.registered).toMatchObject([{ what: 'avviso TARI' }]);
+      expect(first.registered[0]?.filedTo).toContain('/Bollette/Rifiuti/2026/');
+      expect(inboxMessage(first)).toBe(
+        'Robin ha registrato da solo una bolletta e spostato il PDF: le trovi in Cronologia.',
+      );
+      expect(fs.files.has(`${INBOX}/tari.pdf`)).toBe(false);
+      const op = first.registered[0]?.operationId ?? '';
+      // The place of the notice taken by another file: undone, then registered again.
+      const [filed = ''] = underBollette();
+      expect(await undoAutomatic(store, op, who)).toBe('undone');
+      expect(fs.files.has(`${INBOX}/tari.pdf`)).toBe(true);
+      fs.put(filed, '%PDF un altro avviso');
+      await run();
+      const io = { store, readPdf, ...who };
+      const [doc] = await loadReviewDocs(io);
+      if (doc === undefined) throw new Error('no doc');
+      expect(await confirmDoc(io, doc, { apartmentId: 'apt-1', corrections: {} })).toMatchObject({
+        moved: true,
+      });
+      expect(underBollette().sort()).toEqual([filed.replace('.pdf', ' (2).pdf'), filed].sort());
+    });
+
+    it('registered with «Registra le N»: its PDF is filed', async () => {
+      const profile = recordPath('supplierProfile', 'prof-luce');
+      const trusted = await store.readJson(profile);
+      await store.writeJsonAtomic(profile, { ...(trusted as object), status: 'bozza' });
+      await tari();
+      expect(await run()).toMatchObject({ registered: [], waiting: 1 });
+      await store.writeJsonAtomic(profile, trusted);
+      const io = { store, readPdf, ...who };
+      expect(await registerTrustedDocs(io, await loadReviewDocs(io))).toMatchObject({
+        registered: 1,
+        notMoved: 0,
+      });
+      expect(underBollette()).toHaveLength(1);
+      expect(fs.files.has(`${INBOX}/tari.pdf`)).toBe(false);
+    });
+
+    it('registered before, its PDF still in Da_smistare, is filed at the next reading', async () => {
+      await tari('tari.pdf', 'da-confermare');
+      await run();
+      const stuck = Object.assign(Object.create(store) as TauriStore, {
+        moveFiled: () => Promise.resolve('file-exists' as const),
+      });
+      const [doc] = await loadReviewDocs({ store, readPdf, ...who });
+      if (doc === undefined) throw new Error('no doc');
+      const saved = await confirmDoc({ store: stuck, readPdf, ...who }, doc, {
+        apartmentId: 'apt-1',
+        corrections: {},
+      });
+      expect(saved).toMatchObject({ status: 'saved', moved: false });
+      expect(await run()).toMatchObject({ filed: 1, trashed: 0, skipped: [] });
+      expect(underBollette()[0]).toContain('/Bollette/Rifiuti/2026/');
+      // A copy put back, also in the Da_smistare of another apartment (a shared notice).
+      await store.writeJsonAtomic(recordPath('apartment', 'apt-2'), {
+        id: 'apt-2',
+        v: 1,
+        rev: 1,
+        name: 'Appartamento Due',
+        locatore: 'Locatore',
+        posti: 2,
+        annualitaStart: { month: 10, day: 1 },
+      });
+      fs.put(
+        `${ROOT}/${apartmentFolder('Appartamento Due')}/Da_smistare/t.pdf`,
+        '%PDF avviso tari',
+      );
+      expect(await run()).toMatchObject({ trashed: 1, skipped: [] });
+      const [op] = saved.status === 'saved' ? (saved.undo ?? []) : [];
+      expect(await undoAutomatic(store, op ?? '', who)).toBe('undone');
+      expect(fs.files.has(`${INBOX}/tari.pdf`)).toBe(true);
+      expect(underBollette()).toEqual([]);
+    });
   });
 });

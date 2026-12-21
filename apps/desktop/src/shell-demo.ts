@@ -60,9 +60,9 @@ import type { HomeState } from './home';
 import { loadHomeData } from './home-data';
 import type { HomeData } from './home-data';
 import { homeModel } from './home-model';
-import { inboxMessage, inboxWarnings } from './inbox';
+import { inboxLeft, inboxMessage, inboxWarnings } from './inbox';
 import { TEXT as REVIEW } from './review.text';
-import type { InboxResult } from './inbox';
+import type { InboxResult, Warning } from './inbox';
 import {
   NO_FILTER,
   OPERATIONS_STEP,
@@ -527,12 +527,15 @@ export async function showShellDemo(
   // Choice 3 (R603): the warnings of the readings, imports and confirmations, in a strip at the
   // top of «Da rivedere» until it is closed. For the session only: nothing on disk.
   let warnings: string[] = [];
+  // R610: what stays in Da_smistare, from the latest reading: each one replaces the one before.
+  let leftInInbox: Warning[] = [];
   const warningsShown = (): HTMLElement[] =>
-    warnings.length === 0
+    warnings.length + leftInInbox.length === 0
       ? []
       : [
-          warningStrip(warnings, () => {
+          warningStrip([...warnings, ...leftInInbox], () => {
             warnings = [];
+            leftInInbox = [];
             document.querySelector('.review-strip')?.remove();
             const heading = document.querySelector<HTMLElement>('main h1');
             heading?.setAttribute('tabindex', '-1');
@@ -541,16 +544,18 @@ export async function showShellDemo(
         ];
   // New warnings join those not closed yet; the strip on screen follows at once. Returns the
   // words that point to it, for the message: the only spoken and the only seen from another page
-  // (round 1, I1); '' when nothing was to say.
-  const warn = (lines: readonly string[]): string => {
-    if (lines.length === 0) return '';
+  // (round 1, I1); '' when nothing was to say. `left` (`inboxLeft`): only from a whole reading.
+  const warn = (lines: readonly string[], left?: Warning[]): string => {
+    if (lines.length === 0 && (left ?? []).length + leftInInbox.length === 0) return '';
+    leftInInbox = left ?? leftInInbox;
     warnings = [...warnings, ...lines.filter((line) => !warnings.includes(line))];
     const head = document.querySelector('.review-head');
     if (head !== null) {
       document.querySelector('.review-strip')?.remove();
       head.after(...warningsShown());
     }
-    return REVIEW.warningsPointer(warnings.length);
+    if (lines.length === 0 && (left ?? []).length === 0) return '';
+    return REVIEW.warningsPointer(warnings.length + leftInInbox.length);
   };
   // Assesses the folder and the data again, then redraws (after a repair or a choice).
   const recheck = (): void => load(true);
@@ -1496,7 +1501,7 @@ export async function showShellDemo(
         }
         // How many now wait in «Da rivedere», as «Controlla Da_smistare» says (UI audit B 8).
         const said = read === undefined ? '' : scanSaid(read);
-        const pointer = read === undefined ? '' : warn(inboxWarnings(read));
+        const pointer = read === undefined ? '' : warn(inboxWarnings(read), inboxLeft(read));
         toast([importMessage(report, picked.unreadable), said, pointer].join(' ').trim());
         loadWhenFree();
         after();
@@ -1555,7 +1560,9 @@ export async function showShellDemo(
       // As at the start: the data again only when something changed.
       if (found > 0 || result.status === 'refused') loadWhenFree();
       // The count in the message; what to look at, in the strip (choice 3, R603).
-      const said = [scanSaid(result), warn(inboxWarnings(result))].join(' ').trim();
+      const said = [scanSaid(result), warn(inboxWarnings(result), inboxLeft(result))]
+        .join(' ')
+        .trim();
       if (said !== '') toast(said);
     } catch {
       toast(TEXT.scanFailed);
@@ -2836,7 +2843,7 @@ export async function showShellDemo(
                   rescan: { run: rescan, busy: rescanning || readsUnderWay > 0, empty: emptyNow },
                 }),
             toast,
-            onWarn: warn,
+            onWarn: (lines) => warn(lines),
             onDone: () => {
               // The data again (counter, Home), and with them this page: its drawings move the
               // keyboard to the document shown until the data have arrived.
@@ -3350,7 +3357,9 @@ export async function showShellDemo(
     .then(
       (result) => {
         if (result === undefined) return;
-        scanned = [inboxMessage(result), warn(inboxWarnings(result))].join(' ').trim() || undefined;
+        scanned =
+          [inboxMessage(result), warn(inboxWarnings(result), inboxLeft(result))].join(' ').trim() ||
+          undefined;
         blocked = result.status === 'refused';
         const n = result.registered.length;
         if (n > 0 || result.waiting > 0 || result.status === 'refused') loadWhenFree();

@@ -1,9 +1,9 @@
 <!-- ARGOMENTO: Tools -->
-<!-- FONTE: f63d08a024b747fc -->
+<!-- FONTE: 04fd0dd4b2f6376d -->
 
 # Undo and repair
 
-Robin never deletes anything from the disk. Everything it writes stays in the change log and almost everything can be undone. An undo is a change too. If the folder has a problem, Robin says so at the top of the screen and gives you the button to fix it.
+Robin never deletes anything from the disk: at most it moves to the computer's Trash a PDF left in `Da_smistare` that is already filed, identical, in `Bollette` (see [Bills](05-bollette.md)). Everything it writes stays in the change log and almost everything can be undone. An undo is a change too. If the folder has a problem, Robin says so at the top of the screen and gives you the button to fix it.
 
 ## Undo straight away, from the message
 
@@ -31,7 +31,7 @@ What happens next: a message says what is back as it was. For example:
 - an import: «Undone: the bank statement and its transactions are no longer there.»;
 - an apartment: «Undone: the apartment is no longer there. Its folders stay, as Robin never removes anything: remove them yourself if they are not needed.»
 
-Robin never removes files. After an undo the files created (copies of PDFs, a bank statement copied into `Riservato_proprietari` (owners only), the folders of an apartment) stay where they are: remove them yourself if they are not needed.
+An undo never removes files. After an undo the files created (copies of PDFs, a bank statement copied into `Riservato_proprietari` (owners only), the folders of an apartment) stay where they are: remove them yourself if they are not needed.
 
 A single «Undo» is enough for a classification with «Remember»: it removes the classification and also the outgoings that Robin had classified by itself with that rule, which go back to «To classify» (see [Outgoings and internal transfers](07-uscite-e-giroconti.md)). If one of those outgoings already pays an item of «Due dates and payments», is the expense of a recovery or is assigned to a tax, Robin refuses: first remove that link. If you changed one of those outgoings later (for example with «Change apartment»), Robin refuses and says so: first undo that change from History, then try again.
 

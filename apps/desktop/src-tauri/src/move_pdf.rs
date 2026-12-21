@@ -30,7 +30,7 @@ impl MoveOutcome {
     }
 }
 
-fn is_pdf(path: &Path) -> bool {
+pub fn is_pdf(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
@@ -39,7 +39,7 @@ fn is_pdf(path: &Path) -> bool {
 /// The real path of `raw` (absolute, existing, a folder when `dir`, links resolved) when it is in
 /// the file scope. Kept verbatim (`\\?\…` on Windows), the form the scope holds: unlike
 /// `checked_path`, which strips it for Python, a stripped mapped or network drive is not in it.
-fn real(raw: &Path, dir: bool, allowed: &dyn Fn(&Path) -> bool) -> Result<PathBuf, ReadError> {
+pub fn real(raw: &Path, dir: bool, allowed: &dyn Fn(&Path) -> bool) -> Result<PathBuf, ReadError> {
     if !raw.is_absolute() {
         return Err(ReadError::PathForbidden);
     }
@@ -50,6 +50,15 @@ fn real(raw: &Path, dir: bool, allowed: &dyn Fn(&Path) -> bool) -> Result<PathBu
     } else {
         Err(ReadError::PathForbidden)
     }
+}
+
+/// The SHA-256 of the file at `path`, as the core's `hashBytes`.
+pub fn sha256(path: &Path) -> Result<String, ReadError> {
+    let bytes = std::fs::read(path).map_err(|_| ReadError::Internal)?;
+    Ok(Sha256::digest(&bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
 }
 
 /// A plain file name Windows accepts too: no `:` (an NTFS stream), no `<>"/\|?*`, no control.
@@ -87,10 +96,7 @@ pub fn move_checked(
     if !is_pdf(&source) || !is_pdf(&target) || !allowed(&target) {
         return Err(ReadError::PathForbidden);
     }
-    let bytes = std::fs::read(&source).map_err(|_| ReadError::Internal)?;
-    let digest = Sha256::digest(&bytes);
-    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
-    if hex != file_hash {
+    if sha256(&source)? != file_hash {
         return Ok(MoveOutcome::NotTheFile);
     }
     match OpenOptions::new()
