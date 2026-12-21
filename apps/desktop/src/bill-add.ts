@@ -22,6 +22,8 @@ import { billTitle } from './bills';
 import type { ISODate } from '@bollette/core';
 import type { ActionOutcome } from './settlement-data';
 import { el } from './view-util';
+import { infoTip } from './info-tip';
+import { TEXT as INFO } from './info-tip.text';
 import { TEXT } from './bill-add.text';
 import type { When } from './bill-add.text';
 
@@ -108,14 +110,13 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
   const outOf = checkRow('bolletta-fuori-conguaglio', TEXT.outside);
   const notShared = checkRow('bolletta-non-condivisa', TEXT.notShared);
   const credit = checkRow('bolletta-nota-credito', TEXT.creditNote);
-  const options = el('div', 'field');
-  options.append(
-    el('span', 'field-label', TEXT.options),
-    outOf.row,
-    notShared.row,
-    credit.row,
-    el('p', 'field-help', TEXT.creditHelp),
+  // How a credit note is written, in the «i» after its words (R543).
+  credit.row.append(
+    infoTip(INFO.about(TEXT.creditNote), 'bolletta-nota-credito-aiuto', [TEXT.creditHelp]),
   );
+  credit.box.setAttribute('aria-describedby', 'bolletta-nota-credito-aiuto');
+  const options = el('div', 'field');
+  options.append(el('span', 'field-label', TEXT.options), outOf.row, notShared.row, credit.row);
   const fields = [
     category.wrap,
     supplier.wrap,
@@ -135,27 +136,35 @@ function panelOf(actions: BillAddActions, onClose: () => void): HTMLElement {
     chosen.setAttribute('aria-live', 'polite');
     const choose = el('button', 'btn btn-secondary', TEXT.choosePdf);
     choose.type = 'button';
+    // A PDF Robin cannot read is said under its field, as any other error of the panel.
+    const error = el('p', 'field-error');
+    error.id = 'bolletta-pdf-errore';
+    error.setAttribute('role', 'alert');
+    choose.setAttribute('aria-describedby', `bolletta-pdf-info ${error.id}`);
     choose.addEventListener('click', () => {
       void pick().then(
         (picked) => {
           if (picked === null) return;
           if (picked === undefined) {
-            actions.toast(UNREAD);
+            error.textContent = UNREAD;
             return;
           }
+          error.textContent = '';
           pdf = picked;
           chosen.textContent = picked.name;
         },
-        () => actions.toast(UNREAD),
+        () => {
+          error.textContent = UNREAD;
+        },
       );
     });
-    const wrap = el('div', 'field');
-    wrap.append(
+    const head = el('div', 'title-info');
+    head.append(
       el('span', 'field-label', TEXT.pdf),
-      choose,
-      chosen,
-      el('p', 'field-help', TEXT.pdfHelp),
+      infoTip(INFO.about(TEXT.pdf), 'bolletta-pdf-info', [TEXT.pdfHelp]),
     );
+    const wrap = el('div', 'field');
+    wrap.append(head, choose, chosen, error);
     fields.push(wrap);
   }
 
@@ -264,7 +273,7 @@ function paidBar(
   when.addEventListener('change', () => {
     other.wrap.hidden = when.value !== 'other';
   });
-  const run = el('button', 'btn btn-small btn-primary');
+  const run = el('button', 'btn btn-small btn-outline');
   run.type = 'button';
   const problem = el('p', 'field-error bills-selection-error');
   problem.setAttribute('role', 'alert');
