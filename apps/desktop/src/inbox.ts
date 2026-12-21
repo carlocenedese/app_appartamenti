@@ -3,14 +3,16 @@
  * November 2026): every PDF the group does not know yet is read and imported as the command line
  * does; a bill the core registers by itself is moved to its folder (R315) and said so, the others
  * wait in «Da rivedere». A file whose registration was undone is never registered by itself again
- * (R418). A PDF already registered that is still there goes to the system trash when its filed copy
- * is the same, else to its folder (R610); what stays and is not waiting is listed with its reason.
+ * (R418). A PDF already registered that is still there goes to its folder when its filed copy is
+ * missing, else, when that copy is the same, to the system trash, ten minutes after this computer
+ * first saw it (R610); what stays and is not waiting is listed with its reason.
  * Reads and moves only inside the folder of the group.
  */
 import {
   ApartmentSchema,
   BillSchema,
   hashBytes,
+  holdsFile,
   UnreadableRecordsError,
   importBill,
   InstalmentSchema,
@@ -19,6 +21,7 @@ import {
   isFileAccessError,
   loadAll,
   pendingDocuments,
+  recordPath,
   registeredPdf,
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
@@ -57,7 +60,21 @@ export interface InboxInput {
    * same file was read again at the start and at every opening of «Da rivedere».
    */
   readings?: Map<string, Promise<ExtractionResult>>;
+  /**
+   * R610: what stayed at the last reading of this computer (`machine-settings.json`), never in the
+   * shared folder. Absent or failing: nothing was seen before, so nothing goes to the trash.
+   */
+  seen?: { load: () => Promise<Seen>; save: (seen: Seen) => Promise<void> };
 }
+
+/** By place and file, hashed: when it was first seen there, and why it stayed. */
+export type Seen = Record<string, { at: string; why: string }>;
+
+/**
+ * A leftover goes to the trash only this long after it was first seen: on a shared folder an undo
+ * made on another computer may arrive one file at a time (R610, review I2).
+ */
+const WAIT_MS = 10 * 60 * 1000;
 
 /**
  * What a reading depends on besides the file and the day: the profiles of the suppliers, by name
@@ -118,9 +135,24 @@ export interface RegisteredByItself {
 /**
  * Why a file stays in Da_smistare without waiting in «Da rivedere»: `excel` and `other`, not a
  * PDF; `unreadable`, a PDF Robin cannot read or that has nothing to register; `duplicate`, perhaps
- * a bill registered from another file; `not-moved`, registered but neither trashed nor filed.
+ * a bill registered from another file; `folder`, never read inside. The others are registered:
+ * `later`, for the trash at a reading after the wait; `occupied` and `empty`, another file or an
+ * empty one in its place in Bollette; `owners`, filed in a folder of the owners; `no-place`, the
+ * record names no place; `read-only`, nothing is moved in this folder; `not-moved`, it failed.
  */
-export type LeftWhy = 'not-moved' | 'duplicate' | 'unreadable' | 'excel' | 'other';
+export type LeftWhy =
+  | 'later'
+  | 'occupied'
+  | 'empty'
+  | 'owners'
+  | 'no-place'
+  | 'read-only'
+  | 'not-moved'
+  | 'duplicate'
+  | 'unreadable'
+  | 'excel'
+  | 'other'
+  | 'folder';
 
 export interface InboxReport {
   registered: RegisteredByItself[];
@@ -134,6 +166,8 @@ export interface InboxReport {
   emptyFiles: string[];
   /** Files left where they are, by why: never a path in a message. */
   skipped: { file: string; apartmentName: string; why: LeftWhy }[];
+  /** All of `skipped` was already said, for the same reason, by the last reading here. */
+  saidBefore?: boolean;
 }
 
 /**
@@ -185,6 +219,7 @@ export async function readInbox(input: InboxInput): Promise<InboxResult> {
 export async function inboxIsEmpty(store: InboxStore): Promise<boolean> {
   for (const apartment of (await loadAll(store, 'apartment', ApartmentSchema)).records) {
     const names = await store.list(inboxFolder(apartment));
+    names.push(...(await store.listFolders(inboxFolder(apartment))));
     if (names.some((name) => !ignored(name))) return false;
   }
   return true;
@@ -199,17 +234,22 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
   const profiles = await store.absolutePath(PROFILES);
   let known: string | undefined;
   const leftovers: Leftover[] = [];
+  const seen = await seenBefore(input);
 
   for (const apartment of apartments) {
     // Plan 94: only Robin's own Da_smistare, never one in a folder of the owners.
     const inbox = inboxFolder(apartment);
-    const left = (file: string, why: LeftWhy): void => {
+    const left = (file: string, why: LeftWhy): Promise<void> => {
       report.skipped.push({ file, apartmentName: apartment.name, why });
+      return seen.stays(`${inbox}/${file}`, why);
     };
+    for (const name of await store.listFolders(inbox)) {
+      if (!ignored(name)) await left(name, 'folder');
+    }
     for (const name of await store.list(inbox)) {
       if (ignored(name)) continue;
       if (!isPdf(name)) {
-        left(name, name.toLowerCase().endsWith('.xlsx') ? 'excel' : 'other');
+        await left(name, name.toLowerCase().endsWith('.xlsx') ? 'excel' : 'other');
         continue;
       }
       const path = `${inbox}/${name}`;
@@ -233,9 +273,11 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
           input.readPdf({ pdf: await store.absolutePath(path), profiles, at }),
         );
       } catch {
-        // Gone, held open, or not read: it stays and is read again next time. No detail: the
-        // reader's message never holds a path, but nothing of it is needed here.
-        left(name, 'unreadable');
+        // Gone meanwhile (confirmed by a person, another computer): nothing to say.
+        if (!(await store.list(inbox)).includes(name)) continue;
+        // Held open, or not read: it stays and is read again next time. No detail: the reader's
+        // message never holds a path, but nothing of it is needed here.
+        await left(name, 'unreadable');
         continue;
       }
       const imported = await importBill(
@@ -258,14 +300,14 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
         continue;
       }
       if (imported.status === 'rejected') {
-        left(name, 'unreadable');
+        await left(name, 'unreadable');
         continue;
       }
       if (!('ids' in imported)) {
         // The same bytes: a second copy of a PDF registered in this reading.
         if (imported.status === 'duplicate') {
           leftovers.push({ name, path, fileHash, apartmentName: apartment.name });
-        } else left(name, 'duplicate');
+        } else await left(name, 'duplicate');
         continue;
       }
       const bill = (await loadAll(store, 'bill', BillSchema)).records.find((b) =>
@@ -293,14 +335,51 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
         moved = 'failed';
       }
       if (moved === 'moved') entry.filedTo = filed;
-      else {
+      else if (await holdsFile(store, filed, pdf.fileHash)) {
+        // The same PDF was already there (an undo that found one here left it): a leftover.
+        entry.filedTo = filed;
+        leftovers.push({ name, path, fileHash, apartmentName: apartment.name });
+      } else {
         if (moved === 'reserved-left') entry.emptyFileAt = filed;
-        left(name, 'not-moved');
+        await left(name, 'not-moved');
       }
     }
   }
-  if (leftovers.length > 0) await clearLeftovers(store, leftovers, report);
+  if (leftovers.length > 0) await clearLeftovers(input, leftovers, report, seen);
+  report.saidBefore = await seen.save();
   return true;
+}
+
+/** R610: what the last reading of this computer left, and what this one leaves. */
+async function seenBefore({ store, seen, clock }: InboxInput) {
+  const before: Seen = (await seen?.load().catch(() => undefined)) ?? {};
+  const after: Seen = {};
+  const now = clock();
+  let news = false;
+  // The absolute path: the same names in another group are another place.
+  const keyOf = async (path: string, fileHash = ''): Promise<string> =>
+    hashBytes(new TextEncoder().encode(`${await store.absolutePath(path)}|${fileHash}`));
+  return {
+    /** Whether the file was first seen there at least `WAIT_MS` ago; a time to come is no time. */
+    longAgo: async (path: string, fileHash: string): Promise<boolean> => {
+      const at = before[await keyOf(path, fileHash)]?.at;
+      return at !== undefined && Date.parse(now) - Date.parse(at) >= WAIT_MS;
+    },
+    stays: async (path: string, why: LeftWhy, fileHash?: string): Promise<void> => {
+      const key = await keyOf(path, fileHash);
+      const known = before[key];
+      if (known?.why !== why) news = true;
+      // A time to come (the clock was put back) starts again.
+      after[key] = { at: known !== undefined && known.at <= now ? known.at : now, why };
+    },
+    /** Keeps only what stays now; true when all of it was already said. */
+    save: async (): Promise<boolean> => {
+      if (JSON.stringify(after) !== JSON.stringify(before)) {
+        await seen?.save(after).catch(() => undefined);
+      }
+      return !news;
+    },
+  };
 }
 
 /** A PDF of Da_smistare that is the file of a registered bill or TARI notice. */
@@ -312,55 +391,76 @@ interface Leftover {
 }
 
 /**
- * R610 (user1, 21 December 2026): a PDF whose bill is registered goes to the system trash when its
- * filed copy has the same bytes (checked by the backend right before), and to its folder when that
- * copy is missing. Nothing of a folder that is not writable is touched: no write of the core is
- * made here that would refuse. A file with a part registered or waiting stays, unsaid. Any doubt
- * or failure: it stays and is listed.
+ * R610 (user1, 21 December 2026): a PDF whose bill is registered goes to its folder when the filed
+ * copy is missing, and to the system trash when that copy has the same bytes (checked by the
+ * backend right before) and this computer first saw it here ten minutes ago or more. Nothing of a
+ * folder that is not writable is touched: no write of the core is made here that would refuse. A
+ * file with a part registered or waiting stays, unsaid. Any doubt or failure: it stays and is
+ * listed.
  */
 async function clearLeftovers(
-  store: InboxStore,
+  { store }: InboxInput,
   leftovers: readonly Leftover[],
   report: InboxReport,
+  seen: Awaited<ReturnType<typeof seenBefore>>,
 ): Promise<void> {
   // Read again, after the registrations of this reading, once for all the files.
   const now = readOnce(store);
   const writable = (await assessFolder(now)).length === 0;
   const waiting = new Set((await pendingDocuments(now)).map((d) => d.fileHash));
-  const inParts = new Set(
-    [
-      ...(await loadAll(now, 'bill', BillSchema)).records,
-      ...(await loadAll(now, 'instalment', InstalmentSchema)).records,
-    ].flatMap((r) => (r.fileDocument === undefined ? [] : [r.fileHash])),
-  );
+  const records = [
+    ...(await loadAll(now, 'bill', BillSchema)).records.map((r) => ({ kind: 'bill', r })),
+    ...(await loadAll(now, 'instalment', InstalmentSchema)).records.map((r) => ({
+      kind: 'instalment',
+      r,
+    })),
+  ];
   for (const { name, path, fileHash, apartmentName } of leftovers) {
-    if (waiting.has(fileHash) || inParts.has(fileHash)) continue;
-    let done = false;
-    try {
-      const placed = writable
-        ? await registeredPdf(now, (r) => r.fileHash === fileHash)
-        : undefined;
-      if (placed?.pdf !== undefined && !placed.owners) {
-        const { filed } = placed.pdf;
+    const mine = records.filter(({ r }) => r.fileHash === fileHash);
+    if (waiting.has(fileHash) || mine.some(({ r }) => r.fileDocument !== undefined)) continue;
+    // From the disk, right before the file is touched: an undo of another computer may have come.
+    const unchanged = async (): Promise<boolean> => {
+      for (const { kind, r } of mine) {
+        const found = (await store.readJson(recordPath(kind, r.id))) as { rev?: unknown };
+        if (found?.rev !== r.rev) return false;
+      }
+      return true;
+    };
+    /** Why it stays; nothing when it went, or is no longer a leftover. */
+    const clear = async (): Promise<LeftWhy | undefined> => {
+      if (!writable) return 'read-only';
+      const placed = await registeredPdf(now, (r) => r.fileHash === fileHash);
+      if (placed?.pdf === undefined) return 'no-place';
+      if (placed.owners) return 'owners';
+      const { filed } = placed.pdf;
+      if (await holdsFile(store, filed, fileHash)) {
+        if (!(await seen.longAgo(path, fileHash))) return 'later';
+        if (!(await unchanged())) return undefined;
         const trashed = await store.trashFiled(path, filed, fileHash);
         if (trashed === 'trashed') report.trashed += 1;
-        const moved =
-          trashed === 'no-copy' ? await store.moveFiled(path, filed, fileHash) : undefined;
-        if (moved === 'moved') report.filed += 1;
-        if (moved === 'reserved-left') report.emptyFiles.push(filed);
         // Gone meanwhile (another computer): nothing is left to say.
-        done = trashed === 'trashed' || trashed === 'missing' || moved === 'moved';
+        return trashed === 'trashed' || trashed === 'missing' ? undefined : 'not-moved';
       }
-    } catch {
-      // The trash or the folder refused: the file is where it was. No detail: it may hold paths.
-    }
-    if (!done) report.skipped.push({ file: name, apartmentName, why: 'not-moved' });
+      if (!(await unchanged())) return undefined;
+      const moved = await store.moveFiled(path, filed, fileHash);
+      if (moved === 'moved') report.filed += 1;
+      if (moved === 'moved' || moved === 'missing') return undefined;
+      if (moved === 'reserved-left') report.emptyFiles.push(filed);
+      if (moved !== 'file-exists') return 'not-moved';
+      return (await store.readBytes(filed)).length === 0 ? 'empty' : 'occupied';
+    };
+    // The trash or the folder refused: the file is where it was. No detail: it may hold paths.
+    const why = await clear().catch(() => 'not-moved' as const);
+    if (why === undefined) continue;
+    report.skipped.push({ file: name, apartmentName, why });
+    await seen.stays(path, why, fileHash);
   }
 }
 
 /**
  * The message after the reading, or nothing to say: how many were registered by Robin itself and
- * where their PDFs are, and how many PDFs already registered left Da_smistare (R610). Its warnings are in `inboxWarnings` (choice 3, R603).
+ * where their PDFs are, and how many PDFs already registered left Da_smistare (R610). Its warnings
+ * are in `inboxWarnings` (choice 3, R603).
  */
 export function inboxMessage(result: InboxResult): string | undefined {
   const n = result.registered.length;
@@ -396,7 +496,20 @@ export function inboxWarnings(result: InboxResult): string[] {
 /** A line of the strip of «Da rivedere»; `files`, when they are many, go behind a disclosure. */
 export type Warning = string | { text: string; files: readonly string[] };
 
-const LEFT_ORDER: readonly LeftWhy[] = ['not-moved', 'duplicate', 'unreadable', 'excel', 'other'];
+const LEFT_ORDER: readonly LeftWhy[] = [
+  'not-moved',
+  'occupied',
+  'empty',
+  'owners',
+  'no-place',
+  'read-only',
+  'later',
+  'duplicate',
+  'unreadable',
+  'excel',
+  'other',
+  'folder',
+];
 
 /**
  * R610: what stays in Da_smistare without waiting for a person, one line per reason, for the strip

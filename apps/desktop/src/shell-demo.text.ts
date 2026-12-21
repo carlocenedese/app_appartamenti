@@ -48,6 +48,7 @@ export const TEXT = texts({
         ? 'Un movimento importato prima non ha il nome di chi ha pagato o ricevuto: Robin può leggerlo dalla descrizione.'
         : `${String(n)} movimenti importati prima non hanno il nome di chi ha pagato o ricevuto: Robin può leggerlo dalla descrizione.`,
     notExcluded: 'Questo movimento non è più escluso: se aspetta una conferma, è qui sotto.',
+    undoWaits: 'Robin sta leggendo Da_smistare: annulla appena ha finito.',
     notUndone: 'Non è stato possibile annullare. Riprova tra poco.',
     loadingMovements: 'Carico i movimenti…',
     movementsRefused: 'I movimenti si rivedono quando la cartella è a posto: guarda il suo stato.',
@@ -114,6 +115,7 @@ export const TEXT = texts({
         : `${String(n)} transactions imported earlier do not have the name of who paid or received: Robin can read it from the description.`,
     notExcluded:
       'This transaction is no longer excluded: if it awaits a confirmation, it is below.',
+    undoWaits: 'Robin is reading Da_smistare: it will undo as soon as it has finished.',
     notUndone: 'It could not be undone. Try again in a moment.',
     loadingMovements: 'Loading the transactions…',
     movementsRefused: 'The transactions are reviewed once the folder is in order: see its status.',

@@ -62,6 +62,14 @@ const MachineSettingsSchema = z.looseObject({
     )
     .optional()
     .catch(undefined),
+  /**
+   * R610: what stayed in Da_smistare at the last reading (inbox.ts): a hash of the place and of
+   * the file, never a name, with when this computer first saw it and why it stayed.
+   */
+  leftovers: z
+    .record(z.string(), z.object({ at: z.string(), why: z.string() }))
+    .optional()
+    .catch(undefined),
   /** Ids fixed by «Crea gruppo» before writing, reused by a retry on the same folder. */
   pendingWorkspace: z
     .looseObject({

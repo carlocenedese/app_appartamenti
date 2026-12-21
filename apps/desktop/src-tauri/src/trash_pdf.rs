@@ -185,6 +185,13 @@ mod windows_bin {
     }
 
     /// Refuses, before anything is touched, a delete that would not go to the Recycle Bin.
+    /// Documented by Microsoft: an error of `PreDeleteItem` cancels the delete
+    /// (nf-shobjidl_core-ifileoperationprogresssink-predeleteitem) and its flag 0x80 means
+    /// «Recycle on file delete, if possible» (ne-shobjidl_core-_transfer_source_flags). Not
+    /// documented: that Windows clears it for a file too big for the bin, a drive without one or
+    /// a bin turned off. For those `FOF_WANTNUKEWARNING`, which overrides part of
+    /// `FOF_NOCONFIRMATION`, asks before destroying a file
+    /// (nf-shobjidl_core-ifileoperation-setoperationflags). To be tried on a real Windows.
     #[implement(IFileOperationProgressSink)]
     struct RecycleOnly;
 

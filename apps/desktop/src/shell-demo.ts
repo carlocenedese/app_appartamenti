@@ -62,7 +62,7 @@ import type { HomeData } from './home-data';
 import { homeModel } from './home-model';
 import { inboxLeft, inboxMessage, inboxWarnings } from './inbox';
 import { TEXT as REVIEW } from './review.text';
-import type { InboxResult, Warning } from './inbox';
+import type { InboxInput, InboxResult, Seen, Warning } from './inbox';
 import {
   NO_FILTER,
   OPERATIONS_STEP,
@@ -544,8 +544,9 @@ export async function showShellDemo(
         ];
   // New warnings join those not closed yet; the strip on screen follows at once. Returns the
   // words that point to it, for the message: the only spoken and the only seen from another page
-  // (round 1, I1); '' when nothing was to say. `left` (`inboxLeft`): only from a whole reading.
-  const warn = (lines: readonly string[], left?: Warning[]): string => {
+  // (round 1, I1); '' when nothing was to say. `left` (`inboxLeft`): only from a whole reading;
+  // `saidBefore`: all of it was said by the last one, so it has no pointer of its own (R610).
+  const warn = (lines: readonly string[], left?: Warning[], saidBefore = false): string => {
     if (lines.length === 0 && (left ?? []).length + leftInInbox.length === 0) return '';
     leftInInbox = left ?? leftInInbox;
     warnings = [...warnings, ...lines.filter((line) => !warnings.includes(line))];
@@ -554,7 +555,7 @@ export async function showShellDemo(
       document.querySelector('.review-strip')?.remove();
       head.after(...warningsShown());
     }
-    if (lines.length === 0 && (left ?? []).length === 0) return '';
+    if (lines.length === 0 && ((left ?? []).length === 0 || saidBefore)) return '';
     return REVIEW.warningsPointer(warnings.length + leftInInbox.length);
   };
   // Assesses the folder and the data again, then redraws (after a repair or a choice).
@@ -572,8 +573,20 @@ export async function showShellDemo(
     keep: () => Promise.resolve(),
   };
   let scan = (): Promise<InboxResult | undefined> => Promise.resolve(undefined);
-  // The reading of Da_smistare under way: an import waits for it, never two at once (review M1).
+  // One at a time: the readings of Da_smistare, the copies of an import (review M1) and the undos
+  // (R610: a reading that had read the records before an undo would trash the PDF it brings back).
   let scanning: Promise<unknown> = Promise.resolve();
+  const alone = <T>(run: () => Promise<T>): Promise<T> => {
+    const mine = scanning.then(() => run());
+    scanning = mine.catch(() => undefined);
+    return mine;
+  };
+  // A reading waits for a confirmation under way. Not the other way: the reading of scans takes
+  // minutes, and it never touches a document that waited when it started.
+  const beforeReading = <T>(run: Promise<T>): Promise<T> => {
+    scanning = Promise.allSettled([scanning, run]);
+    return run;
+  };
   // R583: whether every Da_smistare is empty, by the names alone; a folder only.
   let inboxEmpty: (() => Promise<boolean>) | undefined;
   // R583: the readings of Da_smistare under way (start, import, «Controlla Da_smistare»): the
@@ -708,7 +721,11 @@ export async function showShellDemo(
     checkSelection = (ids) => notes.selectionConflicts(readOnce(store), ids);
     if (userId !== undefined) {
       const who = { profileId: userId, clock, newId };
-      undo = (id) => notes.undoAutomatic(store, id, who);
+      undo = (id) => {
+        // It may wait minutes for a reading of scans: said, or the button seems broken.
+        if (readsUnderWay > 0) showToast(TEXT.undoWaits);
+        return alone(() => notes.undoAutomatic(store, id, who));
+      };
       // Newest first, as Cronologia asks; it stops at the first refusal and says it.
       undoInToast = notes.undoToast({
         show: showToast,
@@ -730,15 +747,35 @@ export async function showShellDemo(
         trial?.readPdf ?? (await import('./pdf-reader-tauri')).readBillPdf;
       // R533: a reading is kept for the session (a scan read by OCR takes seconds).
       const readings = new Map<string, Promise<ExtractionResult>>();
+      // R610: kept on this computer only, or in memory for the trial folder.
+      let trialSeen: Seen = {};
+      const seen: InboxInput['seen'] =
+        trial !== undefined
+          ? {
+              load: () => Promise.resolve(trialSeen),
+              save: (next) => {
+                trialSeen = next;
+                return Promise.resolve();
+              },
+            }
+          : {
+              load: async () => (await loadMachineSettings(tauriSettingsBackend)).leftovers ?? {},
+              save: (leftovers) =>
+                (machineSaved = machineSaved
+                  .then(() => updateMachineSettings(tauriSettingsBackend, { leftovers }))
+                  // Not saved: nothing was seen, so nothing goes to the trash next time.
+                  .catch(() => undefined)),
+            };
       // When Robin opens (choice of user1): read the new PDFs of every Da_smistare.
-      scan = () => readInbox({ store, readPdf, ...who, readings });
+      scan = () => readInbox({ store, readPdf, ...who, readings, seen });
       inboxEmpty = () => inboxIsEmpty(store);
       const io = { store, readPdf, ...who, readings };
       reviewDocs = (onlyRead) => review.loadReviewDocs(io, onlyRead);
       confirm = (doc: ReviewDoc, choice: Parameters<typeof review.confirmDoc>[2]) =>
-        review.confirmDoc(io, doc, choice);
-      dismiss = (doc: ReviewDoc, wrote?: string[]) => review.dismissDoc(io, doc, wrote);
-      registerTrusted = (docs) => review.registerTrustedDocs(io, docs);
+        beforeReading(review.confirmDoc(io, doc, choice));
+      dismiss = (doc: ReviewDoc, wrote?: string[]) =>
+        beforeReading(review.dismissDoc(io, doc, wrote));
+      registerTrusted = (docs) => beforeReading(review.registerTrustedDocs(io, docs));
       // The invented PDFs are not PDFs: no preview of them.
       if (trial === undefined) pdf = (await import('./pdf-view')).pdfJsRenderer;
       movementsIo = { store, ...who };
@@ -1491,17 +1528,12 @@ export async function showShellDemo(
         if (picked === null) return;
         const { importMessage, importPdfs } = await import('./import-pdfs-data');
         // After the reading under way: never a copy while Da_smistare is read (re-review m2).
-        await scanning;
-        const report = await reading(importPdfs(io.store, apartment, picked.files));
-        let read: InboxResult | undefined;
-        if (report.copied > 0) {
-          const run = reading(scan());
-          scanning = run.catch(() => undefined);
-          read = await run;
-        }
+        const report = await reading(alone(() => importPdfs(io.store, apartment, picked.files)));
+        const read = report.copied > 0 ? await reading(alone(scan)) : undefined;
         // How many now wait in «Da rivedere», as «Controlla Da_smistare» says (UI audit B 8).
         const said = read === undefined ? '' : scanSaid(read);
-        const pointer = read === undefined ? '' : warn(inboxWarnings(read), inboxLeft(read));
+        const pointer =
+          read === undefined ? '' : warn(inboxWarnings(read), inboxLeft(read), read.saidBefore);
         toast([importMessage(report, picked.unreadable), said, pointer].join(' ').trim());
         loadWhenFree();
         after();
@@ -1517,7 +1549,7 @@ export async function showShellDemo(
 
   // R583: «Controlla Da_smistare» of «Da rivedere»: the reading of the start, again, one at a
   // time, never during an import; never on a read-only folder (R565). The button is off while no
-  // Da_smistare holds a PDF, checked by the names alone, and until the first listing answers.
+  // Da_smistare holds something to read or list (R610), checked by the names alone, and until the first listing answers.
   let rescanning = false;
   let emptyNow: boolean | undefined;
   // Only the latest listing counts: an older one that answers late is dropped.
@@ -1551,16 +1583,16 @@ export async function showShellDemo(
     if (rescanning || importing || reasons.length > 0 || assessFailed) return;
     rescanning = true;
     try {
-      await scanning;
-      const run = reading(scan());
-      scanning = run.catch(() => undefined);
-      const result = await run;
+      const result = await reading(alone(scan));
       if (result === undefined) return;
       const found = result.registered.length + result.waiting;
       // As at the start: the data again only when something changed.
       if (found > 0 || result.status === 'refused') loadWhenFree();
       // The count in the message; what to look at, in the strip (choice 3, R603).
-      const said = [scanSaid(result), warn(inboxWarnings(result), inboxLeft(result))]
+      const said = [
+        scanSaid(result),
+        warn(inboxWarnings(result), inboxLeft(result), result.saidBefore),
+      ]
         .join(' ')
         .trim();
       if (said !== '') toast(said);
@@ -3351,15 +3383,17 @@ export async function showShellDemo(
       })
       .catch(() => undefined);
   }
-  const firstScan = reading(scan());
-  scanning = firstScan.catch(() => undefined);
+  const firstScan = reading(alone(scan));
   firstScan
     .then(
       (result) => {
         if (result === undefined) return;
         scanned =
-          [inboxMessage(result), warn(inboxWarnings(result), inboxLeft(result))].join(' ').trim() ||
-          undefined;
+          [inboxMessage(result), warn(inboxWarnings(result), inboxLeft(result), result.saidBefore)]
+            .join(' ')
+            .trim() || undefined;
+        // Files that only left Da_smistare draw nothing again: the button is told here.
+        checkInbox();
         blocked = result.status === 'refused';
         const n = result.registered.length;
         if (n > 0 || result.waiting > 0 || result.status === 'refused') loadWhenFree();

@@ -13,12 +13,14 @@ import {
   recordPath,
   undoBillImport,
   BillSchema,
+  InstalmentSchema,
   billFileMove,
+  commitChange,
   loadAll,
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
 import { inboxIsEmpty, inboxLeft, inboxMessage, inboxWarnings, readInbox } from '../src/inbox';
-import type { InboxResult } from '../src/inbox';
+import type { InboxResult, Seen } from '../src/inbox';
 import { assessFolder } from '../src/folder-data';
 import { canUndo, recentOperations, undoAll, undoAutomatic } from '../src/notifications';
 import { renderReview } from '../src/review';
@@ -82,6 +84,8 @@ let store: TauriStore;
 let readings: Map<string, ExtractionResult>;
 let tick: number;
 const clock = () => new Date(Date.UTC(2026, 10, 30, 8, 0, 0, tick++)).toISOString();
+/** In milliseconds, as `tick`. */
+const MINUTE = 60_000;
 let ids: number;
 const newId = () => `id-${String(ids++)}`;
 
@@ -99,7 +103,21 @@ const readPdf = vi.fn((input: { pdf: string }) => {
   const result = readings.get(input.pdf);
   return result === undefined ? Promise.reject(new Error('x')) : Promise.resolve(result);
 });
-const run = () => readInbox({ store, readPdf, profileId: 'u-1', clock, newId });
+let seen: Seen;
+const memory = {
+  load: () => Promise.resolve(seen),
+  save: (next: Seen) => {
+    seen = next;
+    return Promise.resolve();
+  },
+};
+const run = () => readInbox({ store, readPdf, profileId: 'u-1', clock, newId, seen: memory });
+/** The reading that first sees what is left, and one eleven minutes later (R610). */
+const runLater = async () => {
+  await run();
+  tick += 11 * MINUTE;
+  return run();
+};
 
 beforeEach(async () => {
   fs = new MemoryFs();
@@ -108,6 +126,7 @@ beforeEach(async () => {
   store = new TauriStore(ROOT, fs);
   readings = new Map();
   tick = 0;
+  seen = {};
   ids = 0;
   readPdf.mockClear();
   // A writable group: a folder that is not one is left as it is (R610).
@@ -165,6 +184,9 @@ describe('inboxIsEmpty (R583)', () => {
     // Listed by the reading, so there is something to check.
     fs.put(`${INBOX}/note.txt`, 'non un pdf');
     expect(await inboxIsEmpty(store)).toBe(false);
+    fs.files.delete(`${INBOX}/note.txt`);
+    await fs.mkdir(`${INBOX}/scansioni`);
+    expect(await inboxIsEmpty(store)).toBe(false);
     const read = vi.spyOn(store, 'readBytes');
     await inboxIsEmpty(store);
     expect(read).not.toHaveBeenCalled();
@@ -214,6 +236,7 @@ describe('readInbox', () => {
     const again = await run();
     expect(again).toEqual({
       status: 'read',
+      saidBefore: true,
       registered: [],
       waiting: 0,
       trashed: 0,
@@ -354,7 +377,8 @@ describe('readInbox, the hard cases', () => {
     const result = await run();
     expect(result.registered).toHaveLength(1);
     // The second copy is not needed: its PDF is filed (R610).
-    expect(result).toMatchObject({ trashed: 1, skipped: [] });
+    expect(result).toMatchObject({ trashed: 0, skipped: [{ file: 'b.pdf', why: 'later' }] });
+    expect(await runLater()).toMatchObject({ trashed: 1, skipped: [] });
     expect([...fs.trash.keys()]).toEqual([`${INBOX}/b.pdf`]);
 
     await putPdf('c.pdf', '%PDF dubbio', 'da-confermare');
@@ -1045,7 +1069,7 @@ describe('R610: what is left in Da_smistare', () => {
     await putBack();
     fs.put(`${INBOX}/copia 2.pdf`, text);
     readPdf.mockClear();
-    const result = await run();
+    const result = await runLater();
     expect(result).toMatchObject({ registered: [], waiting: 0, trashed: 2, filed: 0, skipped: [] });
     expect(inboxMessage(result)).toBe('2 PDF già registrati, spostati nel Cestino.');
     expect(inboxLeft(result)).toEqual([]);
@@ -1057,7 +1081,7 @@ describe('R610: what is left in Da_smistare', () => {
 
   it('undoes the registration after its leftover went to the trash', async () => {
     const op = await putBack();
-    await run();
+    expect((await runLater()).trashed).toBe(1);
     expect(await undoAutomatic(store, op, who)).toBe('undone');
     expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
     // Held for a person now: never trashed.
@@ -1080,7 +1104,7 @@ describe('R610: what is left in Da_smistare', () => {
     );
     const trash = vi.spyOn(store, 'trashFiled');
     expect(await run()).toMatchObject({ registered: [], waiting: 1, trashed: 0, filed: 0 });
-    expect(await run()).toMatchObject({ trashed: 0, filed: 0 });
+    expect(await runLater()).toMatchObject({ trashed: 0, filed: 0 });
     expect(trash).not.toHaveBeenCalled();
     untouched();
   });
@@ -1088,7 +1112,7 @@ describe('R610: what is left in Da_smistare', () => {
   it('writes nothing in the data or in the journal when it trashes one', async () => {
     await putBack();
     const before = (await readJournal(store)).operations.length;
-    expect((await run()).trashed).toBe(1);
+    expect((await runLater()).trashed).toBe(1);
     expect((await readJournal(store)).operations).toHaveLength(before);
   });
 
@@ -1109,15 +1133,19 @@ describe('R610: what is left in Da_smistare', () => {
     const result = await run();
     expect(result).toMatchObject({ trashed: 0, filed: 0 });
     expect(inboxLeft(result)).toEqual([
-      '1 PDF già registrato è rimasto in Da_smistare: Robin non è riuscito a spostarlo. copia.pdf (Appartamento Uno).',
+      '1 PDF già registrato resta in Da_smistare: al suo posto in Bollette c’è un altro file. copia.pdf (Appartamento Uno).',
     ]);
+    untouched();
+    // An empty file there (a move that stopped half way) has its own words.
+    fs.put(underBollette()[0] ?? '', new Uint8Array());
+    expect(inboxLeft(await run())?.[0]).toContain('un file vuoto, da togliere a mano');
     untouched();
   });
 
   it('leaves and lists it when the trash is not available, never deleting', async () => {
     await putBack();
     vi.spyOn(fs, 'trashIfFiled').mockRejectedValue(new Error('no trash'));
-    const result = await run();
+    const result = await runLater();
     expect(result.skipped).toEqual([
       { file: 'copia.pdf', apartmentName: 'Appartamento Uno', why: 'not-moved' },
     ]);
@@ -1135,6 +1163,162 @@ describe('R610: what is left in Da_smistare', () => {
     expect(inboxWarnings(result)[0]).toContain('Togli a mano il file vuoto in');
   });
 
+  it('waits ten minutes from when this computer first saw it, by its own notes (I2)', async () => {
+    await putBack();
+    const first = await run();
+    expect(first).toMatchObject({ trashed: 0, skipped: [{ file: 'copia.pdf', why: 'later' }] });
+    expect(inboxLeft(first)).toEqual([
+      '1 PDF già registrato: Robin lo sposta nel Cestino alla prossima lettura, dopo 10 minuti. copia.pdf (Appartamento Uno).',
+    ]);
+    // Said once; the notes hold no name and no path.
+    expect(first.saidBefore).toBe(false);
+    expect(Object.keys(seen)).toEqual([expect.stringMatching(/^[0-9a-f]{64}$/)]);
+    tick += 9 * MINUTE;
+    expect(await run()).toMatchObject({ trashed: 0, saidBefore: true });
+    untouched();
+    tick += MINUTE;
+    expect(await run()).toMatchObject({ trashed: 1, skipped: [] });
+    // Gone from the folder, gone from the notes.
+    expect(seen).toEqual({});
+  });
+
+  it('starts the wait again for another place, another file or a clock put back', async () => {
+    await putBack();
+    await run();
+    tick += 11 * MINUTE;
+    fs.files.delete(`${INBOX}/copia.pdf`);
+    fs.put(`${INBOX}/altra.pdf`, text);
+    expect((await run()).trashed).toBe(0);
+    // First seen in a time to come.
+    for (const entry of Object.values(seen)) entry.at = '2027-01-01T00:00:00.000Z';
+    tick += 11 * MINUTE;
+    expect((await run()).trashed).toBe(0);
+    expect(fs.trash.size).toBe(0);
+    expect((await runLater()).trashed).toBe(1);
+  });
+
+  it.each([
+    ['absent', undefined],
+    [
+      'failing',
+      { load: () => Promise.reject(new Error('x')), save: () => Promise.reject(new Error('x')) },
+    ],
+  ])('never trashes when the notes of this computer are %s', async (_, notes) => {
+    await putBack();
+    const input = { store, readPdf, ...who, ...(notes === undefined ? {} : { seen: notes }) };
+    await readInbox(input);
+    tick += 24 * 60 * MINUTE;
+    expect(await readInbox(input)).toMatchObject({
+      status: 'read',
+      trashed: 0,
+      skipped: [{ why: 'later' }],
+    });
+    untouched();
+  });
+
+  it('two computers: a file an undo brought back elsewhere is not trashed at first sight (I2)', async () => {
+    const op = await putBack();
+    await run();
+    fs.files.delete(`${INBOX}/copia.pdf`);
+    await run();
+    // This computer has the PDF of the undo already, not yet the rest of it.
+    fs.put(`${INBOX}/bolletta.pdf`, text);
+    tick += 11 * MINUTE;
+    expect((await run()).trashed).toBe(0);
+    // The rest arrives within the ten minutes.
+    expect(await undoAutomatic(store, op, who)).toBe('undone');
+    for (const path of underBollette()) fs.files.delete(path);
+    expect(await runLater()).toMatchObject({ trashed: 0 });
+    expect(fs.trash.size).toBe(0);
+    expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
+  });
+
+  it('never trashes the PDF of a bill undone during the reading (I1)', async () => {
+    const op = await putBack('a.pdf');
+    fs.put(`${INBOX}/bolletta.pdf`, text);
+    await run();
+    tick += 11 * MINUTE;
+    const trashFiled = store.trashFiled.bind(store);
+    const during = Object.assign(Object.create(store) as TauriStore, {
+      trashFiled: async (...args: Parameters<typeof trashFiled>) => {
+        const done = await trashFiled(...args);
+        await undoAutomatic(store, op, who);
+        return done;
+      },
+    });
+    await readInbox({ store: during, readPdf, ...who, seen: memory });
+    expect([...fs.trash.keys()]).toEqual([`${INBOX}/a.pdf`]);
+    expect(fs.files.has(`${INBOX}/bolletta.pdf`)).toBe(true);
+    readings.set(
+      `${INBOX}/bolletta.pdf`,
+      reading(await hashBytes(new TextEncoder().encode(text)), 'bolletta.pdf'),
+    );
+    expect((await run()).waiting).toBe(1);
+  });
+
+  it('says nothing of a file gone just before the trash', async () => {
+    await putBack();
+    await run();
+    tick += 11 * MINUTE;
+    vi.spyOn(store, 'trashFiled').mockResolvedValue('missing');
+    expect(await run()).toMatchObject({ trashed: 0, skipped: [] });
+  });
+
+  it('never moves a leftover the trash refused', async () => {
+    await putBack();
+    await run();
+    tick += 11 * MINUTE;
+    const move = vi.spyOn(store, 'moveFiled');
+    for (const refusal of ['no-copy', 'not-the-file'] as const) {
+      vi.spyOn(store, 'trashFiled').mockResolvedValue(refusal);
+      expect(await run()).toMatchObject({ trashed: 0, skipped: [{ why: 'not-moved' }] });
+    }
+    expect(move).not.toHaveBeenCalled();
+    untouched();
+  });
+
+  it('says its PDF is filed when the same one was already there (Minor 1)', async () => {
+    const op = await putBack('bolletta.pdf');
+    // The undo finds the PDF in Da_smistare and leaves the filed one.
+    expect(await undoAutomatic(store, op, who)).toBe('undone');
+    expect(underBollette()).toHaveLength(1);
+    await run();
+    const io = { store, readPdf, ...who };
+    const [doc] = await loadReviewDocs(io);
+    if (doc === undefined) throw new Error('no doc');
+    expect(await confirmDoc(io, doc, { apartmentId: 'apt-1', corrections: {} })).toMatchObject({
+      moved: true,
+    });
+    expect(await runLater()).toMatchObject({ trashed: 1, skipped: [] });
+  });
+
+  it('registered by itself with the same PDF already in Bollette: filed, and a leftover (Minor 1)', async () => {
+    await putPdf('bolletta.pdf', text);
+    const moveFiled = store.moveFiled.bind(store);
+    // Another computer files it first.
+    vi.spyOn(store, 'moveFiled').mockImplementationOnce(async (from, to, hash) => {
+      fs.dirs.add(`${ROOT}/${to.slice(0, to.lastIndexOf('/'))}`);
+      fs.put(`${ROOT}/${to}`, text);
+      return moveFiled(from, to, hash);
+    });
+    const result = await run();
+    expect(result.registered[0]?.filedTo).toBeDefined();
+    expect(result.skipped).toMatchObject([{ why: 'later' }]);
+  });
+
+  it('lists a folder, once: the next reading says nothing new (Minor 3 and 5)', async () => {
+    await fs.mkdir(`${INBOX}/scansioni`);
+    await fs.mkdir(`${INBOX}/_archivio`);
+    const first = await run();
+    expect(inboxLeft(first)).toEqual([
+      '1 cartella è in Da_smistare: Robin non legge i file che contiene. scansioni (Appartamento Uno).',
+    ]);
+    expect(first.saidBefore).toBe(false);
+    expect((await run()).saidBefore).toBe(true);
+    fs.put(`${INBOX}/note.txt`, 'x');
+    expect((await run()).saidBefore).toBe(false);
+  });
+
   it.each([
     ['newer format', { ...WORKSPACE, schemaVersion: DATA_FORMAT + 1 }],
     ['older format', { ...WORKSPACE, schemaVersion: DATA_FORMAT - 1 }],
@@ -1143,7 +1327,11 @@ describe('R610: what is left in Da_smistare', () => {
   ])('touches nothing in a read-only folder: %s', async (_, workspace) => {
     await putBack();
     await store.writeJsonAtomic('_app/workspace.json', workspace);
-    expect(await run()).toMatchObject({ trashed: 0, filed: 0, skipped: [{ why: 'not-moved' }] });
+    expect(await runLater()).toMatchObject({
+      trashed: 0,
+      filed: 0,
+      skipped: [{ why: 'read-only' }],
+    });
     untouched();
     // Nor is a missing copy filed.
     fs.files.delete(underBollette()[0] ?? '');
@@ -1158,7 +1346,7 @@ describe('R610: what is left in Da_smistare', () => {
       (bill ?? '').replace('.json', ' (Copia in conflitto di Uno 2026-12-01).json'),
       fs.files.get(bill ?? '') ?? '',
     );
-    expect((await run()).trashed).toBe(0);
+    expect((await runLater()).trashed).toBe(0);
     untouched();
   });
 
@@ -1172,7 +1360,7 @@ describe('R610: what is left in Da_smistare', () => {
     await dismissDoc(io, doc);
     fs.put(`${INBOX}/sconosciuto.pdf`, '%PDF mai visto');
     const trash = vi.spyOn(fs, 'trashIfFiled');
-    const result = await run();
+    const result = await runLater();
     expect(result.trashed).toBe(0);
     expect(trash).not.toHaveBeenCalled();
     expect(result.skipped).toMatchObject([{ file: 'sconosciuto.pdf', why: 'unreadable' }]);
@@ -1194,7 +1382,7 @@ describe('R610: what is left in Da_smistare', () => {
       documentKind: 'bill',
     });
     expect((await inboxFileState(store, fileHash)) === 'registered').toBe(true);
-    expect(await run()).toMatchObject({ trashed: 0, filed: 0, skipped: [] });
+    expect(await runLater()).toMatchObject({ trashed: 0, filed: 0, skipped: [] });
     untouched();
     fs.files.delete(`${ROOT}/${waiting}`);
     // The same file, registered in part too.
@@ -1205,7 +1393,7 @@ describe('R610: what is left in Da_smistare', () => {
       fileDocument: { pages: [2, 2], documentKind: 'bill' },
     });
     // By design: nothing to do by hand, so nothing said.
-    expect(await run()).toMatchObject({ trashed: 0, filed: 0, skipped: [] });
+    expect(await runLater()).toMatchObject({ trashed: 0, filed: 0, skipped: [] });
     untouched();
   });
 
@@ -1223,7 +1411,7 @@ describe('R610: what is left in Da_smistare', () => {
     expect(await assessFolder(store)).toEqual([]);
     const trash = vi.spyOn(store, 'trashFiled');
     const move = vi.spyOn(store, 'moveFiled');
-    expect(await run()).toMatchObject({ trashed: 0, filed: 0, skipped: [{ why: 'not-moved' }] });
+    expect(await runLater()).toMatchObject({ trashed: 0, filed: 0, skipped: [{ why: 'owners' }] });
     expect(trash).not.toHaveBeenCalled();
     expect(move).not.toHaveBeenCalled();
     untouched();
@@ -1305,6 +1493,71 @@ describe('R610: what is left in Da_smistare', () => {
       expect(underBollette().sort()).toEqual([filed.replace('.pdf', ' (2).pdf'), filed].sort());
     });
 
+    it('says why when the record names no place for the PDF (Minor 3)', async () => {
+      await tari();
+      await run();
+      const [notice] = (await loadAll(store, 'instalment', InstalmentSchema)).records;
+      const bare: Record<string, unknown> = { ...notice };
+      delete bare.filePath;
+      await store.writeJsonAtomic(recordPath('instalment', notice?.id ?? ''), bare);
+      for (const key of [...fs.files.keys()])
+        if (key.includes('/_app/journal/')) fs.files.delete(key);
+      fs.put(`${INBOX}/tari.pdf`, '%PDF avviso tari');
+      expect(await runLater()).toMatchObject({
+        trashed: 0,
+        filed: 0,
+        skipped: [{ why: 'no-place' }],
+      });
+      expect(fs.files.has(`${INBOX}/tari.pdf`)).toBe(true);
+    });
+
+    it('two registered before with one path: the second gets a free name, and both undo (Minor 4)', async () => {
+      const stuck = Object.assign(Object.create(store) as TauriStore, {
+        moveFiled: () => Promise.resolve('missing' as const),
+      });
+      await tari('uno.pdf');
+      const one = await readInbox({ store: stuck, readPdf, ...who });
+      // Another notice of the same day and months, left there by an earlier version of Robin.
+      const other = '%PDF avviso tari, un altro';
+      fs.put(`${INBOX}/due.pdf`, other);
+      const [first] = (await loadAll(store, 'instalment', InstalmentSchema)).records;
+      await commitChange(
+        store,
+        {
+          profileId: 'u-1',
+          kind: 'instalment.register',
+          apartmentId: 'apt-1',
+          summary: 'Prova',
+          changes: [
+            {
+              path: recordPath('instalment', 'tari-due'),
+              before: undefined,
+              after: {
+                ...first,
+                id: 'tari-due',
+                rev: 1,
+                originalName: 'due.pdf',
+                fileHash: await hashBytes(new TextEncoder().encode(other)),
+              },
+            },
+          ],
+        },
+        clock,
+        () => 'op-due',
+      );
+      expect(await run()).toMatchObject({ filed: 2, skipped: [] });
+      const [plain = ''] = underBollette().sort((a, b) => a.length - b.length);
+      expect(underBollette().sort()).toEqual([plain.replace('.pdf', ' (2).pdf'), plain].sort());
+      // The first is undone; the second is still found under its own name.
+      const op = one.registered[0]?.operationId ?? '';
+      const freed = await undoAutomatic(store, op, who);
+      expect(freed).toBe('undone');
+      expect(await undoAutomatic(store, 'op-due', who)).toBe('undone');
+      expect(underBollette()).toEqual([]);
+      expect(fs.files.has(`${INBOX}/uno.pdf`)).toBe(true);
+      expect(fs.files.has(`${INBOX}/due.pdf`)).toBe(true);
+    });
+
     it('registered with «Registra le N»: its PDF is filed', async () => {
       const profile = recordPath('supplierProfile', 'prof-luce');
       const trusted = await store.readJson(profile);
@@ -1350,7 +1603,7 @@ describe('R610: what is left in Da_smistare', () => {
         `${ROOT}/${apartmentFolder('Appartamento Due')}/Da_smistare/t.pdf`,
         '%PDF avviso tari',
       );
-      expect(await run()).toMatchObject({ trashed: 1, skipped: [] });
+      expect(await runLater()).toMatchObject({ trashed: 1, skipped: [] });
       const [op] = saved.status === 'saved' ? (saved.undo ?? []) : [];
       expect(await undoAutomatic(store, op ?? '', who)).toBe('undone');
       expect(fs.files.has(`${INBOX}/tari.pdf`)).toBe(true);

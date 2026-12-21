@@ -79,10 +79,20 @@ non sono lo stesso file (nemmeno un hard link, `same-file`); la copia non è vuo
 quell'impronta; il PDF ha quell'impronta. A ogni dubbio o errore il file resta. Il Cestino: su macOS
 `NSFileManager trashItemAtURL` (niente Finder, quindi nessun permesso da chiedere; senza Cestino sul
 disco dà errore), su Windows `IFileOperation`, fermato in `PreDeleteItem` quando Windows non
-metterebbe il file nel Cestino (per esempio un disco di rete). Mai una cancellazione definitiva.
+metterebbe il file nel Cestino (per esempio un disco di rete). L'app non chiede mai una cancellazione definitiva.
 Nessun pacchetto nuovo: `same-file` `=1.0.6`, `objc2-foundation` `=0.3.2`, `windows` e
 `windows-core` `=0.62.2` erano già nel `Cargo.lock`. Nessun permesso nuovo. Resta la finestra di
 pochi microsecondi tra la lettura e il Cestino, da cui il file si riprende.
+Mai alla prima lettura: l'app chiama il comando solo 10 minuti o più dopo che questo computer ha
+visto quel file in quel posto (`leftovers` in `machine-settings.json`: impronte, mai nomi; se manca
+o non si legge, il file conta come mai visto), e mai durante un annullo. I 10 minuti lasciano
+arrivare tutto l'annullo fatto su un altro computer. Resta un caso: un computer rimasto più a lungo
+senza sincronizzare può mettere nel Cestino la copia di `Da_smistare` mentre l'altro ha tolto quella
+di `Bollette`; il file è allora nel Cestino di quel computer.
+Su Windows Microsoft documenta che un errore di `PreDeleteItem` annulla la cancellazione
+(`IFileOperationProgressSink::PreDeleteItem`) e che il segno 0x80 vuol dire «Recycle on file delete,
+if possible» (`TRANSFER_SOURCE_FLAGS`); non dice se Windows lo toglie per un file troppo grande, un
+disco senza Cestino o un Cestino spento. Da provare lì prima di una versione.
 
 ## Permessi
 

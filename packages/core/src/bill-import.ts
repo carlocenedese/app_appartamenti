@@ -145,10 +145,38 @@ export async function registeredPdf(
   const apartment = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
     (a) => a.id === record.apartmentId,
   );
+  if (apartment === undefined) return { pdf: undefined, owners: false };
+  const owners = 'folder' in record && record.folder !== undefined;
+  const filePath = 'kind' in record ? await noticeFilePath(store, apartment, record) : undefined;
   return {
-    pdf: apartment === undefined ? undefined : billPdf(apartment, record),
-    owners: 'folder' in record && record.folder !== undefined,
+    pdf: billPdf(apartment, filePath === undefined ? record : { ...record, filePath }),
+    owners,
   };
+}
+
+/**
+ * R610: where the PDF of a TARI notice is, or would go. Two notices registered before R610 may
+ * have the same `filePath`: the second is under the next free name, `<name> (n).pdf`, without
+ * a change of its record, which would stop the undo of its registration.
+ */
+async function noticeFilePath(
+  store: Store,
+  apartment: Apartment,
+  notice: Instalment,
+): Promise<string | undefined> {
+  const { filePath, fileHash } = notice;
+  if (filePath === undefined || fileHash === undefined) return filePath;
+  const { filed } = billFileMove(apartment, filePath);
+  if (await holdsFile(store, filed, fileHash)) return filePath;
+  // Under a later name even when the first is free again (the other notice was undone).
+  const dir = filed.slice(0, filed.lastIndexOf('/'));
+  const stem = filed.slice(dir.length + 1).replace(/\.pdf$/iu, '');
+  for (const name of await store.list(dir)) {
+    if (name.startsWith(`${stem} (`) && (await holdsFile(store, `${dir}/${name}`, fileHash))) {
+      return `${filePath.slice(0, filePath.lastIndexOf('/') + 1)}${name}`;
+    }
+  }
+  return freeFilePath(store, apartment, { filePath }, fileHash);
 }
 
 /**

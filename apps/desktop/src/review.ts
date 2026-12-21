@@ -135,8 +135,8 @@ const RESCAN_EMPTY = TEXT.rescanEmpty;
 
 /**
  * R583: off (`aria-disabled`, still reachable by the keyboard), saying why in its tooltip and its
- * description, while the folder is read-only or no Da_smistare holds a PDF; the shell checks the
- * second again when Robin comes back in front.
+ * description, while the folder is read-only or no Da_smistare holds something to read or list
+ * (R610); the shell checks the second again when Robin comes back in front.
  */
 export function setRescanEmpty(root: ParentNode, empty: boolean | undefined): void {
   const button = root.querySelector<HTMLButtonElement>('.rescan-button');

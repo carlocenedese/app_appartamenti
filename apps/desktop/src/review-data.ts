@@ -9,6 +9,7 @@ import {
   BillSchema,
   dismissPendingDocument,
   hashBytes,
+  holdsFile,
   importBill,
   isArchived,
   loadAll,
@@ -265,7 +266,10 @@ async function fileRegistered(io: ReviewIo, doc: ReviewDoc, ids: readonly string
   if (pdf === undefined || doc.path === undefined) return { bill };
   let moved = false;
   try {
-    moved = (await io.store.moveFiled(doc.path, pdf.filed, pdf.fileHash)) === 'moved';
+    // The same PDF already there (an undo left it, or a reading filed it) is filed too (R610).
+    moved =
+      (await io.store.moveFiled(doc.path, pdf.filed, pdf.fileHash)) === 'moved' ||
+      (await holdsFile(io.store, pdf.filed, pdf.fileHash));
   } catch {
     // Registered all the same: the screen says the PDF stayed in Da_smistare.
   }
