@@ -449,7 +449,7 @@ function monthPanel(
       const pick = button(TEXT.correctOne(formatEuro(p.amount), day(p.date)), () =>
         openIn(slot, from, (close) => correctionPanel(input, p, close)),
       );
-      pick.className = 'btn btn-outline';
+      pick.className = 'btn btn-secondary';
       box.append(p.locked === undefined ? pick : lockedButton(pick, p.locked));
     }
     const cancel = button(TEXT.cancel, shut);
@@ -709,7 +709,7 @@ function reminderPanel(
   const row = el('div', 'deposit-actions');
   // Close first, then the action (audit A11).
   const shut = button(TEXT.close, close);
-  shut.className = 'btn btn-outline';
+  shut.className = 'btn btn-secondary';
   row.append(shut);
   if (actions !== undefined) {
     const copy = button(TEXT.copy, () => {
@@ -919,7 +919,7 @@ export function renderTenant(outlet: HTMLElement, state: TenantState): void {
         toTab.select?.('pagamenti');
         statement.querySelector<HTMLElement>('h2')?.focus();
       });
-      see.className = 'btn btn-outline btn-small';
+      see.className = 'btn btn-secondary btn-small';
       box.append(see);
     }
     parts.push(box);

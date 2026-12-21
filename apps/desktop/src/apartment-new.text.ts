@@ -277,8 +277,8 @@ export const TEXT = texts<{
     addIntro:
       'L’appartamento, il suo conto, il contratto e chi c’è in ogni camera: Robin salva tutto insieme alla fine e crea le cartelle dell’appartamento.',
     save: 'Salva',
-    previous: 'Passo precedente',
-    next: 'Passo successivo',
+    previous: 'Indietro',
+    next: 'Avanti',
     confirmBeds: 'Confermo: posti letto e inizio dell’annualità cambiano ogni conguaglio',
     confirmHelp: 'Serve solo se li cambi.',
     confirmNeeded:
@@ -435,8 +435,8 @@ export const TEXT = texts<{
     addIntro:
       'The apartment, its account, the contract and who is in each room: Robin saves everything together at the end and creates the folders of the apartment.',
     save: 'Save',
-    previous: 'Previous step',
-    next: 'Next step',
+    previous: 'Back',
+    next: 'Next',
     confirmBeds: 'I confirm: beds and the start of the lease year change every settlement',
     confirmHelp: 'Needed only if you change them.',
     confirmNeeded: 'Beds and the start of the lease year change every settlement: tick to confirm.',

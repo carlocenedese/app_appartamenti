@@ -45,6 +45,7 @@
 .spacer {
   flex: 1;
 }
+/* Only the round ‹ › between documents (R601): every other secondary is `btn-secondary`. */
 .shell .btn-outline {
   border: 1px solid var(--neutri-filo-forte);
   background: var(--neutri-superficie);

@@ -185,7 +185,7 @@ export function takeoverCard(options: TakeoverOptions, actions: TakeoverActions)
     slot.replaceChildren(panel);
     panel.querySelector<HTMLElement>('h2')?.focus();
   });
-  open.className = 'btn btn-outline';
+  open.className = 'btn btn-secondary';
   const way = el('div');
   way.append(open);
   card.append(withInfo(title, 'subentro-info', [TEXT.when]), way, slot);
@@ -328,7 +328,7 @@ export function depositCard(first: DepositStatement, actions: TakeoverActions): 
       // Only when nothing is owed to who leaves: the deposit is kept whole (E6).
       if (statement.total <= 0) {
         const keep = button(TEXT.withheld, openKeep);
-        keep.className = 'btn btn-outline';
+        keep.className = 'btn btn-secondary';
         buttons.append(keep);
       }
     }

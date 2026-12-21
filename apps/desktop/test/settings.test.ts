@@ -373,7 +373,7 @@ describe('«Cartelle dei gruppi» (plan 104)', () => {
     // «Aggiungi cartella» is on the row of the title.
     const add = card().querySelector('h2')?.nextElementSibling;
     expect(add?.textContent).toBe('Aggiungi cartella');
-    expect(add?.className).toBe('btn btn-small btn-outline');
+    expect(add?.className).toBe('btn btn-small btn-secondary');
     expect(card().textContent).not.toContain('Cartella leggibile');
     draw({ ...withGroups(), writable: false } as SettingsState);
     expect(rowOf('Gruppo A').querySelector('.sign')?.className).toBe('sign sign-todo');

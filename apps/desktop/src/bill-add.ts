@@ -273,7 +273,7 @@ function paidBar(
   when.addEventListener('change', () => {
     other.wrap.hidden = when.value !== 'other';
   });
-  const run = el('button', 'btn btn-small btn-outline');
+  const run = el('button', 'btn btn-small btn-secondary');
   run.type = 'button';
   const problem = el('p', 'field-error bills-selection-error');
   problem.setAttribute('role', 'alert');

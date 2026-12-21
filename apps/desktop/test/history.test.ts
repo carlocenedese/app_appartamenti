@@ -68,7 +68,7 @@ describe('Storico, a bill outside every annualità (plan 88)', () => {
     ]);
     expect(texts('.out-of-period-detail button')).toEqual(['Documento']);
     expect(
-      outlet.querySelector('.out-of-period-detail button')?.classList.contains('btn-outline'),
+      outlet.querySelector('.out-of-period-detail button')?.classList.contains('btn-secondary'),
     ).toBe(true);
     outlet.querySelector<HTMLButtonElement>('.out-of-period-detail button')?.click();
     expect(openDocument).toHaveBeenCalledWith(document);
@@ -456,7 +456,7 @@ describe('Storico, the bills of each period (plan 96)', () => {
     expect(opens[0]?.getAttribute('aria-expanded')).toBe('true');
     const actions = [...outlet.querySelectorAll<HTMLButtonElement>('.history-bill-actions button')];
     expect(actions.map((b) => b.textContent)).toEqual(['Documento', 'Collega il PDF']);
-    expect(actions[0]?.classList.contains('btn-outline')).toBe(true);
+    expect(actions[0]?.classList.contains('btn-secondary')).toBe(true);
     actions[0]?.click();
     actions[1]?.click();
     expect(openDocument).toHaveBeenCalledWith(document);

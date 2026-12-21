@@ -187,14 +187,14 @@ function billTitleCell(
   const { document } = row;
   if (document !== undefined && openDocument !== undefined) {
     const open = button(TEXT.document, () => openDocument(document));
-    open.className = 'btn btn-small btn-outline';
+    open.className = 'btn btn-small btn-secondary';
     open.setAttribute('aria-label', TEXT.documentOf(title));
     buttons.push(open);
   }
   // A closed or sent period, and a bill a closing counted, stay read only: only what opens.
   if (row.linkable === true && !closed && row.locked === undefined && link !== undefined) {
     const pick = button(TEXT.link, () => link(row));
-    pick.className = 'btn btn-small btn-outline';
+    pick.className = 'btn btn-small btn-secondary';
     pick.setAttribute('aria-label', TEXT.linkOf(title));
     buttons.push(pick);
   }
@@ -246,7 +246,7 @@ function periodBills(
       } else toggle.focus();
       periodBills(cell, label, load, actions);
     });
-    retry.className = 'btn btn-small btn-outline';
+    retry.className = 'btn btn-small btn-secondary';
     cell.replaceChildren(el('p', 'muted', TEXT.billsUnread), retry);
   };
   load(label).then((data) => {
@@ -429,13 +429,13 @@ function outsideRow(b: OutOfPeriodBill, actions: Actions): HTMLElement {
   const { document } = b;
   if (document !== undefined && openDocument !== undefined) {
     const open = button(TEXT.document, () => openDocument(document));
-    open.className = 'btn btn-small btn-outline';
+    open.className = 'btn btn-small btn-secondary';
     open.setAttribute('aria-label', TEXT.documentOf(title));
     buttons.append(open);
   }
   if (b.linkable === true && link !== undefined) {
     const pick = button(TEXT.link, () => link(b));
-    pick.className = 'btn btn-small btn-outline';
+    pick.className = 'btn btn-small btn-secondary';
     pick.setAttribute('aria-label', TEXT.linkOf(title));
     buttons.append(pick);
   }
@@ -748,7 +748,7 @@ function importBar(state: PastPart, info?: HTMLElement): HTMLElement[] {
   const { importPast } = state;
   if (importPast === undefined) return info === undefined ? [] : [bar];
   const slot = el('div', 'payables-slot');
-  const open = el('button', 'btn btn-outline', TEXT.importPast);
+  const open = el('button', 'btn btn-secondary', TEXT.importPast);
   open.type = 'button';
   open.addEventListener('click', () => {
     if (slot.childElementCount === 0) importPast(slot, open);

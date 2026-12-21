@@ -146,7 +146,7 @@ function closeHref(state: Ready, line: CloseLine): string | undefined {
 function closeButton(state: Ready, note: HTMLElement): HTMLElement {
   const { actions } = state;
   const wrap = el('div', 'settlement-close');
-  const close = btn(TEXT.close, 'btn-small btn-outline');
+  const close = btn(TEXT.close, 'btn-small btn-secondary');
   const slot = el('div', 'settlement-close-slot');
   const why = el('div', 'settlement-refusal');
   why.hidden = true;
@@ -254,7 +254,7 @@ function closePanel(
  */
 function reopenButton(state: Ready): HTMLElement {
   const wrap = el('div', 'settlement-close');
-  const open = btn(TEXT.reopen, 'btn-small btn-outline');
+  const open = btn(TEXT.reopen, 'btn-small btn-secondary');
   const slot = el('div', 'settlement-close-slot');
   const cancel = (): void => {
     slot.replaceChildren();
@@ -351,7 +351,7 @@ function steps(state: Ready): HTMLElement {
     step.sentOn === undefined ? TEXT.toSend : TEXT.sentOn(day(step.sentOn)),
   );
   if (step.sentOn === undefined) {
-    const send = btn(TEXT.markSent, 'btn-small btn-outline');
+    const send = btn(TEXT.markSent, 'btn-small btn-secondary');
     act(send, state.actions, state.actions.markSent, true);
     sent.append(send);
   }
@@ -743,7 +743,7 @@ export function renderSettlement(outlet: HTMLElement, state: SettlementState): v
   );
   const chosen = choice.querySelector('select');
   if (chosen !== null) chosen.value = view.label;
-  const excel = btn(TEXT.exportExcel, 'btn-outline');
+  const excel = btn(TEXT.exportExcel, 'btn-secondary');
   act(excel, actions, actions.exportExcel);
   // The «i» of the tab before the period (R542).
   bar.append(

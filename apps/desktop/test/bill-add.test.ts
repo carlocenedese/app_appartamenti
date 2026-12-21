@@ -470,7 +470,7 @@ describe('«Segna pagate» on several bills (R585)', () => {
     expect(run()?.textContent).toBe('Segna pagate le 2');
     // One primary on the page, «Aggiungi bolletta»: the bar is an outline, as in «Movimenti»
     // (UI audit B 4).
-    expect(run()?.classList.contains('btn-outline')).toBe(true);
+    expect(run()?.classList.contains('btn-secondary')).toBe(true);
     expect([...outlet.querySelectorAll('.btn-primary')].map((b) => b.textContent)).toEqual([
       'Aggiungi bolletta',
     ]);

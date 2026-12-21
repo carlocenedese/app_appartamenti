@@ -34,7 +34,16 @@
   gap: var(--spazio-4);
 }
 
-/* Buttons (REGOLE §4): pill, 44 high; pressed scales to 0.98, disabled at 42%. */
+/*
+ * Buttons (REGOLE §4): pill, 44 high; pressed scales to 0.98, disabled at 42%.
+ * One family (R601, choice 1):
+ * - `btn-primary`: the main action, one per screen (a panel's write is the panel's one);
+ * - `btn-secondary`: every other button, light fill (`btn-small` where space is tight);
+ * - `row-action`: the action of a table row, a link on a 32 px target (payables.css);
+ * - `icon-action`: an action with a familiar icon and its tooltip (icon-action.ts);
+ * - `btn-danger`: a write that takes something away, red, kept apart from «Annulla».
+ * `btn-outline` is only the round ‹ › of «Da rivedere · Documenti» (review.css).
+ */
 .shell .btn {
   flex: none;
   display: inline-flex;

@@ -202,7 +202,7 @@ function groupButton(
   run: () => Promise<ActionOutcome | undefined>,
   quiet = false,
 ): HTMLButtonElement {
-  const button = el('button', 'btn btn-small btn-outline', label);
+  const button = el('button', 'btn btn-small btn-secondary', label);
   button.type = 'button';
   button.setAttribute('aria-label', `${label}: ${name}`);
   const { toast, reload } = panelActions(state, 'cartella');
@@ -256,7 +256,7 @@ function folderCard(state: Ready): HTMLElement {
     );
     return card;
   }
-  const add = el('button', 'btn btn-small btn-outline', TEXT.addFolder);
+  const add = el('button', 'btn btn-small btn-secondary', TEXT.addFolder);
   add.type = 'button';
   add.addEventListener('click', group.add);
   head.append(add);
@@ -391,7 +391,7 @@ function opener(
   slot: HTMLElement,
   panelOf: (close: () => void) => HTMLElement,
 ): HTMLButtonElement {
-  const button = el('button', 'btn btn-small btn-outline', label);
+  const button = el('button', 'btn btn-small btn-secondary', label);
   button.type = 'button';
   button.setAttribute('aria-label', `${label}: ${name}`);
   button.addEventListener('click', () => {
