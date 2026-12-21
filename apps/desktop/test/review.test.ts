@@ -636,7 +636,7 @@ describe('renderReview', () => {
     const selects = [...outlet.querySelectorAll<HTMLSelectElement>('select[id^="campo-utenza-"]')];
     expect(selects).toHaveLength(2);
     expect(outlet.querySelector('label[for="campo-utenza-0"]')?.textContent).toBe(
-      'Utenza 00000000000001 · € 30,00 *',
+      '00000000000001 · € 30,00 *',
     );
     button("Conferma l'avviso").click();
     expect(input.onConfirm).not.toHaveBeenCalled();

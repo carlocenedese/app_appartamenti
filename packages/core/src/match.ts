@@ -146,7 +146,7 @@ const shared = (instalment: Instalment) => instalment.shared as NonNullable<Inst
 
 /**
  * Why the instalments of one shared notice (all live, same `groupId`) cannot be matched:
- * `incomplete` with fewer than two, `inconsistent` when they disagree on paying account, due date
+ * `incomplete` with fewer than two and no utility known to be out of Robin (R611), `inconsistent` when they disagree on paying account, due date
  * or total, or a weight is not positive; `undefined` when the notice is valid.
  */
 export function sharedGroupProblem(group: Instalment[]): InvalidGroup['reason'] | undefined {

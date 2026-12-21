@@ -194,7 +194,7 @@ export const TEXT = texts<{
     utilities: 'Di chi è ogni utenza',
     utilitiesHelp:
       'Robin lo ricorda per i prossimi avvisi. La quota di un appartamento che non è in Robin non va ai tuoi inquilini.',
-    utility: (label, amount) => `Utenza ${label} · ${amount}`,
+    utility: (label, amount) => `${label} · ${amount}`,
     choose: 'Scegli…',
     chooseApartment: "Scegli l'appartamento.",
     notInRobin: 'Non è in Robin',
@@ -315,7 +315,7 @@ export const TEXT = texts<{
     utilities: 'Which apartment each utility belongs to',
     utilitiesHelp:
       'Robin remembers it for the next notices. The share of an apartment that is not in Robin is not charged to your tenants.',
-    utility: (label, amount) => `Utility ${label} · ${amount}`,
+    utility: (label, amount) => `${label} · ${amount}`,
     choose: 'Choose…',
     chooseApartment: 'Choose the apartment.',
     notInRobin: 'Not in Robin',

@@ -702,7 +702,9 @@ export const InstalmentSchema = RecordBaseSchema.extend({
        * same on every instalment of the notice. Their part of the debit goes to nobody.
        */
       outside: z
-        .array(z.object({ label: NonEmptyString, amount: CentsSchema }))
+        .array(
+          z.object({ label: NonEmptyString, amount: CentsSchema.refine((amount) => amount > 0) }),
+        )
         .min(1)
         .optional(),
     })

@@ -388,6 +388,24 @@ describe('the sheet «TARI» of the owners file (R609)', () => {
     // Below the line of the state, as in rowsOf.
     (buildOwnersWorkbook(input).sheets[1]?.rows.slice(1) ?? []).map((r) => r.map(plain));
 
+  it('R611: has the part of the utilities not in Robin in two columns, with their total', () => {
+    const input = withNotices(notice('a', read));
+    const tari = new Map(
+      [...input.tari].map(([id, debit]) => [
+        id,
+        { ...debit, outside: { inNotice: cents(500), share: cents(501) } },
+      ]),
+    );
+    const [head, row, sum] = sheetOf({ ...input, tari });
+    expect(head?.slice(-3)).toEqual([
+      "Non in Robin: nell'avviso",
+      "Non in Robin: quota dell'addebito",
+      'Nota',
+    ]);
+    expect(row?.slice(-3, -1)).toEqual([5, 5.01]);
+    expect(sum?.slice(-2)).toEqual([5, 5.01]);
+  });
+
   it('has one row for each notice, the parts of each apartment and the whole sentence', () => {
     const input = withNotices(notice('a', read));
     expect(sheetOf(input)).toEqual([

@@ -481,6 +481,32 @@ describe('proposalFromExtraction: TARI', () => {
       ...extra,
     });
 
+  it('R611: one utility here and one not in Robin; with one unknown the notice stays incomplete', () => {
+    const [first, second] = tariResult().parts;
+    if (first === undefined || second === undefined) throw new Error('no parts');
+    const mine = tariContext().supplies?.filter((x) => x.label === first.label) ?? [];
+    const propose = (extra: typeof first | undefined) =>
+      asTari(
+        proposalFromExtraction(
+          { ...tariResult(), parts: [first, second, ...(extra === undefined ? [] : [extra])] },
+          { ...tariContext({ supplies: mine }), outside: [second.label] },
+          ids(),
+        ),
+      );
+    const problem = (proposal: ReturnType<typeof propose>) =>
+      sharedGroupProblem(
+        proposal.instalments.map((i) => ({ ...i, v: 1, rev: 1, fileHash: 'a'.repeat(64) })),
+      );
+    const whole = propose(undefined);
+    expect(whole.instalments).toHaveLength(1);
+    expect(whole.instalments[0]?.shared?.outside).toEqual([
+      { label: second.label, amount: second.amount },
+    ]);
+    expect(problem(whole)).toBeUndefined();
+    // A third utility nobody answered for: never the whole debit on the two known.
+    expect(problem(propose({ ...second, label: 'Terza' }))).toBe('incomplete');
+  });
+
   it('proposes one instalment per supply, sharing the group, and they split a debit', () => {
     const proposal = asTari(proposalFromExtraction(tariResult(), tariContext(), ids('i')));
     expect(proposal.instalments).toHaveLength(2);

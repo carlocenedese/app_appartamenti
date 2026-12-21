@@ -592,6 +592,13 @@ function tariProposal(
       }
       seen.add(key);
     }
+    // Only when every utility has an answer: with one left out, the notice stays incomplete and
+    // its debit is not split among the others (R611).
+    const answered = result.parts.every(
+      (part) =>
+        known.some((k) => k.supplyId === byLabel.get(foldText(part.label))?.id) ||
+        outside.some((o) => o.label === part.label),
+    );
     const groupId = newId();
     for (const { apartmentId, amount, supplyId, coversFrom, coversTo } of known) {
       instalments.push({
@@ -609,7 +616,7 @@ function tariProposal(
           groupId,
           groupTotal: total,
           weight: amount,
-          ...(outside.length === 0 ? {} : { outside }),
+          ...(outside.length === 0 || !answered ? {} : { outside }),
         },
       });
     }
