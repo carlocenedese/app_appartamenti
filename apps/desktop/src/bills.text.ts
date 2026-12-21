@@ -35,7 +35,6 @@ export const TEXT = texts<{
   crossingIn: (amount: string) => string;
   select: (title: string) => string;
   document: (title: string) => string;
-  openPdf: string;
   linkPdf: (title: string) => string;
   link: string;
   markPaid: (title: string) => string;
@@ -112,7 +111,6 @@ export const TEXT = texts<{
     crossingIn: (amount) => `A cavallo: ${amount} in questo periodo`,
     select: (title) => `Seleziona: ${title}`,
     document: (title) => `Documento: ${title}`,
-    openPdf: 'Apri il PDF',
     linkPdf: (title) => `Collega il PDF: ${title}`,
     link: 'Collega il PDF',
     markPaid: (title) => `Segna pagata: ${title}`,
@@ -195,7 +193,6 @@ export const TEXT = texts<{
     crossingIn: (amount) => `Spans two periods: ${amount} in this one`,
     select: (title) => `Select: ${title}`,
     document: (title) => `Document: ${title}`,
-    openPdf: 'Open the PDF',
     linkPdf: (title) => `Link the PDF: ${title}`,
     link: 'Link the PDF',
     markPaid: (title) => `Mark as paid: ${title}`,
