@@ -153,7 +153,10 @@ export interface ShellInput {
   autoIcons?: boolean;
   /** «Modifica» in the head of an apartment (R479); absent: no button. */
   onEdit?: (apartmentId: string) => void;
-  /** «Nuovo contratto» beside «Modifica» (R549); absent: no button. */
+  /**
+   * Unused: «Nuovo contratto» moved to the Inquilini bar (choice 5, R602). Kept until the frame
+   * stops passing it; the integration commit removes it.
+   */
   onNewContract?: (apartmentId: string) => void;
   /** The known groups (R541): with two or more, a selector under the brand. */
   groups?: readonly { folder: string; label: string; current: boolean }[];
@@ -409,7 +412,6 @@ function apartmentHead(
   apartment: { id: string; name: string },
   tab: ApartmentTab,
   onEdit?: (apartmentId: string) => void,
-  onNewContract?: (apartmentId: string) => void,
   avatarOf?: AvatarOf,
 ): HTMLElement[] {
   const crumbs = el('nav', 'breadcrumbs');
@@ -426,12 +428,6 @@ function apartmentHead(
     avatarOf?.({ kind: 'apartment', id: apartment.id }, apartment.name, { editable: true }) ??
     avatar(apartment.name);
   head.append(face, el('h1', '', apartment.name));
-  if (onNewContract !== undefined) {
-    const add = button(TEXT.newContract, () => onNewContract(apartment.id));
-    add.className = 'btn btn-secondary btn-small apartment-edit';
-    add.setAttribute('aria-label', TEXT.newContractOf(apartment.name));
-    head.append(add);
-  }
   if (onEdit !== undefined) {
     const edit = button(TEXT.edit, () => onEdit(apartment.id));
     edit.className = 'btn btn-secondary btn-small apartment-edit';
@@ -470,9 +466,7 @@ export function renderShell(
   if (apartment !== undefined && route.page === 'appartamento') {
     // The page of a tenant has its own breadcrumbs and head (Figma 10).
     if (route.tenant === undefined)
-      main.append(
-        ...apartmentHead(apartment, route.tab, input.onEdit, input.onNewContract, input.avatarOf),
-      );
+      main.append(...apartmentHead(apartment, route.tab, input.onEdit, input.avatarOf));
   } else if (route.page === 'appartamento' && input.apartments.length > 0) {
     // An address of an apartment the group does not have (removed, or typed by hand).
     const back = link('', { page: 'appartamenti' }, false);

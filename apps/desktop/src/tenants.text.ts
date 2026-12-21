@@ -46,6 +46,7 @@ export const TEXT = texts<{
   tenants: string;
   about: string;
   add: string;
+  newContract: string;
   handover: (out: string, lastDay: string, incoming: string, firstDay: string) => string;
   none: (period: string) => string;
 }>({
@@ -116,6 +117,7 @@ export const TEXT = texts<{
     about:
       'Dati personali (documento, codice fiscale, residenza) restano nella parte riservata ai proprietari: non finiscono negli Excel né nei messaggi.',
     add: 'Aggiungi inquilino',
+    newContract: 'Nuovo contratto',
     handover: (out, lastDay, incoming, firstDay) =>
       `${out} esce il ${lastDay}: ${incoming} subentra dal ${firstDay}.`,
     none: (period) => `Nessun inquilino nel periodo ${period}.`,
@@ -189,6 +191,7 @@ export const TEXT = texts<{
     about:
       'Personal data (document, tax code, residence) stay in the part reserved for the owners: they never go into the Excel files or the messages.',
     add: 'Add tenant',
+    newContract: 'New contract',
     handover: (out, lastDay, incoming, firstDay) =>
       `${out} leaves on ${lastDay}: ${incoming} takes over from ${firstDay}.`,
     none: (period) => `No tenants in the period ${period}.`,

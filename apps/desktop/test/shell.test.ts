@@ -294,17 +294,13 @@ describe('renderShell', () => {
     expect(root.querySelector('.apartment-head button')).toBeNull();
   });
 
-  it('puts «Nuovo contratto» before «Modifica», when a contract can be added (R549)', () => {
-    const added: string[] = [];
+  it('keeps only «Modifica» in the head: «Nuovo contratto» is in Inquilini (choice 5)', () => {
     render(
       { page: 'appartamento', apartmentId: 'a1', tab: 'affitti' },
-      { onEdit: () => undefined, onNewContract: (id) => added.push(id) },
+      { onEdit: () => undefined, onNewContract: () => undefined },
     );
     const buttons = [...root.querySelectorAll<HTMLButtonElement>('.apartment-head button')];
-    expect(buttons.map((b) => b.textContent)).toEqual(['Nuovo contratto', 'Modifica']);
-    expect(buttons[0]?.getAttribute('aria-label')).toBe('Nuovo contratto di Appartamento Uno');
-    buttons[0]?.click();
-    expect(added).toEqual(['a1']);
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Modifica Appartamento Uno']);
   });
 
   describe('side bar size (R478)', () => {
