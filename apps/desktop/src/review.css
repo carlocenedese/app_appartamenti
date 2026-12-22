@@ -227,7 +227,7 @@
   min-height: var(--pulsante-altezza);
 }
 /* The chip of what waits (R573), right of the word of its tab (R606 F), on the line of the word. */
-.tabs a > .review-count {
+.tabs > * > .review-count {
   display: inline-grid;
   margin-left: var(--spazio-6);
   vertical-align: middle;

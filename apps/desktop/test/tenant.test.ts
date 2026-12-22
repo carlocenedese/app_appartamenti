@@ -573,7 +573,13 @@ describe('renderTenant', () => {
     };
     renderTenant(outlet, { kind: 'ready', page: t });
     const tabs = [...outlet.querySelectorAll<HTMLButtonElement>('[role=tab]')];
-    expect(tabs.map((b) => b.textContent)).toEqual(['Pagamenti', 'Documenti', 'Note 1', 'Dati']);
+    expect(tabs.map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+      'Pagamenti',
+      'Documenti',
+      'Note 1',
+      'Dati',
+    ]);
+    expect(tabs.map((b) => b.className)).toEqual(['', '', '', '']);
     expect(tabs.map((b) => b.getAttribute('aria-selected'))).toEqual([
       'true',
       'false',
