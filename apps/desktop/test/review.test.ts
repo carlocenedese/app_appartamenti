@@ -177,7 +177,7 @@ describe('renderReview', () => {
     expect(moves?.getAttribute('aria-label')).toBe('Movimenti, 18 da rivedere');
     setTabCount(nav, 'movimenti', 0);
     expect([moves?.textContent, moves?.getAttribute('aria-label')]).toEqual(['Movimenti', null]);
-    expect(reviewCss).toMatch(/\.tabs a > \.review-count \{[^}]*display: inline-grid;/);
+    expect(reviewCss).toMatch(/\.tabs > \* > \.review-count \{[^}]*display: inline-grid;/);
   });
 
   it('says there is nothing to review', () => {
