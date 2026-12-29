@@ -1598,8 +1598,12 @@ async function openMonths(
     parts.push(problem, buttons);
     effect.replaceChildren(formOf(confirm, run, parts));
     update();
-    // Drawn again while a write is out (the tenant changed): the new «Annulla» is held too.
-    if (writing) hold(true);
+    // Drawn again while a write is out (the tenant changed): the new «Annulla» is held too, and
+    // the new confirm is off, or a second write would start for the other tenant.
+    if (writing) {
+      hold(true);
+      confirm.disabled = true;
+    }
     const select = effect.querySelector('select');
     if (hadSelect && select !== null) select.focus();
     else title.focus();

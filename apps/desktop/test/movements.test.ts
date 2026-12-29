@@ -608,6 +608,8 @@ describe('the months panel drawn again (R592 review)', () => {
     ];
     expect(cancel.length).toBeGreaterThan(0);
     expect(cancel.every((b) => b.disabled)).toBe(true);
+    // No second write for the other tenant while the first is out.
+    expect(button('Conferma la proposta').disabled).toBe(true);
   });
 
   it('another tenant redraws the panel under its «i» title', async () => {

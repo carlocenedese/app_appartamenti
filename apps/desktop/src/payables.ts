@@ -821,7 +821,7 @@ const imuPanel: PanelOf = (state, row, onClose, adding) => {
     const year = yearInput.value.trim();
     if (take !== null) take.hidden = true;
     // A year half typed shows nothing new: what is in the fields stays («Salva» is stopped).
-    if (shown !== null && !/^\d{4}$/.test(year)) return;
+    if (shown !== null && !YEAR.test(year)) return;
     const mine = state.imuYears.filter((y) => y.apartmentId === flat.node.value);
     const record = mine.find((y) => y.year === year);
     others = new Map();
