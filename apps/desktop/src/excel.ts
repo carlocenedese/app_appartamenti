@@ -42,7 +42,7 @@ function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => voi
   // secondary, «Crea di nuovo» discreet. With no file, «Crea» is the one action.
   const create = el(
     'button',
-    `btn ${file.exists ? 'btn-link' : 'btn-secondary'} excel-create`,
+    `${file.exists ? 'btn-link' : 'btn btn-secondary'} excel-create`,
     TEXT.create(file.exists),
   );
   create.type = 'button';
