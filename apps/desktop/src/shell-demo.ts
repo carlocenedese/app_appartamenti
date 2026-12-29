@@ -263,7 +263,8 @@ import { renderAppearanceCard, setTextSize, watchTheme } from './theme';
 import { TEXT } from './shell-demo.text';
 import { createToaster } from './toast';
 import type { Toast } from './toast';
-import { el, readOnlyText } from './view-util';
+import { button, el, readOnlyText } from './view-util';
+import { TEXT as HOME } from './home.text';
 
 type Loaded = Extract<HomeData, { status: 'loaded' }>;
 
@@ -2896,9 +2897,16 @@ export async function showShellDemo(
         // A newer reading is on its way: it draws, not this one.
         if (mine !== reviewTurn) return;
         if (!loading) afterAction = false;
+        // The tabs stay, as while it reads; said aloud, with a way to try again.
+        const line = el('p', 'banner-error', TEXT.documentsUnread);
+        line.setAttribute('role', 'alert');
+        const retry = button(HOME.retry, () => showReview(outlet));
+        retry.classList.add('btn-small');
         outlet.replaceChildren(
           el('h1', '', pageTitle('da-rivedere')),
-          el('p', 'banner-error', TEXT.documentsUnread),
+          reviewTabs('documenti'),
+          line,
+          retry,
         );
       },
     );

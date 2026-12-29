@@ -1665,6 +1665,23 @@ describe('«Da rivedere» while it loads, and when the movements fail (UI audit 
     expect(document.querySelector('nav.tabs [aria-current="page"]')?.textContent).toBe('Documenti');
   });
 
+  it('documents that cannot be read: the tabs stay, the line is an alert, «Riprova» reads again (SCREENS-7)', async () => {
+    hoisted.reviewDocs = () => Promise.reject(new Error('x'));
+    await at('/#/da-rivedere');
+    const alert = () => document.querySelector('main p.banner-error[role=alert]')?.textContent;
+    await vi.waitFor(() =>
+      expect(alert()).toBe('Non è stato possibile leggere i documenti da rivedere.'),
+    );
+    expect(document.querySelector('nav.tabs [aria-current="page"]')?.textContent).toBe('Documenti');
+    hoisted.reviewDocs = () => Promise.resolve([]);
+    const retry = [...document.querySelectorAll<HTMLButtonElement>('main button')].find(
+      (b) => b.textContent === 'Riprova',
+    );
+    retry?.click();
+    await vi.waitFor(() => expect(alert()).toBeUndefined());
+    expect(document.querySelector('nav.tabs [aria-current="page"]')?.textContent).toBe('Documenti');
+  });
+
   it('the chip of the other tab is the count of its list once read, not the one of the dashboard (R606 F, review round 2)', async () => {
     // The list shows what the dashboard does not count (here: three documents, none counted).
     hoisted.reviewDocs = () => Promise.resolve(DEMO_REVIEW);

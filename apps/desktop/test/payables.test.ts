@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cents, ISODate } from '@bollette/core';
-import { payableSign, payableTitle, paymentText, renderPayables } from '../src/payables';
+import {
+  dateField,
+  payableSign,
+  payableTitle,
+  paymentText,
+  renderPayables,
+  yearField,
+} from '../src/payables';
 import type { PayableActions, PayablesState } from '../src/payables';
 import type { F24View, ImuYearView, PayableRow } from '../src/payables-data';
 import { infoText } from './helpers/info';
@@ -147,6 +154,32 @@ const press = (label: string) =>
   [...outlet.querySelectorAll<HTMLButtonElement>('.chip-toggle')]
     .find((b) => b.textContent === label)
     ?.click();
+
+describe('the shared fields', () => {
+  const typed = <T>(f: { wrap: HTMLElement; read: () => T | null }, text: string) => {
+    const input = f.wrap.querySelector('input') as HTMLInputElement;
+    input.value = text;
+    return { value: f.read(), line: f.wrap.querySelector('.field-error') as HTMLElement };
+  };
+
+  it('a reference year is of this century: «0000» and «0026» are said (SCREENS-9)', () => {
+    expect(typed(yearField('y'), '0000').value).toBeNull();
+    expect(typed(yearField('y'), '0026').line.textContent).toBe(
+      'Scrivi un anno di quattro cifre, come 2026.',
+    );
+    expect(typed(yearField('y'), '2026').value).toBe(2026);
+  });
+
+  it('an error that was said keeps its line when corrected, so nothing below moves (VISUAL-3)', () => {
+    const field = dateField('d', 'Data', '');
+    expect(typed(field, '01/10/2026').line.classList.contains('field-error-said')).toBe(false);
+    expect(typed(field, '31/02/2026').line.textContent).not.toBe('');
+    const { value, line } = typed(field, '01/10/2026');
+    expect(value).toBe('2026-10-01');
+    expect(line.textContent).toBe('');
+    expect(line.classList.contains('field-error-said')).toBe(true);
+  });
+});
 
 describe('payableTitle, payableSign and paymentText', () => {
   it('names an item by its kind, its rate and its year', () => {

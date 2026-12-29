@@ -209,6 +209,9 @@ export function fieldOf(
     // Says what is wrong (nothing: all good) and tells whether the field is good.
     say: (text) => {
       error.textContent = text;
+      // Once said, the line keeps its place when it empties (review.css): the buttons below do
+      // not move under the click that follows the correction.
+      if (text !== '') error.classList.add('field-error-said');
       if (text === '') control.removeAttribute('aria-invalid');
       else control.setAttribute('aria-invalid', 'true');
       return text === '';
@@ -337,6 +340,9 @@ export function textField(id: string, label: string, help: string, value = ''): 
   return { wrap, read };
 }
 
+/** A reference year: of this century, so «0026» or «0000» is a typo said at once. */
+const YEAR = /^20\d{2}$/;
+
 export function yearField(
   id: string,
   value?: number,
@@ -347,7 +353,7 @@ export function yearField(
     if (text === '') {
       return say(more.required === true ? TEXT.writeYear : '') ? undefined : null;
     }
-    return say(/^\d{4}$/.test(text) ? '' : TEXT.yearDigits) ? Number(text) : null;
+    return say(YEAR.test(text) ? '' : TEXT.yearDigits) ? Number(text) : null;
   };
   const input = textInput(value === undefined ? '' : String(value), read);
   input.inputMode = 'numeric';
@@ -737,7 +743,7 @@ const imuPanel: PanelOf = (state, row, onClose, adding) => {
   });
   const readYear = (): string | null => {
     const text = yearInput.value.trim();
-    return sayYear(/^\d{4}$/.test(text) ? '' : TEXT.yearDigits) ? text : null;
+    return sayYear(YEAR.test(text) ? '' : TEXT.yearDigits) ? text : null;
   };
   const yearInput = textInput(row?.imu?.year ?? state.today.slice(0, 4), readYear);
   yearInput.inputMode = 'numeric';

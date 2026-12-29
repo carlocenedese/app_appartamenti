@@ -194,6 +194,11 @@
 .field-error:empty {
   display: none;
 }
+/* An error that was said and is now right: its line stays, so nothing below jumps. */
+.field-error.field-error-said:empty {
+  display: block;
+  min-height: 1lh;
+}
 .review-actions {
   display: flex;
   /* The column of the fields is narrow: three buttons go on two lines rather than out of it. */
