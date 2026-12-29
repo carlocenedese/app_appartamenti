@@ -947,6 +947,27 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
       expect(await supplies()).toEqual([]);
     });
 
+    it('R614: no line for a label two supplies share, nor for an apartment that is gone', async () => {
+      await waiting();
+      const supply = (id: string, label: string, ...apartmentIds: string[]) =>
+        store.writeJsonAtomic(recordPath('supply', id), {
+          id,
+          v: 1,
+          rev: 1,
+          label,
+          apartments: apartmentIds.map((apartmentId) => ({
+            apartmentId,
+            weight: 10000 / apartmentIds.length,
+          })),
+        });
+      // The core uses neither of two supplies with one label (`duplicate-supply`).
+      await supply('s-1', '00000000000001', 'apt-1');
+      await supply('s-2', '00000000000001', 'apt-2');
+      await supply('s-3', '00000000000002', 'apt-2', 'apt-andato');
+      const [doc] = await loadReviewDocs(io());
+      expect(doc?.linked).toEqual([]);
+    });
+
     it('says that the PDF did not go back, though the links are undone after it', async () => {
       const said: Record<string, 'undone' | 'undone-not-moved'> = { r: 'undone-not-moved' };
       const { text } = await undoAll((id) => Promise.resolve(said[id] ?? 'undone'), ['l', 'r']);

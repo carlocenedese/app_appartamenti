@@ -107,7 +107,8 @@ export async function loadReviewDocs(io: ReviewIo, onlyRead = false): Promise<Re
   const profiles = await store.absolutePath('_app/dati/supplierProfile');
   const known = io.readings === undefined ? '' : await profilesKey(store);
   const undone = await undoneIndex(store);
-  const supplies = (await loadAll(store, 'supply', SupplySchema)).records;
+  // For a line of the screen only (R614): a supply that cannot be read gives no line.
+  const supplies = (await loadAll(store, 'supply', SupplySchema, { tolerant: true })).records;
   const docs: ReviewDoc[] = [];
   for (const doc of waiting) {
     const apartment = apartments.find((a) => a.id === doc.apartmentId);
@@ -187,12 +188,16 @@ export async function loadReviewDocs(io: ReviewIo, onlyRead = false): Promise<Re
       !undone(doc.fileHash, doc.pages)
         ? { trusted: true as const }
         : {}),
+      // No line for a label two supplies share (the core uses neither, `duplicate-supply`) or for
+      // a supply with an apartment that is gone.
       linked: supplies.flatMap((s) => {
+        const key = foldText(s.label);
         const names = s.apartments.flatMap(
           (a) => apartments.find((x) => x.id === a.apartmentId)?.name ?? [],
         );
-        return names.length > 0 &&
-          reading.parts.some((p) => foldText(p.label) === foldText(s.label))
+        return names.length === s.apartments.length &&
+          supplies.filter((o) => foldText(o.label) === key).length === 1 &&
+          reading.parts.some((p) => foldText(p.label) === key)
           ? [{ label: s.label, apartments: names }]
           : [];
       }),
