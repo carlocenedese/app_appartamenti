@@ -569,7 +569,13 @@ function openEffect(
   opener: HTMLElement,
   heading: string,
   what: string,
-): { title: HTMLElement; about: HTMLElement; problem: HTMLElement; close: () => void } {
+): {
+  title: HTMLElement;
+  about: HTMLElement;
+  problem: HTMLElement;
+  close: () => void;
+  hold: (on: boolean) => void;
+} {
   const title = el('h2', '', heading);
   title.tabIndex = -1;
   const about = el('p', 'muted', what);
@@ -590,7 +596,19 @@ function openEffect(
     holder.append(cell);
   }
   if (tr.nextElementSibling !== holder) tr.after(holder);
+  // While a confirmation is written (audit SCREENS-6): no Esc, as `formPanel` (audit M14), and
+  // «Annulla» off too, so a refusal that comes back is still said in the panel.
+  let held = false;
+  const hold = (on: boolean): void => {
+    held = on;
+    for (const cancel of effect.querySelectorAll<HTMLButtonElement>(
+      '.review-actions .btn-secondary',
+    )) {
+      cancel.disabled = on;
+    }
+  };
   const close = (): void => {
+    if (held) return;
     effect.replaceChildren();
     effect.onkeydown = null;
     unmark(tr);
@@ -602,7 +620,7 @@ function openEffect(
   // The refusals of the confirmation, beside its button.
   const problem = el('p', 'banner-error');
   problem.setAttribute('role', 'alert');
-  return { title, about, problem, close };
+  return { title, about, problem, close, hold };
 }
 
 /** A required choice of a panel: its label with «*», tied to its list. */
@@ -785,7 +803,7 @@ function openExpense(
 ): void {
   if (row.proposal.kind !== 'outgoing') return;
   const p = row.proposal;
-  const { title, about, problem, close } = openEffect(
+  const { title, about, problem, close, hold } = openEffect(
     effect,
     tr,
     opener,
@@ -887,6 +905,7 @@ function openExpense(
     does.textContent =
       flat.node.value === '' ? '' : TEXT.expenseEffect(tax, own, incoming, name, row.apartmentName);
     confirm.disabled = busy;
+    hold(busy);
   };
   kind.node.addEventListener('change', () => {
     chosen = kind.node.value;
@@ -955,7 +974,7 @@ function openTenantPayment(
 ): void {
   if (row.proposal.kind !== 'outgoing') return;
   const p = row.proposal;
-  const { title, about, problem, close } = openEffect(
+  const { title, about, problem, close, hold } = openEffect(
     effect,
     tr,
     opener,
@@ -1051,6 +1070,7 @@ function openTenantPayment(
       if (field !== null) field.disabled = busy;
     }
     confirm.disabled = busy;
+    hold(busy);
   };
   // The month means another thing with another tenant or kind: chosen again.
   for (const node of [who.node, kind.node]) {
@@ -1155,7 +1175,7 @@ function openTransfer(
 ): void {
   if (row.proposal.kind !== 'transfer') return;
   const p = row.proposal;
-  const { title, about, problem, close } = openEffect(
+  const { title, about, problem, close, hold } = openEffect(
     effect,
     tr,
     opener,
@@ -1260,6 +1280,7 @@ function openTransfer(
     const chosen = purpose.node.value as TransferPurpose | '';
     does.textContent = chosen === 'saldo' && !p.sameFlat ? PURPOSES.saldo[1] : '';
     confirm.disabled = busy;
+    hold(busy);
     // What is on its way is what the panel shows.
     purpose.node.disabled = busy;
     if (leg !== undefined) leg.node.disabled = busy;
@@ -1327,7 +1348,7 @@ function openExclude(
   opener: HTMLElement,
 ): void {
   if (row.proposal.kind !== 'exclude') return;
-  const { title, about, problem, close } = openEffect(
+  const { title, about, problem, close, hold } = openEffect(
     effect,
     tr,
     opener,
@@ -1343,9 +1364,11 @@ function openExclude(
   const confirm = el('button', 'btn btn-primary', TEXT.excludeTitle);
   const run = (): void => {
     confirm.disabled = reason.node.disabled = true;
+    hold(true);
     problem.textContent = '';
     const again = (text: string): void => {
       confirm.disabled = reason.node.disabled = false;
+      hold(false);
       confirm.focus();
       problem.textContent = text;
     };
@@ -1392,7 +1415,7 @@ async function openMonths(
   const proposal = row.proposal;
   // A payer tied to no one: the person chooses the tenant first (R490).
   let tenantId = proposal.noGuess ? '' : (proposal.tenants[0]?.id ?? '');
-  const { title, about, problem, close } = openEffect(
+  const { title, about, problem, close, hold } = openEffect(
     effect,
     tr,
     opener,
@@ -1516,6 +1539,7 @@ async function openMonths(
     });
     const run = (): void => {
       confirm.disabled = true;
+      hold(true);
       problem.textContent = '';
       input
         .onConfirmMonths(row, {
@@ -1542,6 +1566,7 @@ async function openMonths(
               );
               input.onDone();
             } else {
+              hold(false);
               problem.textContent = refusal(result.reason);
               // A month paid since the panel was drawn: the months are read again.
               if (result.reason === 'leftover') void draw();
@@ -1552,6 +1577,7 @@ async function openMonths(
             }
           },
           (error: unknown) => {
+            hold(false);
             confirm.disabled = false;
             confirm.focus();
             problem.textContent = readOnlyText(error) ?? TEXT.confirmFailed;

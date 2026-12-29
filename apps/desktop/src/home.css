@@ -42,6 +42,7 @@
  * - `row-action`: the action of a table row, a link on a 32 px target (payables.css);
  * - `icon-action`: an action with a familiar icon and its tooltip (icon-action.ts);
  * - `btn-danger`: a write that takes something away, red, kept apart from «Annulla».
+ * - `btn-link`: a quiet text action, as high as its text, without `btn` (settlement.css).
  * `btn-outline` is only the round ‹ › of «Da rivedere · Documenti» (review.css).
  */
 .shell .btn {
@@ -66,6 +67,10 @@
 .shell .btn:disabled {
   opacity: 0.42;
   cursor: default;
+}
+/* A quiet link is pressed as a `btn` is, without its box (settlement.css). */
+.shell .btn-link {
+  cursor: pointer;
 }
 /* Review I3: turned off by a closed period, still reachable (aria-disabled, closed-note.ts). */
 .shell .is-locked {

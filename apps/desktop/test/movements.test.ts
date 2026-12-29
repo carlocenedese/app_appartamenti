@@ -1170,6 +1170,32 @@ describe('an outgoing to classify (plan 48)', () => {
     expect(input.onDone).not.toHaveBeenCalled();
   });
 
+  it('stays open while the confirmation is written, so a late refusal is said (audit SCREENS-6)', async () => {
+    let answer: (result: { status: 'refused'; reason: string }) => void = () => undefined;
+    input.onConfirmExpense.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    open();
+    choose('spesa-tipo', 'altro');
+    button('Classifica il movimento').click();
+    const cancel = button('Annulla');
+    expect(cancel.disabled).toBe(true);
+    cancel.click();
+    effect().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(effect().childElementCount).toBeGreaterThan(0);
+    answer({ status: 'refused', reason: 'unknown-apartment' });
+    await flush();
+    expect(effect().querySelector('.banner-error')?.textContent).toBe(
+      'Questo appartamento non è più nel gruppo: scegline un altro.',
+    );
+    // Answered: it can be left again.
+    expect(cancel.disabled).toBe(false);
+    effect().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(effect().childElementCount).toBe(0);
+  });
+
   it('closes with Annulla or Escape, and takes the place of another panel', () => {
     open();
     const opener = button('Classifica');

@@ -305,7 +305,7 @@ export function newPaymentPanel(
     shape();
     rows.at(-1)?.which.focus();
   });
-  add.className = 'btn btn-link';
+  add.className = 'btn-link';
   // R596: what the rows add up to, beside the button, with more rows and every amount right.
   const total = el('span', 'payment-total');
   const sum = (): void => {
