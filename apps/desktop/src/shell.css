@@ -38,7 +38,6 @@ body:has(.shell) {
 }
 .shell h1,
 .shell h2,
-.shell h3,
 .shell p {
   margin: 0;
 }
@@ -59,6 +58,11 @@ body:has(.shell) {
   font-size: var(--tipo-corpo);
   font-weight: var(--peso-forte);
   line-height: 1.25;
+}
+/* At the top of a card, the card's padding is its space. */
+.shell .card > h3,
+.shell .card > .title-info > h3 {
+  margin: 0;
 }
 /* The «Totale» of a table reads as a cell, as in Affitti, Conguaglio and Tasse (audit VISUAL-13). */
 .shell .table tfoot th[scope='row'] {
