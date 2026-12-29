@@ -252,12 +252,12 @@ describe('renderSettlement', () => {
     const who = outlet.querySelector<HTMLSelectElement>('#saldo-inquilino');
     expect(who?.value).toBe('t4');
     // The amount is the one of the tenant chosen, not of the first.
-    expect(outlet.querySelector<HTMLInputElement>('#saldo-importo')?.value).toBe('€ 20,00');
+    expect(outlet.querySelector<HTMLInputElement>('#saldo-importo')?.value).toBe('20,00');
     expect(document.activeElement).toBe(outlet.querySelector('.settle-panel h2'));
     // Open already: another row switches the tenant.
     marks[0]?.click();
     expect(who?.value).toBe('t1');
-    expect(outlet.querySelector<HTMLInputElement>('#saldo-importo')?.value).toBe('€ 58,60');
+    expect(outlet.querySelector<HTMLInputElement>('#saldo-importo')?.value).toBe('58,60');
     // The same panel moves under that row; one panel at a time.
     expect(under()?.previousElementSibling?.id).toBe('dettaglio-t1');
     expect(outlet.querySelectorAll('.settle-panel')).toHaveLength(1);
@@ -529,7 +529,7 @@ describe('renderSettlement', () => {
         }),
       ]);
       expect(outlet.querySelector('label[for="saldo-importo"]')?.textContent).toBe('Importo *');
-      expect(amount()?.value).toBe('€ 550,00');
+      expect(amount()?.value).toBe('550,00');
       expect(left()).toBe('Resta da segnare € 550,00');
       const who = outlet.querySelector<HTMLSelectElement>('#saldo-inquilino');
       expect([...(who?.options ?? [])].map((o) => o.text)).toEqual([
@@ -539,7 +539,7 @@ describe('renderSettlement', () => {
       if (who === null) throw new Error('no select');
       who.value = 't2';
       who.dispatchEvent(new Event('change'));
-      expect(amount()?.value).toBe('€ 150,00');
+      expect(amount()?.value).toBe('150,00');
       expect(left()).toBe('Resta da segnare € 150,00');
       expect(button('Segna saldato')).toBeDefined();
     });
@@ -562,7 +562,7 @@ describe('renderSettlement', () => {
         type(bad);
         button('Segna saldato').click();
         expect(outlet.querySelector('#saldo-importo-errore')?.textContent).toBe(
-          'Scrivi un importo più di zero.',
+          'Scrivi un importo maggiore di zero, come 67,00.',
         );
         expect(amount()?.getAttribute('aria-invalid')).toBe('true');
       }
@@ -578,7 +578,7 @@ describe('renderSettlement', () => {
 
     it('sends the mark without an amount when main and supplementary cancel out (final review I2)', async () => {
       open([row({ tenantId: 't1', settle: { main: c(4000), supplementary: c(-4000) } })]);
-      expect(amount()?.value).toBe('€ 0,00');
+      expect(amount()?.value).toBe('0,00');
       button('Segna saldato').click();
       await flush();
       expect(outlet.querySelector('#saldo-importo-errore')?.textContent).toBe('');
@@ -606,6 +606,44 @@ describe('renderSettlement', () => {
       expect(actions.toast).toHaveBeenCalledWith(
         'Saldo parziale di Marco T. segnato: restano € 250,00.',
         ['op-1'],
+      );
+    });
+
+    it('is the house amount field: no € sign, placeholder «0,00», the date with its hint (audit SCREENS-3)', () => {
+      open([row({ tenantId: 't1', settle: { main: c(5860), supplementary: c(0) } })]);
+      expect(amount()?.value).toBe('58,60');
+      expect(amount()?.placeholder).toBe('0,00');
+      expect(outlet.querySelector<HTMLInputElement>('#saldo-data')?.placeholder).toBe('gg/mm/aaaa');
+    });
+
+    it('says how an amount is written, as every amount field (audit SCREENS-3)', () => {
+      open([row({ tenantId: 't1', settle: { main: c(5860), supplementary: c(0) } })]);
+      type('46.20');
+      button('Segna saldato').click();
+      expect(outlet.querySelector('#saldo-importo-errore')?.textContent).toBe(
+        "Scrivi l'importo con la virgola, come 67,50.",
+      );
+      expect(actions.markSettled).not.toHaveBeenCalled();
+    });
+
+    it('says an amount over what is left under the field, without asking the core (audit SCREENS-2)', async () => {
+      // Opposite signs: the limit is the net, € 30,00.
+      open([row({ tenantId: 't1', settle: { main: c(5000), supplementary: c(-2000) } })]);
+      type('900,00');
+      button('Segna saldato').click();
+      await flush();
+      expect(actions.markSettled).not.toHaveBeenCalled();
+      expect(outlet.querySelector('#saldo-importo-errore')?.textContent).toBe(
+        'Scrivi al massimo € 30,00: il di più si registra come pagamento.',
+      );
+      expect(amount()?.getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(amount());
+      type('30,00');
+      button('Segna saldato').click();
+      await flush();
+      expect(actions.markSettled).toHaveBeenCalledWith(
+        expect.objectContaining({ tenantId: 't1' }),
+        '2026-11-24',
       );
     });
   });

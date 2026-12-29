@@ -75,14 +75,13 @@ export const TEXT = texts<{
   /** An option of «Inquilino»: `paid` and `marked` amounts when there are some. */
   option: (name: string, left: Left, amount: string, paid?: string, marked?: string) => string;
   leftToMark: (amount: string) => string;
-  dateFormat: string;
-  dateAfterToday: string;
   date: string;
   markSettled: string;
   /** Choice 30: the € in the details of a row, its whole name. */
   markSettledOf: (name: string) => string;
   amount: string;
-  amountZero: string;
+  /** More than what is left, under «Importo» (audit SCREENS-2). */
+  amountOver: (amount: string) => string;
   /** How «Saldato» is marked, in the «i» of «Segna un saldo» (audit H2). */
   settleAbout: string;
   loading: string;
@@ -173,13 +172,11 @@ export const TEXT = texts<{
     option: (name, left, amount, paid, marked) =>
       `${name} · ${left === 'refund' ? 'da restituire' : left === 'due' ? 'da saldare' : 'conguaglio'} ${amount}${paid === undefined ? '' : `, già versati ${paid}`}${marked === undefined ? '' : `, segnati ${marked}`}`,
     leftToMark: (amount) => `Resta da segnare ${amount}`,
-    dateFormat: 'Scrivi una data come 24/11/2026.',
-    dateAfterToday: 'La data non può essere dopo oggi.',
     date: 'Data',
     markSettled: 'Segna saldato',
     markSettledOf: (name) => `Segna saldato: ${name}`,
     amount: 'Importo',
-    amountZero: 'Scrivi un importo più di zero.',
+    amountOver: (amount) => `Scrivi al massimo ${amount}: il di più si registra come pagamento.`,
     settleAbout: 'Robin non segna saldato da solo: lo fai tu quando ricevi o restituisci i soldi.',
     loading: 'Caricamento dei dati…',
     nothing: {
@@ -276,13 +273,11 @@ export const TEXT = texts<{
     option: (name, left, amount, paid, marked) =>
       `${name} · ${left === 'refund' ? 'to refund' : left === 'due' ? 'to pay in full' : 'settlement'} ${amount}${paid === undefined ? '' : `, ${paid} already paid`}${marked === undefined ? '' : `, ${marked} recorded`}`,
     leftToMark: (amount) => `Left to record ${amount}`,
-    dateFormat: 'Write a date, such as 24/11/2026.',
-    dateAfterToday: 'The date cannot be after today.',
     date: 'Date',
     markSettled: 'Mark as paid in full',
     markSettledOf: (name) => `Mark as paid in full: ${name}`,
     amount: 'Amount',
-    amountZero: 'Write an amount greater than zero.',
+    amountOver: (amount) => `Write at most ${amount}: anything more is recorded as a payment.`,
     settleAbout:
       'Robin does not mark «Paid in full» by itself: you do it when you receive or refund the money.',
     loading: 'Loading the data…',
