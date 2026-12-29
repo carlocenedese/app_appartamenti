@@ -109,6 +109,10 @@ describe('the first start in English', () => {
       new UnreadableRecordsError('user', [
         { id: 'u-1', path: '_app/dati/user/u-1.json', reason: 'forked' },
       ]),
+      new UnreadableRecordsError('user', [
+        { id: 'u-1', path: '_app/dati/user/u-1.json', reason: 'unreadable' },
+        { id: 'u-2', path: '_app/dati/user/u-2.json', reason: 'future-version' },
+      ]),
     ]) {
       const { fs, store, root, input, save } = setup();
       let n = 0;
@@ -123,13 +127,22 @@ describe('the first start in English', () => {
       store.list = () => Promise.reject(error);
       renderFirstRun(root, input({ mode: undefined }));
       await vi.waitFor(() => expect(root.querySelector('h2')?.textContent).toBe('Read-only'));
-      expect(root.textContent).toContain(
+      const notNow =
+        'A file of the folder cannot be read now: wait for the sync to finish and try again.';
+      const expected =
         error instanceof FileAccessError
-          ? 'A file of the folder cannot be read now: wait for the sync to finish and try again.'
-          : 'Some data were changed on two computers at almost the same time. 1 item: choose the version to keep.',
-      );
+          ? [notNow]
+          : error.records.length === 1
+            ? [
+                'Some data were changed on two computers at almost the same time. 1 item: choose the version to keep.',
+              ]
+            : [
+                notNow,
+                'Some data are from a newer version of Robin: the folder is read-only. Update Robin to change them.',
+              ];
+      for (const sentence of expected) expect(root.textContent).toContain(sentence);
       expect(root.querySelector('[lang="it"]')).toBeNull();
-      for (const internal of ['_app', 'EACCES', 'u-1', 'pnpm']) {
+      for (const internal of ['_app', 'EACCES', 'u-1', 'u-2', 'pnpm']) {
         expect(root.textContent).not.toContain(internal);
       }
     }

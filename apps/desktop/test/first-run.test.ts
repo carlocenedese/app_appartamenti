@@ -1191,6 +1191,9 @@ describe('renderFirstRun: opening a folder', () => {
           { id: 'b-1', path: '_app/dati/bill/b-1.json', reason: 'forked' },
           { id: 'b-2', path: '_app/dati/bill/b-2.json', reason: 'forked' },
           { id: 'b-3', path: '_app/dati/bill/b-3.json', reason: 'malformed-json' },
+          { id: 'b-4', path: '_app/dati/bill/b-4.json', reason: 'unreadable' },
+          { id: 'b-5', path: '_app/dati/bill/b-5.json', reason: 'unreadable' },
+          { id: 'b-6', path: '_app/dati/bill/b-6.json', reason: 'future-version' },
         ]),
       );
     renderFirstRun(root, input());
@@ -1200,6 +1203,11 @@ describe('renderFirstRun: opening a folder', () => {
       'Alcuni dati sono stati cambiati su due computer quasi insieme. 2 dati: scegli la versione da tenere, uno alla volta.',
     );
     expect(text).toContain('Alcuni file della cartella non si possono usare. 1 file.');
+    // Files held open or still syncing: the sentence of a file that cannot be read now, once.
+    expect(text.split('non si può leggere ora')).toHaveLength(2);
+    expect(text).toContain(
+      'Alcuni dati sono di una versione più nuova di Robin: la cartella è in sola lettura. Aggiorna Robin per modificarli.',
+    );
     for (const internal of ['b-1', '_app/dati', 'pnpm', 'bill:'])
       expect(text).not.toContain(internal);
   });

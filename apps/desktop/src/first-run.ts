@@ -1232,12 +1232,18 @@ export function renderFirstRun<S extends Store>(
 
 /**
  * What a reading error of the core says on screen, from what it carries and never its message,
- * which has ids, paths and codes (WORDS-1). The reasons of records use the banner's sentences.
+ * which has ids, paths and codes (WORDS-1). The other reasons of records use the banner's sentences.
  */
 function readError(error: FileAccessError | UnreadableRecordsError): string {
   if (error instanceof FileAccessError) return TEXT.fileNotNow;
   const counts = new Map<'forked' | 'newer-data' | 'unreadable-files', number>();
+  let notNow = false;
   for (const { reason } of error.records) {
+    // A file held open or still syncing: as for a FileAccessError, said once.
+    if (reason === 'unreadable') {
+      notNow = true;
+      continue;
+    }
     const code =
       reason === 'forked'
         ? 'forked'
@@ -1246,7 +1252,10 @@ function readError(error: FileAccessError | UnreadableRecordsError): string {
           : 'unreadable-files';
     counts.set(code, (counts.get(code) ?? 0) + 1);
   }
-  return [...counts]
-    .map(([code, n]) => `${FOLDER.reasons[code].title} ${FOLDER.reasons[code].detail(n, true)}`)
-    .join(' ');
+  return [
+    ...(notNow ? [TEXT.fileNotNow] : []),
+    ...[...counts].map(
+      ([code, n]) => `${FOLDER.reasons[code].title} ${FOLDER.reasons[code].detail(n, true)}`,
+    ),
+  ].join(' ');
 }
