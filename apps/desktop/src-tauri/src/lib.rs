@@ -220,7 +220,7 @@ async fn pick_pdfs(
 /// reads them (plan 71), and its bytes, read again after Python (a file changed meanwhile is refused). An empty
 /// body when nothing is picked, else three chunks (`pick_pdfs::push_chunk`): the name, the table
 /// (JSON) and the bytes. No path goes back. With `excel` («Importa annualità conclusa», plan 95)
-/// the dialog says «Excel» and the bytes are not sent: two chunks.
+/// the bytes are not sent: two chunks.
 #[tauri::command]
 async fn pick_statement(
     app: tauri::AppHandle,
