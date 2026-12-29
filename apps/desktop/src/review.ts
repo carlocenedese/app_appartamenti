@@ -844,7 +844,21 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
       group.setAttribute('aria-labelledby', 'campo-utenze');
       const title = el('p', 'overline', TEXT.utilities);
       title.id = 'campo-utenze';
-      group.append(title, el('p', 'field-help', TEXT.utilitiesHelp), ...links.map((l) => l.wrap));
+      // R614: the ones Robin knows already, each on a line with no choice, so the whole split shows.
+      const known = (doc.linked ?? []).flatMap(({ label, apartments }) => {
+        const key = foldText(label);
+        const parts = reading.parts.filter((p) => foldText(p.label) === key);
+        if (unknown.has(key) || parts.length === 0) return [];
+        const amount = parts.reduce((sum, p) => sum + p.amount, 0) as Cents;
+        const text = `${TEXT.utility(label, formatEuro(amount))} · ${apartments.join(', ')}`;
+        return [el('p', 'field-label utility-known', text)];
+      });
+      group.append(
+        title,
+        el('p', 'field-help', TEXT.utilitiesHelp),
+        ...known,
+        ...links.map((l) => l.wrap),
+      );
       form.append(group);
     }
     form.append(el('p', 'field-help', TEXT.required));

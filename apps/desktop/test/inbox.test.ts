@@ -937,6 +937,8 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
       await run();
       const [next] = await loadReviewDocs(io());
       expect(next?.checks.flatMap((c) => (c.about?.what === 'unknown-part' ? c : []))).toEqual([]);
+      // R614: the one linked comes with its apartment, for the line under the question.
+      expect(next?.linked).toEqual([{ label: '00000000000001', apartments: [expect.any(String)] }]);
 
       // «Annulla» forgets the answer with the notice.
       const undo = result.status === 'saved' ? (result.undo ?? []) : [];

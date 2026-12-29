@@ -58,6 +58,8 @@ export interface ReviewDoc {
    * undone.
    */
   trusted?: true;
+  /** R614: the utilities of a shared TARI notice already linked, with the names of their apartments. */
+  linked?: { label: string; apartments: string[] }[];
 }
 
 export interface ReviewIo {
@@ -105,6 +107,7 @@ export async function loadReviewDocs(io: ReviewIo, onlyRead = false): Promise<Re
   const profiles = await store.absolutePath('_app/dati/supplierProfile');
   const known = io.readings === undefined ? '' : await profilesKey(store);
   const undone = await undoneIndex(store);
+  const supplies = (await loadAll(store, 'supply', SupplySchema)).records;
   const docs: ReviewDoc[] = [];
   for (const doc of waiting) {
     const apartment = apartments.find((a) => a.id === doc.apartmentId);
@@ -184,6 +187,15 @@ export async function loadReviewDocs(io: ReviewIo, onlyRead = false): Promise<Re
       !undone(doc.fileHash, doc.pages)
         ? { trusted: true as const }
         : {}),
+      linked: supplies.flatMap((s) => {
+        const names = s.apartments.flatMap(
+          (a) => apartments.find((x) => x.id === a.apartmentId)?.name ?? [],
+        );
+        return names.length > 0 &&
+          reading.parts.some((p) => foldText(p.label) === foldText(s.label))
+          ? [{ label: s.label, apartments: names }]
+          : [];
+      }),
     });
   }
   return onlyRead ? [] : docs;
