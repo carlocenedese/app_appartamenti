@@ -30,7 +30,10 @@ import type {
   RejectionCode,
 } from '@bollette/core';
 import { samePeriodOf } from './bill-add-data';
+import { TEXT as ADD } from './bill-add-data.text';
+import { apartmentPeriods, closedPeriodsOf } from './bills-data';
 import { inboxFolder } from './bills-folder-data';
+import { TEXT as INBOX } from './inbox.text';
 import type { InboxStore } from './inbox';
 import { profilesKey, rememberedReading } from './inbox';
 import { undoOf } from './settlement-data';
@@ -213,6 +216,8 @@ export type ConfirmResult =
       apartmentName: string;
       moved: boolean;
       warning?: string;
+      /** For the message: the closed periods it counts in (R505), an empty file left (inbox). */
+      note?: string;
       /** R518: the registration, for «Annulla» in its message. */
       undo?: readonly string[];
     }
@@ -318,14 +323,29 @@ export async function confirmDoc(
   if (!('ids' in result)) {
     return { status: result.status === 'possible-duplicate' ? 'possible-duplicate' : 'duplicate' };
   }
-  const { bill, moved } = await fileRegistered(io, doc, result.ids);
+  const { bill, moved, emptyFileAt } = await fileRegistered(io, doc, result.ids);
   const apartmentName = apartment?.name ?? '';
   const warning = bill === undefined ? '' : await samePeriodOf(store, bill);
+  // As «Aggiungi bolletta»: none for a bill out of the conguaglio.
+  const closed =
+    bill?.includedInConguaglio === true
+      ? await closedPeriodsOf(
+          store,
+          await apartmentPeriods(store, bill.apartmentId),
+          bill.apartmentId,
+          bill,
+        )
+      : [];
+  const note = [
+    ...(closed.length === 0 ? [] : [ADD.where(false, closed)]),
+    ...(emptyFileAt === undefined ? [] : [INBOX.emptyFiles([emptyFileAt])]),
+  ].join(' ');
   return {
     status: 'saved',
     apartmentName,
     moved: moved === true,
     ...(warning === '' ? {} : { warning }),
+    ...(note === '' ? {} : { note }),
     // «Annulla» takes the links back too, after the registration.
     undo: [...linked, ...(undoOf(result).undo ?? [])],
   };
@@ -342,15 +362,17 @@ async function fileRegistered(io: ReviewIo, doc: ReviewDoc, ids: readonly string
   const pdf = (await registeredPdf(io.store, (r) => ids.includes(r.id)))?.pdf;
   if (pdf === undefined || doc.path === undefined) return { bill };
   let moved = false;
+  let emptyFileAt: string | undefined;
   try {
+    const result = await io.store.moveFiled(doc.path, pdf.filed, pdf.fileHash);
     // The same PDF already there (an undo left it, or a reading filed it) is filed too (R610).
-    moved =
-      (await io.store.moveFiled(doc.path, pdf.filed, pdf.fileHash)) === 'moved' ||
-      (await holdsFile(io.store, pdf.filed, pdf.fileHash));
+    moved = result === 'moved' || (await holdsFile(io.store, pdf.filed, pdf.fileHash));
+    // The move failed after the name was taken: an empty file is left there (as inbox.ts).
+    if (!moved && result === 'reserved-left') emptyFileAt = pdf.filed;
   } catch {
     // Registered all the same: the screen says the PDF stayed in Da_smistare.
   }
-  return { bill, moved };
+  return { bill, moved, emptyFileAt };
 }
 
 export interface TrustedResult {
@@ -361,6 +383,8 @@ export interface TrustedResult {
   notMoved: number;
   /** Registered beside a bill of the same type and period (plan 87). */
   samePeriod: number;
+  /** Empty files left by a move that failed half way (relative paths, screen only). */
+  emptyFiles?: string[];
   /** The registrations, oldest first, for «Annulla» in the message. */
   undo: string[];
 }
@@ -391,8 +415,9 @@ export async function registerTrustedDocs(
       out.undo.push(result.operationId);
       // Registered: from here a failure leaves its PDF where it is, never the bill unsaid.
       try {
-        const { bill, moved } = await fileRegistered(io, doc, result.ids);
+        const { bill, moved, emptyFileAt } = await fileRegistered(io, doc, result.ids);
         if (moved === false) out.notMoved += 1;
+        if (emptyFileAt !== undefined) (out.emptyFiles ??= []).push(emptyFileAt);
         if (bill !== undefined && (await samePeriodOf(io.store, bill)) !== '') out.samePeriod += 1;
       } catch {
         out.notMoved += 1;
