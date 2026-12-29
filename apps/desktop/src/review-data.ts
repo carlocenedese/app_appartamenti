@@ -326,15 +326,13 @@ export async function confirmDoc(
   const { bill, moved, emptyFileAt } = await fileRegistered(io, doc, result.ids);
   const apartmentName = apartment?.name ?? '';
   const warning = bill === undefined ? '' : await samePeriodOf(store, bill);
-  // As «Aggiungi bolletta»: none for a bill out of the conguaglio.
+  // As «Aggiungi bolletta»: none for a bill out of the conguaglio. The bill is saved by now: a
+  // close that does not read (changed on two computers) loses only this sentence.
   const closed =
     bill?.includedInConguaglio === true
-      ? await closedPeriodsOf(
-          store,
-          await apartmentPeriods(store, bill.apartmentId),
-          bill.apartmentId,
-          bill,
-        )
+      ? await apartmentPeriods(store, bill.apartmentId)
+          .then((periods) => closedPeriodsOf(store, periods, bill.apartmentId, bill))
+          .catch(() => [])
       : [];
   const note = [
     ...(closed.length === 0 ? [] : [ADD.where(false, closed)]),

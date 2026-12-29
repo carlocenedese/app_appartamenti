@@ -20,6 +20,7 @@ import {
   commitChange,
   loadAll,
   closePeriod,
+  checkConsistency,
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
 import { inboxIsEmpty, inboxLeft, inboxMessage, inboxWarnings, readInbox } from '../src/inbox';
@@ -1884,14 +1885,24 @@ describe('audit fixes (import)', () => {
     });
   });
 
-  it('IMPORT-6: the same PDF in two apartments makes one document in one reading', async () => {
-    await second(['00000000000001']);
-    await putPdf('dubbio.pdf', '%PDF dubbio', 'da-confermare');
-    await putPdf('dubbio.pdf', '%PDF dubbio', 'da-confermare', INBOX2);
+  it('the same PDF in two apartments registers in the one that has the supply (IMPORT-6 not taken)', async () => {
+    // Read first, and without the supply: its copy alone would wait under the wrong apartment.
+    await store.writeJsonAtomic(recordPath('apartment', 'apt-0'), {
+      id: 'apt-0',
+      v: 1,
+      rev: 1,
+      name: 'Appartamento Zero',
+      locatore: 'Locatore',
+      posti: 2,
+      annualitaStart: { month: 10, day: 1 },
+      supplyCodes: ['00000000000002'],
+    });
+    const other = `${ROOT}/${apartmentFolder('Appartamento Zero')}/Da_smistare`;
+    await putPdf('luce.pdf', '%PDF luce comune', undefined, other);
+    await putPdf('luce.pdf', '%PDF luce comune');
     const result = await run();
-    expect(result).toMatchObject({ waiting: 1, skipped: [] });
-    expect(await pendingDocuments(store)).toHaveLength(1);
-    expect(readPdf).toHaveBeenCalledTimes(1);
+    expect(result.registered.map((r) => r.apartmentName)).toEqual(['Appartamento Uno']);
+    expect(await pendingDocuments(store)).toEqual([]);
   });
 
   it('IMPORT-9: says the PDF was already in Bollette, not that it was moved', async () => {
@@ -1986,6 +1997,43 @@ describe('audit fixes (import)', () => {
       expect(inboxWarnings(result)).toEqual([
         `${SUPPLEMENTARY} bolletta Fornitore Luce 01/01/2026–28/02/2026 (Appartamento Uno).`,
       ]);
+    });
+
+    it('a close changed on two computers loses the sentence, not the bill (review)', async () => {
+      await closeYear();
+      const [name] = (await store.list('_app/dati/periodClose')).filter((n) => n.endsWith('.json'));
+      const path = `_app/dati/periodClose/${name ?? ''}`;
+      const close = JSON.parse(await fs.readText(`${ROOT}/${path}`)) as { rev: number };
+      const change = (sentOn: string) => ({ ...close, rev: close.rev + 1, sentOn });
+      await commitChange(
+        store,
+        {
+          profileId: 'u-1',
+          kind: 'period.sent',
+          apartmentId: 'apt-1',
+          summary: 'x',
+          changes: [{ path, before: close, after: change('2026-11-20') }],
+        },
+        clock,
+        newId,
+      );
+      // The same step taken on another computer: the close is now forked.
+      const last = (await store.list('_app/journal')).sort().at(-1) ?? '';
+      const op = JSON.parse(await fs.readText(`${ROOT}/_app/journal/${last}`)) as { at: string };
+      fs.put(
+        `${ROOT}/_app/journal/${op.at.replaceAll(':', '-')}-u-2-zz-twin.json`,
+        JSON.stringify({
+          ...op,
+          id: 'zz-twin',
+          profileId: 'u-2',
+          changes: [{ path, before: close, after: change('2026-11-21') }],
+        }),
+      );
+      expect((await checkConsistency(store)).map((p) => p.reason)).toContain('forked');
+      await putPdf('ottobre.pdf', '%PDF ottobre 2026');
+      const result = await run();
+      expect(result).toMatchObject({ status: 'read', registered: [{ what: expect.any(String) }] });
+      expect(fs.files.has(`${INBOX}/ottobre.pdf`)).toBe(false);
     });
 
     it('confirmed in «Da rivedere»: the message says so', async () => {

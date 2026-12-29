@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 2ebf04e02217d03c -->
+<!-- FONTE: 57b7e85d0c94e2bb -->
 
 # Bills
 
@@ -75,7 +75,7 @@ Other choices:
 - «⋯» (More actions), at the bottom left, has, in this order, «Not a bill», which sets the document aside («Document set aside: it is not a bill.»), and «Open the PDF» (only in the app, for a document Robin could not read: for the others the file name opens it), which opens it with the computer's app. If you made a mistake, you bring it back to «To review» with «Undo» in the message or from History.
 - For a TARI notice the data are not changed: choose the apartment and, if the notice is shared, which apartment each utility belongs to, then press «Confirm».
 
-What happens next: a message says «Bill saved in Appartamento A.» with «Undo». The PDF goes into the archive folder; if it could not be moved, the message says «the PDF stayed in Da_smistare». When nothing is left, the page says «Nothing to review», with Robin asleep. If the PDF is gone, Robin says «The PDF of this document is no longer in Da_smistare: it may have been removed or replaced. If the bill came again, you will find it below as a separate document: remove this one with «Not a bill».»
+What happens next: a message says «Bill saved in Appartamento A.» with «Undo». The PDF goes into the archive folder; if it could not be moved, the message says «the PDF stayed in Da_smistare». When nothing is left, the page says «Nothing to review», with Robin asleep. If the PDF is gone, Robin says «The PDF of this document is no longer in Da_smistare: it may have been removed or replaced. If the bill came again, it is another document to review: remove this one with «Not a bill».»
 
 If you confirmed the bill without changing any field, from then on Robin trusts its supplier: the next bill of the same supplier, if the reading is clean, it records by itself. A confirmation in which you corrected a field does not make the supplier trusted: until it is, Robin still asks. Trust applies to the supplier, so to all the apartments that receive its bills. To be always asked for confirmation, untick «Record automatically» on its row, in the «Building fees» tab, under «Suppliers» (see [Building fees](08-condominio.md)).
 

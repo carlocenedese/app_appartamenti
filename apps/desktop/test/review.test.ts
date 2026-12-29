@@ -551,7 +551,7 @@ describe('renderReview', () => {
     input.docs = [doc({ problem: 'not-found', reading: undefined, bytes: undefined })];
     draw();
     expect(outlet.textContent).toContain(
-      'Non trovo più il PDF di questo documento in Da_smistare: forse è stato tolto o sostituito. Se la bolletta è arrivata di nuovo, la trovi qui sotto come documento a parte: questo toglilo con «Non è una bolletta».',
+      'Non trovo più il PDF di questo documento in Da_smistare: forse è stato tolto o sostituito. Se la bolletta è arrivata di nuovo, è un altro documento da rivedere: questo toglilo con «Non è una bolletta».',
     );
     expect(button('Conferma la bolletta')).toBeUndefined();
     expect(button('Successivo').disabled).toBe(true);

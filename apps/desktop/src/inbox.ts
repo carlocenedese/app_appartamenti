@@ -254,8 +254,6 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
   let known: string | undefined;
   const leftovers: Leftover[] = [];
   const seen = await seenBefore(input);
-  // A second copy of a PDF that got a document in this reading: as later readings, nothing more.
-  const pendingNow = new Set<string>();
   // NATIVE-1: the reader cannot start at all; the PDFs that need it are not tried again.
   let noReader = false;
 
@@ -293,7 +291,6 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
           continue;
         }
         if (state !== 'new' && state !== 'undone') continue;
-        if (pendingNow.has(fileHash)) continue;
         if (noReader) {
           await left(name, 'no-reader');
           continue;
@@ -333,7 +330,6 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
       );
       if (imported.status === 'refused') return false;
       if (imported.status === 'da-rivedere') {
-        pendingNow.add(fileHash);
         waiting.add(imported.pendingId);
         report.waiting = waiting.size;
         continue;
@@ -363,10 +359,12 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
         operationId: imported.operationId,
       };
       if (bill !== undefined && (await samePeriodOf(store, bill)) !== '') entry.samePeriod = true;
-      // As «Aggiungi bolletta»: none for a bill out of the conguaglio.
+      // As «Aggiungi bolletta»: none for a bill out of the conguaglio. The bill is written by
+      // now: a close that does not read (changed on two computers) loses only this sentence.
       if (bill?.includedInConguaglio === true) {
-        const periods = await apartmentPeriods(store, bill.apartmentId);
-        const closed = await closedPeriodsOf(store, periods, bill.apartmentId, bill);
+        const closed = await apartmentPeriods(store, bill.apartmentId)
+          .then((periods) => closedPeriodsOf(store, periods, bill.apartmentId, bill))
+          .catch(() => []);
         if (closed.length > 0) entry.closed = closed;
       }
       report.registered.push(entry);
