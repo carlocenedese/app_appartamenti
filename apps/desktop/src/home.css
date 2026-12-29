@@ -68,6 +68,10 @@
   opacity: 0.42;
   cursor: default;
 }
+/* A quiet link is pressed as a `btn` is, without its box (settlement.css). */
+.shell .btn-link {
+  cursor: pointer;
+}
 /* Review I3: turned off by a closed period, still reachable (aria-disabled, closed-note.ts). */
 .shell .is-locked {
   opacity: 0.42;
