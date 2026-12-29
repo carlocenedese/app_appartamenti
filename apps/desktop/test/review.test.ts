@@ -669,6 +669,35 @@ describe('renderReview', () => {
     });
   });
 
+  it('R614: shows the utility Robin already knows beside the one it asks about', () => {
+    const part = (label: string, amount: number) => ({ label, amount, source: source(2) });
+    input.docs = [
+      doc({
+        reading: {
+          ...reading(),
+          kind: 'tari',
+          documentKind: 'tari',
+          category: null,
+          parts: [part('00000000000001', 3000), part('00000000000002', 1620)],
+        } as ExtractionResult,
+        checks: [
+          {
+            code: 'outside-part',
+            severity: 'ok',
+            message: '',
+            about: { what: 'outside-part', label: '00000000000001' },
+          },
+        ],
+        linked: [{ label: '00000000000002', apartments: ['Appartamento Uno'] }],
+      }),
+    ];
+    draw();
+    expect([...outlet.querySelectorAll('.utility-known')].map((p) => p.textContent)).toEqual([
+      '00000000000002 · € 16,20 · Appartamento Uno',
+    ]);
+    expect(outlet.querySelectorAll('select[id^="campo-utenza-"]')).toHaveLength(1);
+  });
+
   it('R611: takes «Non è in Robin» for a utility, not for all of them', async () => {
     const part = (label: string, amount: number) => ({ label, amount, source: source(2) });
     const about = (what: 'unknown-part' | 'outside-part', label: string) => ({
@@ -692,6 +721,7 @@ describe('renderReview', () => {
       }),
     ];
     draw();
+    expect(outlet.querySelector('.utility-known')).toBeNull();
     const [one, two] = [
       ...outlet.querySelectorAll<HTMLSelectElement>('select[id^="campo-utenza-"]'),
     ] as [HTMLSelectElement, HTMLSelectElement];

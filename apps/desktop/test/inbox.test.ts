@@ -937,12 +937,35 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
       await run();
       const [next] = await loadReviewDocs(io());
       expect(next?.checks.flatMap((c) => (c.about?.what === 'unknown-part' ? c : []))).toEqual([]);
+      // R614: the one linked comes with its apartment, for the line under the question.
+      expect(next?.linked).toEqual([{ label: '00000000000001', apartments: [expect.any(String)] }]);
 
       // «Annulla» forgets the answer with the notice.
       const undo = result.status === 'saved' ? (result.undo ?? []) : [];
       await undoAll((id) => undoAutomatic(store, id, who), undo);
       expect(await rates()).toEqual([]);
       expect(await supplies()).toEqual([]);
+    });
+
+    it('R614: no line for a label two supplies share, nor for an apartment that is gone', async () => {
+      await waiting();
+      const supply = (id: string, label: string, ...apartmentIds: string[]) =>
+        store.writeJsonAtomic(recordPath('supply', id), {
+          id,
+          v: 1,
+          rev: 1,
+          label,
+          apartments: apartmentIds.map((apartmentId) => ({
+            apartmentId,
+            weight: 10000 / apartmentIds.length,
+          })),
+        });
+      // The core uses neither of two supplies with one label (`duplicate-supply`).
+      await supply('s-1', '00000000000001', 'apt-1');
+      await supply('s-2', '00000000000001', 'apt-2');
+      await supply('s-3', '00000000000002', 'apt-2', 'apt-andato');
+      const [doc] = await loadReviewDocs(io());
+      expect(doc?.linked).toEqual([]);
     });
 
     it('says that the PDF did not go back, though the links are undone after it', async () => {
