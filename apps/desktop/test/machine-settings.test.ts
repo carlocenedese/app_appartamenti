@@ -88,11 +88,22 @@ describe('machine settings', () => {
       ).toEqual({ folder: '/D' });
   });
 
+  it('reads a bad pending creation as none, keeping the rest (STORE-5)', async () => {
+    const pendingWorkspace = { folder: '/D', workspaceId: 'w-1', userId: 'u-1' };
+    expect(
+      await loadMachineSettings(memoryBackend(JSON.stringify({ folder: '/D', pendingWorkspace }))),
+    ).toEqual({ folder: '/D', pendingWorkspace });
+    for (const bad of [7, { folder: '/D' }, { ...pendingWorkspace, userId: '' }])
+      expect(
+        await loadMachineSettings(
+          memoryBackend(JSON.stringify({ folder: '/D', theme: 'dark', pendingWorkspace: bad })),
+        ),
+      ).toEqual({ folder: '/D', theme: 'dark' });
+  });
+
   it('refuses to save settings of the wrong shape', async () => {
     const backend = memoryBackend();
-    await expect(
-      saveMachineSettings(backend, { pendingWorkspace: { workspaceId: '' } } as never),
-    ).rejects.toThrow();
+    await expect(saveMachineSettings(backend, { folder: '' })).rejects.toThrow();
     expect(backend.text).toBeUndefined();
   });
 

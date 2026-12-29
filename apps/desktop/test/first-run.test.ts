@@ -16,6 +16,7 @@ import { localTime } from '../src/folder-status';
 import { loadHomeData } from '../src/home-data';
 import { renderFirstRun, startPresence } from '../src/first-run';
 import type { FirstRunInput } from '../src/first-run';
+import { updateMachineSettings } from '../src/machine-settings';
 import type { MachineSettings, SettingsBackend } from '../src/machine-settings';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
@@ -569,6 +570,50 @@ describe('renderFirstRun: «Robin è pronto» (01d)', () => {
     await screen(READY);
     expect(onReady).not.toHaveBeenCalled();
     expect(settings()).toEqual({ folder: ROOT, userId: 'u-1' });
+  });
+
+  it('saving the folder keeps a setting another writer changed meanwhile (STORE-5)', async () => {
+    await existingGroup({ folder: '/Dropbox/Altro', userId: 'u-1', setupStep: 3 });
+    renderFirstRun(root, input({ mode: undefined, otherFolder: { onBack: vi.fn() } }));
+    await screen(JOIN);
+    await pickJoin();
+    // From here every plain reading of the file (not the one of an update, which asks `exists`
+    // first) is overtaken by an update of another writer before it returns what it read.
+    const { exists, readText } = settingsBackend;
+    let asked = false;
+    let n = 0;
+    settingsBackend.exists = () => {
+      asked = true;
+      return exists();
+    };
+    settingsBackend.readText = async () => {
+      const text = await readText();
+      if (asked) asked = false;
+      else {
+        const key = `k${String(++n)}`;
+        await updateMachineSettings(settingsBackend, (s) => ({
+          leftovers: { ...s.leftovers, [key]: { at: NOW, why: 'x' } },
+        }));
+      }
+      return text;
+    };
+    buttonNamed('Avanti').click();
+    await screen(READY);
+    expect(n).toBeGreaterThan(0);
+    const { leftovers, ...rest } = settings();
+    expect(Object.keys(leftovers ?? {})).toHaveLength(n);
+    expect(rest).toEqual({ folder: ROOT, userId: 'u-1' });
+  });
+
+  it('a settings file that does not read is written whole when a folder is opened', async () => {
+    await existingGroup({});
+    saved = '{ cut short';
+    renderFirstRun(root, input({ mode: 'join' }));
+    await screen(JOIN);
+    await pickJoin();
+    buttonNamed('Avanti').click();
+    await screen('Chi sei?');
+    expect(settings()).toEqual({ folder: ROOT });
   });
 
   it('a new user of a joined group drops the steps too, when its folder is saved last (keepSaved)', async () => {

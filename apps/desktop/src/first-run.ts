@@ -399,9 +399,21 @@ export function renderFirstRun<S extends Store>(
   /** `folder` as the open group, with its person `userId` when known, in one write. */
   async function saveFolder(folder: string, userId?: string): Promise<void> {
     const settings = await load();
-    const next = { ...moved(settings, folder), ...(userId === undefined ? {} : { userId }) };
-    if (settings.folder !== folder || settings.userId !== next.userId)
-      await saveMachineSettings(input.settings, next);
+    if (settings.folder === folder && (userId === undefined || settings.userId === userId)) return;
+    const next = (saved: MachineSettings): MachineSettings => {
+      const changed = moved(saved, folder);
+      // `moved` drops the steps for another folder; an update keeps absent keys, so say it.
+      return {
+        ...changed,
+        setupStep: changed.setupStep,
+        ...(userId === undefined ? {} : { userId }),
+      };
+    };
+    // In the queue, from the file as it is then: a change another writer queued meanwhile stays.
+    // A file that does not read (read as {}) is written whole, or the folder would never open.
+    await updateMachineSettings(input.settings, next).catch(() =>
+      saveMachineSettings(input.settings, next(settings)),
+    );
   }
   function message(title: string, text: string | HTMLElement): void {
     show(
