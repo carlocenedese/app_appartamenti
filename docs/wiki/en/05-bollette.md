@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 57b7e85d0c94e2bb -->
+<!-- FONTE: f625cfca03e4f6e9 -->
 
 # Bills
 
@@ -29,7 +29,7 @@ Appartamento-A/
 ```
 
 2. Wait for Dropbox to finish syncing.
-3. Open Robin. Robin reads the new PDFs of every `Da_smistare` each time it opens. If Robin is already open, go to «To review» and press the round button with the tray and the arrow next to the title (see «Check Da_smistare» below).
+3. Open Robin. Robin reads the new PDFs of every `Da_smistare` each time it opens; if the notice at the top says the folder is read-only, it reads them once the notice is solved. If Robin is already open, go to «To review» and press the round button with the tray and the arrow next to the title (see «Check Da_smistare» below).
 
 To open the folder, in an apartment's «Bills» tab press «⋯» beside «Add bill» and choose «Open the Da_smistare folder». The item is only in the app, and only if the folder already exists.
 

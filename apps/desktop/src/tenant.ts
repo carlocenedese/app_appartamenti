@@ -116,8 +116,8 @@ function folderCard(folder: FolderActions): HTMLElement {
           if (out.ok) folder.reload();
           else make.disabled = false;
         },
-        () => {
-          folder.toast(TEXT.folderNotMade);
+        (error: unknown) => {
+          folder.toast(readOnlyText(error) ?? TEXT.folderNotMade);
           make.disabled = false;
         },
       );

@@ -331,9 +331,9 @@ function trustedBar(input: ReviewInput): HTMLElement | undefined {
         else told(input.toast, [done, onWarn(same)].join(' ').trim(), result.undo);
         input.onDone();
       },
-      (error: unknown) => {
+      () => {
         batch = false;
-        input.toast(readOnlyText(error) ?? TEXT.registerFailed);
+        input.toast(TEXT.registerFailed);
         // The page as it is now, its buttons on again, and the keyboard back on «Registra».
         if (drawn !== undefined) {
           renderReview(drawn.outlet, { ...drawn.input, focusOnDraw: false });

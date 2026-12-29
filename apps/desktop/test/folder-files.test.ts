@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  DATA_FORMAT,
+  OlderFormatError,
   TenancySchema,
   TenantFolderSchema,
+  WORKSPACE_PATH,
   checkConsistency,
   loadAll,
   moduleFileOf,
@@ -86,6 +89,40 @@ async function setup(opts: { legacy?: boolean; before?: string[] } = {}) {
 }
 const record = async (t: TrialFolder) =>
   (await loadAll(t.store, 'tenantFolder', TenantFolderSchema)).records[0];
+
+describe('a folder of an older data format: nothing on the disk changes before the refusal (review)', () => {
+  const older = async (t: TrialFolder): Promise<void> => {
+    const workspace = (await t.store.readJson(WORKSPACE_PATH)) as Record<string, unknown>;
+    await t.store.writeJsonAtomic(WORKSPACE_PATH, { ...workspace, schemaVersion: DATA_FORMAT - 1 });
+  };
+
+  it('«Rinomina» moves no file', async () => {
+    const { t, stay, put } = await setup();
+    await put('scan-f6.pdf');
+    await older(t);
+    await expect(renameFile(io(t), stay.id, 'scan-f6.pdf', 'nuovo.pdf')).rejects.toBeInstanceOf(
+      OlderFormatError,
+    );
+    expect(await t.store.list(P)).toEqual(['scan-f6.pdf']);
+  });
+
+  it('«Crea la cartella» makes no folder', async () => {
+    const { t, stay } = await setup({ legacy: true });
+    // The folder remembered is not on the disk any more: the button would make it again.
+    const OTHER = `${R}/2026-2027/Inquilini/Persona due`;
+    await saveTenantFolder(
+      t.store,
+      { tenancyId: stay.id, path: OTHER },
+      t.userId,
+      t.clock,
+      t.newId,
+    );
+    await older(t);
+    await expect(ensureTenantFolder(io(t), stay.id)).rejects.toBeInstanceOf(OlderFormatError);
+    // Not on the disk: making it now is a first time.
+    expect(await t.store.makeFolder(OTHER)).toBe('made');
+  });
+});
 
 describe('the files of a folder (plan 76)', () => {
   const folderOps = async (t: TrialFolder) =>

@@ -17,6 +17,7 @@ import {
   leaseYearPath,
   loadAll,
   moduleFileOf,
+  refuseOtherFormat,
   tenantFolderPath,
 } from '@bollette/core';
 import type {
@@ -102,6 +103,8 @@ export async function ensureTenantFolder(
     path = base;
     for (let n = 2; taken(path); n += 1) path = `${base}-${String(n)}`;
   }
+  // Before the folder is made: a folder of another data format refuses the record that follows.
+  await refuseOtherFormat(store, true);
   let made;
   try {
     made = await store.makeFolder(path);

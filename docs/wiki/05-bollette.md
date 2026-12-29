@@ -28,7 +28,7 @@ Appartamento-A/
 ```
 
 2. Aspetta che Dropbox finisca di sincronizzare.
-3. Apri Robin. Robin legge i PDF nuovi di ogni `Da_smistare` ogni volta che si apre. Se Robin è già aperto, vai in «Da rivedere» e premi il tondo con il vassoio e la freccia accanto al titolo (vedi «Controllare Da_smistare» sotto).
+3. Apri Robin. Robin legge i PDF nuovi di ogni `Da_smistare` ogni volta che si apre; se in alto c'è l'avviso che la cartella è in sola lettura, li legge dopo che l'avviso è risolto. Se Robin è già aperto, vai in «Da rivedere» e premi il tondo con il vassoio e la freccia accanto al titolo (vedi «Controllare Da_smistare» sotto).
 
 Per aprire la cartella, nella scheda «Bollette» di un appartamento premi «⋯» accanto ad «Aggiungi bolletta» e scegli «Apri la cartella Da_smistare». La voce c'è solo nell'app, e solo se la cartella esiste già.
 

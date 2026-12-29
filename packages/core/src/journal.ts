@@ -151,8 +151,9 @@ export class OlderFormatError extends Error {
  * Throws `NewerDataError` when `workspace.json` says the folder has a newer data format, and,
  * unless `older` is false, `OlderFormatError` when it says an older one. A missing or invalid
  * `workspace.json` refuses nothing (`createWorkspace` writes its first operations before it).
+ * Exported for a caller that changes a file before its `commitChange`: the refusal comes first.
  */
-async function refuseOtherFormat(store: Store, older: boolean): Promise<void> {
+export async function refuseOtherFormat(store: Store, older: boolean): Promise<void> {
   let raw: unknown;
   try {
     raw = await store.readJson(WORKSPACE_PATH);
