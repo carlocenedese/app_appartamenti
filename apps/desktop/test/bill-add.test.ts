@@ -384,14 +384,15 @@ describe('«Segna pagata» on a bill (R547)', () => {
     ]);
     locked?.click();
     expect(outlet.querySelector('.bill-paid-panel')).toBeNull();
-    // R585: the € of the column «Stato» is the button, its word and the action on hover.
+    // R585: the € of the column «Stato» is the button, its word and the action in the house
+    // tooltip, never `title` (audit SCREENS-4).
     const mark = marks()[1];
     expect([
       mark?.closest('td')?.className,
-      mark?.textContent,
-      mark?.title,
+      mark?.getAttribute('title'),
+      mark?.parentElement?.querySelector('[role=tooltip]')?.textContent,
       mark?.querySelector('.bill-euro')?.getAttribute('aria-label'),
-    ]).toEqual(['state', '', 'Da verificare · Segna pagata', 'Da verificare']);
+    ]).toEqual(['state', null, 'Da verificare · Segna pagata', 'Da verificare']);
     // A credit note still open: grey, with its own state in the word.
     expect(
       [...outlet.querySelectorAll('tbody .bill-euro-none')].map((e) =>
