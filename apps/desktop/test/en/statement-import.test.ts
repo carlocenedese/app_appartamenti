@@ -87,7 +87,7 @@ describe('«Importa estratto conto» in English: the words change, the folder do
     );
     expect(account?.label).toBe('Conto');
     expect((await readJournal(t.store)).operations.at(-1)?.summary).toBe(
-      'Importato un estratto conto: 3 movimenti nuovi, 0 da rivedere.',
+      'Importato un estratto conto: 3 movimenti nuovi, 0 messe da parte.',
     );
     const saved = (await loadAll(t.store, 'statement', StatementSchema)).records.find(
       (x) => x.accountId === account?.id,
