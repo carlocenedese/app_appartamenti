@@ -75,6 +75,7 @@ import {
   PayableKindSchema,
   DATA_FORMAT,
   WORKSPACE_PATH,
+  JOURNAL_DIR,
   findWorkspace,
   raiseDataFormat,
   CommandStop,
@@ -1803,14 +1804,25 @@ class CliStore extends FsStore {
   formatChecked = false;
   formatRaised = false;
 
-  async writeJsonAtomic(path, value) {
-    if (!this.formatChecked && path !== WORKSPACE_PATH) {
-      this.formatChecked = true;
-      const workspace = await findWorkspace(this);
-      if (workspace !== undefined && workspace.schemaVersion < DATA_FORMAT) {
-        this.formatRaised = (await raiseDataFormat(this)) === 'raised';
-      }
+  async raiseOnce() {
+    if (this.formatChecked) return;
+    this.formatChecked = true;
+    const workspace = await findWorkspace(this);
+    if (workspace !== undefined && workspace.schemaVersion < DATA_FORMAT) {
+      this.formatRaised = (await raiseDataFormat(this)) === 'raised';
     }
+  }
+
+  // `commitChange` refuses an older format before its first write, and reads its own operation
+  // file (not there yet) before that check: the raise goes there, so it still comes first.
+  async readJson(path) {
+    const value = await super.readJson(path);
+    if (value === undefined && path.startsWith(`${JOURNAL_DIR}/`)) await this.raiseOnce();
+    return value;
+  }
+
+  async writeJsonAtomic(path, value) {
+    if (path !== WORKSPACE_PATH) await this.raiseOnce();
     return super.writeJsonAtomic(path, value);
   }
 }
