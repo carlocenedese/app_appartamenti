@@ -1444,6 +1444,7 @@ async function openMonths(
     });
     return field;
   };
+  let writing = false;
   const draw = async (): Promise<void> => {
     // A redraw after a change of tenant keeps the focus on the tenant list.
     const hadSelect = document.activeElement?.closest('.effect select') != null;
@@ -1539,6 +1540,7 @@ async function openMonths(
     });
     const run = (): void => {
       confirm.disabled = true;
+      writing = true;
       hold(true);
       problem.textContent = '';
       input
@@ -1566,6 +1568,7 @@ async function openMonths(
               );
               input.onDone();
             } else {
+              writing = false;
               hold(false);
               problem.textContent = refusal(result.reason);
               // A month paid since the panel was drawn: the months are read again.
@@ -1577,6 +1580,7 @@ async function openMonths(
             }
           },
           (error: unknown) => {
+            writing = false;
             hold(false);
             confirm.disabled = false;
             confirm.focus();
@@ -1594,6 +1598,8 @@ async function openMonths(
     parts.push(problem, buttons);
     effect.replaceChildren(formOf(confirm, run, parts));
     update();
+    // Drawn again while a write is out (the tenant changed): the new «Annulla» is held too.
+    if (writing) hold(true);
     const select = effect.querySelector('select');
     if (hadSelect && select !== null) select.focus();
     else title.focus();

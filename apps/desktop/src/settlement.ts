@@ -674,7 +674,8 @@ function settlePanel(
   // The house amount field, built again for each tenant: it starts at what is left.
   const sumOf = () => {
     const all = whole();
-    const field = amountField('saldo-importo', true, all, {
+    // Emptied when the parts cancel out: the whole, as before the house field (review M2).
+    const field = amountField('saldo-importo', all !== 0, all, {
       label: TEXT.amount,
       // The parts cancel out (#28): nothing to type, zero is the whole.
       zero: all === 0,
@@ -698,12 +699,17 @@ function settlePanel(
    * the field, before the core is asked (audit SCREENS-2). `null`: not valid, said.
    */
   const readSum = (): Cents | null => {
-    const asked = sumField.read();
+    const typed = sumField.read();
     const all = whole();
+    const asked = typed === undefined && all === 0 ? all : typed;
     if (asked === null || asked === undefined || all === undefined) return null;
     if (asked <= all) return asked;
     const error = sumField.wrap.querySelector('.field-error');
-    if (error !== null) error.textContent = TEXT.amountOver(formatEuro(all));
+    if (error !== null) {
+      error.textContent = TEXT.amountOver(formatEuro(all));
+      // As the house fields: the line keeps its place once corrected (VISUAL-3).
+      error.classList.add('field-error-said');
+    }
     sumField.wrap.querySelector('input')?.setAttribute('aria-invalid', 'true');
     return null;
   };

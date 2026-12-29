@@ -2900,7 +2900,11 @@ export async function showShellDemo(
         // The tabs stay, as while it reads; said aloud, with a way to try again.
         const line = el('p', 'banner-error', TEXT.documentsUnread);
         line.setAttribute('role', 'alert');
-        const retry = button(HOME.retry, () => showReview(outlet));
+        const retry = button(HOME.retry, () => {
+          // The button goes with the page: the keyboard lands on what is read next.
+          afterAction = true;
+          showReview(outlet);
+        });
         retry.classList.add('btn-small');
         outlet.replaceChildren(
           el('h1', '', pageTitle('da-rivedere')),

@@ -15,7 +15,7 @@
   /* Two columns, or one when a column would be under 9em and cut a date (audit VISUAL-2). */
   grid-template-columns: repeat(
     auto-fill,
-    minmax(min(100%, max(9em, (100% - var(--spazio-16)) / 2)), 1fr)
+    minmax(min(100%, max(9em, (100% - var(--spazio-16)) / 2 - 1px)), 1fr)
   );
   gap: var(--spazio-16);
 }

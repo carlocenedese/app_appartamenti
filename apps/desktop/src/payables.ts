@@ -340,8 +340,8 @@ export function textField(id: string, label: string, help: string, value = ''): 
   return { wrap, read };
 }
 
-/** A reference year: of this century, so «0026» or «0000» is a typo said at once. */
-const YEAR = /^20\d{2}$/;
+/** A reference year, 1900-2099 (an old contract has its legal rates): «0026» or «0000» is a typo. */
+const YEAR = /^(19|20)\d{2}$/;
 
 export function yearField(
   id: string,

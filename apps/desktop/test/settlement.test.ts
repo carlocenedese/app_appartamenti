@@ -626,6 +626,15 @@ describe('renderSettlement', () => {
       expect(actions.markSettled).not.toHaveBeenCalled();
     });
 
+    it('parts that cancel out and an emptied field: the mark goes without an amount, as before (review M2)', async () => {
+      open([row({ tenantId: 't1', settle: { main: c(4000), supplementary: c(-4000) } })]);
+      type('');
+      button('Segna saldato').click();
+      await flush();
+      expect(actions.markSettled).toHaveBeenCalledTimes(1);
+      expect(actions.markSettled.mock.calls[0]).toHaveLength(2);
+    });
+
     it('says an amount over what is left under the field, without asking the core (audit SCREENS-2)', async () => {
       // Opposite signs: the limit is the net, € 30,00.
       open([row({ tenantId: 't1', settle: { main: c(5000), supplementary: c(-2000) } })]);
@@ -634,17 +643,22 @@ describe('renderSettlement', () => {
       await flush();
       expect(actions.markSettled).not.toHaveBeenCalled();
       expect(outlet.querySelector('#saldo-importo-errore')?.textContent).toBe(
-        'Scrivi al massimo € 30,00: il di più si registra come pagamento.',
+        'Scrivi al massimo € 30,00: il di più registralo come pagamento, non come saldo.',
       );
       expect(amount()?.getAttribute('aria-invalid')).toBe('true');
       expect(document.activeElement).toBe(amount());
       // Leaving the field does not take it back while it is still too much.
       amount()?.dispatchEvent(new Event('blur'));
       expect(outlet.querySelector('#saldo-importo-errore')?.textContent).toBe(
-        'Scrivi al massimo € 30,00: il di più si registra come pagamento.',
+        'Scrivi al massimo € 30,00: il di più registralo come pagamento, non come saldo.',
       );
       expect(amount()?.getAttribute('aria-invalid')).toBe('true');
       type('30,00');
+      // Corrected: the line that was said keeps its place (VISUAL-3, review M3).
+      amount()?.dispatchEvent(new Event('blur'));
+      expect(outlet.querySelector('#saldo-importo-errore')?.className).toContain(
+        'field-error-said',
+      );
       button('Segna saldato').click();
       await flush();
       expect(actions.markSettled).toHaveBeenCalledWith(

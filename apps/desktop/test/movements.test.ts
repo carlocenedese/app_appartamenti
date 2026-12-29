@@ -581,6 +581,35 @@ describe('renderMovements', () => {
 });
 
 describe('the months panel drawn again (R592 review)', () => {
+  it('another tenant chosen while the months are written: the new «Annulla» is held too (review M4)', async () => {
+    const two = {
+      ...income,
+      proposal: {
+        ...(income.proposal as Extract<MovementRow['proposal'], { kind: 'income' }>),
+        tenants: [
+          { id: 't-1', name: 'Giulia R.' },
+          { id: 't-2', name: 'Marco T.' },
+        ],
+      },
+    };
+    input.rows = [two];
+    input.onConfirmMonths.mockReturnValueOnce(new Promise(() => undefined));
+    draw();
+    button('Scegli i mesi').click();
+    await flush();
+    (outlet.querySelector('.effect form') as HTMLFormElement).requestSubmit();
+    const select = outlet.querySelector('.effect select') as HTMLSelectElement;
+    select.value = 't-2';
+    select.dispatchEvent(new Event('change'));
+    await flush();
+    expect(input.onConfirmMonths).toHaveBeenCalledTimes(1);
+    const cancel = [
+      ...outlet.querySelectorAll<HTMLButtonElement>('.effect .review-actions .btn-secondary'),
+    ];
+    expect(cancel.length).toBeGreaterThan(0);
+    expect(cancel.every((b) => b.disabled)).toBe(true);
+  });
+
   it('another tenant redraws the panel under its «i» title', async () => {
     const two = {
       ...income,

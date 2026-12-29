@@ -162,7 +162,8 @@ describe('the shared fields', () => {
     return { value: f.read(), line: f.wrap.querySelector('.field-error') as HTMLElement };
   };
 
-  it('a reference year is of this century: «0000» and «0026» are said (SCREENS-9)', () => {
+  it('a reference year is 1900-2099: «0000» and «0026» are said, 1999 is a year (SCREENS-9, review M6)', () => {
+    expect(typed(yearField('y'), '1999').value).toBe(1999);
     expect(typed(yearField('y'), '0000').value).toBeNull();
     expect(typed(yearField('y'), '0026').line.textContent).toBe(
       'Scrivi un anno di quattro cifre, come 2026.',

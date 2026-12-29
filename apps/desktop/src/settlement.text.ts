@@ -176,7 +176,8 @@ export const TEXT = texts<{
     markSettled: 'Segna saldato',
     markSettledOf: (name) => `Segna saldato: ${name}`,
     amount: 'Importo',
-    amountOver: (amount) => `Scrivi al massimo ${amount}: il di più si registra come pagamento.`,
+    amountOver: (amount) =>
+      `Scrivi al massimo ${amount}: il di più registralo come pagamento, non come saldo.`,
     settleAbout: 'Robin non segna saldato da solo: lo fai tu quando ricevi o restituisci i soldi.',
     loading: 'Caricamento dei dati…',
     nothing: {
@@ -277,7 +278,8 @@ export const TEXT = texts<{
     markSettled: 'Mark as paid in full',
     markSettledOf: (name) => `Mark as paid in full: ${name}`,
     amount: 'Amount',
-    amountOver: (amount) => `Write at most ${amount}: anything more is recorded as a payment.`,
+    amountOver: (amount) =>
+      `Write at most ${amount}: record anything more as a payment, not as a balance payment.`,
     settleAbout:
       'Robin does not mark «Paid in full» by itself: you do it when you receive or refund the money.',
     loading: 'Loading the data…',
