@@ -596,8 +596,8 @@ function openEffect(
     holder.append(cell);
   }
   if (tr.nextElementSibling !== holder) tr.after(holder);
-  // While a confirmation is written (audit SCREENS-6, as `formPanel`): no Esc and «Annulla» off,
-  // so a refusal that comes back is still said in the panel.
+  // While a confirmation is written (audit SCREENS-6): no Esc, as `formPanel` (audit M14), and
+  // «Annulla» off too, so a refusal that comes back is still said in the panel.
   let held = false;
   const hold = (on: boolean): void => {
     held = on;
