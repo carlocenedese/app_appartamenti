@@ -30,7 +30,7 @@ import type { SignKind } from './signs';
 import { told } from './toast';
 import type { Toast } from './toast';
 import { infoTip, withInfo } from './info-tip';
-import { day, el, monthName, robinBox } from './view-util';
+import { day, el, monthName, readOnlyText, robinBox } from './view-util';
 import { TEXT } from './movements.text';
 import type { Refusal } from './movements.text';
 import { TEXT as INFO } from './info-tip.text';
@@ -248,11 +248,11 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
         told(input.toast, [TEXT.excluded(done), ...failed].join(' '), wrote);
         input.onDone();
       },
-      () => {
+      (error: unknown) => {
         excluding = false;
         exclude.disabled = selected.size === 0;
         exclude.focus();
-        barProblem.textContent = TEXT.excludeFailed;
+        barProblem.textContent = readOnlyText(error) ?? TEXT.excludeFailed;
       },
     );
   });
@@ -429,7 +429,7 @@ export function renderMovements(outlet: HTMLElement, input: MovementsInput): voi
               told(input.toast, result.text ?? '', result.undo);
               input.onDone();
             },
-            () => again(failed),
+            (error: unknown) => again(readOnlyText(error) ?? failed),
           );
         };
       // An instalment of another amount is never confirmed (the core refuses): no action.
@@ -928,7 +928,7 @@ function openExpense(
           input.onDone();
         } else again(refusal(result.reason));
       },
-      () => again(TEXT.confirmFailed),
+      (error: unknown) => again(readOnlyText(error) ?? TEXT.confirmFailed),
     );
   };
   const cancel = el('button', 'btn btn-secondary', TEXT.cancel);
@@ -1115,7 +1115,7 @@ function openTenantPayment(
           input.onDone();
         } else again(refusal(result.reason));
       },
-      () => again(TEXT.confirmFailed),
+      (error: unknown) => again(readOnlyText(error) ?? TEXT.confirmFailed),
     );
   };
   const cancel = el('button', 'btn btn-secondary', TEXT.cancel);
@@ -1301,7 +1301,7 @@ function openTransfer(
             input.onDone();
           } else again(refusal(result.reason));
         },
-        () => again(TEXT.confirmFailed),
+        (error: unknown) => again(readOnlyText(error) ?? TEXT.confirmFailed),
       );
   };
   const cancel = el('button', 'btn btn-secondary', TEXT.cancel);
@@ -1359,7 +1359,7 @@ function openExclude(
         told(input.toast, TEXT.excluded(1), wrote);
         input.onDone();
       },
-      () => again(TEXT.excludeFailed),
+      (error: unknown) => again(readOnlyText(error) ?? TEXT.excludeFailed),
     );
   };
   const cancel = el('button', 'btn btn-secondary', TEXT.cancel);
@@ -1551,10 +1551,10 @@ async function openMonths(
               }
             }
           },
-          () => {
+          (error: unknown) => {
             confirm.disabled = false;
             confirm.focus();
-            problem.textContent = TEXT.confirmFailed;
+            problem.textContent = readOnlyText(error) ?? TEXT.confirmFailed;
           },
         );
     };

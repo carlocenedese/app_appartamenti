@@ -24,7 +24,7 @@ import type { PeriodChange } from './apartment-new-data';
 import { CATEGORIES } from './bills';
 import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { settlementMessage } from './movements-data';
-import { closedPeriodText, monthName } from './view-util';
+import { closedPeriodText, monthName, readOnlyText } from './view-util';
 import { RECOVERY_LABEL, TEXT } from './takeover-data.text';
 
 export interface TakeoverOptions {
@@ -355,6 +355,8 @@ export async function registerTakeover(
       text: result.status === 'saved' ? TEXT.saved : TEXT.unchanged,
     };
   } catch (error) {
+    const readOnly = readOnlyText(error);
+    if (readOnly !== undefined) return no(readOnly);
     if (error instanceof ClosedPeriodError) {
       return no(closedPeriodText(error.periodLabels));
     }

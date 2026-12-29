@@ -56,7 +56,7 @@ import type { ActionOutcome, SettlementIo } from './settlement-data';
 import { excelPlace } from './bills-folder-data';
 import { routeHash } from './shell';
 import { APARTMENT_FOLDERS, SUMMARY, TEXT } from './apartment-new-data.text';
-import { closedPeriodText, day, monthName } from './view-util';
+import { closedPeriodText, day, monthName, readOnlyText } from './view-util';
 
 export interface NewRoom {
   name: string;
@@ -219,6 +219,9 @@ export async function undoable(
     return written.length === 0 ? { ok: true, text } : { ok: true, text, undo: [...written] };
   } catch (error) {
     if (error instanceof Refusal) return refused(error.message);
+    // The folder is read-only until «Aggiorna i dati»: refused at the first write, nothing to take back.
+    const readOnly = readOnlyText(error);
+    if (readOnly !== undefined) return refused(readOnly);
     // Which closed periods to reopen first, by the apartment's name (R1-I4: never the core's text).
     if (error instanceof ClosedPeriodError) {
       const name = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
@@ -273,6 +276,8 @@ const INTERRUPTED = TEXT.interrupted;
  * operation was being written (`writing`), when nothing was written.
  */
 async function failureText(store: Store, error: unknown, writing: boolean): Promise<string> {
+  const readOnly = readOnlyText(error);
+  if (readOnly !== undefined) return readOnly;
   // Which closed periods to reopen first, by the apartment's name (R1-I4: never the core's text).
   if (error instanceof ClosedPeriodError) {
     const name = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(

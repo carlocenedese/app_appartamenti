@@ -23,7 +23,7 @@ import { CATEGORY_LABELS, PERIOD_ORDER, parseDate } from './review-model';
 import { billTitle } from './bills';
 import type { ISODate } from '@bollette/core';
 import type { ActionOutcome } from './settlement-data';
-import { el } from './view-util';
+import { el, readOnlyText } from './view-util';
 import { infoTip } from './info-tip';
 import { TEXT as INFO } from './info-tip.text';
 import { TEXT } from './bill-add.text';
@@ -226,7 +226,7 @@ export function pickAndLink(
         told(actions.toast, outcome.text, outcome.ok ? outcome.undo : undefined);
         if (outcome.ok) actions.reload();
       })
-      .catch(() => actions.toast(TEXT.notSaved));
+      .catch((error: unknown) => actions.toast(readOnlyText(error) ?? TEXT.notSaved));
   };
 }
 
@@ -295,9 +295,9 @@ function paidBar(
       for (const row of rows) {
         // One after the other: each write reads the journal the one before left.
         const outcome = await paid(row.id, { date: fixed ?? proposedDay(row.dueDate, day) }).catch(
-          () => ({
+          (error: unknown) => ({
             ok: false as const,
-            text: TEXT.notSaved,
+            text: readOnlyText(error) ?? TEXT.notSaved,
           }),
         );
         if (outcome.ok) undo.push(...(outcome.undo ?? []));

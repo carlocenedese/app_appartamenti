@@ -1,6 +1,7 @@
-import { ClosedPeriodError, ClosingUndoError, formatEuro } from '@bollette/core';
+import { ClosedPeriodError, ClosingUndoError, OlderFormatError, formatEuro } from '@bollette/core';
 import type { Cents } from '@bollette/core';
 import { language } from './i18n';
+import { TEXT as FOLDER } from './folder-status.text';
 import { TEXT } from './view-util.text';
 
 /** Basis points from what the user typed («33,33»): at most two decimals, empty means 0. */
@@ -40,7 +41,16 @@ export function saveErrorMessage(error: unknown): string {
     return closedPeriodText(error.periodLabels, undefined, error.settlement);
   }
   if (error instanceof ClosingUndoError) return TEXT.undoRefused(error.reason, error.periodLabel);
-  return TEXT.notSaved;
+  return readOnlyText(error) ?? TEXT.notSaved;
+}
+
+/**
+ * The words for a save the core refused because the folder still has an older data format (the
+ * banner's «Aggiorna i dati» first): never «try again in a moment», which cannot help. `undefined`
+ * for any other error, which keeps the words of its screen.
+ */
+export function readOnlyText(error: unknown): string | undefined {
+  return error instanceof OlderFormatError ? TEXT.readOnly(FOLDER.labels.raise) : undefined;
 }
 
 /** Creates an element with a class and text. */

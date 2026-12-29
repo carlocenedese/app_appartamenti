@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ClosedPeriodError, ClosingUndoError, formatEuro } from '@bollette/core';
+import { ClosedPeriodError, ClosingUndoError, OlderFormatError, formatEuro } from '@bollette/core';
 import type { Cents } from '@bollette/core';
 import { TEXT } from '../../src/view-util.text';
 import {
@@ -74,5 +74,8 @@ describe('a failed save and a closed period in English (R594)', () => {
       'Someone else changed this utility. Reload and try again.',
     );
     expect(saveErrorMessage(new Error('secret path /x'))).toBe('The change could not be saved.');
+    expect(saveErrorMessage(new OlderFormatError())).toBe(
+      'The folder is read-only: press «Upgrade the data» in the notice at the top, then try again.',
+    );
   });
 });

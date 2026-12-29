@@ -28,7 +28,7 @@ import type {
 } from './settlement-data';
 import { tabInfo, withInfo } from './info-tip';
 import { iconAction } from './icon-action';
-import { day, el, italian, money, th } from './view-util';
+import { day, el, italian, money, readOnlyText, th } from './view-util';
 import { TEXT } from './settlement.text';
 
 export interface SettlementActions {
@@ -108,9 +108,9 @@ function act(
         if (outcome.ok && changes) actions.reload();
         else node.disabled = false;
       },
-      () => {
+      (error: unknown) => {
         node.disabled = false;
-        actions.toast(TEXT.failed);
+        actions.toast(readOnlyText(error) ?? TEXT.failed);
       },
     );
   });
@@ -184,12 +184,12 @@ function closeButton(state: Ready, note: HTMLElement): HTMLElement {
           actions.reload();
         } else refused(outcome);
       },
-      () => {
+      (error: unknown) => {
         running = false;
         slot.replaceChildren();
         close.disabled = false;
         close.focus();
-        actions.toast(TEXT.failed);
+        actions.toast(readOnlyText(error) ?? TEXT.failed);
       },
     );
   };
@@ -284,7 +284,7 @@ function reopenButton(state: Ready): HTMLElement {
       },
       (error: unknown) => {
         running = false;
-        if (left()) late(TEXT.failed);
+        if (left()) late(readOnlyText(error) ?? TEXT.failed);
         throw error;
       },
     );
@@ -337,7 +337,7 @@ function reopenPanel(state: Ready, onCancel: () => void): HTMLElement {
       problem.hidden = true;
       return actions.reopen(text).then(
         (outcome) => (outcome.ok ? outcome : refused(outcome.text)),
-        () => refused(TEXT.failed),
+        (error: unknown) => refused(readOnlyText(error) ?? TEXT.failed),
       );
     },
     actions,

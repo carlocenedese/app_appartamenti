@@ -25,7 +25,7 @@ import { TEXT } from './review.text';
 import { TEXT as SHELL } from './shell-demo.text';
 import { told } from './toast';
 import type { Toast } from './toast';
-import { el, italian, robinBox } from './view-util';
+import { el, italian, readOnlyText, robinBox } from './view-util';
 import { infoTip, withInfo } from './info-tip';
 import { TEXT as INFO } from './info-tip.text';
 import { TEXT as INBOX } from './inbox.text';
@@ -331,9 +331,9 @@ function trustedBar(input: ReviewInput): HTMLElement | undefined {
         else told(input.toast, [done, onWarn(same)].join(' ').trim(), result.undo);
         input.onDone();
       },
-      () => {
+      (error: unknown) => {
         batch = false;
-        input.toast(TEXT.registerFailed);
+        input.toast(readOnlyText(error) ?? TEXT.registerFailed);
         // The page as it is now, its buttons on again, and the keyboard back on «Registra».
         if (drawn !== undefined) {
           renderReview(drawn.outlet, { ...drawn.input, focusOnDraw: false });
@@ -429,7 +429,7 @@ function actionBar(
         told(input.toast, TEXT.dismissed, wrote);
         input.onDone();
       },
-      () => failed(TEXT.dismissFailed),
+      (error: unknown) => failed(readOnlyText(error) ?? TEXT.dismissFailed),
     );
   }
   // R568 review: off while a batch of «Registra le N» runs.
@@ -968,10 +968,10 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
           problem.removeAttribute('lang');
           if (result.status === 'rejected' && result.code === undefined) italian(problem);
         },
-        () => {
+        (error: unknown) => {
           actions.busy(false);
           confirm.focus();
-          problem.textContent = TEXT.saveFailed;
+          problem.textContent = readOnlyText(error) ?? TEXT.saveFailed;
         },
       );
     });

@@ -18,7 +18,7 @@ import { DEPOSIT_PAPERS, DEPOSIT_SIGNS } from './rent';
 import { pageToDo } from './tenants-data';
 import type { DepositLine, DocumentGap, Situation, TenantLine, TenantsView } from './tenants-data';
 import { tabInfo } from './info-tip';
-import { button, day, el, monthOnly, robinBox, th } from './view-util';
+import { button, day, el, monthOnly, readOnlyText, robinBox, th } from './view-util';
 import { TEXT } from './tenants.text';
 
 export type TenantsState =
@@ -218,7 +218,7 @@ function registrationCard(box: RegistrationBox): HTMLElement {
             box.toast(out.text);
             box.reload();
           },
-          () => failed(TEXT.notSaved),
+          (error: unknown) => failed(readOnlyText(error) ?? TEXT.notSaved),
         );
       });
       keep.className = 'btn btn-secondary btn-small';

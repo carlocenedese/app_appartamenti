@@ -661,6 +661,22 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     expect(actions.reload).toHaveBeenCalledOnce();
   });
 
+  it('a save the core refuses in a folder of an older format says what to press, not «Riprova» (audit SCREENS-1)', async () => {
+    const { OlderFormatError } = await import('@bollette/core');
+    const actions = actionsOf();
+    actions.add.mockRejectedValue(new OlderFormatError());
+    renderPayables(outlet, ready(ROWS, { actions }));
+    add()?.click();
+    type('voce-scadenza', '1/3/2027');
+    await submit();
+    await vi.waitFor(() =>
+      expect(actions.toast).toHaveBeenCalledWith(
+        'La cartella è in sola lettura: premi «Aggiorna i dati» nell’avviso in alto, poi riprova.',
+      ),
+    );
+    expect(actions.reload).not.toHaveBeenCalled();
+  });
+
   it('what is optional may stay empty, and a kind with its own voce sends none', async () => {
     const actions = actionsOf();
     renderPayables(outlet, ready(ROWS, { actions }));
