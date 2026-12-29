@@ -343,6 +343,32 @@ describe('the note of a TARI notice (R609)', () => {
     expect(expanded()).toEqual(['false', 'false']);
   });
 
+  it('names the € of «Segna pagata» in the house tooltip, never `title`, as in «Scadenze» (audit SCREENS-4)', () => {
+    const paid = () => {
+      const panel = document.createElement('section');
+      panel.append(document.createElement('h2'));
+      return panel;
+    };
+    renderBills(
+      outlet,
+      { kind: 'ready', list: list(), annual: true },
+      undefined,
+      undefined,
+      undefined,
+      {
+        panel: paid,
+        paid,
+      },
+    );
+    const euro = outlet.querySelector<HTMLButtonElement>('button[aria-label^="Segna pagata"]');
+    expect(euro?.classList.contains('icon-action')).toBe(true);
+    expect(euro?.getAttribute('title')).toBeNull();
+    expect(euro?.querySelector('[title]')).toBeNull();
+    expect(euro?.parentElement?.querySelector('[role=tooltip]')?.textContent).toBe(
+      'In attesa di pagamento · Segna pagata',
+    );
+  });
+
   it('has no «i» without the data of the note', () => {
     renderBills(outlet, { kind: 'ready', list: list(), annual: true });
     expect(outlet.querySelector('[aria-controls="tari-quota"]')).toBeNull();
