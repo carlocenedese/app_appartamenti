@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: adc6001ace851c34 -->
+<!-- FONTE: 2ebf04e02217d03c -->
 
 # Bills
 
@@ -48,7 +48,7 @@ When Robin reads `Da_smistare` and finds the PDF of a bill already recorded:
 - if the copy in `Bollette` is missing, it moves it there: «1 PDF already recorded, moved from Da_smistare to Bollette.»;
 - if it cannot (there is no Trash, as on some network drives, another file has the place in `Bollette`, the folder is read-only), the PDF stays where it is and Robin tells you.
 
-What stays and Robin does not read or cannot file is in the yellow strip at the top of «To review», one line per reason: a recorded PDF that could not be moved, a PDF that may be of a bill already recorded but with a different file, a PDF that cannot be read, a file that does not end in `.pdf`, a folder. The message at the bottom points you to the strip only when there is something new since the last reading. An Excel file in `Da_smistare` is not read: a bank statement is imported in «Transactions» (see [Accounts and bank statements](04-conti-ed-estratti.md)). With more than three files, «Show the files» opens the names. Hidden files and those that end with `_archivio` are not in the list. A document waiting in «To review», or one you set aside with «Not a bill», stays in `Da_smistare`: Robin never puts it in the Trash. The same goes for a PDF with several documents, recorded in parts; these files are not in the list.
+What stays and Robin does not read or cannot file is in the yellow strip at the top of «To review», one line per reason: a recorded PDF that could not be moved, a PDF that may be of a bill already recorded but with a different file, a PDF that cannot be read, a file that does not end in `.pdf`, a folder. A file with a name Robin cannot read (for example with `:`, which the Mac puts in place of a `/` typed in the Finder) is not read: rename it as the strip says. If Robin cannot start the PDF reader it says so once, and the bills stay in `Da_smistare`. The message at the bottom points you to the strip only when there is something new since the last reading. An Excel file in `Da_smistare` is not read: a bank statement is imported in «Transactions» (see [Accounts and bank statements](04-conti-ed-estratti.md)). With more than three files, «Show the files» opens the names. Hidden files and those that end with `_archivio` are not in the list. A document waiting in «To review», or one you set aside with «Not a bill», stays in `Da_smistare`: Robin never puts it in the Trash. The same goes for a PDF with several documents, recorded in parts; these files are not in the list.
 
 ## Check Da_smistare without opening Robin again
 
@@ -75,7 +75,7 @@ Other choices:
 - «⋯» (More actions), at the bottom left, has, in this order, «Not a bill», which sets the document aside («Document set aside: it is not a bill.»), and «Open the PDF» (only in the app, for a document Robin could not read: for the others the file name opens it), which opens it with the computer's app. If you made a mistake, you bring it back to «To review» with «Undo» in the message or from History.
 - For a TARI notice the data are not changed: choose the apartment and, if the notice is shared, which apartment each utility belongs to, then press «Confirm».
 
-What happens next: a message says «Bill saved in Appartamento A.» with «Undo». The PDF goes into the archive folder; if it could not be moved, the message says «the PDF stayed in Da_smistare». When nothing is left, the page says «Nothing to review», with Robin asleep. If the PDF cannot be found, Robin says «The PDF of this document is not in Da_smistare: it may have been moved or renamed by hand.»
+What happens next: a message says «Bill saved in Appartamento A.» with «Undo». The PDF goes into the archive folder; if it could not be moved, the message says «the PDF stayed in Da_smistare». When nothing is left, the page says «Nothing to review», with Robin asleep. If the PDF is gone, Robin says «The PDF of this document is no longer in Da_smistare: it may have been removed or replaced. If the bill came again, you will find it below as a separate document: remove this one with «Not a bill».»
 
 If you confirmed the bill without changing any field, from then on Robin trusts its supplier: the next bill of the same supplier, if the reading is clean, it records by itself. A confirmation in which you corrected a field does not make the supplier trusted: until it is, Robin still asks. Trust applies to the supplier, so to all the apartments that receive its bills. To be always asked for confirmation, untick «Record automatically» on its row, in the «Building fees» tab, under «Suppliers» (see [Building fees](08-condominio.md)).
 

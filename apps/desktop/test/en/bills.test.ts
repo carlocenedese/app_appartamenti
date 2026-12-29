@@ -260,6 +260,36 @@ describe('messages of the bills in English', () => {
     ]);
   });
 
+  it('says a name Robin cannot read, a reader that does not start, a PDF already filed (audit)', () => {
+    const base = { status: 'read' as const, waiting: 0, trashed: 0, filed: 0, emptyFiles: [] };
+    const file = { file: 'a:b.pdf', apartmentName: 'Flat One' };
+    expect(
+      inboxLeft({
+        ...base,
+        registered: [],
+        skipped: [
+          { ...file, why: 'bad-name' },
+          { ...file, why: 'no-reader' },
+          { ...file, why: 'no-reader' },
+        ],
+      }),
+    ).toEqual([
+      'Robin cannot start the PDF reader: the bills in Da_smistare stay there. Close and reopen Robin; if it happens again, install it again.',
+      '1 file in Da_smistare has a name Robin cannot read: rename it without the characters : ? * " < > | and without a dot or a space at the end. a:b.pdf (Flat One).',
+    ]);
+    const entry = { apartmentName: 'Flat One', what: 'bill X', operationId: 'o', filedTo: 'a' };
+    expect(
+      inboxMessage({ ...base, skipped: [], registered: [{ ...entry, alreadyFiled: true }] }),
+    ).toBe(
+      'Robin recorded one bill by itself; its PDF was already in Bollette: you will find it in History.',
+    );
+    expect(
+      inboxWarnings({ ...base, skipped: [], registered: [{ ...entry, closed: ['2025-26'] }] }),
+    ).toEqual([
+      'The settlement 2025-26 is closed: the bill counts in the supplementary settlement. bill X (Flat One).',
+    ]);
+  });
+
   it('counts the files imported', () => {
     expect(importMessage({ copied: 2, duplicate: 1, archived: 2, failed: 1 })).toBe(
       'Robin copied 2 PDFs into Da_smistare. One PDF was already there or Robin already knows it: it was not copied. 2 files end in _archivio: left out. One file could not be copied (it is not a PDF, cannot be read or is too big). The files you chose stay where they are.',

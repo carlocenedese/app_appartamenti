@@ -7,8 +7,11 @@ export const TEXT = texts<{
   /** A bill or a notice Robin registered by itself, as the message names it. */
   tari: string;
   bill: (supplier: string, from: string, to: string) => string;
-  /** `n` registered, `stayed` of them with their PDF left in Da_smistare. */
-  registered: (n: number, stayed: number) => string;
+  /**
+   * `n` registered, `stayed` of them with their PDF left in Da_smistare, `already` (not in
+   * `stayed`) with their PDF left there because the same copy was already in Bollette.
+   */
+  registered: (n: number, stayed: number, already?: number) => string;
   emptyFiles: (paths: readonly string[]) => string;
   /** Each as `what (apartment)`. */
   samePeriod: (items: readonly string[]) => string;
@@ -24,19 +27,29 @@ export const TEXT = texts<{
   it: {
     tari: 'avviso TARI',
     bill: (supplier, from, to) => `bolletta ${supplier} ${from}–${to}`,
-    registered: (n, stayed) => {
+    registered: (n, stayed, already = 0) => {
       const what = n === 1 ? 'una bolletta' : `${String(n)} bollette`;
-      const where =
-        stayed === 0
-          ? n === 1
-            ? ' e spostato il PDF'
-            : ' e spostato i PDF'
-          : stayed === n
+      const there =
+        already === 0
+          ? ''
+          : already === n
             ? n === 1
-              ? '; il PDF è rimasto in Da_smistare'
-              : '; i PDF sono rimasti in Da_smistare'
-            : `; ${String(stayed)} PDF ${stayed === 1 ? 'è rimasto' : 'sono rimasti'} in Da_smistare`;
-      return `Robin ha registrato da solo ${what}${where}: le trovi in Cronologia.`;
+              ? '; il PDF era già in Bollette'
+              : '; i PDF erano già in Bollette'
+            : `; ${String(already)} PDF ${already === 1 ? 'era' : 'erano'} già in Bollette`;
+      const where =
+        already === n
+          ? ''
+          : stayed === 0
+            ? n === 1
+              ? ' e spostato il PDF'
+              : ' e spostato i PDF'
+            : stayed === n
+              ? n === 1
+                ? '; il PDF è rimasto in Da_smistare'
+                : '; i PDF sono rimasti in Da_smistare'
+              : `; ${String(stayed)} PDF ${stayed === 1 ? 'è rimasto' : 'sono rimasti'} in Da_smistare`;
+      return `Robin ha registrato da solo ${what}${where}${there}: le trovi in Cronologia.`;
     },
     emptyFiles: (paths) =>
       `${paths.length === 1 ? 'Togli a mano il file vuoto' : 'Togli a mano i file vuoti'} in ${paths.join(', ')}.`,
@@ -54,6 +67,12 @@ export const TEXT = texts<{
         ? '1 PDF già registrato, spostato da Da_smistare in Bollette.'
         : `${String(n)} PDF già registrati, spostati da Da_smistare in Bollette.`,
     left: {
+      'no-reader': () =>
+        'Robin non riesce ad avviare il lettore dei PDF: le bollette in Da_smistare restano lì. Chiudi e riapri Robin; se succede ancora, installalo di nuovo.',
+      'bad-name': (n) =>
+        n === 1
+          ? '1 file in Da_smistare ha un nome che Robin non può leggere: rinominalo senza i caratteri : ? * " < > | e senza punto o spazio alla fine.'
+          : `${String(n)} file in Da_smistare hanno un nome che Robin non può leggere: rinominali senza i caratteri : ? * " < > | e senza punto o spazio alla fine.`,
       'not-moved': (n) =>
         n === 1
           ? '1 PDF già registrato è rimasto in Da_smistare: Robin non è riuscito a spostarlo.'
@@ -106,19 +125,29 @@ export const TEXT = texts<{
   en: {
     tari: 'TARI notice',
     bill: (supplier, from, to) => `${supplier} bill ${from}–${to}`,
-    registered: (n, stayed) => {
+    registered: (n, stayed, already = 0) => {
       const what = n === 1 ? 'one bill' : `${String(n)} bills`;
-      const where =
-        stayed === 0
-          ? n === 1
-            ? ' and moved its PDF'
-            : ' and moved their PDFs'
-          : stayed === n
+      const there =
+        already === 0
+          ? ''
+          : already === n
             ? n === 1
-              ? '; its PDF stayed in Da_smistare'
-              : '; their PDFs stayed in Da_smistare'
-            : `; ${String(stayed)} ${stayed === 1 ? 'PDF' : 'PDFs'} stayed in Da_smistare`;
-      return `Robin recorded ${what} by itself${where}: you will find ${n === 1 ? 'it' : 'them'} in History.`;
+              ? '; its PDF was already in Bollette'
+              : '; their PDFs were already in Bollette'
+            : `; ${String(already)} ${already === 1 ? 'PDF was' : 'PDFs were'} already in Bollette`;
+      const where =
+        already === n
+          ? ''
+          : stayed === 0
+            ? n === 1
+              ? ' and moved its PDF'
+              : ' and moved their PDFs'
+            : stayed === n
+              ? n === 1
+                ? '; its PDF stayed in Da_smistare'
+                : '; their PDFs stayed in Da_smistare'
+              : `; ${String(stayed)} ${stayed === 1 ? 'PDF' : 'PDFs'} stayed in Da_smistare`;
+      return `Robin recorded ${what} by itself${where}${there}: you will find ${n === 1 ? 'it' : 'them'} in History.`;
     },
     emptyFiles: (paths) =>
       `${paths.length === 1 ? 'Remove the empty file' : 'Remove the empty files'} in ${list(paths)} by hand.`,
@@ -135,6 +164,12 @@ export const TEXT = texts<{
         ? '1 PDF already recorded, moved from Da_smistare to Bollette.'
         : `${String(n)} PDFs already recorded, moved from Da_smistare to Bollette.`,
     left: {
+      'no-reader': () =>
+        'Robin cannot start the PDF reader: the bills in Da_smistare stay there. Close and reopen Robin; if it happens again, install it again.',
+      'bad-name': (n) =>
+        n === 1
+          ? '1 file in Da_smistare has a name Robin cannot read: rename it without the characters : ? * " < > | and without a dot or a space at the end.'
+          : `${String(n)} files in Da_smistare have a name Robin cannot read: rename them without the characters : ? * " < > | and without a dot or a space at the end.`,
       'not-moved': (n) =>
         n === 1
           ? '1 PDF already recorded stayed in Da_smistare: Robin could not move it.'

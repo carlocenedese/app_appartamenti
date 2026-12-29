@@ -170,8 +170,9 @@ export const TEXT = texts<{
     previous: 'Precedente',
     next: 'Successivo',
     theDocument: 'Il documento',
+    // Names `notABill`, the action of the «⋯» menu, by its label.
     notFound:
-      'Non trovo il PDF di questo documento in Da_smistare: forse è stato spostato o rinominato a mano.',
+      'Non trovo più il PDF di questo documento in Da_smistare: forse è stato tolto o sostituito. Se la bolletta è arrivata di nuovo, la trovi qui sotto come documento a parte: questo toglilo con «Non è una bolletta».',
     unreadable:
       'Robin non riesce a leggere questo PDF. Riprova più tardi, oppure segnalo come «non è una bolletta».',
     pages: (n) => (n === 1 ? '1 pagina' : `${String(n)} pagine`),
@@ -293,7 +294,7 @@ export const TEXT = texts<{
     next: 'Next',
     theDocument: 'The document',
     notFound:
-      'The PDF of this document is not in Da_smistare: it may have been moved or renamed by hand.',
+      'The PDF of this document is no longer in Da_smistare: it may have been removed or replaced. If the bill came again, you will find it below as a separate document: remove this one with «Not a bill».',
     unreadable: 'Robin cannot read this PDF. Try again later, or mark it as «Not a bill».',
     pages: (n) => (n === 1 ? '1 page' : `${String(n)} pages`),
     openWith: 'Open with the computer’s PDF reader',
