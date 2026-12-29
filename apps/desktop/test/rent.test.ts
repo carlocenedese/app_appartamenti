@@ -231,7 +231,7 @@ describe('renderRent', () => {
   });
 
   it('names a lease year from January by its year, and keeps the chip with one year (R549)', () => {
-    const january = months.map((m, i) => `2026-${String(i + 1).padStart(2, '0')}` as YearMonth);
+    const january = months.map((_, i) => `2026-${String(i + 1).padStart(2, '0')}` as YearMonth);
     renderRent(outlet, {
       kind: 'ready',
       grid: { ...grid(), months: january },

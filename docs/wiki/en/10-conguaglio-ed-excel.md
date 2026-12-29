@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Settlement and documents -->
-<!-- FONTE: 71b40d30a739d00d -->
+<!-- FONTE: bf7b16a1a61eeccb -->
 
 # Settlement and Excel
 
@@ -86,7 +86,7 @@ What happens next: with the whole amount the message says «Balance payment reco
 
 Things to know:
 
-- Robin refuses an amount larger than what is left: «The amount is more than what is left (€ 250,00): an extra payment is recorded as a payment, not as a balance payment.» If the field is empty or zero it says «Write an amount greater than zero.».
+- Robin refuses an amount larger than what is left, under the field: «Write at most € 250,00: record anything more as a payment, not as a balance payment.» If the field is empty or zero it says «Write an amount greater than zero, like 67,00.».
 - It also applies to the tenant's credits: if you refund them in instalments, you record each instalment.
 - If a tenant has a part to pay and a part to receive (settlement and supplementary settlement of opposite sign), Robin offsets them and shows the difference in the panel. An amount smaller than the difference reduces it: the smaller part is recorded in full, the larger one for the amount plus the smaller part, and the message says how much is left. Example: a settlement of € 20,00 in your favour and a supplementary settlement of € 500,00 to refund; if you refund € 10,00, € 470,00 is left to refund. An amount equal to the difference records both; more than the difference is refused. If the debt and the credit cancel each other out, «Mark as paid in full» records them without an amount.
 - «Paid in full: n/m» in the steps counts only those recorded in full.

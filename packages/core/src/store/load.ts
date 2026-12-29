@@ -89,9 +89,18 @@ const MISSING_RECORD: ReadonlySet<Problem['reason']> = new Set([
 // the core gets one.
 const forkedSeen = new WeakMap<Store, ReadonlySet<string>>();
 
+/**
+ * A wrapper of a store (a proxy that caches reads, say) answers this key with the store it wraps,
+ * so that the forks seen through one count for the other.
+ */
+const UNDERLYING_STORE = Symbol.for('bollette.underlying-store');
+
+const forkKey = (store: Store): Store =>
+  ((store as unknown as Record<symbol, unknown>)[UNDERLYING_STORE] as Store | undefined) ?? store;
+
 /** Records the forked paths of `store` (from `checkConsistency`). Not part of the public API. */
 export function noteForkedPaths(store: Store, paths: ReadonlySet<string>): void {
-  forkedSeen.set(store, paths);
+  forkedSeen.set(forkKey(store), paths);
 }
 
 /**
@@ -228,7 +237,7 @@ export async function loadAll<T extends { id: string }>(
   // Every forked path of the kind counts, also a record whose file is missing or that one version
   // marks deleted: either way the calculation would go on without knowing which is right.
   const prefix = `${DATA_DIR}/${kind}/`;
-  for (const path of [...(forkedSeen.get(store) ?? [])].sort(compareText)) {
+  for (const path of [...(forkedSeen.get(forkKey(store)) ?? [])].sort(compareText)) {
     if (path.startsWith(prefix)) missing.push({ path, reason: 'forked' });
   }
   if (opts.tolerant !== true && missing.length > 0) {

@@ -52,7 +52,7 @@ import { localTime } from './folder-status';
 import type { TauriStore } from './tauri-store';
 import type { Toast, ToastAction } from './toast';
 import { withInfo } from './info-tip';
-import { DATE_LOCALE, el, italian, list, robinBox } from './view-util';
+import { DATE_LOCALE, el, italian, list, readOnlyText, robinBox } from './view-util';
 import type { IconKind } from './icon-action';
 import { JOURNAL, TEXT } from './notifications.text';
 import { rowMenu } from './row-menu';
@@ -1198,7 +1198,7 @@ export function undoToast(input: {
         if (wrote) input.reload();
         show(text);
       },
-      () => show(TEXT.failed),
+      (error: unknown) => show(readOnlyText(error) ?? TEXT.failed),
     );
   };
   return (text, ids) => {
@@ -1651,8 +1651,8 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
           }
           refused(text);
         },
-        () => {
-          const again = TEXT.failed;
+        (error: unknown) => {
+          const again = readOnlyText(error) ?? TEXT.failed;
           // Some went back before the failure: the page is drawn again, so a message says it.
           if (undone > 0) {
             input.toast(TEXT.partly(again));
@@ -1815,10 +1815,10 @@ export function renderNotifications(outlet: HTMLElement, input: NotificationsInp
               change.focus();
               problem.textContent = result.text;
             },
-            () => {
+            (error: unknown) => {
               change.disabled = false;
               change.focus();
-              problem.textContent = TEXT.purposeFailed;
+              problem.textContent = readOnlyText(error) ?? TEXT.purposeFailed;
             },
           );
         });

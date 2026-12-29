@@ -26,7 +26,17 @@ import { reminderText } from './tenant-data';
 import { PAGE_TODO } from './tenants';
 import type { MonthTile, SettlementLine, TenantPage } from './tenant-data';
 import { iconAction } from './icon-action';
-import { button, day, el, italian, money, monthName, monthOnly, th } from './view-util';
+import {
+  button,
+  day,
+  el,
+  italian,
+  money,
+  monthName,
+  monthOnly,
+  readOnlyText,
+  th,
+} from './view-util';
 import { TEXT as MODULES } from './modules-data.text';
 import { TEXT } from './tenant.text';
 
@@ -106,8 +116,8 @@ function folderCard(folder: FolderActions): HTMLElement {
           if (out.ok) folder.reload();
           else make.disabled = false;
         },
-        () => {
-          folder.toast(TEXT.folderNotMade);
+        (error: unknown) => {
+          folder.toast(readOnlyText(error) ?? TEXT.folderNotMade);
           make.disabled = false;
         },
       );
@@ -140,8 +150,8 @@ function run(
       if (out.ok) folder.reload();
       else undo();
     },
-    () => {
-      folder.toast(failure);
+    (error: unknown) => {
+      folder.toast(readOnlyText(error) ?? failure);
       undo();
     },
   );

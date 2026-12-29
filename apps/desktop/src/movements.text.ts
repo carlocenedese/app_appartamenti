@@ -478,7 +478,7 @@ export const TEXT = texts<{
         days.length === 1
           ? ['c’è già una restituzione registrata a mano', 'è']
           : [`ci sono già ${String(days.length)} restituzioni registrate a mano`, 'una è'];
-      return `Attenzione: tra questi due conti ${there} dello stesso importo (${days.join(', ')}). Se ${which} questo stesso giroconto, annullala da Cronologia prima di confermarlo come restituzione, oppure confermalo come «Altro» senza «Ricorda questi due conti»: altrimenti conterebbe due volte.`;
+      return `Attenzione: tra questi due conti ${there} dello stesso importo (${list(days)}). Se ${which} questo stesso giroconto, annullala da Cronologia prima di confermarlo come restituzione, oppure confermalo come «Altro» senza «Ricorda questi due conti»: altrimenti conterebbe due volte.`;
     },
     rememberPair: 'Ricorda questi due conti',
     rememberPairInfo:

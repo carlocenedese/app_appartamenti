@@ -92,18 +92,6 @@ const stateOf = (row: BillRow): readonly [Tone, string] =>
     ? ['none', `${CREDIT_NOTE} · ${STATES[row.state][1]}`]
     : STATES[row.state];
 
-/** A button of one icon, named by `label` and on hover by `hint`. */
-function iconButton(icon: string, label: string, hint: string, run: () => void): HTMLElement {
-  const node = button('', run);
-  node.className = 'icon-button bill-icon-button';
-  node.setAttribute('aria-label', label);
-  node.title = hint;
-  const glyph = el('span', `icon ${icon}`);
-  glyph.setAttribute('aria-hidden', 'true');
-  node.append(glyph);
-  return node;
-}
-
 /** «Fornitore · N. 123», «Condominio · rata 1/3 2026-27», «TARI · avviso 3/3 2026». */
 export function billTitle(row: BillRow): string {
   if (row.instalment !== undefined) {
@@ -376,11 +364,20 @@ function rowOf(
   const paid = add?.paid;
   if (paid !== undefined && open !== undefined && markable(row)) {
     // R585: the yellow € opens «Segna pagata»; on hover, the state and the action.
+    // The house tooltip, on hover and on keyboard focus, as the € of «Scadenze» (R603, R605).
     sign.removeAttribute('title');
-    const mark = iconButton('', TEXT.markPaid(billTitle(row)), TEXT.markHint(word), () =>
-      open((onClose) => paid(row, onClose), mark),
+    const mark = tipAction(
+      sign,
+      TEXT.markPaid(billTitle(row)),
+      TEXT.markHint(word),
+      () => {
+        const opener = mark.querySelector('button');
+        if (opener !== null) open((onClose) => paid(row, onClose), opener);
+      },
+      'icon-action bill-icon-button',
+      // The tip says the state too, which the name does not.
+      true,
     );
-    mark.replaceChildren(sign);
     state.append(mark);
   } else if (
     paid !== undefined &&

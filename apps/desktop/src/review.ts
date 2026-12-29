@@ -25,9 +25,10 @@ import { TEXT } from './review.text';
 import { TEXT as SHELL } from './shell-demo.text';
 import { told } from './toast';
 import type { Toast } from './toast';
-import { el, italian, robinBox } from './view-util';
+import { el, italian, readOnlyText, robinBox } from './view-util';
 import { infoTip, withInfo } from './info-tip';
 import { TEXT as INFO } from './info-tip.text';
+import { TEXT as INBOX } from './inbox.text';
 import { rowMenu } from './row-menu';
 import { iconAction, tipAction } from './icon-action';
 import { routeHash } from './shell';
@@ -320,10 +321,14 @@ function trustedBar(input: ReviewInput): HTMLElement | undefined {
       (result) => {
         batch = false;
         const same = result.samePeriod === 0 ? [] : [TEXT.trustedSame(result.samePeriod)];
+        const { emptyFiles = [] } = result;
+        const done = [
+          TEXT.trusted(result),
+          ...(emptyFiles.length === 0 ? [] : [INBOX.emptyFiles(emptyFiles)]),
+        ].join(' ');
         const { onWarn } = input;
-        if (onWarn === undefined)
-          told(input.toast, [TEXT.trusted(result), ...same].join(' '), result.undo);
-        else told(input.toast, [TEXT.trusted(result), onWarn(same)].join(' ').trim(), result.undo);
+        if (onWarn === undefined) told(input.toast, [done, ...same].join(' '), result.undo);
+        else told(input.toast, [done, onWarn(same)].join(' ').trim(), result.undo);
         input.onDone();
       },
       () => {
@@ -424,7 +429,7 @@ function actionBar(
         told(input.toast, TEXT.dismissed, wrote);
         input.onDone();
       },
-      () => failed(TEXT.dismissFailed),
+      (error: unknown) => failed(readOnlyText(error) ?? TEXT.dismissFailed),
     );
   }
   // R568 review: off while a batch of «Registra le N» runs.
@@ -934,7 +939,8 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
         (result) => {
           if (result.status === 'saved') {
             drafts.delete(doc.pendingId);
-            const done = TEXT.saved(tari, result.apartmentName, result.moved);
+            const saved = TEXT.saved(tari, result.apartmentName, result.moved);
+            const done = result.note === undefined ? saved : `${saved} ${result.note}`;
             // Plan 87: a bill of the same type and period, said and never a block; in the strip
             // of the page when there is one (choice 3, R603).
             const { onWarn } = input;
@@ -962,10 +968,10 @@ export function renderReview(outlet: HTMLElement, input: ReviewInput): void {
           problem.removeAttribute('lang');
           if (result.status === 'rejected' && result.code === undefined) italian(problem);
         },
-        () => {
+        (error: unknown) => {
           actions.busy(false);
           confirm.focus();
-          problem.textContent = TEXT.saveFailed;
+          problem.textContent = readOnlyText(error) ?? TEXT.saveFailed;
         },
       );
     });

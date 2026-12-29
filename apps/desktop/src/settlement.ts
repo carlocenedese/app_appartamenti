@@ -11,10 +11,10 @@ import { legendHeader } from './apartments';
 import { CATEGORIES, categoryIcon, figure, select } from './bills';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
-import { fieldOf, formPanel, textInput } from './payables';
+import { amountField, dateField, fieldOf, formPanel, textInput } from './payables';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
-import { parseAmount, parseDate, screenDate } from './review-model';
+import { screenDate } from './review-model';
 import { routeHash } from './shell';
 import { namesList, tenantMessage } from './settlement-data';
 import type {
@@ -28,7 +28,7 @@ import type {
 } from './settlement-data';
 import { tabInfo, withInfo } from './info-tip';
 import { iconAction } from './icon-action';
-import { day, el, italian, money, th } from './view-util';
+import { day, el, italian, money, readOnlyText, th } from './view-util';
 import { TEXT } from './settlement.text';
 
 export interface SettlementActions {
@@ -108,9 +108,9 @@ function act(
         if (outcome.ok && changes) actions.reload();
         else node.disabled = false;
       },
-      () => {
+      (error: unknown) => {
         node.disabled = false;
-        actions.toast(TEXT.failed);
+        actions.toast(readOnlyText(error) ?? TEXT.failed);
       },
     );
   });
@@ -184,12 +184,12 @@ function closeButton(state: Ready, note: HTMLElement): HTMLElement {
           actions.reload();
         } else refused(outcome);
       },
-      () => {
+      (error: unknown) => {
         running = false;
         slot.replaceChildren();
         close.disabled = false;
         close.focus();
-        actions.toast(TEXT.failed);
+        actions.toast(readOnlyText(error) ?? TEXT.failed);
       },
     );
   };
@@ -284,7 +284,7 @@ function reopenButton(state: Ready): HTMLElement {
       },
       (error: unknown) => {
         running = false;
-        if (left()) late(TEXT.failed);
+        if (left()) late(readOnlyText(error) ?? TEXT.failed);
         throw error;
       },
     );
@@ -337,7 +337,7 @@ function reopenPanel(state: Ready, onCancel: () => void): HTMLElement {
       problem.hidden = true;
       return actions.reopen(text).then(
         (outcome) => (outcome.ok ? outcome : refused(outcome.text)),
-        () => refused(TEXT.failed),
+        (error: unknown) => refused(readOnlyText(error) ?? TEXT.failed),
       );
     },
     actions,
@@ -666,59 +666,68 @@ function settlePanel(
     who.append(option);
   }
   const whoField = fieldOf('saldo-inquilino', TEXT.tenant, who, { required: true });
-  const sum = el('input');
-  sum.type = 'text';
-  sum.inputMode = 'decimal';
-  const sumField = fieldOf('saldo-importo', TEXT.amount, sum, { required: true });
-  const rest = el('p', 'field-help settle-left');
-  sumField.wrap.append(rest);
-  /** What is left of the chosen tenant, as the whole: the amount starts there. */
+  /** What is left of the chosen tenant, as the whole (the net of parts of opposite sign). */
   const whole = (): Cents | undefined => {
     const r = open.find((x) => x.tenantId === who.value);
     return r === undefined ? undefined : (Math.abs(leftOf(r)) as Cents);
   };
-  const showLeft = (): void => {
+  // The house amount field, built again for each tenant: it starts at what is left.
+  const sumOf = () => {
     const all = whole();
-    sum.value = all === undefined ? '' : formatEuro(all);
-    rest.textContent = all === undefined ? '' : TEXT.leftToMark(formatEuro(all));
-    sumField.say('');
+    // Emptied when the parts cancel out: the whole, as before the house field (review M2).
+    const field = amountField('saldo-importo', all !== 0, all, {
+      label: TEXT.amount,
+      // The parts cancel out (#28): nothing to type, zero is the whole.
+      zero: all === 0,
+      ...(all === undefined ? {} : { help: TEXT.leftToMark(formatEuro(all)) }),
+    });
+    field.wrap.querySelector('.field-help')?.classList.add('settle-left');
+    // After the house check of the field, which would clear what `over` said.
+    field.wrap.querySelector('input')?.addEventListener('blur', () => void readSum());
+    return field;
   };
-  who.addEventListener('change', showLeft);
   // From a row (choice 30): that tenant, and its amount.
   if (tenantId !== undefined) who.value = tenantId;
-  showLeft();
-  const date = el('input');
-  date.type = 'text';
-  date.value = screenDate(today);
-  const dateField = fieldOf('saldo-data', TEXT.date, date, { required: true });
-  const check = (): ISODate | undefined => {
-    const read = parseDate(date.value);
-    const iso = read !== undefined && read <= today ? read : undefined;
-    dateField.say(
-      read === undefined ? TEXT.dateFormat : iso === undefined ? TEXT.dateAfterToday : '',
-    );
-    return iso as ISODate | undefined;
+  let sumField = sumOf();
+  who.addEventListener('change', () => {
+    const next = sumOf();
+    sumField.wrap.replaceWith(next.wrap);
+    sumField = next;
+  });
+  /**
+   * The amount as the house field reads it, and no more than what is left: more is said under
+   * the field, before the core is asked (audit SCREENS-2). `null`: not valid, said.
+   */
+  const readSum = (): Cents | null => {
+    const typed = sumField.read();
+    const all = whole();
+    const asked = typed === undefined && all === 0 ? all : typed;
+    if (asked === null || asked === undefined || all === undefined) return null;
+    if (asked <= all) return asked;
+    const error = sumField.wrap.querySelector('.field-error');
+    if (error !== null) {
+      error.textContent = TEXT.amountOver(formatEuro(all));
+      // As the house fields: the line keeps its place once corrected (VISUAL-3).
+      error.classList.add('field-error-said');
+    }
+    sumField.wrap.querySelector('input')?.setAttribute('aria-invalid', 'true');
+    return null;
   };
-  date.addEventListener('blur', () => void check());
+  const onField = dateField('saldo-data', TEXT.date, screenDate(today), today);
   return formPanel({
     id: 'saldo',
     title: TEXT.settleTitle(periodLabel),
     intro: apartmentName,
     about: [TEXT.settleAbout],
-    fields: [whoField.wrap, sumField.wrap, dateField.wrap],
+    fields: [whoField.wrap, sumField.wrap, onField.wrap],
     submit: TEXT.markSettled,
     run: () => {
-      const on = check();
-      const asked = parseAmount(sum.value);
-      // The parts cancel out (#28): nothing to type, the mark is sent without an amount.
-      const bad = whole() !== 0 && (asked === undefined || asked <= 0);
-      sumField.say(bad ? TEXT.amountZero : '');
+      const on = onField.read();
+      const asked = readSum();
       const row = open.find((r) => r.tenantId === who.value);
-      if (on === undefined || bad || row === undefined) return undefined;
+      if (asked === null || on === null || row === undefined) return undefined;
       // The whole is sent as before (nothing to split); only a part carries its amount.
-      return asked === whole() || asked === undefined
-        ? actions.markSettled(row, on)
-        : actions.markSettled(row, on, asked as Cents);
+      return asked === whole() ? actions.markSettled(row, on) : actions.markSettled(row, on, asked);
     },
     actions,
     onClose,

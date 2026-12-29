@@ -263,7 +263,8 @@ import { renderAppearanceCard, setTextSize, watchTheme } from './theme';
 import { TEXT } from './shell-demo.text';
 import { createToaster } from './toast';
 import type { Toast } from './toast';
-import { el } from './view-util';
+import { button, el, readOnlyText } from './view-util';
+import { TEXT as HOME } from './home.text';
 
 type Loaded = Extract<HomeData, { status: 'loaded' }>;
 
@@ -2725,7 +2726,7 @@ export async function showShellDemo(
           content.inert = true;
           void data
             .fillNames(statements)
-            .catch(() => ({ text: TEXT.namesUnread }))
+            .catch((error: unknown) => ({ text: readOnlyText(error) ?? TEXT.namesUnread }))
             .then((outcome) => {
               toast(outcome.text, 'undo' in outcome ? outcome.undo : undefined);
               movementsFocus = true;
@@ -2756,7 +2757,7 @@ export async function showShellDemo(
                   load();
                 }
               },
-              () => toast(TEXT.notUndone),
+              (error: unknown) => toast(readOnlyText(error) ?? TEXT.notUndone),
             );
           }),
         );
@@ -2896,9 +2897,20 @@ export async function showShellDemo(
         // A newer reading is on its way: it draws, not this one.
         if (mine !== reviewTurn) return;
         if (!loading) afterAction = false;
+        // The tabs stay, as while it reads; said aloud, with a way to try again.
+        const line = el('p', 'banner-error', TEXT.documentsUnread);
+        line.setAttribute('role', 'alert');
+        const retry = button(HOME.retry, () => {
+          // The button goes with the page: the keyboard lands on what is read next.
+          afterAction = true;
+          showReview(outlet);
+        });
+        retry.classList.add('btn-small');
         outlet.replaceChildren(
           el('h1', '', pageTitle('da-rivedere')),
-          el('p', 'banner-error', TEXT.documentsUnread),
+          reviewTabs('documenti'),
+          line,
+          retry,
         );
       },
     );
@@ -3333,6 +3345,17 @@ export async function showShellDemo(
       loading = false;
       reasons = found ?? [];
       assessFailed = found === undefined;
+      // R565: nothing written alone while the folder is read-only (the banner says why); once it
+      // is writable, at the start or after «Aggiorna i dati», the reading of the start runs once.
+      if (!readStarted) {
+        if (reasons.length === 0 && !assessFailed) {
+          readStarted = true;
+          readAtStart();
+        } else if (!reviewListed) {
+          reviewListed = true;
+          void reviewDocs(true).catch(() => undefined);
+        }
+      }
       try {
         if (result.status === 'loaded') {
           home = { kind: 'ready', model: homeModel(result) };
@@ -3364,13 +3387,15 @@ export async function showShellDemo(
     newPage();
     void draw();
   });
-  load();
-  // The PDFs of Da_smistare are read once, after the first drawing; then the data again; then
-  // the automatic reconciliation (after the bills, so their debits can be matched).
-  // One message for both, so a toast does not cover the other.
+  // The PDFs of Da_smistare are read once, after the first assessment says the folder is
+  // writable; then the data again; then the automatic reconciliation (after the bills, so their
+  // debits can be matched). One message for both, so a toast does not cover the other.
   let scanned: string | undefined;
   // A folder that stops the reading often stops the reconciliation too: its refusal said once.
   let blocked = false;
+  let readStarted = false;
+  // Read-only: the documents already waiting are still read for «Da rivedere», once.
+  let reviewListed = false;
   // The check of updates at start (plan 16b), once per launch (shared with the first start); in
   // parallel with the reading of Da_smistare, whose message never waits for it (R422).
   if (isTauri()) {
@@ -3383,44 +3408,50 @@ export async function showShellDemo(
       })
       .catch(() => undefined);
   }
-  const firstScan = reading(alone(scan));
-  firstScan
-    .then(
-      (result) => {
-        if (result === undefined) return;
-        scanned =
-          [inboxMessage(result), warn(inboxWarnings(result), inboxLeft(result), result.saidBefore)]
-            .join(' ')
-            .trim() || undefined;
-        // Files that only left Da_smistare draw nothing again: the button is told here.
-        checkInbox();
-        blocked = result.status === 'refused';
-        const n = result.registered.length;
-        if (n > 0 || result.waiting > 0 || result.status === 'refused') loadWhenFree();
-      },
-      () => {
-        // A mistake of the app, not of the folder (no detail: it may hold paths).
-        scanned = TEXT.scanFailed;
-      },
-    )
-    .then(() =>
-      reconcile().catch(() => ({
-        // A mistake of the app is always said, even with the folder blocked.
-        text: TEXT.reconcileFailed,
-        refused: false,
-      })),
-    )
-    .then((reconciled) => {
-      // What Robin wrote alone is always said (R422).
-      const message = [scanned, blocked && reconciled.refused ? undefined : reconciled.text]
-        .filter((m) => m !== undefined)
-        .join(' ');
-      if (message !== '') toast(message);
-      // R533: the documents waiting are read now, in the background, so «Da rivedere» opens at
-      // once; the readings are kept for the session.
-      return reviewDocs(true);
-    })
-    .catch(() => {
-      // Nothing to add: each step says its own mistake; «Da rivedere» reads again when opened.
-    });
+  const readAtStart = (): void => {
+    const firstScan = reading(alone(scan));
+    firstScan
+      .then(
+        (result) => {
+          if (result === undefined) return;
+          scanned =
+            [
+              inboxMessage(result),
+              warn(inboxWarnings(result), inboxLeft(result), result.saidBefore),
+            ]
+              .join(' ')
+              .trim() || undefined;
+          // Files that only left Da_smistare draw nothing again: the button is told here.
+          checkInbox();
+          blocked = result.status === 'refused';
+          const n = result.registered.length;
+          if (n > 0 || result.waiting > 0 || result.status === 'refused') loadWhenFree();
+        },
+        () => {
+          // A mistake of the app, not of the folder (no detail: it may hold paths).
+          scanned = TEXT.scanFailed;
+        },
+      )
+      .then(() =>
+        reconcile().catch(() => ({
+          // A mistake of the app is always said, even with the folder blocked.
+          text: TEXT.reconcileFailed,
+          refused: false,
+        })),
+      )
+      .then((reconciled) => {
+        // What Robin wrote alone is always said (R422).
+        const message = [scanned, blocked && reconciled.refused ? undefined : reconciled.text]
+          .filter((m) => m !== undefined)
+          .join(' ');
+        if (message !== '') toast(message);
+        // R533: the documents waiting are read now, in the background, so «Da rivedere» opens at
+        // once; the readings are kept for the session.
+        return reviewDocs(true);
+      })
+      .catch(() => {
+        // Nothing to add: each step says its own mistake; «Da rivedere» reads again when opened.
+      });
+  };
+  load();
 }

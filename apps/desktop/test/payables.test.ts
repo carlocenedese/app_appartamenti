@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cents, ISODate } from '@bollette/core';
-import { payableSign, payableTitle, paymentText, renderPayables } from '../src/payables';
+import {
+  dateField,
+  payableSign,
+  payableTitle,
+  paymentText,
+  renderPayables,
+  yearField,
+} from '../src/payables';
 import type { PayableActions, PayablesState } from '../src/payables';
 import type { F24View, ImuYearView, PayableRow } from '../src/payables-data';
 import { infoText } from './helpers/info';
@@ -147,6 +154,33 @@ const press = (label: string) =>
   [...outlet.querySelectorAll<HTMLButtonElement>('.chip-toggle')]
     .find((b) => b.textContent === label)
     ?.click();
+
+describe('the shared fields', () => {
+  const typed = <T>(f: { wrap: HTMLElement; read: () => T | null }, text: string) => {
+    const input = f.wrap.querySelector('input') as HTMLInputElement;
+    input.value = text;
+    return { value: f.read(), line: f.wrap.querySelector('.field-error') as HTMLElement };
+  };
+
+  it('a reference year is 1900-2099: «0000» and «0026» are said, 1999 is a year (SCREENS-9, review M6)', () => {
+    expect(typed(yearField('y'), '1999').value).toBe(1999);
+    expect(typed(yearField('y'), '0000').value).toBeNull();
+    expect(typed(yearField('y'), '0026').line.textContent).toBe(
+      'Scrivi un anno di quattro cifre, come 2026.',
+    );
+    expect(typed(yearField('y'), '2026').value).toBe(2026);
+  });
+
+  it('an error that was said keeps its line when corrected, so nothing below moves (VISUAL-3)', () => {
+    const field = dateField('d', 'Data', '');
+    expect(typed(field, '01/10/2026').line.classList.contains('field-error-said')).toBe(false);
+    expect(typed(field, '31/02/2026').line.textContent).not.toBe('');
+    const { value, line } = typed(field, '01/10/2026');
+    expect(value).toBe('2026-10-01');
+    expect(line.textContent).toBe('');
+    expect(line.classList.contains('field-error-said')).toBe(true);
+  });
+});
 
 describe('payableTitle, payableSign and paymentText', () => {
   it('names an item by its kind, its rate and its year', () => {
@@ -659,6 +693,22 @@ describe('the writes of «Scadenze e pagamenti» (plan 44)', () => {
     });
     expect(actions.toast).toHaveBeenCalledWith('Voce aggiunta.');
     expect(actions.reload).toHaveBeenCalledOnce();
+  });
+
+  it('a save the core refuses in a folder of an older format says what to press, not «Riprova» (audit SCREENS-1)', async () => {
+    const { OlderFormatError } = await import('@bollette/core');
+    const actions = actionsOf();
+    actions.add.mockRejectedValue(new OlderFormatError());
+    renderPayables(outlet, ready(ROWS, { actions }));
+    add()?.click();
+    type('voce-scadenza', '1/3/2027');
+    await submit();
+    await vi.waitFor(() =>
+      expect(actions.toast).toHaveBeenCalledWith(
+        'La cartella è in sola lettura: premi «Aggiorna i dati» nell’avviso in alto, poi riprova.',
+      ),
+    );
+    expect(actions.reload).not.toHaveBeenCalled();
   });
 
   it('what is optional may stay empty, and a kind with its own voce sends none', async () => {

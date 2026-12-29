@@ -8,7 +8,7 @@ import { periodName } from './settlement';
 import type { ActionOutcome } from './settlement-data';
 import { signOf } from './signs';
 import { infoTip, tabInfo } from './info-tip';
-import { el } from './view-util';
+import { el, readOnlyText } from './view-util';
 import { TEXT } from './excel.text';
 
 export interface ExcelActions {
@@ -42,7 +42,7 @@ function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => voi
   // secondary, «Crea di nuovo» discreet. With no file, «Crea» is the one action.
   const create = el(
     'button',
-    `btn ${file.exists ? 'btn-link' : 'btn-secondary'} excel-create`,
+    `${file.exists ? 'btn-link' : 'btn btn-secondary'} excel-create`,
     TEXT.create(file.exists),
   );
   create.type = 'button';
@@ -55,8 +55,8 @@ function card(file: ExcelFile, actions: ExcelActions, busy: (on: boolean) => voi
         // Also after a refusal: the file may be there by now, whole or not.
         actions.reload();
       },
-      () => {
-        actions.toast(TEXT.again);
+      (error: unknown) => {
+        actions.toast(readOnlyText(error) ?? TEXT.again);
         busy(false);
       },
     );

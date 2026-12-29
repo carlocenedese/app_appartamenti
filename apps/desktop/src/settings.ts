@@ -15,7 +15,7 @@ import { TEXT } from './settings.text';
 import { signOf } from './signs';
 import { screenDate } from './review-model';
 import { withInfo } from './info-tip';
-import { el, formatPercent } from './view-util';
+import { el, formatPercent, readOnlyText } from './view-util';
 import { iconAction, iconActions } from './icon-action';
 import { rowMenu } from './row-menu';
 
@@ -219,8 +219,8 @@ function groupButton(
         if (!(quiet && outcome.ok)) toast(outcome.text);
         if (outcome.ok && !quiet) reload();
       },
-      () => {
-        toast(TEXT.tryAgain);
+      (error: unknown) => {
+        toast(readOnlyText(error) ?? TEXT.tryAgain);
         button.disabled = false;
         button.focus();
       },
@@ -378,8 +378,8 @@ function removeItem(
         if (outcome.ok) reload();
         else back();
       },
-      () => {
-        toast(TEXT.tryAgain);
+      (error: unknown) => {
+        toast(readOnlyText(error) ?? TEXT.tryAgain);
         back();
       },
     );

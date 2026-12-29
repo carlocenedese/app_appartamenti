@@ -261,3 +261,9 @@ describe('«Da rivedere · Documenti» in English', () => {
     );
   });
 });
+
+it('says what to do when the PDF of a document is gone (audit)', () => {
+  expect(TEXT.notFound).toBe(
+    'The PDF of this document is no longer in Da_smistare: it may have been removed or replaced. If the bill came again, it is another document to review: remove this one with «Not a bill».',
+  );
+});

@@ -509,7 +509,7 @@ describe('importStatement', () => {
     const { operations } = await readJournal(store);
     const sums = operations.filter((o) => o.kind.startsWith('statement.')).map((o) => o.summary);
     expect(sums).toHaveLength(2);
-    expect(sums[0]).toBe('Importato un estratto conto: 1 movimento nuovo, 1 da rivedere.');
+    expect(sums[0]).toBe('Importato un estratto conto: 1 movimento nuovo, 1 riga messa da parte.');
     for (const t of sums) expect(t).not.toMatch(/Rossi|Verdi|1234|77|segreto|IT60/);
   });
 });

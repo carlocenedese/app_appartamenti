@@ -12,7 +12,11 @@
 }
 .review-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* Two columns, or one when a column would be under 9em and cut a date (audit VISUAL-2). */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(9em, (100% - var(--spazio-16)) / 2 - 1px)), 1fr)
+  );
   gap: var(--spazio-16);
 }
 .review-grid .field {
@@ -193,6 +197,11 @@
 }
 .field-error:empty {
   display: none;
+}
+/* An error that was said and is now right: its line stays, so nothing below jumps. */
+.field-error.field-error-said:empty {
+  display: block;
+  min-height: 1lh;
 }
 .review-actions {
   display: flex;

@@ -498,6 +498,21 @@ describe('renderReview', () => {
     );
   });
 
+  it('adds the note of a closed period or of an empty file to the message (audit)', async () => {
+    input.onConfirm.mockResolvedValueOnce({
+      status: 'saved',
+      apartmentName: 'Appartamento Uno',
+      moved: false,
+      note: 'Togli a mano il file vuoto in A/x.pdf.',
+    });
+    draw();
+    button('Conferma la bolletta').click();
+    await flush();
+    expect(input.toast).toHaveBeenCalledWith(
+      'Bolletta salvata in Appartamento Uno; il PDF è rimasto in Da_smistare. Togli a mano il file vuoto in A/x.pdf.',
+    );
+  });
+
   it('does not confirm with a field to fix, and goes to it', () => {
     draw();
     field('amount').value = 'tanto';
@@ -535,7 +550,9 @@ describe('renderReview', () => {
   it('says when the PDF of a document is not found, and still lets it be set aside', async () => {
     input.docs = [doc({ problem: 'not-found', reading: undefined, bytes: undefined })];
     draw();
-    expect(outlet.textContent).toContain('Non trovo il PDF di questo documento');
+    expect(outlet.textContent).toContain(
+      'Non trovo più il PDF di questo documento in Da_smistare: forse è stato tolto o sostituito. Se la bolletta è arrivata di nuovo, è un altro documento da rivedere: questo toglilo con «Non è una bolletta».',
+    );
     expect(button('Conferma la bolletta')).toBeUndefined();
     expect(button('Successivo').disabled).toBe(true);
     button('Non è una bolletta').click();
@@ -771,6 +788,7 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
     stayed: number;
     notMoved: number;
     samePeriod?: number;
+    emptyFiles?: string[];
     undo: string[];
   }) => vi.fn(() => Promise.resolve({ samePeriod: 0, ...result }));
 
@@ -882,6 +900,24 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
     await flush();
     expect(input.toast).toHaveBeenCalledWith(
       'Registrata una bolletta; 2 sono rimaste da rivedere. Il PDF di una è rimasto in Da_smistare.',
+      ['o1'],
+    );
+  });
+
+  it('names the empty file a move left in Bollette (audit)', async () => {
+    input.docs = [trusted('doc-1')];
+    input.onRegisterTrusted = register({
+      registered: 1,
+      stayed: 0,
+      notMoved: 1,
+      emptyFiles: ['A/x.pdf'],
+      undo: ['o1'],
+    });
+    draw();
+    button('Registra').click();
+    await flush();
+    expect(input.toast).toHaveBeenCalledWith(
+      'Registrata una bolletta. Il PDF di una è rimasto in Da_smistare. Togli a mano il file vuoto in A/x.pdf.',
       ['o1'],
     );
   });

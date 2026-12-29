@@ -134,8 +134,26 @@ function journalPath(operation: Pick<Operation, 'at' | 'profileId' | 'id'>): str
 
 // --- Writing ---------------------------------------------------------------------------------
 
-/** Throws `NewerDataError` when `workspace.json` says the folder has a newer data format. */
-async function refuseNewerFormat(store: Store): Promise<void> {
+/**
+ * Thrown by `commitChange` when `workspace.json` says the folder has an older data format: the
+ * app writes nothing until `raiseDataFormat` (the person's «Aggiorna i dati»), so an older app on
+ * the same folder goes read-only before it meets records it does not know. Not a `NewerDataError`:
+ * the way out is to raise the folder, not to update the app.
+ */
+export class OlderFormatError extends Error {
+  constructor() {
+    super(`${WORKSPACE_PATH}: formato dei dati precedente; aggiorna i dati della cartella`);
+    this.name = 'OlderFormatError';
+  }
+}
+
+/**
+ * Throws `NewerDataError` when `workspace.json` says the folder has a newer data format, and,
+ * unless `older` is false, `OlderFormatError` when it says an older one. A missing or invalid
+ * `workspace.json` refuses nothing (`createWorkspace` writes its first operations before it).
+ * Exported for a caller that changes a file before its `commitChange`: the refusal comes first.
+ */
+export async function refuseOtherFormat(store: Store, older: boolean): Promise<void> {
   let raw: unknown;
   try {
     raw = await store.readJson(WORKSPACE_PATH);
@@ -146,6 +164,9 @@ async function refuseNewerFormat(store: Store): Promise<void> {
   const workspace = WorkspaceSchema.safeParse(raw);
   if (workspace.success && workspace.data.schemaVersion > DATA_FORMAT) {
     throw new NewerDataError(WORKSPACE_PATH);
+  }
+  if (older && workspace.success && workspace.data.schemaVersion < DATA_FORMAT) {
+    throw new OlderFormatError();
   }
 }
 
@@ -274,7 +295,9 @@ async function commitOperation(
   if ((await store.readJson(file)) !== undefined) {
     throw new Error(`The journal already has ${file}: an operation file is never overwritten`);
   }
-  await refuseNewerFormat(store);
+  // Keeping a version of a record changed in two places stays possible: the raise is offered only
+  // once the fork is resolved.
+  await refuseOtherFormat(store, resolving === undefined);
   if (resolving !== undefined) {
     for (const { path } of changes) refuseNewerRecord(path, await readTolerant(store, path));
     await store.writeJsonAtomic(file, parsedOperation);

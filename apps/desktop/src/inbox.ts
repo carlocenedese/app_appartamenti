@@ -10,6 +10,7 @@
  */
 import {
   ApartmentSchema,
+  assertSafeRelPath,
   BillSchema,
   hashBytes,
   holdsFile,
@@ -26,12 +27,14 @@ import {
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
 import { samePeriodOf } from './bill-add-data';
+import { apartmentPeriods, closedPeriodsOf } from './bills-data';
 import { inboxFolder } from './bills-folder-data';
 import { assessFolder } from './folder-data';
 import { readOnce } from './read-cache';
 import type { TauriStore } from './tauri-store';
 import { day } from './view-util';
 import { TEXT } from './inbox.text';
+import { TEXT as ADD } from './bill-add-data.text';
 
 /** The store of the app, with the two file operations of the reading. */
 export type InboxStore = Pick<
@@ -130,14 +133,19 @@ export interface RegisteredByItself {
   emptyFileAt?: string;
   /** Plan 87: a bill of the same type and period was already there. */
   samePeriod?: true;
+  /** The PDF stayed in Da_smistare: the same copy was already filed (`filedTo`). */
+  alreadyFiled?: true;
+  /** R505, R514: the closed periods the bill counts in (their supplementary settlement). */
+  closed?: string[];
 }
 
 /**
  * Why a file stays in Da_smistare without waiting in «Da rivedere»: `excel` and `other`, not a
  * PDF; `unreadable`, a PDF Robin cannot read or that has nothing to register; `duplicate`, perhaps
- * a bill registered from another file; `folder`, never read inside. The others are registered:
- * `later`, for the trash at a reading after the wait; `occupied` and `empty`, another file or an
- * empty one in its place in Bollette; `owners`, filed in a folder of the owners; `no-place`, the
+ * a bill registered from another file; `folder`, never read inside; `bad-name`, a name the
+ * folder cannot take (a «:», a Windows name), never read; `no-reader`, the PDF reader cannot start
+ * at all. The others are registered: `later`, for the trash at a reading after the wait;
+ * `occupied` and `empty`, another file or an empty one in its place in Bollette; `owners`, filed in a folder of the owners; `no-place`, the
  * record names no place; `read-only`, nothing is moved in this folder; `not-moved`, it failed.
  */
 export type LeftWhy =
@@ -152,7 +160,9 @@ export type LeftWhy =
   | 'unreadable'
   | 'excel'
   | 'other'
-  | 'folder';
+  | 'folder'
+  | 'bad-name'
+  | 'no-reader';
 
 export interface InboxReport {
   registered: RegisteredByItself[];
@@ -185,6 +195,15 @@ const PROFILES = '_app/dati/supplierProfile';
 const ignored = (name: string): boolean =>
   /^(?:\.|~\$|desktop\.ini$|thumbs\.db$|icon\r$)/i.test(name) || isArchived(name);
 const isPdf = (name: string): boolean => name.toLowerCase().endsWith('.pdf');
+/** A name the store refuses (a «:», what Finder stores for a «/», a Windows name): never read. */
+const badName = (name: string): boolean => {
+  try {
+    assertSafeRelPath(name.normalize('NFC'));
+    return false;
+  } catch {
+    return true;
+  }
+};
 
 /**
  * Reads every Da_smistare folder. `refused` when the core refuses to write (an operation left
@@ -235,6 +254,8 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
   let known: string | undefined;
   const leftovers: Leftover[] = [];
   const seen = await seenBefore(input);
+  // NATIVE-1: the reader cannot start at all; the PDFs that need it are not tried again.
+  let noReader = false;
 
   for (const apartment of apartments) {
     // Plan 94: only Robin's own Da_smistare, never one in a folder of the owners.
@@ -244,10 +265,14 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
       return seen.stays(`${inbox}/${file}`, why);
     };
     for (const name of await store.listFolders(inbox)) {
-      if (!ignored(name)) await left(name, 'folder');
+      if (!ignored(name)) await left(name, badName(name) ? 'bad-name' : 'folder');
     }
     for (const name of await store.list(inbox)) {
       if (ignored(name)) continue;
+      if (badName(name)) {
+        await left(name, 'bad-name');
+        continue;
+      }
       if (!isPdf(name)) {
         await left(name, name.toLowerCase().endsWith('.xlsx') ? 'excel' : 'other');
         continue;
@@ -266,13 +291,23 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
           continue;
         }
         if (state !== 'new' && state !== 'undone') continue;
+        if (noReader) {
+          await left(name, 'no-reader');
+          continue;
+        }
         const at = input.clock();
         known ??= input.readings === undefined ? '' : await profilesKey(store);
         const key = { fileHash, path, at, profiles: known };
         result = await rememberedReading(input.readings, key, async () =>
           input.readPdf({ pdf: await store.absolutePath(path), profiles, at }),
         );
-      } catch {
+      } catch (error) {
+        // The reader cannot start (`PdfReaderError`, not imported: the shell loads it lazily).
+        if ((error as { code?: unknown } | undefined)?.code === 'python-missing') {
+          noReader = true;
+          await left(name, 'no-reader');
+          continue;
+        }
         // Gone meanwhile (confirmed by a person, another computer): nothing to say.
         if (!(await store.list(inbox)).includes(name)) continue;
         // Held open, or not read: it stays and is read again next time. No detail: the reader's
@@ -324,6 +359,14 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
         operationId: imported.operationId,
       };
       if (bill !== undefined && (await samePeriodOf(store, bill)) !== '') entry.samePeriod = true;
+      // As «Aggiungi bolletta»: none for a bill out of the conguaglio. The bill is written by
+      // now: a close that does not read (changed on two computers) loses only this sentence.
+      if (bill?.includedInConguaglio === true) {
+        const closed = await apartmentPeriods(store, bill.apartmentId)
+          .then((periods) => closedPeriodsOf(store, periods, bill.apartmentId, bill))
+          .catch(() => []);
+        if (closed.length > 0) entry.closed = closed;
+      }
       report.registered.push(entry);
       if (pdf === undefined) continue;
       const { filed } = pdf;
@@ -338,6 +381,7 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
       else if (await holdsFile(store, filed, pdf.fileHash)) {
         // The same PDF was already there (an undo that found one here left it): a leftover.
         entry.filedTo = filed;
+        entry.alreadyFiled = true;
         leftovers.push({ name, path, fileHash, apartmentName: apartment.name });
       } else {
         if (moved === 'reserved-left') entry.emptyFileAt = filed;
@@ -363,9 +407,15 @@ async function seenBefore({ store, seen, clock }: InboxInput) {
     const full = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(at);
     return full && Date.parse(at) <= Date.parse(now) ? at : undefined;
   };
-  // The absolute path: the same names in another group are another place.
+  // The absolute path: the same names in another group are another place. A name the store
+  // refuses is put after the absolute path of its folder: listing it never stops the reading.
+  const place = (path: string): Promise<string> =>
+    store.absolutePath(path).catch(async () => {
+      const cut = path.lastIndexOf('/');
+      return `${await store.absolutePath(path.slice(0, cut))}${path.slice(cut)}`;
+    });
   const keyOf = async (path: string, fileHash = ''): Promise<string> =>
-    hashBytes(new TextEncoder().encode(`${await store.absolutePath(path)}|${fileHash}`));
+    hashBytes(new TextEncoder().encode(`${await place(path)}|${fileHash}`));
   return {
     /** Whether the file was first seen there at least `WAIT_MS` ago. */
     longAgo: async (path: string, fileHash: string): Promise<boolean> => {
@@ -470,8 +520,9 @@ async function clearLeftovers(
 export function inboxMessage(result: InboxResult): string | undefined {
   const n = result.registered.length;
   const moved = result.registered.filter((r) => r.filedTo !== undefined).length;
+  const already = result.registered.filter((r) => r.alreadyFiled === true).length;
   const said = [
-    ...(n === 0 ? [] : [TEXT.registered(n, n - moved)]),
+    ...(n === 0 ? [] : [TEXT.registered(n, n - moved, already)]),
     ...(result.trashed === 0 ? [] : [TEXT.trashed(result.trashed)]),
     ...(result.filed === 0 ? [] : [TEXT.filed(result.filed)]),
   ];
@@ -494,6 +545,10 @@ export function inboxWarnings(result: InboxResult): string[] {
   if (same.length > 0) {
     lines.push(TEXT.samePeriod(same.map((r) => TEXT.item(r.what, r.apartmentName))));
   }
+  for (const r of result.registered) {
+    if (r.closed === undefined) continue;
+    lines.push(`${ADD.where(false, r.closed)} ${TEXT.names([TEXT.item(r.what, r.apartmentName)])}`);
+  }
   if (result.status === 'refused') lines.push(TEXT.stopped);
   return lines;
 }
@@ -502,6 +557,8 @@ export function inboxWarnings(result: InboxResult): string[] {
 export type Warning = string | { text: string; files: readonly string[] };
 
 const LEFT_ORDER: readonly LeftWhy[] = [
+  'no-reader',
+  'bad-name',
   'not-moved',
   'occupied',
   'empty',
@@ -529,6 +586,8 @@ export function inboxLeft(result: InboxResult): Warning[] | undefined {
       .map((s) => TEXT.item(s.file, s.apartmentName));
     if (files.length === 0) return [];
     const text = TEXT.left[why](files.length);
+    // Said once, for all: the reader, not the files, is the problem.
+    if (why === 'no-reader') return [text];
     return [files.length <= 3 ? `${text} ${TEXT.names(files)}` : { text, files }];
   });
 }

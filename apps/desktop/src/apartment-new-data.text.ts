@@ -1,4 +1,5 @@
 import { texts } from './i18n';
+import { list } from './view-util';
 
 /**
  * Written on the disk, in every language (plan 106): the folders made in the folder of a new
@@ -163,7 +164,10 @@ export const TEXT = texts<{
     periodsChanged: 'I periodi sono cambiati intanto: riapri la modifica e scegli di nuovo.',
     recoveryTenantAbsent:
       'Un recupero va in un periodo in cui il suo inquilino non c’è: scegli un altro periodo.',
-    roomsInUse: (rooms) => `${rooms.join(', ')} ha un inquilino: non si toglie e non cambia nome.`,
+    roomsInUse: (rooms) =>
+      rooms.length === 1
+        ? `${rooms[0] ?? ''} ha un inquilino: non si toglie e non cambia nome.`
+        : `${list(rooms)} hanno un inquilino: non si tolgono e non cambiano nome.`,
     bedsForTenants: (month) => `I posti${from('da', month)} non bastano per gli inquilini.`,
     condoStartInUse:
       'L’esercizio del condominio non si cambia e non si toglie: le rate del condominio lo usano.',

@@ -805,6 +805,18 @@ describe('chiudi-periodo e conguaglio-supplementare (I2, R5)', () => {
   it('piano 22: posti nuovi «valido dal» dopo il periodo chiuso passano, dentro sono rifiutati', async () => {
     await closable();
     await cli('chiudi-periodo', ...args);
+    // A folder of the format before: the refused write raised it all the same, and says so.
+    const file = join(dir, '_app', 'workspace.json');
+    writeFileSync(
+      file,
+      JSON.stringify({
+        workspaceId: 'ws-prova',
+        name: 'Cartella di prova',
+        schemaVersion: DATA_FORMAT - 1,
+        minAppVersion: '0.1.0',
+        createdAt: ORA,
+      }),
+    );
     const inside = await cli(
       'appartamento',
       '--id',
@@ -816,6 +828,8 @@ describe('chiudi-periodo e conguaglio-supplementare (I2, R5)', () => {
       '--modifica',
     );
     expect(inside.json.reason).toBe('closed-period');
+    expect(JSON.parse(readFileSync(file, 'utf8')).schemaVersion).toBe(DATA_FORMAT);
+    expect(inside.json.dataFormat).toBe('raised');
     const after = await cli(
       'appartamento',
       '--id',

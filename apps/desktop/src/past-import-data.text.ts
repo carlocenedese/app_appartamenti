@@ -35,7 +35,7 @@ export const TEXT = texts<{
       );
     },
     overlap: (labels) =>
-      `Questi mesi sono già nei periodi che Robin gestisce (${labels.join(', ')}): scegli mesi che finiscono prima.`,
+      `Questi mesi sono già nei periodi che Robin gestisce (${list(labels)}): scegli mesi che finiscono prima.`,
     nothingNew: 'Queste righe sono già tutte importate: niente di nuovo.',
     empty: 'Non resta nessuna riga da importare.',
     invalid: 'Controlla il nome e i mesi dell’annualità.',

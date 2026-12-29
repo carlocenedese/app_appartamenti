@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  DATA_FORMAT,
+  WORKSPACE_PATH,
   apartmentFolder,
   commitChange,
   createUser,
@@ -1269,7 +1271,7 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
   });
   const off = () => rescan()?.getAttribute('aria-disabled') === 'true';
   const tip = () => rescan()?.parentElement?.querySelector('[role="tooltip"]')?.textContent;
-  async function open(): Promise<void> {
+  async function open(before?: () => Promise<void>): Promise<void> {
     await group();
     await commitChange(
       new TauriStore(ROOT, fs),
@@ -1296,12 +1298,43 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
       () => '2026-11-13T10:00:00.000Z',
       () => 'op-apt',
     );
+    await before?.();
     hoisted.saved = JSON.stringify({ folder: ROOT, userId: 'u-1' });
     hoisted.tauri = true;
     history.replaceState(null, '', '/#/da-rivedere');
     await showShellDemo(false);
     await vi.waitFor(() => expect(rescan()).not.toBeNull());
   }
+
+  it('a folder of an older data format: nothing read or written alone until «Aggiorna i dati» (audit SCREENS-1)', async () => {
+    fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
+    const inbox = vi.fn(() => Promise.resolve<unknown>({ ...read(0), trashed: 2 }));
+    hoisted.inbox = inbox;
+    const reviewDocs = vi.fn(() => Promise.resolve(DEMO_REVIEW));
+    hoisted.reviewDocs = reviewDocs;
+    const store = new TauriStore(ROOT, fs);
+    await open(async () => {
+      const workspace = (await store.readJson(WORKSPACE_PATH)) as object;
+      await store.writeJsonAtomic(WORKSPACE_PATH, { ...workspace, schemaVersion: DATA_FORMAT - 1 });
+    });
+    const journal = await store.list('_app/journal');
+    const raise = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('.banner button')].find(
+        (b) => b.textContent === 'Aggiorna i dati',
+      );
+    await vi.waitFor(() => expect(raise()).toBeDefined());
+    // The documents already waiting are still read for «Da rivedere».
+    await vi.waitFor(() => expect(reviewDocs).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(inbox).not.toHaveBeenCalled();
+    expect(await store.list('_app/journal')).toEqual(journal);
+    // No error said: the banner says why.
+    expect(toastText()).toBe('');
+
+    raise()?.click();
+    await vi.waitFor(() => expect(inbox).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(toastText()).toContain('spostati nel Cestino'));
+  });
 
   it('is off while every Da_smistare is empty, and on when a PDF arrives and Robin is back in front', async () => {
     hoisted.inbox = vi.fn(() => Promise.resolve(read(0)));
@@ -1629,6 +1662,23 @@ describe('«Da rivedere» while it loads, and when the movements fail (UI audit 
       ),
     ).toEqual(['Carico i documenti…']);
     expect(document.querySelector('.loading-robin')).toBeNull();
+    expect(document.querySelector('nav.tabs [aria-current="page"]')?.textContent).toBe('Documenti');
+  });
+
+  it('documents that cannot be read: the tabs stay, the line is an alert, «Riprova» reads again (SCREENS-7)', async () => {
+    hoisted.reviewDocs = () => Promise.reject(new Error('x'));
+    await at('/#/da-rivedere');
+    const alert = () => document.querySelector('main p.banner-error[role=alert]')?.textContent;
+    await vi.waitFor(() =>
+      expect(alert()).toBe('Non è stato possibile leggere i documenti da rivedere.'),
+    );
+    expect(document.querySelector('nav.tabs [aria-current="page"]')?.textContent).toBe('Documenti');
+    hoisted.reviewDocs = () => Promise.resolve([]);
+    const retry = [...document.querySelectorAll<HTMLButtonElement>('main button')].find(
+      (b) => b.textContent === 'Riprova',
+    );
+    retry?.click();
+    await vi.waitFor(() => expect(alert()).toBeUndefined());
     expect(document.querySelector('nav.tabs [aria-current="page"]')?.textContent).toBe('Documenti');
   });
 

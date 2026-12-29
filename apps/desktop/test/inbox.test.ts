@@ -19,6 +19,8 @@ import {
   billFileMove,
   commitChange,
   loadAll,
+  closePeriod,
+  checkConsistency,
 } from '@bollette/core';
 import type { ExtractionResult } from '@bollette/core';
 import { inboxIsEmpty, inboxLeft, inboxMessage, inboxWarnings, readInbox } from '../src/inbox';
@@ -517,7 +519,7 @@ describe('inboxMessage', () => {
       'Robin ha registrato da solo 2 bollette; i PDF sono rimasti in Da_smistare: le trovi in Cronologia.',
     );
     expect(inboxWarnings(stopped)).toEqual([
-      'Togli a mano i file vuoti in A/x.pdf, A/y.pdf.',
+      'Togli a mano i file vuoti in A/x.pdf e A/y.pdf.',
       'La lettura delle cartelle Da_smistare si è fermata: la cartella del gruppo va controllata.',
     ]);
     expect(inboxWarnings(result([entry({ emptyFileAt: 'A/x.pdf' })]))).toEqual([
@@ -1800,5 +1802,292 @@ describe('R610: what is left in Da_smistare', () => {
       expect(fs.files.has(`${INBOX}/tari.pdf`)).toBe(true);
       expect(underBollette()).toEqual([]);
     });
+  });
+});
+
+describe('audit fixes (import)', () => {
+  const INBOX2 = `${ROOT}/${apartmentFolder('Appartamento Due')}/Da_smistare`;
+  const io = () => ({ store, readPdf, profileId: 'u-1', clock, newId });
+  const second = (codes: string[]) =>
+    store.writeJsonAtomic(recordPath('apartment', 'apt-2'), {
+      id: 'apt-2',
+      v: 1,
+      rev: 1,
+      name: 'Appartamento Due',
+      locatore: 'Locatore',
+      posti: 2,
+      annualitaStart: { month: 10, day: 1 },
+      supplyCodes: codes,
+    });
+  const badNameLine = (n: number) =>
+    n === 1
+      ? '1 file in Da_smistare ha un nome che Robin non può leggere: rinominalo senza i caratteri : ? * " < > | e senza punto o spazio alla fine.'
+      : `${String(n)} file in Da_smistare hanno un nome che Robin non può leggere: rinominali senza i caratteri : ? * " < > | e senza punto o spazio alla fine.`;
+
+  describe('IMPORT-1: a name the store refuses never stops the reading', () => {
+    it('a «:» in a PDF name (a «/» typed in Finder): skipped and listed, the others are read', async () => {
+      await putPdf('luce 10:2026.pdf', '%PDF due punti');
+      await putPdf('z-ottobre.pdf', '%PDF ottobre');
+      const result = await run();
+      expect(result.status).toBe('read');
+      expect(result.registered).toHaveLength(1);
+      expect(result.skipped).toEqual([
+        { file: 'luce 10:2026.pdf', apartmentName: 'Appartamento Uno', why: 'bad-name' },
+      ]);
+      expect(inboxLeft(result)).toEqual([`${badNameLine(1)} luce 10:2026.pdf (Appartamento Uno).`]);
+      // Remembered: the next reading says nothing new.
+      expect(Object.keys(seen)).toHaveLength(1);
+      expect((await run()).saidBefore).toBe(true);
+    });
+
+    it('a non-PDF or a folder with a «?»: listed with the same reason', async () => {
+      fs.put(`${INBOX}/nota?.txt`, 'x');
+      fs.dirs.add(`${INBOX}/vecchie?`);
+      await putPdf('z-ottobre.pdf', '%PDF ottobre');
+      const result = await run();
+      expect(result.registered).toHaveLength(1);
+      expect(result.skipped.map((s) => [s.file, s.why])).toEqual([
+        ['vecchie?', 'bad-name'],
+        ['nota?.txt', 'bad-name'],
+      ]);
+      expect(inboxLeft(result)).toEqual([
+        `${badNameLine(2)} vecchie? (Appartamento Uno) e nota?.txt (Appartamento Uno).`,
+      ]);
+    });
+
+    it('a Windows reserved name, a trailing dot or space: listed, never read', async () => {
+      await putPdf('con.pdf', '%PDF con');
+      await putPdf('luce.pdf.', '%PDF punto');
+      await putPdf('luce.pdf ', '%PDF spazio');
+      const result = await run();
+      expect(result.registered).toEqual([]);
+      expect(readPdf).not.toHaveBeenCalled();
+      expect(result.skipped.map((s) => s.why)).toEqual(['bad-name', 'bad-name', 'bad-name']);
+    });
+
+    it('the other apartment is still read, and the bill registered before is reported', async () => {
+      await second([POD]);
+      await putPdf('a-luce.pdf', '%PDF prima');
+      fs.put(`${INBOX}/luce 10:2026.pdf`, new TextEncoder().encode('%PDF due punti'));
+      await putPdf('b-luce.pdf', '%PDF secondo appartamento', undefined, INBOX2);
+      const result = await run();
+      expect(result.status).toBe('read');
+      expect(result.registered.map((r) => r.apartmentName)).toEqual(['Appartamento Uno']);
+      expect(inboxMessage(result)).toBe(
+        'Robin ha registrato da solo una bolletta e spostato il PDF: le trovi in Cronologia.',
+      );
+      // The second apartment is read too (it has no tenancy: its bill waits for a person).
+      expect(readPdf).toHaveBeenCalledWith(
+        expect.objectContaining({ pdf: `${INBOX2}/b-luce.pdf` }),
+      );
+      expect(result.waiting).toBe(1);
+      expect(Object.keys(seen)).toHaveLength(1);
+    });
+  });
+
+  it('the same PDF in two apartments registers in the one that has the supply (IMPORT-6 not taken)', async () => {
+    // Read first, and without the supply: its copy alone would wait under the wrong apartment.
+    await store.writeJsonAtomic(recordPath('apartment', 'apt-0'), {
+      id: 'apt-0',
+      v: 1,
+      rev: 1,
+      name: 'Appartamento Zero',
+      locatore: 'Locatore',
+      posti: 2,
+      annualitaStart: { month: 10, day: 1 },
+      supplyCodes: ['00000000000002'],
+    });
+    const other = `${ROOT}/${apartmentFolder('Appartamento Zero')}/Da_smistare`;
+    await putPdf('luce.pdf', '%PDF luce comune', undefined, other);
+    await putPdf('luce.pdf', '%PDF luce comune');
+    const result = await run();
+    expect(result.registered.map((r) => r.apartmentName)).toEqual(['Appartamento Uno']);
+    expect(await pendingDocuments(store)).toEqual([]);
+  });
+
+  it('IMPORT-9: says the PDF was already in Bollette, not that it was moved', async () => {
+    const text = '%PDF luce ottobre';
+    await putPdf('bolletta.pdf', text);
+    const moveFiled = store.moveFiled.bind(store);
+    // Another computer files it first.
+    vi.spyOn(store, 'moveFiled').mockImplementationOnce(async (from, to, hash) => {
+      fs.dirs.add(`${ROOT}/${to.slice(0, to.lastIndexOf('/'))}`);
+      fs.put(`${ROOT}/${to}`, text);
+      return moveFiled(from, to, hash);
+    });
+    const result = await run();
+    expect(result.registered[0]).toMatchObject({ alreadyFiled: true });
+    expect(inboxMessage(result)).toBe(
+      'Robin ha registrato da solo una bolletta; il PDF era già in Bollette: le trovi in Cronologia.',
+    );
+    const entry = { apartmentName: 'A', what: 'x', operationId: 'op' };
+    expect(
+      inboxMessage({
+        ...result,
+        registered: [
+          { ...entry, filedTo: 'a', alreadyFiled: true },
+          { ...entry, filedTo: 'b' },
+        ],
+      }),
+    ).toBe(
+      'Robin ha registrato da solo 2 bollette e spostato i PDF; 1 PDF era già in Bollette: le trovi in Cronologia.',
+    );
+  });
+
+  describe('IMPORT-3: a late bill in a closed period', () => {
+    const SUPPLEMENTARY =
+      'Il conguaglio 2025-26 è chiuso: la bolletta conta nel conguaglio supplementare.';
+    const late = { issueDate: '2026-03-05', periodStart: '2026-01-01', periodEnd: '2026-02-28' };
+    const closeYear = async () => {
+      await store.writeJsonAtomic(recordPath('contract', 'c1'), {
+        id: 'c1',
+        v: 1,
+        rev: 1,
+        apartmentId: 'apt-1',
+        type: '1+1',
+        start: '2025-10',
+        end: '2027-09',
+        settlement: 'annuale',
+      });
+      for (let i = 0; i < 12; i++) {
+        const m = `${String(2025 + Math.floor((9 + i) / 12))}-${String(((9 + i) % 12) + 1).padStart(2, '0')}`;
+        await store.writeJsonAtomic(recordPath('payment', `p-${m}`), {
+          id: `p-${m}`,
+          v: 1,
+          rev: 1,
+          apartmentId: 'apt-1',
+          tenantId: 't-1',
+          date: `${m}-03`,
+          amount: 45000,
+          confirmed: true,
+          kind: 'canone',
+          forMonth: m,
+          source: 'manual',
+        });
+      }
+      const closed = await closePeriod(
+        store,
+        { apartmentId: 'apt-1', periodLabel: '2025-26' },
+        'u-1',
+        clock,
+        newId,
+      );
+      expect(closed).toMatchObject({ status: 'closed' });
+    };
+    const putLate = async (status?: ExtractionResult['status']) => {
+      await putPdf('tardiva.pdf', '%PDF tardiva', status);
+      const path = `${INBOX}/tardiva.pdf`;
+      const read = readings.get(path) as ExtractionResult;
+      readings.set(path, {
+        ...read,
+        fields: {
+          ...read.fields,
+          issueDate: field(late.issueDate),
+          periodStart: field(late.periodStart),
+          periodEnd: field(late.periodEnd),
+        },
+      } as ExtractionResult);
+    };
+
+    it('registered by Robin itself: the strip says so', async () => {
+      await closeYear();
+      await putLate();
+      const result = await run();
+      expect(result.registered).toMatchObject([{ closed: ['2025-26'] }]);
+      expect(inboxWarnings(result)).toEqual([
+        `${SUPPLEMENTARY} bolletta Fornitore Luce 01/01/2026–28/02/2026 (Appartamento Uno).`,
+      ]);
+    });
+
+    it('a close changed on two computers loses the sentence, not the bill (review)', async () => {
+      await closeYear();
+      const [name] = (await store.list('_app/dati/periodClose')).filter((n) => n.endsWith('.json'));
+      const path = `_app/dati/periodClose/${name ?? ''}`;
+      const close = JSON.parse(await fs.readText(`${ROOT}/${path}`)) as { rev: number };
+      const change = (sentOn: string) => ({ ...close, rev: close.rev + 1, sentOn });
+      await commitChange(
+        store,
+        {
+          profileId: 'u-1',
+          kind: 'period.sent',
+          apartmentId: 'apt-1',
+          summary: 'x',
+          changes: [{ path, before: close, after: change('2026-11-20') }],
+        },
+        clock,
+        newId,
+      );
+      // The same step taken on another computer: the close is now forked.
+      const last = (await store.list('_app/journal')).sort().at(-1) ?? '';
+      const op = JSON.parse(await fs.readText(`${ROOT}/_app/journal/${last}`)) as { at: string };
+      fs.put(
+        `${ROOT}/_app/journal/${op.at.replaceAll(':', '-')}-u-2-zz-twin.json`,
+        JSON.stringify({
+          ...op,
+          id: 'zz-twin',
+          profileId: 'u-2',
+          changes: [{ path, before: close, after: change('2026-11-21') }],
+        }),
+      );
+      expect((await checkConsistency(store)).map((p) => p.reason)).toContain('forked');
+      await putPdf('ottobre.pdf', '%PDF ottobre 2026');
+      const result = await run();
+      expect(result).toMatchObject({ status: 'read', registered: [{ what: expect.any(String) }] });
+      expect(fs.files.has(`${INBOX}/ottobre.pdf`)).toBe(false);
+    });
+
+    it('confirmed in «Da rivedere»: the message says so', async () => {
+      await closeYear();
+      await putLate('da-confermare');
+      await run();
+      const [doc] = await loadReviewDocs(io());
+      if (doc === undefined) throw new Error('no doc');
+      expect(await confirmDoc(io(), doc, { apartmentId: 'apt-1', corrections: {} })).toMatchObject({
+        status: 'saved',
+        moved: true,
+        note: SUPPLEMENTARY,
+      });
+    });
+  });
+
+  it('IMPORT-7: «Conferma» and «Registra le N» say where an empty file was left', async () => {
+    await putPdf('dubbio.pdf', '%PDF dubbio', 'da-confermare');
+    await run();
+    const [doc] = await loadReviewDocs(io());
+    if (doc === undefined) throw new Error('no doc');
+    const half = Object.assign(Object.create(store) as TauriStore, {
+      moveFiled: () => Promise.resolve('reserved-left' as const),
+    });
+    const result = await confirmDoc({ ...io(), store: half }, doc, {
+      apartmentId: 'apt-1',
+      corrections: {},
+    });
+    expect(result).toMatchObject({ status: 'saved', moved: false });
+    const note = result.status === 'saved' ? (result.note ?? '') : '';
+    expect(note).toMatch(/^Togli a mano il file vuoto in .+\/Bollette\/.+\.pdf\.$/);
+  });
+
+  it('NATIVE-1: a reader that cannot start is said once, not as unreadable PDFs', async () => {
+    await putPdf('a.pdf', '%PDF a');
+    await putPdf('b.pdf', '%PDF b');
+    fs.put(`${INBOX}/nota.txt`, 'x');
+    const missing = vi.fn(() =>
+      Promise.reject(
+        Object.assign(new Error('Il lettore dei PDF non è disponibile.'), {
+          code: 'python-missing',
+        }),
+      ),
+    );
+    const result = await readInbox({ store, readPdf: missing, profileId: 'u-1', clock, newId });
+    expect(missing).toHaveBeenCalledTimes(1);
+    expect(result.skipped.map((s) => [s.file, s.why])).toEqual([
+      ['a.pdf', 'no-reader'],
+      ['b.pdf', 'no-reader'],
+      ['nota.txt', 'other'],
+    ]);
+    expect(inboxLeft(result)).toEqual([
+      'Robin non riesce ad avviare il lettore dei PDF: le bollette in Da_smistare restano lì. Chiudi e riapri Robin; se succede ancora, installalo di nuovo.',
+      '1 file in Da_smistare non finisce con «.pdf»: Robin non lo legge. nota.txt (Appartamento Uno).',
+    ]);
   });
 });

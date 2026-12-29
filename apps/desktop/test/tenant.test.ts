@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatEuro } from '@bollette/core';
+import { OlderFormatError, formatEuro } from '@bollette/core';
 import type { Cents, ISODate, YearMonth } from '@bollette/core';
 import { demoTenant } from '../src/demo-data';
 import { forgetChosenTabs, renderTenant } from '../src/tenant';
@@ -379,6 +379,25 @@ describe('renderTenant', () => {
     renderTenant(outlet, { kind: 'ready', page: page('t4'), folder });
     expect(outlet.querySelector('.tenant-folder')?.textContent).toContain(
       'Robin non ha ancora creato la cartella di questa presenza.',
+    );
+  });
+
+  it('«Crea la cartella» refused by an older data format says to update the data (review)', async () => {
+    const toast = vi.fn();
+    const folder = {
+      make: vi.fn(() => Promise.reject(new OlderFormatError())),
+      prepare: vi.fn(),
+      toast,
+      reload: vi.fn(),
+    };
+    renderTenant(outlet, { kind: 'ready', page: page('t4'), folder });
+    [...outlet.querySelectorAll<HTMLButtonElement>('.tenant-folder button')]
+      .find((b) => b.textContent === 'Crea la cartella')
+      ?.click();
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        'La cartella è in sola lettura: premi «Aggiorna i dati» nell’avviso in alto, poi riprova.',
+      ),
     );
   });
 

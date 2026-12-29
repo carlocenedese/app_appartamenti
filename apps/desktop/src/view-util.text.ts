@@ -22,6 +22,8 @@ export const TEXT = texts<{
   undoRefused: (reason: UndoRefusal, label: string) => string;
   stale: string;
   notSaved: string;
+  /** A save refused because the folder is read-only until `raise` of the banner is pressed. */
+  readOnly: (raise: string) => string;
 }>({
   it: {
     months: MONTH_NAMES as readonly string[],
@@ -48,6 +50,8 @@ export const TEXT = texts<{
             : `Il conguaglio ${label} è cambiato dopo la chiusura: riaprilo con «Riapri il conguaglio» nella scheda Conguaglio.`,
     stale: "Un'altra persona ha cambiato questa utenza. Ricarica e riprova.",
     notSaved: 'Non è stato possibile salvare.',
+    readOnly: (raise) =>
+      `La cartella è in sola lettura: premi «${raise}» nell’avviso in alto, poi riprova.`,
   },
   en: {
     months: [
@@ -87,5 +91,7 @@ export const TEXT = texts<{
             : `The ${label} settlement changed after it was closed: reopen it with «Reopen the settlement» in the Settlement tab.`,
     stale: 'Someone else changed this utility. Reload and try again.',
     notSaved: 'The change could not be saved.',
+    readOnly: (raise) =>
+      `The folder is read-only: press «${raise}» in the notice at the top, then try again.`,
   },
 });

@@ -64,6 +64,8 @@ export const TEXT = texts({
     readOnlyTitle: 'Sola lettura',
     unreachable: 'Cartella non raggiungibile',
     unreadable: 'Non è stato possibile leggere la cartella.',
+    fileNotNow:
+      'Un file della cartella non si può leggere ora: aspetta che finisca la sincronizzazione e riprova.',
     groupName: 'Nome del gruppo',
     yourName: 'Il tuo nome',
     yourNameHelp: 'Lo vedono gli altri nel registro delle modifiche.',
@@ -185,6 +187,8 @@ export const TEXT = texts({
     readOnlyTitle: 'Read-only',
     unreachable: 'Folder cannot be reached',
     unreadable: 'The folder could not be read.',
+    fileNotNow:
+      'A file of the folder cannot be read now: wait for the sync to finish and try again.',
     groupName: 'Group name',
     yourName: 'Your name',
     yourNameHelp: 'The others see it in the change log.',

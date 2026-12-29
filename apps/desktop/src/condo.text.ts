@@ -232,7 +232,7 @@ export const TEXT = texts<{
     hired: 'Manutenzione e altri contatti',
     noContacts:
       'Nessun contatto. Aggiungi l’idraulico o l’elettricista di fiducia con «+ Aggiungi fornitore».',
-    also: (names) => `anche ${names.join(', ')}`,
+    also: (names) => `anche ${list(names)}`,
     edit: 'Modifica',
     remove: 'Togli',
     loading: 'Caricamento dei dati…',

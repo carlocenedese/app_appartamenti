@@ -15,6 +15,7 @@ import {
   isArchived,
   loadAll,
   moduleFileOf,
+  refuseOtherFormat,
   registrationReceipt,
   saveTenantFolder,
   signedFileName,
@@ -358,6 +359,8 @@ export async function renameFile(
   });
   if (record === undefined || !SAFE_NAME.test(to) || [...to].some((c) => c < ' '))
     return done('failed');
+  // Before the file moves: a folder of another data format refuses the record that follows.
+  await refuseOtherFormat(io.store, true);
   const moved = await io.store
     .moveFile(`${record.path}/${from}`, `${record.path}/${to}`)
     .catch(() => 'bad-default-folder' as const);

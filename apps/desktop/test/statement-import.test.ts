@@ -21,6 +21,7 @@ import {
   importStatementFile,
   namesToFill,
 } from '../src/statement-import-data';
+import { TEXT } from '../src/statement-import-data.text';
 import { openTrialFolder } from '../src/trial-folder';
 import type { TrialFolder } from '../src/trial-folder';
 import { infoText } from './helpers/info';
@@ -122,6 +123,15 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
       text: 'Estratto importato: 0 movimenti nuovi, 2 già importati. In Riservato_proprietari c’è già un file con il suo nome: lì non è stato copiato. Si annulla da Cronologia.',
       undo: [expect.any(String)],
     });
+  });
+
+  it('counts the held rows as set aside, without promising a review (BANK-1)', () => {
+    expect(TEXT.imported(3, 0, 1)).toBe(
+      'Estratto importato: 3 movimenti nuovi, 1 riga messa da parte. Le righe messe da parte sembrano doppioni o sono ancora prenotate: per ora non si possono rivedere in Robin.',
+    );
+    expect(TEXT.imported(0, 2, 2)).toBe(
+      'Estratto importato: 0 movimenti nuovi, 2 già importati, 2 righe messe da parte. Le righe messe da parte sembrano doppioni o sono ancora prenotate: per ora non si possono rivedere in Robin.',
+    );
   });
 
   it('gives the IBAN to the account of the apartment made without one, not a second account', async () => {

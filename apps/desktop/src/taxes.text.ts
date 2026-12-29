@@ -154,7 +154,7 @@ export const TEXT = texts<{
     },
     annual: (difference) => `F24 dell’anno rispetto al totale annuo atteso: ${difference}`,
     note: (note) => `Nota: ${note}`,
-    proposed: (proposals) => `stima proposta dai contratti, da confermare: ${proposals.join(', ')}`,
+    proposed: (proposals) => `stima proposta dai contratti, da confermare: ${list(proposals)}`,
     figures: (estimate, paid, expected) => [
       ...(estimate === undefined ? [] : [`stima ${estimate}`]),
       ...(paid === undefined ? [] : [`pagato ${paid}`]),

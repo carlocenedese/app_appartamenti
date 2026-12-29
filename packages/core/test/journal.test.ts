@@ -17,6 +17,12 @@ import {
   repairDiverged,
   resolveFork,
   undoOperation,
+  DATA_FORMAT,
+  NewerDataError,
+  OlderFormatError,
+  WORKSPACE_PATH,
+  createWorkspace,
+  raiseDataFormat,
 } from '../src/index';
 import type { Operation } from '../src/index';
 import { MemoryStore } from './helpers/memory-store';
@@ -1213,6 +1219,57 @@ describe('repairDiverged', () => {
   });
 });
 
+describe('commitChange and the data format of the folder (audit SCREENS-1, STORE-3)', () => {
+  const workspace = (schemaVersion: number) => ({
+    workspaceId: 'ws-1',
+    name: 'Casa',
+    schemaVersion,
+    minAppVersion: '0.1.0',
+    createdAt: '2026-11-10T20:00:00.000Z',
+  });
+
+  it('refuses a write while the folder has an older format, writing nothing', async () => {
+    const { store, commit } = setup();
+    await store.writeJsonAtomic(WORKSPACE_PATH, workspace(DATA_FORMAT - 1));
+    store.writes.length = 0;
+    const refused = await commit(createBill()).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(OlderFormatError);
+    // Not the error whose screens say to update the app.
+    expect(refused).not.toBeInstanceOf(NewerDataError);
+    expect(store.writes).toEqual([]);
+  });
+
+  it('writes with the current format, and with no workspace.json yet', async () => {
+    const current = setup();
+    await current.store.writeJsonAtomic(WORKSPACE_PATH, workspace(DATA_FORMAT));
+    await current.commit(createBill());
+    expect(await current.store.readJson(BILL_PATH)).toMatchObject({ rev: 1 });
+    const none = setup();
+    await none.commit(createBill());
+    expect(await none.store.readJson(BILL_PATH)).toMatchObject({ rev: 1 });
+  });
+
+  it('writes after createWorkspace, and after raiseDataFormat', async () => {
+    const created = setup();
+    await createWorkspace(
+      created.store,
+      { workspaceId: 'ws-1', name: 'Casa', user: { id: 'prof-a', name: 'Anna' } },
+      [],
+      created.clock,
+      created.newId,
+    );
+    await created.commit(createBill());
+    expect(await created.store.readJson(BILL_PATH)).toMatchObject({ rev: 1 });
+
+    const older = setup();
+    await older.store.writeJsonAtomic(WORKSPACE_PATH, workspace(DATA_FORMAT - 1));
+    await expect(older.commit(createBill())).rejects.toBeInstanceOf(OlderFormatError);
+    expect(await raiseDataFormat(older.store)).toBe('raised');
+    await older.commit(createBill());
+    expect(await older.store.readJson(BILL_PATH)).toMatchObject({ rev: 1 });
+  });
+});
+
 describe('forks: two operations leave the same rev (revisione 2026-11-18, G1)', () => {
   /**
    * Probe T2 of the review: A passes the rev check, B saves the same record before A's journal
@@ -1272,6 +1329,23 @@ describe('forks: two operations leave the same rev (revisione 2026-11-18, G1)', 
     expect(await forkVersions(store, BILL_PATH)).toEqual([]);
     await undoOperation(store, resolved.id, 'prof-b', frozen, idList('op-u'));
     expect(await store.readJson(BILL_PATH)).toMatchObject({ amount: 2, rev: 4 });
+  });
+
+  it('lets the person keep a version in a folder of an older format: the raise waits for it', async () => {
+    const { store, a } = await raceOnOneMachine();
+    await store.writeJsonAtomic(WORKSPACE_PATH, {
+      workspaceId: 'ws-1',
+      name: 'Casa',
+      schemaVersion: DATA_FORMAT - 1,
+      minAppVersion: '0.1.0',
+      createdAt: '2026-11-10T20:00:00.000Z',
+    });
+    await resolveFork(store, BILL_PATH, a, 'prof-b', frozen, idList('op-r'));
+    expect(await store.readJson(BILL_PATH)).toMatchObject({ amount: 1, rev: 3 });
+    // Anything else waits for the raise.
+    await expect(
+      commitChange(store, createBill('bill-2'), frozen, idList('op-x')),
+    ).rejects.toBeInstanceOf(OlderFormatError);
   });
 
   it('refuses a choice that is not one of the versions, writing nothing', async () => {

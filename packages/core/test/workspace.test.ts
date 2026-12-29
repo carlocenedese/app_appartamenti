@@ -121,6 +121,36 @@ describe('createWorkspace', () => {
     }
   });
 
+  it('resumes after an interruption at any write, with a new store object on the same files', async () => {
+    const total = new FlakyStore(0);
+    await createWorkspace(total, input, seeds, clock, ids('a'));
+    for (let failAt = 1; failAt <= total.writes; failAt++) {
+      const files = new MemoryStore();
+      // The process dies at the failAt-th write; the app then opens a new store, as main.ts does.
+      let writes = 0;
+      const dying = Object.assign(Object.create(files) as MemoryStore, {
+        async writeJsonAtomic(path: string, value: unknown): Promise<void> {
+          if (++writes >= failAt) throw new Error('disk gone');
+          await files.writeJsonAtomic(path, value);
+        },
+      });
+      await expect(createWorkspace(dying, input, seeds, clock, ids('a'))).rejects.toThrow(
+        'disk gone',
+      );
+      const r = await createWorkspace(
+        Object.create(files) as MemoryStore,
+        input,
+        seeds,
+        clock,
+        ids('b'),
+      );
+      expect(r.workspace.workspaceId).toBe('ws-1');
+      expect(await liveUsers(files)).toHaveLength(1);
+      expect(await files.list('_app/dati/supplierProfile')).toHaveLength(11);
+      expect(await findWorkspace(files)).toEqual(r.workspace);
+    }
+  });
+
   it('counts only the profiles written by the retry', async () => {
     const total = new FlakyStore(0);
     await createWorkspace(total, input, seeds, clock, ids('a'));

@@ -581,6 +581,37 @@ describe('renderMovements', () => {
 });
 
 describe('the months panel drawn again (R592 review)', () => {
+  it('another tenant chosen while the months are written: the new «Annulla» is held too (review M4)', async () => {
+    const two = {
+      ...income,
+      proposal: {
+        ...(income.proposal as Extract<MovementRow['proposal'], { kind: 'income' }>),
+        tenants: [
+          { id: 't-1', name: 'Giulia R.' },
+          { id: 't-2', name: 'Marco T.' },
+        ],
+      },
+    };
+    input.rows = [two];
+    input.onConfirmMonths.mockReturnValueOnce(new Promise(() => undefined));
+    draw();
+    button('Scegli i mesi').click();
+    await flush();
+    (outlet.querySelector('.effect form') as HTMLFormElement).requestSubmit();
+    const select = outlet.querySelector('.effect select') as HTMLSelectElement;
+    select.value = 't-2';
+    select.dispatchEvent(new Event('change'));
+    await flush();
+    expect(input.onConfirmMonths).toHaveBeenCalledTimes(1);
+    const cancel = [
+      ...outlet.querySelectorAll<HTMLButtonElement>('.effect .review-actions .btn-secondary'),
+    ];
+    expect(cancel.length).toBeGreaterThan(0);
+    expect(cancel.every((b) => b.disabled)).toBe(true);
+    // No second write for the other tenant while the first is out.
+    expect(button('Conferma la proposta').disabled).toBe(true);
+  });
+
   it('another tenant redraws the panel under its «i» title', async () => {
     const two = {
       ...income,
@@ -776,7 +807,7 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
       'Se l’altro estratto lo riporta come giroconto da questo conto, con lo stesso importo e una data entro 5 giorni da questo movimento, si collega da solo.',
     );
     expect(effect().querySelector('.giro-warning')?.textContent).toBe(
-      'Attenzione: tra questi due conti ci sono già 2 restituzioni registrate a mano dello stesso importo (17/11/2026, 20/11/2026). Se una è questo stesso giroconto, annullala da Cronologia prima di confermarlo come restituzione, oppure confermalo come «Altro» senza «Ricorda questi due conti»: altrimenti conterebbe due volte.',
+      'Attenzione: tra questi due conti ci sono già 2 restituzioni registrate a mano dello stesso importo (17/11/2026 e 20/11/2026). Se una è questo stesso giroconto, annullala da Cronologia prima di confermarlo come restituzione, oppure confermalo come «Altro» senza «Ricorda questi due conti»: altrimenti conterebbe due volte.',
     );
     // Heard on the way to the button too.
     expect(button('Conferma il giroconto').getAttribute('aria-describedby')).toBe('giro-avviso');
@@ -1168,6 +1199,32 @@ describe('an outgoing to classify (plan 48)', () => {
     await flush();
     expect(said()).toBe('Non è stato possibile confermare. Riprova tra poco.');
     expect(input.onDone).not.toHaveBeenCalled();
+  });
+
+  it('stays open while the confirmation is written, so a late refusal is said (audit SCREENS-6)', async () => {
+    let answer: (result: { status: 'refused'; reason: string }) => void = () => undefined;
+    input.onConfirmExpense.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    open();
+    choose('spesa-tipo', 'altro');
+    button('Classifica il movimento').click();
+    const cancel = button('Annulla');
+    expect(cancel.disabled).toBe(true);
+    cancel.click();
+    effect().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(effect().childElementCount).toBeGreaterThan(0);
+    answer({ status: 'refused', reason: 'unknown-apartment' });
+    await flush();
+    expect(effect().querySelector('.banner-error')?.textContent).toBe(
+      'Questo appartamento non è più nel gruppo: scegline un altro.',
+    );
+    // Answered: it can be left again.
+    expect(cancel.disabled).toBe(false);
+    effect().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(effect().childElementCount).toBe(0);
   });
 
   it('closes with Annulla or Escape, and takes the place of another panel', () => {

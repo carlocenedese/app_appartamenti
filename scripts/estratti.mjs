@@ -75,6 +75,7 @@ import {
   PayableKindSchema,
   DATA_FORMAT,
   WORKSPACE_PATH,
+  JOURNAL_DIR,
   findWorkspace,
   raiseDataFormat,
   CommandStop,
@@ -1803,14 +1804,25 @@ class CliStore extends FsStore {
   formatChecked = false;
   formatRaised = false;
 
-  async writeJsonAtomic(path, value) {
-    if (!this.formatChecked && path !== WORKSPACE_PATH) {
-      this.formatChecked = true;
-      const workspace = await findWorkspace(this);
-      if (workspace !== undefined && workspace.schemaVersion < DATA_FORMAT) {
-        this.formatRaised = (await raiseDataFormat(this)) === 'raised';
-      }
+  async raiseOnce() {
+    if (this.formatChecked) return;
+    this.formatChecked = true;
+    const workspace = await findWorkspace(this);
+    if (workspace !== undefined && workspace.schemaVersion < DATA_FORMAT) {
+      this.formatRaised = (await raiseDataFormat(this)) === 'raised';
     }
+  }
+
+  // `commitChange` refuses an older format before its first write, and reads its own operation
+  // file (not there yet) before that check: the raise goes there, so it still comes first.
+  async readJson(path) {
+    const value = await super.readJson(path);
+    if (value === undefined && path.startsWith(`${JOURNAL_DIR}/`)) await this.raiseOnce();
+    return value;
+  }
+
+  async writeJsonAtomic(path, value) {
+    if (path !== WORKSPACE_PATH) await this.raiseOnce();
     return super.writeJsonAtomic(path, value);
   }
 }
@@ -1820,7 +1832,13 @@ class CliStore extends FsStore {
  * outside the core); returns the exit code and the JSON line.
  */
 export async function main(argv, io = { now: () => new Date().toISOString(), newId: randomUUID }) {
-  const done = (code, body) => ({ code, output: `${JSON.stringify(body)}\n` });
+  // The raise of the folder's data format is said in the output (it is not an operation), also
+  // when the write that asked for it is then refused.
+  let store;
+  const done = (code, body) => ({
+    code,
+    output: `${JSON.stringify(store?.formatRaised ? { ...body, dataFormat: 'raised' } : body)}\n`,
+  });
   try {
     const [first, ...args] = argv;
     // Q9: `--help` (or `aiuto`) alone lists the commands; `aiuto <comando>` is `<comando> --help`.
@@ -2096,7 +2114,7 @@ export async function main(argv, io = { now: () => new Date().toISOString(), new
     } catch {
       throw invalid('bad-folder');
     }
-    const store = new CliStore(values.cartella);
+    store = new CliStore(values.cartella);
     const today = day(now.slice(0, 10));
     const closedBefore = await closedPeriodStates(store, today);
     const result = await command(
@@ -2108,8 +2126,7 @@ export async function main(argv, io = { now: () => new Date().toISOString(), new
       () => now,
       io.newId,
     );
-    // The raise of the folder's data format is said in the output (it is not an operation).
-    let body = store.formatRaised ? { ...result, dataFormat: 'raised' } : result;
+    let body = result;
     // Point 6: a write that changed a period closed before it (never a refusal of ours).
     if (store.formatChecked && closedBefore.size > 0) {
       const changed = changedClosedPeriods(closedBefore, await closedPeriodStates(store, today));

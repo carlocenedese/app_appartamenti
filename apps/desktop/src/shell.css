@@ -53,6 +53,24 @@ body:has(.shell) {
   line-height: 1.15;
   letter-spacing: -0.3px;
 }
+/* A card's title, as the Guida's h3 (guide.css): body size, strong (audit VISUAL-6). */
+.shell h3 {
+  font-size: var(--tipo-corpo);
+  font-weight: var(--peso-forte);
+  line-height: 1.25;
+}
+/* At the top of a card, the card's padding is its space. */
+.shell .card > h3,
+.shell .card > .title-info > h3 {
+  margin: 0;
+}
+/* The «Totale» of a table reads as a cell, as in Affitti, Conguaglio and Tasse (audit VISUAL-13). */
+.shell .table tfoot th[scope='row'] {
+  color: var(--testo-primario);
+  font-size: var(--tipo-corpo);
+  letter-spacing: 0;
+  text-transform: none;
+}
 
 .visually-hidden {
   position: absolute;

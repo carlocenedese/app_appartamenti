@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FileAccessError, createWorkspace } from '@bollette/core';
+import { FileAccessError, UnreadableRecordsError, createWorkspace } from '@bollette/core';
 import { presenceText, renderFirstRun } from '../../src/first-run';
 import type { FirstRunInput } from '../../src/first-run';
 import type { SettingsBackend } from '../../src/machine-settings';
@@ -103,24 +103,48 @@ describe('the first start in English', () => {
     expect(presenceText(['x'], names)).toBe('Another user is working');
   });
 
-  it('an error of the core, still in Italian, is marked lang="it"', async () => {
-    const { fs, store, root, input, save } = setup();
-    let n = 0;
-    await createWorkspace(
-      new TauriStore(ROOT, fs),
-      { workspaceId: 'ws-1', name: 'Gruppo', user: { id: 'u-1', name: 'user1' } },
-      [],
-      () => NOW,
-      () => `seed-op-${String(n++)}`,
-    );
-    save(JSON.stringify({ folder: ROOT, userId: 'u-1' }));
-    store.list = () => Promise.reject(new FileAccessError('_app/workspace.json', 'unknown'));
-    renderFirstRun(root, input({ mode: undefined }));
-    await vi.waitFor(() =>
-      expect(root.querySelector('p[lang="it"]')?.textContent).toContain(
-        'il file non si può usare ora',
-      ),
-    );
-    expect(root.querySelector('h2')?.textContent).toBe('Read-only');
+  it('a core error of reading is worded in English, without path or code (WORDS-1)', async () => {
+    for (const error of [
+      new FileAccessError('_app/workspace.json', 'EACCES'),
+      new UnreadableRecordsError('user', [
+        { id: 'u-1', path: '_app/dati/user/u-1.json', reason: 'forked' },
+      ]),
+      new UnreadableRecordsError('user', [
+        { id: 'u-1', path: '_app/dati/user/u-1.json', reason: 'unreadable' },
+        { id: 'u-2', path: '_app/dati/user/u-2.json', reason: 'future-version' },
+      ]),
+    ]) {
+      const { fs, store, root, input, save } = setup();
+      let n = 0;
+      await createWorkspace(
+        new TauriStore(ROOT, fs),
+        { workspaceId: 'ws-1', name: 'Gruppo', user: { id: 'u-1', name: 'user1' } },
+        [],
+        () => NOW,
+        () => `seed-op-${String(n++)}`,
+      );
+      save(JSON.stringify({ folder: ROOT, userId: 'u-1' }));
+      store.list = () => Promise.reject(error);
+      renderFirstRun(root, input({ mode: undefined }));
+      await vi.waitFor(() => expect(root.querySelector('h2')?.textContent).toBe('Read-only'));
+      const notNow =
+        'A file of the folder cannot be read now: wait for the sync to finish and try again.';
+      const expected =
+        error instanceof FileAccessError
+          ? [notNow]
+          : error.records.length === 1
+            ? [
+                'Some data were changed on two computers at almost the same time. 1 item: choose the version to keep.',
+              ]
+            : [
+                notNow,
+                'Some data are from a newer version of Robin: the folder is read-only. Update Robin to change them.',
+              ];
+      for (const sentence of expected) expect(root.textContent).toContain(sentence);
+      expect(root.querySelector('[lang="it"]')).toBeNull();
+      for (const internal of ['_app', 'EACCES', 'u-1', 'u-2', 'pnpm']) {
+        expect(root.textContent).not.toContain(internal);
+      }
+    }
   });
 });

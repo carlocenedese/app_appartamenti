@@ -2,7 +2,7 @@
  * First start of a workspace folder: the user, the bundled supplier profiles and, last,
  * `_app/workspace.json`. Names are personal data, so no error message or operation summary has them.
  */
-import { JOURNAL_DIR, readJournal } from './journal';
+import { JOURNAL_DIR, checkConsistency, readJournal, repairDiverged } from './journal';
 import { WorkspaceSchema, recordSchemas } from './model';
 import type { User, Workspace } from './model';
 import { parseOrThrow } from './parse';
@@ -20,7 +20,8 @@ import { CORE_VERSION, DATA_FORMAT } from './version';
  * are not an interrupted creation of this same group (a group that has not fully synchronised yet).
  *
  * Resumable: after an interruption, call it again with the same `workspaceId` and `user.id`. The
- * user is returned as is, profiles already on disk are skipped and `workspace.json` is written.
+ * records an interrupted operation left behind are completed from the journal, the user is
+ * returned as is, profiles already on disk are skipped and `workspace.json` is written.
  * The retry must pass a fresh `newId`: operation ids must not repeat. `seeded` counts the profiles
  * written by this call only.
  */
@@ -49,6 +50,11 @@ export async function createWorkspace(
     },
     'workspace',
   );
+  // An earlier run may have died between an operation file and its records; a new store object
+  // does not know it, so commitChange would refuse them: bring them to the journal first.
+  for (const { path, reason } of await checkConsistency(store)) {
+    if (reason === 'diverged') await repairDiverged(store, path);
+  }
   const user = await createUser(store, input.user, input.user.id, clock, newId);
   const { written } = await seedProfiles(store, seeds, input.user.id, clock, newId);
   await store.writeJsonAtomic(WORKSPACE_PATH, workspace);

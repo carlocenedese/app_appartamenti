@@ -29,7 +29,7 @@ export const TEXT = texts<{
   apartmentGone: string;
   unknownAccount: string;
   already: string;
-  /** What was imported: new movements, those already there, the rows to review. */
+  /** What was imported: new movements, those already there, the rows set aside (no screen yet). */
   imported: (added: number, known: number, held: number) => string;
   /** Where the copy of the file went (`writeNewFile`). */
   copy: (outcome: 'written' | 'file-exists' | 'not-copied') => string;
@@ -63,8 +63,12 @@ export const TEXT = texts<{
     already: 'Questo estratto era già stato importato.',
     imported: (added, known, held) => {
       const k = known === 0 ? '' : `, ${count(known, 'già importato', 'già importati')}`;
-      const h = held === 0 ? '' : `, ${count(held, 'riga da rivedere', 'righe da rivedere')}`;
-      return `Estratto importato: ${count(added, 'movimento nuovo', 'movimenti nuovi')}${k}${h}.`;
+      const h = held === 0 ? '' : `, ${count(held, 'riga messa da parte', 'righe messe da parte')}`;
+      const why =
+        held === 0
+          ? ''
+          : ' Le righe messe da parte sembrano doppioni o sono ancora prenotate: per ora non si possono rivedere in Robin.';
+      return `Estratto importato: ${count(added, 'movimento nuovo', 'movimenti nuovi')}${k}${h}.${why}`;
     },
     copy: (outcome) =>
       outcome === 'written'
@@ -109,9 +113,13 @@ export const TEXT = texts<{
       const parts = [
         count(added, 'new transaction', 'new transactions'),
         ...(known === 0 ? [] : [`${String(known)} already imported`]),
-        ...(held === 0 ? [] : [count(held, 'row to review', 'rows to review')]),
+        ...(held === 0 ? [] : [count(held, 'row set aside', 'rows set aside')]),
       ];
-      return `Bank statement imported: ${list(parts)}.`;
+      const why =
+        held === 0
+          ? ''
+          : ' Rows set aside look like duplicates or are still pending: for now they cannot be reviewed in Robin.';
+      return `Bank statement imported: ${list(parts)}.${why}`;
     },
     copy: (outcome) =>
       outcome === 'written'
