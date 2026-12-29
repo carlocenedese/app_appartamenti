@@ -1,7 +1,7 @@
 # App desktop (Tauri 2)
 
-Scheletro dell'app: una finestra che mostra `Robin, motore <versione>`. La versione viene da
-`@bollette/core`. Non ha ancora altre funzioni (arrivano con i piani 4 e seguenti).
+Robin: le schermate dell'app (bollette, affitti, conguagli, estratti conto, condominio, tasse,
+Guida). I calcoli e i dati stanno in `@bollette/core`; qui ci sono le pagine e il guscio Tauri.
 
 - `src/`, `index.html`: la pagina (TypeScript e Vite).
 - `src-tauri/`: il guscio Tauri (Rust). Versioni di `tauri` e `tauri-build` fissate in `Cargo.toml`.

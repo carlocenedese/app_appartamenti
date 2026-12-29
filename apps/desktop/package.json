@@ -2,7 +2,7 @@
   "name": "desktop",
   "version": "0.1.13",
   "private": true,
-  "description": "App desktop (Tauri 2): per ora una finestra che mostra la versione del motore",
+  "description": "Robin, app desktop (Tauri 2) per bollette, affitti e conguagli degli appartamenti in affitto",
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
