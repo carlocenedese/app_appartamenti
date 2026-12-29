@@ -510,7 +510,8 @@ export async function editChoices(
       rooms,
       startMonth: a.annualitaStart.month,
       ...(a.condominioStart === undefined ? {} : { condoStartMonth: a.condominioStart.month }),
-      condoDifferenceTo: a.condoDifferenceTo ?? 'owner',
+      // R190: a record without the answer means the tenants, as the core reads it.
+      condoDifferenceTo: a.condoDifferenceTo ?? 'tenants',
       ...(a.supplyCodes === undefined ? {} : { supplyCodes: a.supplyCodes }),
     },
     ...(contract === undefined
@@ -600,9 +601,10 @@ export async function saveApartmentEdit(
     }
     const cadastre = input.cadastre ?? [];
     const removed = input.removedCodes ?? [];
-    const current = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
+    const saved = (await loadAll(store, 'apartment', ApartmentSchema)).records.find(
       (a) => a.id === apartmentId,
-    )?.supplyCodes;
+    );
+    const current = saved?.supplyCodes;
     const left =
       removed.length === 0
         ? undefined
@@ -619,7 +621,10 @@ export async function saveApartmentEdit(
         annualitaStart,
         condominioStart:
           input.condoStartMonth === undefined ? null : { month: input.condoStartMonth, day: 1 },
-        condoDifferenceTo: input.condoDifferenceTo,
+        // A record without the answer already means the tenants (R190): nothing to write then.
+        ...(saved?.condoDifferenceTo === undefined && input.condoDifferenceTo === 'tenants'
+          ? {}
+          : { condoDifferenceTo: input.condoDifferenceTo }),
         ...(left === undefined ? {} : { supplyCodes: left.length === 0 ? null : left }),
       },
       ...who,

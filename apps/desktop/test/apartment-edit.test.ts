@@ -174,6 +174,35 @@ describe('changing an apartment after it was made (plan 69)', () => {
     ).toBe(false);
   });
 
+  it('opens an apartment saved before the question with the difference to the tenants (R190)', async () => {
+    // The core reads a missing `condoDifferenceTo` as `tenants`: the form must show the same, or
+    // «Salva le modifiche» with nothing changed would move the difference to the owner.
+    const t = await openTrialFolder();
+    const saved = async () =>
+      (await loadAll(t.store, 'apartment', ApartmentSchema)).records.find((a) => a.id === 'demo-1');
+    expect((await saved())?.condoDifferenceTo).toBeUndefined();
+    const choices = await editChoices(t.store, 'demo-1');
+    if (choices?.contract === undefined) throw new Error('no contract');
+    expect(choices.apartment.condoDifferenceTo).toBe('tenants');
+    const a = choices.apartment;
+    const { type, start, end, settlement } = choices.contract;
+    const same: ApartmentEdit = {
+      locatore: a.locatore,
+      rooms: a.rooms,
+      startMonth: a.startMonth,
+      ...(a.condoStartMonth === undefined ? {} : { condoStartMonth: a.condoStartMonth }),
+      condoDifferenceTo: a.condoDifferenceTo,
+      contract: { type, start, end, settlement },
+      confirmed: false,
+    };
+    // The save may write other defaults of the form (the names of the rooms), never this answer.
+    expect((await saveApartmentEdit(io(t), 'demo-1', same)).ok).toBe(true);
+    expect((await saved())?.condoDifferenceTo).toBeUndefined();
+    expect((await saveApartmentEdit(io(t), 'demo-1', same)).text).toBe(
+      'Niente da salvare: i dati sono già questi.',
+    );
+  });
+
   it('says when nothing changed', async () => {
     const { t, id } = await withFlat();
     expect(await saveApartmentEdit(io(t), id, edit())).toEqual({
