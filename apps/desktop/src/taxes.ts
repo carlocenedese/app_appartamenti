@@ -39,7 +39,7 @@ import type {
 } from './taxes-data';
 import type { CopyOutcome } from './taxes-data';
 import { infoTip, withInfo } from './info-tip';
-import { el, list } from './view-util';
+import { el, list, readOnlyText } from './view-util';
 import { TEXT } from './taxes.text';
 import { TEXT as INFO } from './info-tip.text';
 
@@ -181,8 +181,8 @@ function act(
         if (outcome.ok && reload) actions.reload();
         button.disabled = false;
       },
-      () => {
-        actions.toast(AGAIN);
+      (error: unknown) => {
+        actions.toast(readOnlyText(error) ?? AGAIN);
         button.disabled = false;
       },
     );
@@ -879,9 +879,9 @@ export function renderTaxes(outlet: HTMLElement, state: TaxesState): void {
               copy,
             );
           },
-          () => {
+          (error: unknown) => {
             copy.disabled = false;
-            state.actions.toast(AGAIN);
+            state.actions.toast(readOnlyText(error) ?? AGAIN);
           },
         );
       });

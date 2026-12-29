@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  DATA_FORMAT,
+  OlderFormatError,
   PayableSchema,
+  WORKSPACE_PATH,
   commitChange,
   createWorkspace,
   isoDate,
@@ -291,6 +294,13 @@ describe('the facts and the writes of an item typed by hand (plan 44)', () => {
         items: [item({ source: 'imu', kind: 'imu', id: 'g/2026/1' })],
       })[0]?.edit,
     ).toBeUndefined();
+  });
+
+  it('writes nothing in a folder of an older data format, as the banner says (audit SCREENS-1)', async () => {
+    const workspace = (await store.readJson(WORKSPACE_PATH)) as object;
+    await store.writeJsonAtomic(WORKSPACE_PATH, { ...workspace, schemaVersion: DATA_FORMAT - 1 });
+    await expect(addPayable(io, FIELDS)).rejects.toBeInstanceOf(OlderFormatError);
+    expect((await rowsOf()).rows).toHaveLength(0);
   });
 
   it('adds an item once: the same again is said, not written', async () => {

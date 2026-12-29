@@ -4,6 +4,7 @@ import {
   closedPeriodText,
   formatPercent,
   parsePercent,
+  readOnlyText,
   saveErrorMessage,
 } from '../src/view-util';
 
@@ -41,6 +42,18 @@ describe('saveErrorMessage', () => {
     );
     expect(saveErrorMessage(new Error('secret path /x'))).toBe('Non è stato possibile salvare.');
     expect(saveErrorMessage('boh')).toBe('Non è stato possibile salvare.');
+  });
+});
+
+describe('saveErrorMessage and a folder of an older format (audit SCREENS-1)', () => {
+  it('says to press «Aggiorna i dati» of the banner, never to try again in a moment', async () => {
+    const { OlderFormatError, NewerDataError } = await import('@bollette/core');
+    expect(saveErrorMessage(new OlderFormatError())).toBe(
+      'La cartella è in sola lettura: premi «Aggiorna i dati» nell’avviso in alto, poi riprova.',
+    );
+    expect(readOnlyText(new OlderFormatError())).toBe(saveErrorMessage(new OlderFormatError()));
+    expect(readOnlyText(new NewerDataError('_app/workspace.json'))).toBeUndefined();
+    expect(readOnlyText(new Error('x'))).toBeUndefined();
   });
 });
 

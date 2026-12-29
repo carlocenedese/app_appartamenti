@@ -25,7 +25,7 @@ import type { ActionOutcome } from './settlement-data';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
 import { infoTip, withInfo } from './info-tip';
-import { day, el, list, robinBox, th } from './view-util';
+import { day, el, list, readOnlyText, robinBox, th } from './view-util';
 import { rowMenu } from './row-menu';
 import { iconAction } from './icon-action';
 import type { IconKind } from './icon-action';
@@ -441,9 +441,9 @@ export function formPanel(input: {
         if (outcome.ok) input.actions.reload();
         else busy(false);
       },
-      () => {
+      (error: unknown) => {
         busy(false);
-        input.actions.toast(AGAIN);
+        input.actions.toast(readOnlyText(error) ?? AGAIN);
       },
     );
   };

@@ -27,7 +27,7 @@ import type { Signed } from './signs';
 import { withInfo } from './info-tip';
 import { AGAIN } from './payables-data';
 import { rowMenu } from './row-menu';
-import { day, el, monthName, th } from './view-util';
+import { day, el, monthName, readOnlyText, th } from './view-util';
 import { TEXT } from './condo.text';
 import { TEXT as PAY } from './payables.text';
 
@@ -466,9 +466,9 @@ function carry(write: Promise<ActionOutcome>, actions: CondoActions, undo?: () =
       if (outcome.ok) actions.refresh();
       else undo?.();
     },
-    () => {
+    (error: unknown) => {
       undo?.();
-      actions.toast(AGAIN);
+      actions.toast(readOnlyText(error) ?? AGAIN);
     },
   );
 }

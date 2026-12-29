@@ -263,7 +263,7 @@ import { renderAppearanceCard, setTextSize, watchTheme } from './theme';
 import { TEXT } from './shell-demo.text';
 import { createToaster } from './toast';
 import type { Toast } from './toast';
-import { el } from './view-util';
+import { el, readOnlyText } from './view-util';
 
 type Loaded = Extract<HomeData, { status: 'loaded' }>;
 
@@ -2725,7 +2725,7 @@ export async function showShellDemo(
           content.inert = true;
           void data
             .fillNames(statements)
-            .catch(() => ({ text: TEXT.namesUnread }))
+            .catch((error: unknown) => ({ text: readOnlyText(error) ?? TEXT.namesUnread }))
             .then((outcome) => {
               toast(outcome.text, 'undo' in outcome ? outcome.undo : undefined);
               movementsFocus = true;
@@ -2756,7 +2756,7 @@ export async function showShellDemo(
                   load();
                 }
               },
-              () => toast(TEXT.notUndone),
+              (error: unknown) => toast(readOnlyText(error) ?? TEXT.notUndone),
             );
           }),
         );

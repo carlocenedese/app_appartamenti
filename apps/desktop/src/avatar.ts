@@ -8,7 +8,7 @@ import type { AvatarLook, AvatarTarget } from '@bollette/core';
 import bird from './assets/robin-avatar.svg?raw';
 import type { ActionOutcome } from './settlement-data';
 import { TEXT } from './avatar.text';
-import { el } from './view-util';
+import { el, readOnlyText } from './view-util';
 
 export const PHOTO_REFUSED = TEXT.photoRefused;
 
@@ -222,7 +222,9 @@ export function avatarPicker(
         if (now === null || now === document.body || panel.contains(now)) panel.focus();
       }
     };
-    void run().then(done, () => done({ ok: false, text: TEXT.notSaved }));
+    void run().then(done, (error: unknown) =>
+      done({ ok: false, text: readOnlyText(error) ?? TEXT.notSaved }),
+    );
   };
   const choose = (next: AvatarLook): void => {
     if (same(next, look)) hide(true);
