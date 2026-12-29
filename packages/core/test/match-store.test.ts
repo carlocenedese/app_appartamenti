@@ -859,7 +859,7 @@ describe('cancelAutomaticMatch (plan 64, R-G9)', () => {
     expect(await run(store, 's')).toMatchObject({ written: 0 });
   });
 
-  it('a shared notice is never proposed on a movement taken back', async () => {
+  it('a new shared notice on a movement taken back is proposed for each instalment, never written alone', async () => {
     const store = await matched({
       instalment: [instalment('i-jan', '2027-01-20', 15000)],
     });
@@ -871,7 +871,15 @@ describe('cancelAutomaticMatch (plan 64, R-G9)', () => {
         recordSchemas.instalment.parse(instalment(id, '2027-01-20', 7500, shared)),
       );
     }
-    expect(await run(store, 's')).toMatchObject({ written: 0, proposals: [], ambiguous: [] });
+    // As a bill registered again: proposed (one per instalment, BANK-2), for a person to confirm.
+    expect(await run(store, 's')).toMatchObject({
+      written: 0,
+      ambiguous: [],
+      proposals: [
+        { id: 'p-abb-i-a', itemId: 'i-a', transactionId: 'tx-jan', reason: 'undone' },
+        { id: 'p-abb-i-b', itemId: 'i-b', transactionId: 'tx-jan', reason: 'undone' },
+      ],
+    });
   });
 
   it('is not brought back on an item no longer there', async () => {

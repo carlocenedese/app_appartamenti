@@ -14,6 +14,8 @@ import {
   undoBlockedBy,
   undoOperation,
   BillMatchSchema,
+  cancelAutomaticMatch,
+  loadScadenzario,
 } from '@bollette/core';
 import type { Cents, ISODate } from '@bollette/core';
 
@@ -1371,6 +1373,115 @@ describe('an outgoing to classify (plan 48)', () => {
     expect(row.proposal).toMatchObject({ kind: 'match', itemId: 'tari-2', expected: 15000 });
     expect(await confirmBill(io(), row)).toMatchObject({ status: 'done' });
     expect(await matches()).toMatchObject([{ itemId: 'tari-2', amount: 10000, by: 'manual' }]);
+  });
+
+  describe('a shared TARI notice whose automatic match was cancelled (BANK-2)', () => {
+    const part = (id: string, apartmentId: string, weight: number, extra = {}) => ({
+      id,
+      apartmentId,
+      ...(apartmentId === 'apt-1' ? {} : { paidFromApartmentId: 'apt-1' }),
+      kind: 'tari',
+      esercizio: '2026',
+      rateIndex: 3,
+      rateCount: 3,
+      dueDate: '2026-11-10',
+      rata: weight,
+      quotaProprieta: 0,
+      conguaglioPrec: 0,
+      coversFrom: '2026-09',
+      coversTo: '2026-12',
+      shared: { groupId: 'g-1', groupTotal: 16500, weight, ...extra },
+    });
+    const matches = async () =>
+      (await loadAll(store, 'match', BillMatchSchema)).records.map((m) => [
+        m.itemId,
+        m.amount,
+        m.by,
+        m.confirmed,
+      ]);
+    const states = async () => {
+      const list = await loadScadenzario(store, { today: '2026-11-30' as ISODate });
+      if (list.status !== 'computed') throw new Error('refused');
+      return list.items.filter((i) => i.kind === 'tari').map((i) => [i.id, i.state]);
+    };
+    const cancel = async () => {
+      const [first] = (await loadAll(store, 'match', BillMatchSchema)).records;
+      const done = await cancelAutomaticMatch(
+        store,
+        first?.id ?? '',
+        'u-1',
+        io().clock,
+        io().newId,
+      );
+      expect(done.status).toBe('cancelled');
+      expect(await matches()).toEqual([]);
+    };
+    const confirmRow = async (itemIds: string[]) => {
+      const row = await rowOf('tx-tari');
+      if (row?.proposal.kind !== 'match')
+        throw new Error(`no match: ${String(row?.proposal.kind)}`);
+      expect(itemIds).toContain(row.proposal.itemId);
+      expect(row.proposal).toMatchObject({ reason: 'undone', expected: 16500 });
+      expect(await confirmBill(io(), row)).toMatchObject({ status: 'done' });
+    };
+
+    // Plan 64, as for a bill: the cancelled pair is never matched or proposed again.
+    const stillToClassify = async () => {
+      expect(await autoReconcile(io())).toMatchObject({ matched: 0 });
+      expect(await matches()).toEqual([]);
+      expect((await rowOf('tx-tari'))?.proposal).toMatchObject({
+        kind: 'outgoing',
+        reason: 'undone',
+      });
+    };
+
+    it('two utilities in Robin: the cancelled notice is neither matched nor proposed again (plan 64)', async () => {
+      await put('instalment', part('tari-a', 'apt-1', 9000));
+      await put('instalment', part('tari-b', 'apt-2', 7500));
+      await debit('tx-tari', '2026-11-10', -16500, { description: 'PAGOPA' });
+      expect(await autoReconcile(io())).toMatchObject({ matched: 2 });
+      await cancel();
+      await stillToClassify();
+    });
+
+    it('a utility outside Robin: the same after the cancel (plan 64)', async () => {
+      const outside = { outside: [{ label: '00000000000002', amount: 4000 }] };
+      await put('instalment', part('tari-a', 'apt-1', 9000, outside));
+      await put('instalment', part('tari-b', 'apt-2', 3500, outside));
+      await debit('tx-tari', '2026-11-10', -16500, { description: 'PAGOPA' });
+      expect(await autoReconcile(io())).toMatchObject({ matched: 2 });
+      expect((await matches()).map((m) => m[1])).toEqual([9000, 3500]);
+      await cancel();
+      await stillToClassify();
+    });
+
+    it('cancelled, deleted and registered again: the debit is proposed for the new notice', async () => {
+      await put('instalment', part('tari-a', 'apt-1', 9000));
+      await put('instalment', part('tari-b', 'apt-2', 7500));
+      await debit('tx-tari', '2026-11-10', -16500, { description: 'PAGOPA' });
+      await autoReconcile(io());
+      await cancel();
+      await put('instalment', { ...part('tari-a', 'apt-1', 9000), deleted: true });
+      await put('instalment', { ...part('tari-b', 'apt-2', 7500), deleted: true });
+      await put('instalment', {
+        ...part('tari-c', 'apt-1', 9000),
+        shared: { groupId: 'g-2', groupTotal: 16500, weight: 9000 },
+      });
+      await put('instalment', {
+        ...part('tari-d', 'apt-2', 7500),
+        shared: { groupId: 'g-2', groupTotal: 16500, weight: 7500 },
+      });
+      expect(await autoReconcile(io())).toMatchObject({ matched: 0 });
+      await confirmRow(['tari-c', 'tari-d']);
+      expect(await matches()).toEqual([
+        ['tari-c', 9000, 'manual', true],
+        ['tari-d', 7500, 'manual', true],
+      ]);
+      expect(await states()).toEqual([
+        ['tari-c', 'pagata'],
+        ['tari-d', 'pagata'],
+      ]);
+    });
   });
 
   it('a debit with a bill proposed keeps that row: one action for each row', async () => {
