@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: a031a789fbc03ea1 -->
+<!-- FONTE: c7ae25d2abb7374d -->
 
 # Accounts and bank statements
 
@@ -15,7 +15,7 @@ When: at the start, and then every time you want Robin to see the new transactio
 4. Press «Choose the file…» and choose the XLSX file. The file name appears under the button. The period and the account are read from the file: you don't write them.
 5. Press «Import».
 
-What happens next: a message says how many transactions are new, how many were already there and how many rows are to review, for example «Bank statement imported: 12 new transactions, 3 already imported.» The new transactions appear in the list of «To review · Transactions». Robin matches some of them by itself, and you confirm the rest (see [Reconciliation](06-riconciliazione.md)). A copy of the file goes into the `Riservato_proprietari` folder (owners only), in a subfolder with the apartment's name (without spaces, for example `Appartamento-A`) and then one for the lease year, like this:
+What happens next: a message says how many transactions are new, how many were already there and how many rows were set aside, for example «Bank statement imported: 12 new transactions, 3 already imported.» The new transactions appear in the list of «To review · Transactions». Robin matches some of them by itself, and you confirm the rest (see [Reconciliation](06-riconciliazione.md)). A copy of the file goes into the `Riservato_proprietari` folder (owners only), in a subfolder with the apartment's name (without spaces, for example `Appartamento-A`) and then one for the lease year, like this:
 
 ```text
 Riservato_proprietari/
@@ -65,7 +65,7 @@ What happens next: Robin writes the name in the transactions and says so in a me
 
 ## Rows still pending
 
-A row the bank still marks as pending (not yet booked), or that looks like a duplicate of a transaction Robin already has, is not recorded. The import message counts them as «rows to review».
+A row the bank still marks as pending (not yet booked), or that looks like a duplicate of a transaction Robin already has, is not recorded. The import message counts them as «rows set aside» and adds «Rows set aside look like duplicates or are still pending: for now they cannot be reviewed in Robin.»
 
 This operation has no screen today: ask whoever looks after Robin.
 

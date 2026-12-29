@@ -11,6 +11,7 @@ import type { ISODate, StatementCell, StatementTable } from '@bollette/core';
 import { ibanEndingWith } from '../../../../packages/core/test/helpers/iban-build';
 import { statementImportPanel } from '../../src/statement-import';
 import { BANK_PROFILE, fillNames, importStatementFile } from '../../src/statement-import-data';
+import { TEXT } from '../../src/statement-import-data.text';
 import { openTrialFolder } from '../../src/trial-folder';
 import type { TrialFolder } from '../../src/trial-folder';
 import { infoText } from '../helpers/info';
@@ -117,6 +118,15 @@ describe('«Importa estratto conto» in English: the words change, the folder do
       'Bank statement imported: 0 new transactions and 2 already imported. Riservato_proprietari already has a file with its name: it was not copied there. It can be undone from History.',
     );
     expect(await fillNames(io(t))).toEqual({ ok: true, text: 'No names to read.' });
+  });
+
+  it('counts the held rows as set aside, without promising a review (BANK-1)', () => {
+    expect(TEXT.imported(3, 0, 1)).toBe(
+      'Bank statement imported: 3 new transactions and 1 row set aside. Rows set aside look like duplicates or are still pending: for now they cannot be reviewed in Robin.',
+    );
+    expect(TEXT.imported(0, 2, 2)).toBe(
+      'Bank statement imported: 0 new transactions, 2 already imported and 2 rows set aside. Rows set aside look like duplicates or are still pending: for now they cannot be reviewed in Robin.',
+    );
   });
 
   it('refuses a file it cannot read', async () => {
