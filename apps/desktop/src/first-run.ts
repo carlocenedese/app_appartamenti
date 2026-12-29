@@ -43,6 +43,7 @@ import {
   sameFolder,
   updateMachineSettings,
 } from './machine-settings';
+import { ZodError } from 'zod';
 import type { MachineSettings } from './machine-settings';
 import {
   NOT_REACHED,
@@ -411,10 +412,12 @@ export function renderFirstRun<S extends Store>(
       };
     };
     // In the queue, from the file as it is then: a change another writer queued meanwhile stays.
-    // A file that does not read (read as {}) is written whole, or the folder would never open.
-    await updateMachineSettings(input.settings, next).catch(() =>
-      saveMachineSettings(input.settings, next(settings)),
-    );
+    // A file that does not read (read as {}) is written whole, or the folder would never open;
+    // a failed write is not: it would save over what the queue wrote meanwhile.
+    await updateMachineSettings(input.settings, next).catch((error: unknown) => {
+      if (!(error instanceof SyntaxError || error instanceof ZodError)) throw error;
+      return saveMachineSettings(input.settings, next(settings));
+    });
   }
   function message(title: string, text: string | HTMLElement): void {
     show(

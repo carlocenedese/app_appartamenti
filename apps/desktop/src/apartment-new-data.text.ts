@@ -167,7 +167,7 @@ export const TEXT = texts<{
     roomsInUse: (rooms) =>
       rooms.length === 1
         ? `${rooms[0] ?? ''} ha un inquilino: non si toglie e non cambia nome.`
-        : `${list(rooms)} hanno un inquilino: non si toglie e non cambia nome.`,
+        : `${list(rooms)} hanno un inquilino: non si tolgono e non cambiano nome.`,
     bedsForTenants: (month) => `I posti${from('da', month)} non bastano per gli inquilini.`,
     condoStartInUse:
       'L’esercizio del condominio non si cambia e non si toglie: le rate del condominio lo usano.',

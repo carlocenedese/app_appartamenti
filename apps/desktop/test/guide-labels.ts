@@ -74,9 +74,9 @@ export function quotesNotOnScreen(
  * the nested quotes the pattern cuts short.
  */
 export const NOT_LABELS: ReadonlySet<string> = new Set([
-  ...['⋯', 'i', '€', '×'], // icons
+  ...['⋯', 'i', '€'], // icons
   'Lista operazioni', // the bank's own name for the file, quoted inside a sentence
-  ...['1+1', '3+2', '4+4'], // contract types
+  ...['1+1', '4+4'], // contract types
   ...['Registra le N', 'Registra le 3', 'Registra i N pagamenti', 'Annulla N'], // with a number
   ...['Copia le stime del 2025', 'Ultimo mese di', 'Resta in …', 'Sposta in …'], // with a name or date
   ...['Voci dal pareggio del …', 'Importa per Appartamento A', 'Annualità A', 'Bollette (4)'],

@@ -23,8 +23,8 @@ describe('Italian wording of plurals and lists (pre-release audit WORDS-2, -3, -
       'Firma mancante · mancano contratto e ricevuta',
     );
     expect(APARTMENT.roomsInUse(['Camera 1'])).toContain('Camera 1 ha un inquilino');
-    expect(APARTMENT.roomsInUse(['Camera 1', 'Camera 2'])).toContain(
-      'Camera 1 e Camera 2 hanno un inquilino',
+    expect(APARTMENT.roomsInUse(['Camera 1', 'Camera 2'])).toBe(
+      'Camera 1 e Camera 2 hanno un inquilino: non si tolgono e non cambiano nome.',
     );
   });
   it('lists in prose end with «e», as English ends with «and»', () => {

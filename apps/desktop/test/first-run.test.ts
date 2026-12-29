@@ -617,6 +617,20 @@ describe('renderFirstRun: «Robin è pronto» (01d)', () => {
     expect(settings()).toEqual({ folder: ROOT });
   });
 
+  it('a write of the folder that fails is not tried again as a whole-file save', async () => {
+    await existingGroup({ theme: 'dark' });
+    renderFirstRun(root, input({ mode: 'join' }));
+    await screen(JOIN);
+    await pickJoin();
+    const writeText = vi.fn(() => Promise.reject(new Error('EBUSY')));
+    settingsBackend.writeText = writeText;
+    buttonNamed('Avanti').click();
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalled());
+    await new Promise((done) => setTimeout(done, 0));
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(settings()).toEqual({ theme: 'dark' });
+  });
+
   it('a new user of a joined group drops the steps too, when its folder is saved last (keepSaved)', async () => {
     await existingGroup({ folder: '/Dropbox/Altro', userId: 'u-x', setupStep: 2 });
     renderFirstRun(root, input({ mode: undefined, otherFolder: { onBack: vi.fn() } }));
