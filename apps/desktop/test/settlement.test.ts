@@ -638,6 +638,12 @@ describe('renderSettlement', () => {
       );
       expect(amount()?.getAttribute('aria-invalid')).toBe('true');
       expect(document.activeElement).toBe(amount());
+      // Leaving the field does not take it back while it is still too much.
+      amount()?.dispatchEvent(new Event('blur'));
+      expect(outlet.querySelector('#saldo-importo-errore')?.textContent).toBe(
+        'Scrivi al massimo € 30,00: il di più si registra come pagamento.',
+      );
+      expect(amount()?.getAttribute('aria-invalid')).toBe('true');
       type('30,00');
       button('Segna saldato').click();
       await flush();

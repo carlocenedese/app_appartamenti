@@ -681,6 +681,8 @@ function settlePanel(
       ...(all === undefined ? {} : { help: TEXT.leftToMark(formatEuro(all)) }),
     });
     field.wrap.querySelector('.field-help')?.classList.add('settle-left');
+    // After the house check of the field, which would clear what `over` said.
+    field.wrap.querySelector('input')?.addEventListener('blur', () => void readSum());
     return field;
   };
   // From a row (choice 30): that tenant, and its amount.
@@ -691,13 +693,19 @@ function settlePanel(
     sumField.wrap.replaceWith(next.wrap);
     sumField = next;
   });
-  /** More than what is left is said under the field, before the core is asked (audit SCREENS-2). */
-  const over = (asked: Cents, all: Cents): boolean => {
-    if (asked <= all) return false;
+  /**
+   * The amount as the house field reads it, and no more than what is left: more is said under
+   * the field, before the core is asked (audit SCREENS-2). `null`: not valid, said.
+   */
+  const readSum = (): Cents | null => {
+    const asked = sumField.read();
+    const all = whole();
+    if (asked === null || asked === undefined || all === undefined) return null;
+    if (asked <= all) return asked;
     const error = sumField.wrap.querySelector('.field-error');
     if (error !== null) error.textContent = TEXT.amountOver(formatEuro(all));
     sumField.wrap.querySelector('input')?.setAttribute('aria-invalid', 'true');
-    return true;
+    return null;
   };
   const onField = dateField('saldo-data', TEXT.date, screenDate(today), today);
   return formPanel({
@@ -709,15 +717,11 @@ function settlePanel(
     submit: TEXT.markSettled,
     run: () => {
       const on = onField.read();
-      const asked = sumField.read();
-      const all = whole();
+      const asked = readSum();
       const row = open.find((r) => r.tenantId === who.value);
-      if (asked === null || asked === undefined || all === undefined || row === undefined) {
-        return undefined;
-      }
-      if (over(asked, all) || on === null) return undefined;
+      if (asked === null || on === null || row === undefined) return undefined;
       // The whole is sent as before (nothing to split); only a part carries its amount.
-      return asked === all ? actions.markSettled(row, on) : actions.markSettled(row, on, asked);
+      return asked === whole() ? actions.markSettled(row, on) : actions.markSettled(row, on, asked);
     },
     actions,
     onClose,
