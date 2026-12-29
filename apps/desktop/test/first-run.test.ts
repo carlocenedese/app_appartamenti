@@ -5,6 +5,7 @@ import {
   createUser,
   createWorkspace,
   FileAccessError,
+  UnreadableRecordsError,
   liveUsers,
   recordPath,
   repairDiverged,
@@ -16,6 +17,7 @@ import { localTime } from '../src/folder-status';
 import { loadHomeData } from '../src/home-data';
 import { renderFirstRun, startPresence } from '../src/first-run';
 import type { FirstRunInput } from '../src/first-run';
+import { updateMachineSettings } from '../src/machine-settings';
 import type { MachineSettings, SettingsBackend } from '../src/machine-settings';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
@@ -569,6 +571,50 @@ describe('renderFirstRun: «Robin è pronto» (01d)', () => {
     await screen(READY);
     expect(onReady).not.toHaveBeenCalled();
     expect(settings()).toEqual({ folder: ROOT, userId: 'u-1' });
+  });
+
+  it('saving the folder keeps a setting another writer changed meanwhile (STORE-5)', async () => {
+    await existingGroup({ folder: '/Dropbox/Altro', userId: 'u-1', setupStep: 3 });
+    renderFirstRun(root, input({ mode: undefined, otherFolder: { onBack: vi.fn() } }));
+    await screen(JOIN);
+    await pickJoin();
+    // From here every plain reading of the file (not the one of an update, which asks `exists`
+    // first) is overtaken by an update of another writer before it returns what it read.
+    const { exists, readText } = settingsBackend;
+    let asked = false;
+    let n = 0;
+    settingsBackend.exists = () => {
+      asked = true;
+      return exists();
+    };
+    settingsBackend.readText = async () => {
+      const text = await readText();
+      if (asked) asked = false;
+      else {
+        const key = `k${String(++n)}`;
+        await updateMachineSettings(settingsBackend, (s) => ({
+          leftovers: { ...s.leftovers, [key]: { at: NOW, why: 'x' } },
+        }));
+      }
+      return text;
+    };
+    buttonNamed('Avanti').click();
+    await screen(READY);
+    expect(n).toBeGreaterThan(0);
+    const { leftovers, ...rest } = settings();
+    expect(Object.keys(leftovers ?? {})).toHaveLength(n);
+    expect(rest).toEqual({ folder: ROOT, userId: 'u-1' });
+  });
+
+  it('a settings file that does not read is written whole when a folder is opened', async () => {
+    await existingGroup({});
+    saved = '{ cut short';
+    renderFirstRun(root, input({ mode: 'join' }));
+    await screen(JOIN);
+    await pickJoin();
+    buttonNamed('Avanti').click();
+    await screen('Chi sei?');
+    expect(settings()).toEqual({ folder: ROOT });
   });
 
   it('a new user of a joined group drops the steps too, when its folder is saved last (keepSaved)', async () => {
@@ -1137,6 +1183,47 @@ describe('renderFirstRun: opening a folder', () => {
     );
   });
 
+  it('records that cannot be used at start: the reasons of the banner, no ids, paths or commands (WORDS-1)', async () => {
+    await existingGroup();
+    store.list = () =>
+      Promise.reject(
+        new UnreadableRecordsError('bill', [
+          { id: 'b-1', path: '_app/dati/bill/b-1.json', reason: 'forked' },
+          { id: 'b-2', path: '_app/dati/bill/b-2.json', reason: 'forked' },
+          { id: 'b-3', path: '_app/dati/bill/b-3.json', reason: 'malformed-json' },
+          { id: 'b-4', path: '_app/dati/bill/b-4.json', reason: 'unreadable' },
+          { id: 'b-5', path: '_app/dati/bill/b-5.json', reason: 'unreadable' },
+          { id: 'b-6', path: '_app/dati/bill/b-6.json', reason: 'future-version' },
+        ]),
+      );
+    renderFirstRun(root, input());
+    await screen('Sola lettura');
+    const text = root.textContent;
+    expect(text).toContain(
+      'Alcuni dati sono stati cambiati su due computer quasi insieme. 2 dati: scegli la versione da tenere, uno alla volta.',
+    );
+    expect(text).toContain('Alcuni file della cartella non si possono usare. 1 file.');
+    // Files held open or still syncing: the sentence of a file that cannot be read now, once.
+    expect(text.split('non si può leggere ora')).toHaveLength(2);
+    expect(text).toContain(
+      'Alcuni dati sono di una versione più nuova di Robin: la cartella è in sola lettura. Aggiorna Robin per modificarli.',
+    );
+    for (const internal of ['b-1', '_app/dati', 'pnpm', 'bill:'])
+      expect(text).not.toContain(internal);
+  });
+
+  it('01b: a folder with a file that cannot be read now says so, without its path (WORDS-1)', async () => {
+    await existingGroup({});
+    store.list = () => Promise.reject(new FileAccessError('_app/workspace.json', 'EBUSY'));
+    renderFirstRun(root, input({ mode: 'join' }));
+    await screen(JOIN);
+    await pickJoin();
+    const notices = root.querySelector('.folder-notices')?.textContent ?? '';
+    expect(notices).toContain('Un file della cartella non si può leggere ora');
+    expect(notices).not.toContain('EBUSY');
+    expect(notices).not.toContain('_app');
+  });
+
   it('the saved folder unreadable at start: «Sola lettura» with «Riprova», in recovery (final review I2)', async () => {
     await existingGroup();
     const list = store.list.bind(store);
@@ -1144,7 +1231,12 @@ describe('renderFirstRun: opening a folder', () => {
     const onReady = vi.fn();
     renderFirstRun(root, input({ onReady }));
     await screen('Sola lettura');
-    expect(root.textContent).toContain('il file non si può usare ora');
+    // WORDS-1: worded from the kind of error, never its message (no path, no code).
+    expect(root.textContent).toContain(
+      'Un file della cartella non si può leggere ora: aspetta che finisca la sincronizzazione e riprova.',
+    );
+    expect(root.textContent).not.toContain('_app');
+    expect(root.querySelector('[lang="it"]')).toBeNull();
     expect(primary().textContent).toBe('Riprova');
     buttonNamed("Scegli un'altra cartella").click();
     await screen(JOIN);

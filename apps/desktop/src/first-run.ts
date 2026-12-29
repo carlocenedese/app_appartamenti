@@ -35,6 +35,7 @@ import {
 import type { Store, User, WorkspaceAssessment } from '@bollette/core';
 import { folderActions, groupUsers } from './folder-data';
 import { forkPanel, localTime, readOnlyTone } from './folder-status';
+import { TEXT as FOLDER } from './folder-status.text';
 import {
   loadMachineSettings,
   moved,
@@ -67,7 +68,7 @@ import type { UpdateBackend } from './updates';
 import { firstRunHead, readyData, renderReady } from './ready';
 import { TEXT as READY } from './ready.text';
 import { TEXT } from './first-run.text';
-import { button, el, italian, list } from './view-util';
+import { button, el, list } from './view-util';
 import { infoTip } from './info-tip';
 import { TEXT as INFO } from './info-tip.text';
 import { language } from './i18n';
@@ -399,9 +400,21 @@ export function renderFirstRun<S extends Store>(
   /** `folder` as the open group, with its person `userId` when known, in one write. */
   async function saveFolder(folder: string, userId?: string): Promise<void> {
     const settings = await load();
-    const next = { ...moved(settings, folder), ...(userId === undefined ? {} : { userId }) };
-    if (settings.folder !== folder || settings.userId !== next.userId)
-      await saveMachineSettings(input.settings, next);
+    if (settings.folder === folder && (userId === undefined || settings.userId === userId)) return;
+    const next = (saved: MachineSettings): MachineSettings => {
+      const changed = moved(saved, folder);
+      // `moved` drops the steps for another folder; an update keeps absent keys, so say it.
+      return {
+        ...changed,
+        setupStep: changed.setupStep,
+        ...(userId === undefined ? {} : { userId }),
+      };
+    };
+    // In the queue, from the file as it is then: a change another writer queued meanwhile stays.
+    // A file that does not read (read as {}) is written whole, or the folder would never open.
+    await updateMachineSettings(input.settings, next).catch(() =>
+      saveMachineSettings(input.settings, next(settings)),
+    );
   }
   function message(title: string, text: string | HTMLElement): void {
     show(
@@ -570,12 +583,11 @@ export function renderFirstRun<S extends Store>(
   /** `auto`: the saved folder at start, which opens the frame at once when nothing is to be asked. */
   const open = (folder: string, note = '', auto = false): void => {
     openFolder(folder, note, auto).catch((error: unknown) => {
-      // These errors carry a relative path and say what to do; any other stays generic. At start
-      // the saved folder is kept, with «Riprova», as when it is not found (final review I2).
+      // These errors say what to do (`readError`); any other stays generic. At start the saved
+      // folder is kept, with «Riprova», as when it is not found (final review I2).
       const known = error instanceof FileAccessError || error instanceof UnreadableRecordsError;
-      // The core says these in Italian until they move to codes (R579).
-      if (known && auto) notFound(folder, TEXT.readOnlyTitle, italian(el('p', '', error.message)));
-      else if (known) message(TEXT.readOnlyTitle, italian(el('p', '', error.message)));
+      if (known && auto) notFound(folder, TEXT.readOnlyTitle, readError(error));
+      else if (known) message(TEXT.readOnlyTitle, readError(error));
       else if (auto) notFound(folder, TEXT.unreachable, TEXT.unreadable);
       else message(TEXT.unreachable, TEXT.unreadable);
     });
@@ -811,7 +823,7 @@ export function renderFirstRun<S extends Store>(
     } catch (error) {
       const text =
         error instanceof FileAccessError || error instanceof UnreadableRecordsError
-          ? error.message
+          ? readError(error)
           : TEXT.unreadable;
       return { usable: false, notices: [notice('problem', el('p', 'banner-title', text))] };
     }
@@ -1216,4 +1228,34 @@ export function renderFirstRun<S extends Store>(
       theme.stop();
     },
   };
+}
+
+/**
+ * What a reading error of the core says on screen, from what it carries and never its message,
+ * which has ids, paths and codes (WORDS-1). The other reasons of records use the banner's sentences.
+ */
+function readError(error: FileAccessError | UnreadableRecordsError): string {
+  if (error instanceof FileAccessError) return TEXT.fileNotNow;
+  const counts = new Map<'forked' | 'newer-data' | 'unreadable-files', number>();
+  let notNow = false;
+  for (const { reason } of error.records) {
+    // A file held open or still syncing: as for a FileAccessError, said once.
+    if (reason === 'unreadable') {
+      notNow = true;
+      continue;
+    }
+    const code =
+      reason === 'forked'
+        ? 'forked'
+        : reason === 'future-version'
+          ? 'newer-data'
+          : 'unreadable-files';
+    counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+  return [
+    ...(notNow ? [TEXT.fileNotNow] : []),
+    ...[...counts].map(
+      ([code, n]) => `${FOLDER.reasons[code].title} ${FOLDER.reasons[code].detail(n, true)}`,
+    ),
+  ].join(' ');
 }
