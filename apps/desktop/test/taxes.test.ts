@@ -201,7 +201,7 @@ describe('«Tasse e stime» (plan 49)', () => {
     ]);
     expect(lineDetail(ELENA.rows[0] as TaxLine)).toEqual([
       // What the contracts suggest: beside, never in the column of the estimate.
-      'stima proposta dai contratti, da confermare: Via dei Tigli 4 € 2.160,00, Corte degli Olmi 2 € 1.440,00',
+      'stima proposta dai contratti, da confermare: Via dei Tigli 4 € 2.160,00 e Corte degli Olmi 2 € 1.440,00',
     ]);
     expect(lineDetail(PAOLO.rows[0] as TaxLine)).toEqual([
       'F24 dell’anno rispetto al totale annuo atteso: - € 3,00',
@@ -355,7 +355,7 @@ describe('«Tasse e stime» (plan 49)', () => {
       'manca la stima di inizio anno di almeno un appartamento\nnessuna scadenza con questo anno in Scadenze e pagamenti',
     );
     expect([...first.querySelectorAll('.voce .list-detail')].map((d) => d.textContent)).toEqual([
-      'stima proposta dai contratti, da confermare: Via dei Tigli 4 € 2.160,00, Corte degli Olmi 2 € 1.440,00',
+      'stima proposta dai contratti, da confermare: Via dei Tigli 4 € 2.160,00 e Corte degli Olmi 2 € 1.440,00',
     ]);
     // A state with nothing to explain stays a plain sign.
     expect(outlet.querySelectorAll('tbody tr')[1]?.querySelector('.state button')).toBeNull();

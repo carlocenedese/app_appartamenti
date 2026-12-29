@@ -139,7 +139,7 @@ export const TEXT = texts<{
     secondHelp: 'Only if the payment covers two months.',
     none: 'None',
     secondAmount: 'Amount of the second month',
-    secondAmountHelp: (amount) => `In euro. The rest of ${amount} goes to the first month.`,
+    secondAmountHelp: (amount) => `In euros. The rest of ${amount} goes to the first month.`,
     correct: 'Correct a payment',
     correctIntro: (amount, date, onMovement) =>
       `${amount} paid on ${date}. The amount does not change.${onMovement ? ' The payer, if Robin learnt it from this bank transfer, stays the same: check the next one.' : ''}`,

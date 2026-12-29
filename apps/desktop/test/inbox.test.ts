@@ -518,7 +518,7 @@ describe('inboxMessage', () => {
       'Robin ha registrato da solo 2 bollette; i PDF sono rimasti in Da_smistare: le trovi in Cronologia.',
     );
     expect(inboxWarnings(stopped)).toEqual([
-      'Togli a mano i file vuoti in A/x.pdf, A/y.pdf.',
+      'Togli a mano i file vuoti in A/x.pdf e A/y.pdf.',
       'La lettura delle cartelle Da_smistare si è fermata: la cartella del gruppo va controllata.',
     ]);
     expect(inboxWarnings(result([entry({ emptyFileAt: 'A/x.pdf' })]))).toEqual([
@@ -1850,7 +1850,7 @@ describe('audit fixes (import)', () => {
         ['nota?.txt', 'bad-name'],
       ]);
       expect(inboxLeft(result)).toEqual([
-        `${badNameLine(2)} vecchie? (Appartamento Uno), nota?.txt (Appartamento Uno).`,
+        `${badNameLine(2)} vecchie? (Appartamento Uno) e nota?.txt (Appartamento Uno).`,
       ]);
     });
 

@@ -776,7 +776,7 @@ describe('a transfer between two accounts to confirm (plan 47)', () => {
       'Se l’altro estratto lo riporta come giroconto da questo conto, con lo stesso importo e una data entro 5 giorni da questo movimento, si collega da solo.',
     );
     expect(effect().querySelector('.giro-warning')?.textContent).toBe(
-      'Attenzione: tra questi due conti ci sono già 2 restituzioni registrate a mano dello stesso importo (17/11/2026, 20/11/2026). Se una è questo stesso giroconto, annullala da Cronologia prima di confermarlo come restituzione, oppure confermalo come «Altro» senza «Ricorda questi due conti»: altrimenti conterebbe due volte.',
+      'Attenzione: tra questi due conti ci sono già 2 restituzioni registrate a mano dello stesso importo (17/11/2026 e 20/11/2026). Se una è questo stesso giroconto, annullala da Cronologia prima di confermarlo come restituzione, oppure confermalo come «Altro» senza «Ricorda questi due conti»: altrimenti conterebbe due volte.',
     );
     // Heard on the way to the button too.
     expect(button('Conferma il giroconto').getAttribute('aria-describedby')).toBe('giro-avviso');

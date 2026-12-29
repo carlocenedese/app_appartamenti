@@ -7,6 +7,7 @@ import { renderGuide } from '../src/guide';
 import type { GuidePage } from '../src/guide';
 import { guidePages } from '../src/guide-data';
 import { outsideSubset } from '../src/guide-markdown';
+import { NOT_LABELS, quotesNotOnScreen } from './guide-labels';
 
 const pages: GuidePage[] = [
   {
@@ -206,5 +207,13 @@ describe('the English pages of docs/wiki/en, against their Italian ones (R597)',
     expect([...faq.matchAll(/^## /gm)]).toHaveLength(8);
     expect([...faq.matchAll(/^### /gm)]).toHaveLength(33);
     expect(faq).toMatch(/^<!-- FONTE: [0-9a-f]{16} -->\n\n# .+\n\n## /);
+  });
+});
+
+describe('the buttons and tabs the guide names exist on the screens (README of docs/wiki)', () => {
+  it('every «…» after Premi, Apri, scheda, pulsante, Scegli… is in a catalogue', () => {
+    const checked = { n: 0 };
+    expect(quotesNotOnScreen(NOT_LABELS, checked)).toEqual([]);
+    expect(checked.n).toBeGreaterThan(300);
   });
 });
