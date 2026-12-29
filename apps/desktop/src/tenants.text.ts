@@ -73,8 +73,11 @@ export const TEXT = texts<{
       none: 'Cartella non creata o non leggibile',
     },
     unsignedMissing: (gaps) =>
-      gaps.length === 0 ? 'Firma mancante' : `Firma mancante · manca ${gaps.join(', ')}`,
-    partialMissing: (gaps) => `Documenti incompleti: manca ${gaps.join(', ')}`,
+      gaps.length === 0
+        ? 'Firma mancante'
+        : `Firma mancante · ${gaps.length === 1 ? 'manca' : 'mancano'} ${list(gaps)}`,
+    partialMissing: (gaps) =>
+      `Documenti incompleti: ${gaps.length === 1 ? 'manca' : 'mancano'} ${list(gaps)}`,
     pageToDo: 'Pagina da completare',
     depositDetail: {
       restituita: 'restituita',

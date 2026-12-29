@@ -52,9 +52,9 @@ export const TEXT = texts<{
       return `Robin ha registrato da solo ${what}${where}${there}: le trovi in Cronologia.`;
     },
     emptyFiles: (paths) =>
-      `${paths.length === 1 ? 'Togli a mano il file vuoto' : 'Togli a mano i file vuoti'} in ${paths.join(', ')}.`,
+      `${paths.length === 1 ? 'Togli a mano il file vuoto' : 'Togli a mano i file vuoti'} in ${list(paths)}.`,
     samePeriod: (items) =>
-      `Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo per ${items.join(', ')}: controlla in Bollette.`,
+      `Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo per ${list(items)}: controlla in Bollette.`,
     item: (what, apartment) => `${what} (${apartment})`,
     stopped:
       'La lettura delle cartelle Da_smistare si è fermata: la cartella del gruppo va controllata.',
@@ -120,7 +120,7 @@ export const TEXT = texts<{
           ? '1 cartella è in Da_smistare: Robin non legge i file che contiene.'
           : `${String(n)} cartelle sono in Da_smistare: Robin non legge i file che contengono.`,
     },
-    names: (files) => `${files.join(', ')}.`,
+    names: (files) => `${list(files)}.`,
   },
   en: {
     tari: 'TARI notice',

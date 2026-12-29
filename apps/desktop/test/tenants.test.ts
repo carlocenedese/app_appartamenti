@@ -255,7 +255,7 @@ describe('renderTenants', () => {
     );
     expect(titles).toEqual([
       'Firma mancante · manca il contratto',
-      'Documenti incompleti: manca il contratto, la registrazione',
+      'Documenti incompleti: mancano il contratto e la registrazione',
       'Documenti a posto',
       'Cartella non creata o non leggibile',
       'Documenti incompleti: manca il modulo di subentro',

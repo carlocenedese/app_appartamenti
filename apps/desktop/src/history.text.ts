@@ -147,7 +147,7 @@ export const TEXT = texts<{
     byTypeRobin: 'Per tipologia: bollette incluse nel conguaglio',
     byTypeFile: 'Per tipologia: Importo (dal file)',
     provisional: 'calcolo provvisorio',
-    counted: (n) => `${String(n)} ${n === 1 ? 'voce' : 'voci'} contate`,
+    counted: (n) => (n === 1 ? '1 voce contata' : `${String(n)} voci contate`),
     withoutAmount: (n) => `${String(n)} senza Importo`,
     byType: 'Per tipologia',
     byRobin: 'Calcolati da Robin',

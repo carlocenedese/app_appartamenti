@@ -73,9 +73,9 @@ export const TEXT = texts<{
         'Per scrivere l’acconto a mano serve la nota, con {{nota_acconto}} nel modello.',
     },
     unknownFields: (fields) =>
-      `Nel modello ci sono segnaposto che questo modulo non conosce${fields.length === 0 ? '' : `: ${fields.join(', ')}`}.`,
+      `Nel modello ci sono segnaposto che questo modulo non conosce${fields.length === 0 ? '' : `: ${list(fields)}`}.`,
     badValue: (fields) =>
-      `Un dato ha caratteri che il modulo non può contenere${fields.length === 0 ? '' : `: ${fields.join(', ')}`}.`,
+      `Un dato ha caratteri che il modulo non può contenere${fields.length === 0 ? '' : `: ${list(fields)}`}.`,
     failed: 'Non è stato possibile preparare il modulo.',
     saved: (path) => `Modulo salvato in ${path}.`,
     titles: {

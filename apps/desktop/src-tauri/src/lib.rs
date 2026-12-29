@@ -228,11 +228,8 @@ async fn pick_statement(
     excel: Option<bool>,
 ) -> Result<tauri::ipc::Response, serde_json::Value> {
     use tauri_plugin_dialog::DialogExt;
-    let filter = if excel == Some(true) {
-        "Excel"
-    } else {
-        "Estratto conto"
-    };
+    // A neutral label for both: it is shown in every language.
+    let filter = "Excel";
     tauri::async_runtime::spawn_blocking(move || {
         let Some(picked) = window
             .dialog()
