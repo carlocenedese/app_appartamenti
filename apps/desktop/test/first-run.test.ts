@@ -5,6 +5,7 @@ import {
   createUser,
   createWorkspace,
   FileAccessError,
+  UnreadableRecordsError,
   liveUsers,
   recordPath,
   repairDiverged,
@@ -1182,6 +1183,39 @@ describe('renderFirstRun: opening a folder', () => {
     );
   });
 
+  it('records that cannot be used at start: the reasons of the banner, no ids, paths or commands (WORDS-1)', async () => {
+    await existingGroup();
+    store.list = () =>
+      Promise.reject(
+        new UnreadableRecordsError('bill', [
+          { id: 'b-1', path: '_app/dati/bill/b-1.json', reason: 'forked' },
+          { id: 'b-2', path: '_app/dati/bill/b-2.json', reason: 'forked' },
+          { id: 'b-3', path: '_app/dati/bill/b-3.json', reason: 'malformed-json' },
+        ]),
+      );
+    renderFirstRun(root, input());
+    await screen('Sola lettura');
+    const text = root.textContent;
+    expect(text).toContain(
+      'Alcuni dati sono stati cambiati su due computer quasi insieme. 2 dati: scegli la versione da tenere, uno alla volta.',
+    );
+    expect(text).toContain('Alcuni file della cartella non si possono usare. 1 file.');
+    for (const internal of ['b-1', '_app/dati', 'pnpm', 'bill:'])
+      expect(text).not.toContain(internal);
+  });
+
+  it('01b: a folder with a file that cannot be read now says so, without its path (WORDS-1)', async () => {
+    await existingGroup({});
+    store.list = () => Promise.reject(new FileAccessError('_app/workspace.json', 'EBUSY'));
+    renderFirstRun(root, input({ mode: 'join' }));
+    await screen(JOIN);
+    await pickJoin();
+    const notices = root.querySelector('.folder-notices')?.textContent ?? '';
+    expect(notices).toContain('Un file della cartella non si può leggere ora');
+    expect(notices).not.toContain('EBUSY');
+    expect(notices).not.toContain('_app');
+  });
+
   it('the saved folder unreadable at start: «Sola lettura» with «Riprova», in recovery (final review I2)', async () => {
     await existingGroup();
     const list = store.list.bind(store);
@@ -1189,7 +1223,12 @@ describe('renderFirstRun: opening a folder', () => {
     const onReady = vi.fn();
     renderFirstRun(root, input({ onReady }));
     await screen('Sola lettura');
-    expect(root.textContent).toContain('il file non si può usare ora');
+    // WORDS-1: worded from the kind of error, never its message (no path, no code).
+    expect(root.textContent).toContain(
+      'Un file della cartella non si può leggere ora: aspetta che finisca la sincronizzazione e riprova.',
+    );
+    expect(root.textContent).not.toContain('_app');
+    expect(root.querySelector('[lang="it"]')).toBeNull();
     expect(primary().textContent).toBe('Riprova');
     buttonNamed("Scegli un'altra cartella").click();
     await screen(JOIN);

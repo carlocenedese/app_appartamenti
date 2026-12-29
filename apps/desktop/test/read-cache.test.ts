@@ -84,7 +84,7 @@ describe('a store read once still refuses a forked record (STORE-2)', () => {
     await createUser(first, { id: 'u-1', name: 'Uno' }, 'u-1', now, () => `a-${String(n++)}`);
     await createUser(second, { id: 'u-1', name: 'Due' }, 'u-1', now, () => `b-${String(n++)}`);
     for (const name of await second.list(JOURNAL_DIR)) {
-      one.put(`/G/${JOURNAL_DIR}/${name}`, two.files.get(`/G/${JOURNAL_DIR}/${name}`)!);
+      one.put(`/G/${JOURNAL_DIR}/${name}`, two.files.get(`/G/${JOURNAL_DIR}/${name}`) ?? '');
     }
     return first;
   }
