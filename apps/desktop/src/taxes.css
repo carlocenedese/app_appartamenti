@@ -65,6 +65,10 @@
   text-align: left;
   text-transform: none;
 }
+/* Its line, as the cells of its row (audit VISUAL-7). */
+.shell .taxes-table tbody th {
+  border-top: 1px solid var(--neutri-filo);
+}
 .shell .taxes-table .voce .list-title-plain {
   font-weight: var(--peso-forte);
 }
