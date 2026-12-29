@@ -1,5 +1,8 @@
 import type { Store } from '@bollette/core';
 
+/** The key the core asks a wrapper for the store it wraps (`forkKey` in core's store/load.ts). */
+const UNDERLYING_STORE = Symbol.for('bollette.underlying-store');
+
 /** Methods of the app's store that only read: they pass through without forgetting the cache. */
 const READ_ONLY = new Set<PropertyKey>([
   'readBytes',
@@ -58,6 +61,8 @@ export function readOnce<S extends Store>(store: S): S {
   }
   return new Proxy(store, {
     get(target, key) {
+      // The forks checkConsistency saw on the store count here too, and the other way round.
+      if (key === UNDERLYING_STORE) return Reflect.get(target, key, target) ?? target;
       if (Object.hasOwn(cached, key)) return cached[key];
       const value: unknown = Reflect.get(target, key, target);
       if (typeof value !== 'function') return value;
