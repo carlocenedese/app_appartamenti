@@ -443,10 +443,7 @@ export function matchToTransactions(input: MatchInput): MatchResult {
     return t.apartmentId === node.account && -daysBefore <= days && days <= daysAfter;
   };
   const reviewed = (id: string): boolean => input.takenBack?.movements.has(id) === true;
-  // shortcut: the app confirms one item at a time, so a shared notice is never proposed on a
-  // movement taken back; upgrade when it confirms all its parts (R-G19).
   const isCancelled = (node: ItemNode, t: BankTransaction): boolean =>
-    (reviewed(t.id) && node.members.length > 1) ||
     node.members.some(
       (member) => input.takenBack?.matchIds.has(matchId(member, 'amount', t.id)) === true,
     );

@@ -312,9 +312,11 @@ export function readStatementTable(table: StatementTable, profile: BankProfile):
       const credit = cells[creditCol as number];
       if (!empty(debit) && !empty(credit)) throw new StatementReadError('debit-and-credit', row);
       if (empty(debit) && empty(credit)) throw new StatementReadError('no-amount', row);
-      amount = empty(debit)
-        ? Math.abs(magnitude(credit, row, 'credit'))
-        : -Math.abs(magnitude(debit, row, 'debit'));
+      if (empty(debit)) {
+        // A negative credit contradicts itself, as with the Segno column; a negative debit is fine.
+        amount = magnitude(credit, row, 'credit');
+        if (amount < 0) throw new StatementReadError('sign-conflict', row, 'credit');
+      } else amount = -Math.abs(magnitude(debit, row, 'debit'));
     }
     if (amount === 0) throw new StatementReadError('zero-amount', row);
 

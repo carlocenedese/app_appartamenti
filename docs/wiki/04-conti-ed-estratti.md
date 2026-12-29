@@ -14,7 +14,7 @@ Quando serve: all'inizio e poi ogni volta che vuoi che Robin veda i movimenti nu
 4. Premi «Scegli il file…» e scegli il file XLSX. Sotto il pulsante compare il nome del file. Il periodo e il conto si leggono dal file: non li scrivi tu.
 5. Premi «Importa».
 
-Cosa succede dopo: un messaggio dice quanti movimenti sono nuovi, quanti c'erano già e quante righe sono da rivedere, per esempio «Estratto importato: 12 movimenti nuovi, 3 già importati.» I movimenti nuovi compaiono nell'elenco di «Da rivedere · Movimenti». Robin ne abbina da solo una parte, e il resto lo confermi tu (vedi [Riconciliazione](06-riconciliazione.md)). Una copia del file va nella cartella `Riservato_proprietari`, in una sottocartella con il nome dell'appartamento (senza spazi, per esempio `Appartamento-A`) e poi una con l'annualità, così:
+Cosa succede dopo: un messaggio dice quanti movimenti sono nuovi, quanti c'erano già e quante righe sono state messe da parte, per esempio «Estratto importato: 12 movimenti nuovi, 3 già importati.» I movimenti nuovi compaiono nell'elenco di «Da rivedere · Movimenti». Robin ne abbina da solo una parte, e il resto lo confermi tu (vedi [Riconciliazione](06-riconciliazione.md)). Una copia del file va nella cartella `Riservato_proprietari`, in una sottocartella con il nome dell'appartamento (senza spazi, per esempio `Appartamento-A`) e poi una con l'annualità, così:
 
 ```text
 Riservato_proprietari/
@@ -64,7 +64,7 @@ Cosa succede dopo: Robin scrive il nome nei movimenti e lo dice con un messaggio
 
 ## Righe ancora prenotate
 
-Una riga che la banca segna ancora come prenotata (non contabilizzata), o che sembra un doppione di un movimento che Robin ha già, non viene registrata. Il messaggio dell'importazione le conta come «righe da rivedere».
+Una riga che la banca segna ancora come prenotata (non contabilizzata), o che sembra un doppione di un movimento che Robin ha già, non viene registrata. Il messaggio dell'importazione le conta come «righe messe da parte» e aggiunge «Le righe messe da parte sembrano doppioni o sono ancora prenotate: per ora non si possono rivedere in Robin.»
 
 Questa operazione oggi non ha una schermata: chiedi a chi gestisce Robin.
 

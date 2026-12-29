@@ -192,6 +192,10 @@ describe('readStatementTable', () => {
     expect(failure(t(n('1'), n('1')), p).code).toBe('debit-and-credit');
     expect(failure(t(null, null), p).code).toBe('no-amount');
     expect(failure(t(n('0'), null), p).code).toBe('zero-amount');
+    // A negative debit is still a debit (many banks write it so); a negative credit contradicts itself.
+    expect(readStatementTable(t(n('-10.50'), null), p).rows[0]?.amount).toBe(-1050);
+    const clash = failure(t(null, n('-50')), p);
+    expect([clash.code, clash.row, clash.column]).toEqual(['sign-conflict', 2, 'credit']);
   });
 
   it('marks pending rows as not booked', () => {
