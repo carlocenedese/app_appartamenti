@@ -42,7 +42,7 @@ describe('Storico, a bill outside every annualità (plan 88)', () => {
   };
   const document = { path: 'Casa/Bollette/b1.pdf', fileHash: 'h1' };
 
-  it('opens on its details, with «Documento» as a secondary button inside', () => {
+  it('opens on its details, with the icon of its PDF inside (SCREENS-5)', () => {
     const openDocument = vi.fn();
     renderHistory(outlet, {
       kind: 'ready',
@@ -68,11 +68,17 @@ describe('Storico, a bill outside every annualità (plan 88)', () => {
       'Luce',
       'Scadenza 10/03/2023',
     ]);
-    expect(texts('.out-of-period-detail button')).toEqual(['Documento']);
-    expect(
-      outlet.querySelector('.out-of-period-detail button')?.classList.contains('btn-secondary'),
-    ).toBe(true);
-    outlet.querySelector<HTMLButtonElement>('.out-of-period-detail button')?.click();
+    // The icon of «Bollette» with the house tooltip (owner rule of 21 Dec 2026), not a word.
+    const open = outlet.querySelector<HTMLButtonElement>('.out-of-period-detail button');
+    expect([
+      open?.className,
+      open?.getAttribute('aria-label'),
+      open?.textContent,
+      open?.hasAttribute('title'),
+    ]).toEqual(['icon-action', 'Documento: Fornitore Luce', '', false]);
+    expect(open?.querySelector('.icon-file-pdf')?.getAttribute('aria-hidden')).toBe('true');
+    expect(texts('.out-of-period-detail [role=tooltip]')).toEqual(['Apri il PDF']);
+    open?.click();
     expect(openDocument).toHaveBeenCalledWith(document);
     row?.click();
     expect(detail?.hidden).toBe(true);
@@ -102,8 +108,15 @@ describe('Storico, a bill outside every annualità (plan 88)', () => {
       outOfPeriods: [linkable],
       link,
     });
-    expect(texts('.out-of-period-detail button')).toEqual(['Collega il PDF']);
-    outlet.querySelector<HTMLButtonElement>('.out-of-period-detail button')?.click();
+    const pick = outlet.querySelector<HTMLButtonElement>('.out-of-period-detail button');
+    expect([pick?.className, pick?.getAttribute('aria-label'), pick?.textContent]).toEqual([
+      'icon-action',
+      'Collega il PDF: Fornitore Luce',
+      '',
+    ]);
+    expect(pick?.querySelector('.icon-file-plus')).not.toBeNull();
+    expect(texts('.out-of-period-detail [role=tooltip]')).toEqual(['Collega il PDF']);
+    pick?.click();
     expect(link).toHaveBeenCalledWith(linkable);
     renderHistory(outlet, { kind: 'ready', apartmentId: 'a1', rows: [], outOfPeriods: [linkable] });
     expect(outlet.querySelectorAll('.out-of-period-detail button')).toHaveLength(0);
@@ -439,7 +452,7 @@ describe('Storico, the bills of each period (plan 96)', () => {
     expect(texts('.history-bills-row p.muted')).toEqual(['Nessuna bolletta in questo periodo.']);
   });
 
-  it('offers «Documento» and «Collega il PDF» inside a bill, never on a closed one', async () => {
+  it('offers the icons of the PDF and of «Collega il PDF» inside a bill, never on a closed one', async () => {
     const openDocument = vi.fn();
     const link = vi.fn();
     const document = { path: 'Casa/Bollette/b1.pdf', fileHash: 'h1' };
@@ -471,8 +484,19 @@ describe('Storico, the bills of each period (plan 96)', () => {
     for (const o of opens) o.click();
     expect(opens[0]?.getAttribute('aria-expanded')).toBe('true');
     const actions = [...outlet.querySelectorAll<HTMLButtonElement>('.history-bill-actions button')];
-    expect(actions.map((b) => b.textContent)).toEqual(['Documento', 'Collega il PDF']);
-    expect(actions[0]?.classList.contains('btn-secondary')).toBe(true);
+    // SCREENS-5: the same two icons as in «Bollette», named whole for a screen reader.
+    expect(actions.map((b) => [b.className, b.getAttribute('aria-label'), b.textContent])).toEqual([
+      ['icon-action', 'Documento: Gas Prova · N. 7', ''],
+      ['icon-action', 'Collega il PDF: Gas Prova · N. 7', ''],
+    ]);
+    expect(actions.map((b) => b.querySelector('.icon')?.className)).toEqual([
+      'icon icon-file-pdf',
+      'icon icon-file-plus',
+    ]);
+    expect(texts('.history-bill-actions [role=tooltip]')).toEqual([
+      'Apri il PDF',
+      'Collega il PDF',
+    ]);
     actions[0]?.click();
     actions[1]?.click();
     expect(openDocument).toHaveBeenCalledWith(document);
@@ -490,7 +514,7 @@ describe('Storico, the bills of each period (plan 96)', () => {
     toggles()[0]?.click();
     await flush();
     for (const o of outlet.querySelectorAll<HTMLButtonElement>('.history-bill-open')) o.click();
-    expect(texts('.history-bill-actions button')).toEqual(['Documento']);
+    expect(texts('.history-bill-actions [role=tooltip]')).toEqual(['Apri il PDF']);
     // Outside the app: the bills are listed with nothing to open.
     renderHistory(outlet, await ready({ bills }));
     toggles()[0]?.click();

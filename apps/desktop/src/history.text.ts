@@ -33,7 +33,6 @@ export const TEXT = texts<{
   type: string;
   finalAmount: string;
   notInFile: string;
-  document: string;
   documentOf: (title: string) => string;
   link: string;
   linkOf: (title: string) => string;
@@ -114,7 +113,6 @@ export const TEXT = texts<{
     type: 'Tipo',
     finalAmount: 'Importo finale',
     notInFile: 'non nel file',
-    document: 'Documento',
     documentOf: (title) => `Documento: ${title}`,
     link: 'Collega il PDF',
     linkOf: (title) => `Collega il PDF: ${title}`,
@@ -199,7 +197,6 @@ export const TEXT = texts<{
     type: 'Type',
     finalAmount: 'Final amount',
     notInFile: 'not in the file',
-    document: 'Document',
     documentOf: (title) => `Document: ${title}`,
     link: 'Link the PDF',
     linkOf: (title) => `Link the PDF: ${title}`,

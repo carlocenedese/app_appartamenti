@@ -89,7 +89,12 @@ describe('«Storico» in English (Past periods)', () => {
       'Electricity',
       'Due 10/03/2023',
     ]);
-    expect(texts('.out-of-period-detail button')).toEqual(['Document', 'Link the PDF']);
+    expect(
+      [...outlet.querySelectorAll('.out-of-period-detail button')].map((b) =>
+        b.getAttribute('aria-label'),
+      ),
+    ).toEqual(['Document: Power One', 'Link the PDF: Power One']);
+    expect(texts('.out-of-period-detail [role=tooltip]')).toEqual(['Open the PDF', 'Link the PDF']);
   });
 
   it('the imported lease years: the names of the file stay as they are, marked Italian', () => {
