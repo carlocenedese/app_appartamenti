@@ -158,6 +158,60 @@ describe('importBill', () => {
     expect(await pendingDocuments(store)).toEqual([]);
   });
 
+  // Decided by user1 on 30 Dec 2026 (audit IMPORT-4): never by itself, never refused.
+  it.each([0, -6300])(
+    'an amount of %i from a trusted supplier waits for a person, who confirms it as read',
+    async (amount) => {
+      const { store, input, clock } = await setup();
+      const result = reading(input.result.fileHash, {
+        fields: { ...input.result.fields, amount: field(amount) },
+      });
+      const held = await importBill(store, { ...input, result }, 'user1', clock, ids('a'));
+      expect(held).toMatchObject({
+        status: 'da-rivedere',
+        codes: ['amount-not-positive'],
+        reasons: [
+          'Importo zero o negativo: controllalo sul PDF. Se è giusto (per esempio una nota di credito), conferma.',
+        ],
+        details: [{ kind: 'check', check: { about: { what: 'amount-not-positive' } } }],
+      });
+      expect((await loadAll(store, 'bill', BillSchema)).records).toEqual([]);
+
+      const confirmed = await importBill(
+        store,
+        { ...input, result, mode: 'manual' },
+        'user1',
+        clock,
+        ids('c'),
+      );
+      expect(confirmed).toMatchObject({ status: 'confermata', ids: ['c-1'] });
+      expect((await loadAll(store, 'bill', BillSchema)).records.map((b) => b.amount)).toEqual([
+        amount,
+      ]);
+      expect(await pendingDocuments(store)).toEqual([]);
+    },
+  );
+
+  it('a bill of two years ago inside a tenancy is still registered by itself', async () => {
+    const { store, input, clock } = await setup();
+    const tenancy = await store.readJson(recordPath('tenancy', 'ten-1'));
+    await store.writeJsonAtomic(recordPath('tenancy', 'ten-1'), {
+      ...(tenancy as object),
+      from: '2024-01',
+    });
+    const result = reading(input.result.fileHash, {
+      fields: {
+        ...input.result.fields,
+        issueDate: field('2024-12-05'),
+        dueDate: field('2024-12-27'),
+        periodStart: field('2024-10-01'),
+        periodEnd: field('2024-11-30'),
+      },
+    });
+    const old = await importBill(store, { ...input, result }, 'user1', clock, ids('a'));
+    expect(old).toMatchObject({ status: 'registrata-automaticamente', ids: ['a-1'] });
+  });
+
   it('trusts the supplier once a person confirms its reading as read (R564)', async () => {
     const { store, input, clock } = await setup({ status: 'bozza' });
     const first = await importBill(store, input, 'user1', clock, ids('a'));
@@ -890,7 +944,7 @@ describe('importBill and the consumption alarm (plan 19, R330)', () => {
     );
   });
 
-  it('a credit note and a first year without history are registered, with no level', async () => {
+  it('a credit note has no level, and a first year without history is registered', async () => {
     const { store, input, clock } = await withHistory();
     await store.writeJsonAtomic(
       recordPath('consumptionSettings', 'soglie-consumi'),
@@ -907,10 +961,9 @@ describe('importBill and the consumption alarm (plan 19, R330)', () => {
       },
     });
     const note = await importBill(store, { ...input, result: credit }, 'user1', clock, ids('a'));
-    expect(note).toMatchObject({ status: 'registrata-automaticamente' });
-    expect(
-      note.status === 'registrata-automaticamente' && note.consumption?.yearBefore?.differences,
-    ).toEqual([]);
+    // A credit note waits for a person (user1, 30 Dec 2026), for its amount only: no alarm.
+    expect(note).toMatchObject({ status: 'da-rivedere', codes: ['amount-not-positive'] });
+    expect(note.status === 'da-rivedere' && note.consumption?.yearBefore?.differences).toEqual([]);
 
     const fresh = await setup();
     await fresh.store.writeJsonAtomic(

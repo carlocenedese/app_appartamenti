@@ -35,7 +35,7 @@ Per aprire la cartella, nella scheda «Bollette» di un appartamento premi «⋯
 Cosa succede dopo, due casi:
 
 - La lettura passa tutti i controlli e i codici dell'appartamento tornano: Robin registra la bolletta da solo e sposta il PDF nella cartella `Bollette` dell'appartamento, in una sottocartella per tipo e anno di emissione, per esempio `Bollette/Gas/2026/`. Un messaggio dice «Robin ha registrato da solo una bolletta e spostato il PDF: le trovi in Cronologia.» Da lì si annulla (vedi sotto).
-- Qualcosa non torna: la bolletta aspetta in «Da rivedere · Documenti» (vedi sotto).
+- Qualcosa non torna: la bolletta aspetta in «Da rivedere · Documenti» (vedi sotto). Aspetta sempre, anche da un fornitore fidato, una bolletta con importo zero o negativo (per esempio una nota di credito) e una con la fine del periodo o la data di emissione oltre 12 mesi nel futuro: il motivo dice che cosa controllare sul PDF; se è giusta, confermala.
 
 Lo stesso PDF messo due volte è riconosciuto e non si registra di nuovo. Un file il cui nome finisce con `_archivio` Robin non lo legge mai e non lo sposta. I codici dell'appartamento Robin li impara da solo: quando confermi una bolletta in «Da rivedere», il suo POD o il suo PDR diventano codici dell'appartamento (vedi sotto e [Appartamenti e utenze](02-appartamenti-e-utenze.md)).
 

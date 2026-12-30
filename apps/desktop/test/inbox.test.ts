@@ -731,6 +731,31 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     expect(fs.files.has(`${INBOX}/dubbio.pdf`)).toBe(true);
   });
 
+  it('a credit note of a trusted supplier waits, says why, and a person confirms it as read', async () => {
+    // Decided by user1 on 30 Dec 2026: an amount of zero or less never goes in by itself.
+    await putPdf('nota.pdf', '%PDF nota di credito');
+    const read = readings.get(`${INBOX}/nota.pdf`);
+    if (read === undefined) throw new Error('no reading');
+    readings.set(`${INBOX}/nota.pdf`, {
+      ...read,
+      fields: { ...read.fields, amount: field(cents(-6300)) as typeof read.fields.amount },
+    });
+    expect(await run()).toMatchObject({ waiting: 1, registered: [] });
+    const [doc] = await loadReviewDocs(io());
+    if (doc === undefined) throw new Error('no doc');
+    expect(doc.reasons.map((r) => r.message)).toEqual([
+      'Importo zero o negativo: controllalo sul PDF. Se è giusto (per esempio una nota di credito), conferma.',
+    ]);
+    expect(await confirmDoc(io(), doc, { apartmentId: 'apt-1', corrections: {} })).toMatchObject({
+      status: 'saved',
+      moved: true,
+    });
+    expect((await loadAll(store, 'bill', BillSchema)).records.map((b) => b.amount)).toEqual([
+      -6300,
+    ]);
+    expect(await pendingDocuments(store)).toEqual([]);
+  });
+
   it('warns after a confirmation when a bill of the same type and period is there (plan 87)', async () => {
     await putPdf('luce.pdf', '%PDF luce ottobre');
     await putPdf('dubbio.pdf', '%PDF letto con dubbi', 'da-confermare');

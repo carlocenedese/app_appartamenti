@@ -45,6 +45,10 @@ export type CheckAbout =
     }
   | { what: 'duplicate-number'; supplier: string; number: string }
   | { what: 'file-name' }
+  /** An amount of zero or less: a credit note, or a reading mistake. */
+  | { what: 'amount-not-positive' }
+  /** `field` is more than 12 months after the day of the reading. */
+  | { what: 'date-far-ahead'; field: 'periodEnd' | 'issueDate' }
   /** `declared`: the period the notice says, when it says one. */
   | {
       what: 'tari-months';
@@ -103,6 +107,11 @@ export type ProposalContext = {
   supplies?: Pick<Supply, 'id' | 'label' | 'apartments' | 'earlierApartments' | 'deleted'>[];
   /** R611: the labels of the utilities a person said are not in Robin. */
   outside?: readonly string[];
+  /**
+   * The day of the reading, from the caller's clock (UTC), for the check `date-far-ahead` of a
+   * bill; absent, no such check.
+   */
+  today?: ISODate;
 };
 
 type Fields = ExtractionResult['fields'];
@@ -264,6 +273,45 @@ function consumptionCheck(
 
 // --- Bill -------------------------------------------------------------------------------------
 
+/**
+ * Decided by user1 on 30 Dec 2026: what even a trusted profile does not register by itself. An
+ * amount of zero or less (a credit note is confirmed by a person), and a period end or an issue
+ * date more than 12 months after `today`. Only the future: the bills of past years are loaded as
+ * history. Warnings, so a person can still confirm the bill as it is.
+ */
+function plausibilityChecks(
+  bill: { amount: Cents; periodEnd: ISODate; issueDate: ISODate | undefined },
+  today: ISODate | undefined,
+): ProposalCheck[] {
+  const checks: ProposalCheck[] = [];
+  if (bill.amount <= 0) {
+    checks.push(
+      warn(
+        'amount-not-positive',
+        'Importo zero o negativo: controllalo sul PDF. Se è giusto (per esempio una nota di credito), conferma.',
+        { what: 'amount-not-positive' },
+      ),
+    );
+  }
+  if (today === undefined) return checks;
+  // The same day of the year after, as text: ISO dates compare as strings, and a day that does
+  // not exist (29 February) still lies between its neighbours.
+  const limit = `${String(Number(today.slice(0, 4)) + 1)}${today.slice(4)}`;
+  for (const field of ['periodEnd', 'issueDate'] as const) {
+    const day = bill[field];
+    if (day !== undefined && day > limit) {
+      checks.push(
+        warn(
+          'date-far-ahead',
+          `La ${FIELD_LABELS[field]} è oltre 12 mesi nel futuro: controlla la data sul PDF.`,
+          { what: 'date-far-ahead', field },
+        ),
+      );
+    }
+  }
+  return checks;
+}
+
 function billProposal(
   result: ExtractionResult,
   ctx: ProposalContext,
@@ -342,6 +390,7 @@ function billProposal(
       }),
     );
   }
+  checks.push(...plausibilityChecks({ amount, periodEnd, issueDate }, ctx.today));
   const filePath = suggestedFilePath({
     category,
     supplier,

@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: f625cfca03e4f6e9 -->
+<!-- FONTE: dfab63636ff65e90 -->
 
 # Bills
 
@@ -36,7 +36,7 @@ To open the folder, in an apartment's «Bills» tab press «⋯» beside «Add b
 What happens next, two cases:
 
 - The reading passes all the checks and the apartment's codes match: Robin records the bill by itself and moves the PDF into the apartment's `Bollette` folder, in a subfolder by type and year of issue, for example `Bollette/Gas/2026/`. A message says «Robin recorded one bill by itself and moved its PDF: you will find it in History.» It can be undone from there (see below).
-- Something does not add up: the bill waits in «To review · Documents» (see below).
+- Something does not add up: the bill waits in «To review · Documents» (see below). A bill with an amount of zero or less (for example a credit note), or with the end of the period or the issue date more than 12 months in the future, always waits, even from a trusted supplier: the reason says what to check on the PDF; if it is right, confirm it.
 
 The same PDF put in twice is recognised and not recorded again. Robin never reads or moves a file whose name ends with `_archivio`. Robin learns the apartment's codes by itself: when you confirm a bill in «To review», its POD or PDR become codes of the apartment (see below and [Apartments and utilities](02-appartamenti-e-utenze.md)).
 
