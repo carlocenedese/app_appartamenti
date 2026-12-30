@@ -68,11 +68,16 @@ Una riga che sembra un doppione di un movimento che Robin ha già (stesso conto,
 
 Quando serve: hai importato due estratti che si sovrappongono e il messaggio conta delle righe messe da parte.
 
-1. Apri «Da rivedere» e poi la scheda «Movimenti». In cima c'è l'elenco «Righe messe da parte»; il numero accanto alla parola «Movimenti» conta anche queste righe.
-2. Ogni riga ha la data, le parole della banca, il conto e l'importo. Sotto, dopo «Già in Robin, stesso giorno e importo:», ci sono le parole del movimento che Robin ha già: confrontale. Una riga ancora prenotata dice invece «Riga ancora prenotata dalla banca.»
+1. Apri «Da rivedere» e poi la scheda «Movimenti». In cima c'è l'elenco «Righe messe da parte»; il numero accanto alla parola «Movimenti» conta anche queste righe, come quelli di «Da rivedere» nella Home e nel menu a sinistra.
+2. Ogni riga ha la data, le parole della banca, il conto e l'importo. Sotto, dopo «Già in Robin, stesso giorno e importo:», ci sono le parole del movimento che Robin ha già: confrontale. Se quel movimento è stato escluso, lo dice tra parentesi. Una riga ancora prenotata dice invece «Riga ancora prenotata dalla banca.»
 3. Se è un altro movimento (per esempio due addebiti diversi dello stesso importo nello stesso giorno), premi «Tieni»: Robin lo registra. Se è lo stesso movimento, premi «Escludi»: la riga non viene registrata.
 
-Cosa succede dopo: il messaggio dice «Riga tenuta: il movimento è stato registrato.» oppure «Riga esclusa.», e la riga lascia l'elenco. In «Cronologia» la scelta è la riga «Movimento dell’estratto tenuto» o «Movimento dell’estratto escluso», e non ha un suo «Annulla»: per cambiarla, annulla l'importazione dell'estratto (vedi sotto) e importalo di nuovo. Una riga ancora prenotata lascia l'elenco da sola quando un estratto successivo la riporta contabilizzata con le stesse parole.
+Cosa succede dopo: il messaggio dice «Riga tenuta: il movimento è stato registrato.» oppure «Riga esclusa.», e la riga lascia l'elenco. In «Cronologia» la scelta è la riga «Movimento dell’estratto tenuto» o «Movimento dell’estratto escluso», e non ha un suo «Annulla», come dice la riga sotto il titolo dell'elenco. Una riga ancora prenotata lascia l'elenco da sola quando un estratto successivo la riporta contabilizzata con le stesse parole.
+
+Se hai sbagliato (lo dice anche la «i» accanto al titolo dell'elenco):
+
+- hai premuto «Tieni», ma era lo stesso movimento: nell'elenco dei movimenti, più sotto, spunta il movimento che la riga ha scritto, scegli il «Motivo» «Doppione» e premi «Escludi con motivo» (vedi [Riconciliazione](06-riconciliazione.md));
+- hai premuto «Escludi», ma era un altro movimento: annulla l'importazione dell'estratto da «Cronologia» (vedi sotto) e importalo di nuovo. Se dei suoi movimenti sono già confermati, prima vanno annullate quelle conferme. Anche un estratto successivo con la stessa riga la riporta nell'elenco.
 
 **Esempio.** Il primo estratto ha un addebito di 50,00 € del 10 ottobre. Il secondo, che copre gli stessi giorni, lo riporta con altre parole e ha anche un altro addebito di 50,00 € dello stesso giorno, di un altro fornitore. Robin mette da parte tutte e due le righe. Sulla prima premi «Escludi», perché è lo stesso addebito; sulla seconda premi «Tieni», perché è un addebito vero.
 

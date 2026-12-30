@@ -22,6 +22,7 @@ import {
   StatementSchema,
   WORKSPACE_PATH,
   importStatement,
+  loadDashboard,
   planMatch,
   runMatch,
 } from '@bollette/core';
@@ -62,6 +63,7 @@ import {
   undoText,
   undoWrote,
 } from '../src/notifications';
+import { homeModel } from '../src/home-model';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -627,7 +629,7 @@ describe('the rows an import set aside (audit BANK-1)', () => {
         date: '2026-10-10',
         amount: -5000,
         description: 'SDD LUCE SRL RIF 0001',
-        twins: ['SDD LUCE SRL'],
+        twins: [{ description: 'SDD LUCE SRL', excluded: false }],
       },
       {
         statementId: second.statement.id,
@@ -637,9 +639,75 @@ describe('the rows an import set aside (audit BANK-1)', () => {
         date: '2026-10-10',
         amount: -5000,
         description: 'SDD GAS SPA',
-        twins: ['SDD LUCE SRL'],
+        twins: [{ description: 'SDD LUCE SRL', excluded: false }],
       },
     ]);
+  });
+
+  it('says when the stored movement a row looks like was excluded by a person (review M5)', async () => {
+    await importRows([['2026-10-10', 'SDD LUCE SRL', '-50.00']]);
+    const stored = (await loadAll(store, 'transaction', BankTransactionSchema)).records.find(
+      (t) => t.description === 'SDD LUCE SRL',
+    );
+    expect(await excludeAll(io(), [stored?.id ?? ''], 'privato')).toEqual([]);
+    await importRows([['2026-10-10', 'SDD LUCE SRL RIF 0001', '-50.00']]);
+    expect((await setAside()).map((r) => r.twins)).toEqual([
+      [{ description: 'SDD LUCE SRL', excluded: true }],
+    ]);
+  });
+
+  describe('one number everywhere (review I2)', () => {
+    /** What each place says is waiting among the movements. */
+    const figures = async () => {
+      const dashboard = await loadDashboard(store, { today: '2026-11-30' as ISODate });
+      if (dashboard.status !== 'computed') throw new Error(dashboard.status);
+      const model = homeModel({
+        apartments: [{ id: 'apt-1', name: 'Appartamento Uno' }],
+        dashboard,
+      });
+      const page = await loadMovementsPage(io());
+      if (page === 'refused') throw new Error('refused');
+      return {
+        // The row «Da rivedere» of the Home, and the card of the apartment.
+        home: model.rows.find((r) => r.icon === 'review')?.title,
+        card: model.cards[0]?.todo?.find((line) => line.startsWith('Da rivedere')),
+        sidebar: model.reviewCount,
+        // The tab «Movimenti» before its list is read, and once opened.
+        tab: model.review?.movements,
+        opened: page.rows.length + page.setAside.length,
+      };
+    };
+    const everywhere = (n: number, words: string) => ({
+      home: `${String(n)} ${n === 1 ? 'voce' : 'voci'} da rivedere: ${words}`,
+      card: `Da rivedere: ${words}`,
+      sidebar: n,
+      tab: n,
+      opened: n,
+    });
+
+    // The two movements of the folder are not to review any more: only what the tests import.
+    beforeEach(async () => {
+      expect(await excludeAll(io(), ['tx-in', 'tx-out'], 'privato')).toEqual([]);
+    });
+
+    it('one row set aside and nothing else: 1 everywhere, then none', async () => {
+      await importRows([['2026-10-10', 'SDD LUCE SRL', '-50.00']]);
+      const stored = (await loadAll(store, 'transaction', BankTransactionSchema)).records.find(
+        (t) => t.description === 'SDD LUCE SRL',
+      );
+      await excludeAll(io(), [stored?.id ?? ''], 'privato');
+      await importRows([['2026-10-10', 'SDD LUCE SRL RIF 0001', '-50.00']]);
+      expect(await figures()).toEqual(everywhere(1, '1 movimento'));
+      const [row] = await setAside();
+      if (row === undefined) throw new Error('no row');
+      expect(await decideSetAside(io(), row, 'exclude')).toEqual({ status: 'done' });
+      expect(await figures()).toEqual({ sidebar: 0, tab: 0, opened: 0 });
+    });
+
+    it('two movements and two rows set aside: 4 everywhere', async () => {
+      await overlapped();
+      expect(await figures()).toEqual(everywhere(4, '4 movimenti'));
+    });
   });
 
   it('«Tieni» writes the movement and «Escludi» drops the row: both leave the list', async () => {

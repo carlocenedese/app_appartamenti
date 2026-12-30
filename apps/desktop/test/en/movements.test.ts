@@ -336,7 +336,7 @@ describe('the rows an import set aside, in English (audit BANK-1)', () => {
       date: '2026-10-10' as MovementRow['date'],
       amount: -5000 as MovementRow['amount'],
       description: 'SDD GAS SPA',
-      twins: ['SDD LUCE SRL'],
+      twins: [{ description: 'SDD LUCE SRL', excluded: true }],
     };
     const onDecide = vi.fn<NonNullable<MovementsInput['onDecide']>>(() =>
       Promise.resolve({ status: 'done' as const }),
@@ -356,7 +356,10 @@ describe('the rows an import set aside, in English (audit BANK-1)', () => {
     ]);
     expect(
       [...(lines[0]?.querySelectorAll('.list-detail') ?? [])].map((x) => x.textContent),
-    ).toEqual(['Flat One account', 'Already in Robin, same day and amount: SDD LUCE SRL']);
+    ).toEqual([
+      'Flat One account',
+      'Already in Robin, same day and amount: SDD LUCE SRL (excluded)',
+    ]);
     expect(lines[1]?.textContent).toContain('Row still pending at the bank.');
     expect(
       [...(lines[0]?.querySelectorAll('button') ?? [])].map((b) => [
@@ -364,14 +367,20 @@ describe('the rows an import set aside, in English (audit BANK-1)', () => {
         b.getAttribute('aria-label'),
       ]),
     ).toEqual([
-      ['Keep', 'Keep the row of 10/10/2026 for - € 50,00'],
-      ['Exclude', 'Exclude the row of 10/10/2026 for - € 50,00'],
+      ['Keep', 'Keep the row of 10/10/2026 for - € 50,00: SDD GAS SPA'],
+      ['Exclude', 'Exclude the row of 10/10/2026 for - € 50,00: SDD GAS SPA'],
     ]);
-    const tip = box?.querySelector('[role=tooltip]')?.textContent ?? '';
-    expect(tip).toContain('«Keep»: it is another transaction, and Robin records it.');
-    expect(box?.querySelector('p.muted')?.textContent).toBe(
-      'A choice can be changed only by undoing the import of the bank statement from History and importing it again.',
-    );
+    expect(
+      [...(box?.querySelectorAll('[role=tooltip] .legend-paragraph') ?? [])].map(
+        (p) => p.textContent,
+      ),
+    ).toEqual([
+      'While importing a bank statement, Robin set these rows aside: they have the same account, day and amount as a transaction it already has, or the bank still marks them as pending.',
+      '«Keep»: it is another transaction, and Robin records it. «Exclude»: it is the same transaction, and the row is not recorded.',
+      'Kept by mistake: exclude the transaction the row wrote, with «Exclude with reason» and the reason «Duplicate».',
+      'Excluded by mistake: undo the import of the bank statement from History and import it again; if some of its transactions are already confirmed, those confirmations must be undone first. A later bank statement with the same row also brings it back here.',
+    ]);
+    expect(box?.querySelector('p.muted')?.textContent).toBe('«Keep» and «Exclude» have no «Undo».');
     button('Keep').click();
     await flush();
     expect(onDecide.mock.calls).toEqual([[row, 'keep']]);

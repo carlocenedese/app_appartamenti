@@ -1806,7 +1806,7 @@ describe('the rows an import set aside (audit BANK-1)', () => {
     date: '2026-10-10' as SetAsideRow['date'],
     amount: -5000 as SetAsideRow['amount'],
     description: 'SDD GAS SPA',
-    twins: ['SDD LUCE SRL'],
+    twins: [{ description: 'SDD LUCE SRL', excluded: false }],
     ...over,
   });
   const luce = row({ row: 2, description: 'SDD LUCE SRL RIF 0001' });
@@ -1843,22 +1843,34 @@ describe('the rows an import set aside (audit BANK-1)', () => {
       'Tieni',
       'Escludi',
     ]);
-    expect(act(1, 'Tieni').getAttribute('aria-label')).toBe(
-      'Tieni la riga del 10/10/2026 di - € 50,00',
-    );
-    expect(act(1, 'Escludi').getAttribute('aria-label')).toBe(
-      'Escludi la riga del 10/10/2026 di - € 50,00',
-    );
+    // Rows that look alike share day and amount: the bank's words tell their buttons apart.
+    expect(
+      [...(box()?.querySelectorAll('button.row-action') ?? [])].map((b) =>
+        b.getAttribute('aria-label'),
+      ),
+    ).toEqual([
+      'Tieni la riga del 10/10/2026 di - € 50,00: SDD LUCE SRL RIF 0001',
+      'Escludi la riga del 10/10/2026 di - € 50,00: SDD LUCE SRL RIF 0001',
+      'Tieni la riga del 10/10/2026 di - € 50,00: SDD GAS SPA',
+      'Escludi la riga del 10/10/2026 di - € 50,00: SDD GAS SPA',
+    ]);
     expect(act(1, 'Tieni').className).toBe('btn-link row-action');
     expect(outlet.querySelectorAll('.btn-primary')).toHaveLength(0);
-    // What the list is and what the two actions do: behind the «i» of its title.
-    const tip = box()?.querySelector('[role=tooltip]')?.textContent ?? '';
-    expect(tip).toContain('«Tieni»: è un altro movimento, e Robin lo registra.');
-    // That a choice has no «Annulla» of its own is in sight, said once: not in the «i».
-    expect(box()?.querySelector('p.muted')?.textContent).toBe(
-      'Una scelta si cambia solo annullando l’importazione dell’estratto da Cronologia e importandolo di nuovo.',
+    // What the list is, what the two actions do and how a mistake is repaired: behind the «i»
+    // of its title.
+    const tip = [...(box()?.querySelectorAll('[role=tooltip] .legend-paragraph') ?? [])].map(
+      (p) => p.textContent,
     );
-    expect(tip).not.toContain('Cronologia');
+    expect(tip).toEqual([
+      'Importando un estratto, Robin ha messo da parte queste righe: hanno lo stesso conto, giorno e importo di un movimento che ha già, oppure la banca le segna ancora come prenotate.',
+      '«Tieni»: è un altro movimento, e Robin lo registra. «Escludi»: è lo stesso movimento, e la riga non viene registrata.',
+      'Tenuta per errore: escludi il movimento che la riga ha scritto, con «Escludi con motivo» e il motivo «Doppione».',
+      'Esclusa per errore: annulla l’importazione dell’estratto da Cronologia e importalo di nuovo; se dei suoi movimenti sono già confermati, prima vanno annullate quelle conferme. Anche un estratto successivo con la stessa riga la riporta qui.',
+    ]);
+    // In sight, before the click, only that neither action has an «Annulla».
+    expect(box()?.querySelector('p.muted')?.textContent).toBe(
+      '«Tieni» ed «Escludi» non hanno «Annulla».',
+    );
     // The movements keep their own table, under it.
     expect(outlet.querySelectorAll('.table-wrap')).toHaveLength(2);
   });
@@ -1876,6 +1888,21 @@ describe('the rows an import set aside (audit BANK-1)', () => {
     input.setAside = [];
     draw();
     expect(outlet.querySelector('.empty-state')).not.toBeNull();
+  });
+
+  it('a stored movement that a person excluded is said so, not as one that counts (review M5)', () => {
+    input.setAside = [
+      row({
+        twins: [
+          { description: 'SDD LUCE SRL', excluded: true },
+          { description: 'SDD ACQUA SPA', excluded: false },
+        ],
+      }),
+    ];
+    draw();
+    expect(lines()[0]?.querySelectorAll('.list-detail')[1]?.textContent).toBe(
+      'Già in Robin, stesso giorno e importo: SDD LUCE SRL (escluso) · SDD ACQUA SPA',
+    );
   });
 
   it('a row not booked yet says so where the movement to compare would be', () => {

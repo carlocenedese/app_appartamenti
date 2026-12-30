@@ -40,6 +40,7 @@ import {
   resolveHeld,
   runReconciliation,
   splitSharedDebit,
+  undecidedHeld,
   withContractEnds,
   writesBlocked,
 } from '@bollette/core';
@@ -254,10 +255,11 @@ export interface SetAsideRow {
   /** The bank's own words: on screen only, never in a log. */
   description: string;
   /**
-   * The words of the stored movements it was held against (same account, day and amount, not
-   * rows of its file): on screen only. None for a row not booked yet.
+   * The stored movements it was held against (same account, day and amount, not rows of its
+   * file), in the bank's words, on screen only; `excluded` when a person excluded that one, which
+   * is stored but does not count. None for a row not booked yet.
    */
-  twins: string[];
+  twins: { description: string; excluded: boolean }[];
 }
 
 /** The movements of `loadMovementsPage`. */
@@ -522,17 +524,27 @@ export async function loadMovementsPage(io: MovementsIo): Promise<
       },
     ];
   });
-  // Audit BANK-1: the rows of the live statements still without a decision. One whose movement is
-  // live has nothing left to decide: another statement kept it, or a later file brought it booked.
+  // Audit BANK-1: the rows of the live statements that still wait (`undecidedHeld`, the same
+  // rows the dashboard counts).
   const liveIds = new Set(transactions.map((t) => t.id));
-  const setAside = (await loadAll(store, 'statement', StatementSchema)).records
-    .flatMap((s) => {
+  const waiting = (await loadAll(store, 'statement', StatementSchema)).records.map(
+    (s) => [s, undecidedHeld(s, liveIds)] as const,
+  );
+  // A movement a person excluded is stored but does not count: the row beside it says so.
+  const excluded = new Set(
+    waiting.every(([, undecided]) => undecided.length === 0)
+      ? []
+      : (await loadAll(store, 'movementClass', MovementClassSchema)).records.flatMap((c) =>
+          c.excludeReason === undefined ? [] : [c.transactionId],
+        ),
+  );
+  const setAside = waiting
+    .flatMap(([s, undecided]) => {
       // As the import looked for them: the movements of the account that are no row of this file.
       const ownIds = new Set([...s.transactionIds, ...s.held.map((h) => h.transaction.id)]);
       const apartmentId = accounts.find((a) => a.id === s.accountId)?.apartmentId;
-      return s.held
-        .filter((h) => h.decision === undefined && !liveIds.has(h.transaction.id))
-        .map(({ row, reason, transaction: { date, amount, description } }): SetAsideRow => ({
+      return undecided.map(
+        ({ row, reason, transaction: { date, amount, description } }): SetAsideRow => ({
           statementId: s.id,
           row,
           reason,
@@ -551,8 +563,9 @@ export async function loadMovementsPage(io: MovementsIo): Promise<
                       t.amount === amount &&
                       !ownIds.has(t.id),
                   )
-                  .map((t) => t.description),
-        }));
+                  .map((t) => ({ description: t.description, excluded: excluded.has(t.id) })),
+        }),
+      );
     })
     .sort(
       (a, b) =>

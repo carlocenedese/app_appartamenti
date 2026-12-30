@@ -177,9 +177,10 @@ function missingNotice(missing: readonly MissingDocument[]): HTMLElement[] {
 
 /**
  * «Righe messe da parte» (audit BANK-1; user1, 30 Dec 2026): the rows an import held, each with
- * the stored movement it looks like, and «Tieni» or «Escludi». What they are is behind the «i»
- * of its title; that a decision has no «Annulla» of its own stays in sight, as every warning of
- * the moment of acting (R542); a refusal is said on its row. Nothing, title included, without rows.
+ * the stored movement it looks like, and «Tieni» or «Escludi». What they are and how a mistake
+ * is repaired is behind the «i» of its title; that neither action has an «Annulla» stays in
+ * sight, as every warning of the moment of acting (R542); a refusal is said on its row. Nothing,
+ * title included, without rows.
  */
 function setAsideList(input: MovementsInput): HTMLElement[] {
   const { setAside = [], onDecide } = input;
@@ -226,7 +227,10 @@ function setAsideList(input: MovementsInput): HTMLElement[] {
     ] as const) {
       const button = el('button', 'btn-link row-action', label);
       button.type = 'button';
-      button.setAttribute('aria-label', name(day(row.date), formatEuro(row.amount)));
+      button.setAttribute(
+        'aria-label',
+        name(day(row.date), formatEuro(row.amount), row.description),
+      );
       button.addEventListener('click', () => {
         hold(true);
         problem.textContent = '';
@@ -241,7 +245,7 @@ function setAsideList(input: MovementsInput): HTMLElement[] {
               again(refusal(result.reason));
               return;
             }
-            // No «Annulla» in the message: the decision goes only with the import.
+            // No «Annulla» in the message: a decision has none («i»).
             input.toast(done);
             input.onDone();
           },

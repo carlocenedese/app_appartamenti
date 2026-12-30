@@ -1761,19 +1761,27 @@ describe('«Da rivedere» while it loads, and when the movements fail (UI audit 
         date: '2026-10-10',
         amount: -5000,
         description: 'SDD GAS SPA',
-        twins: ['SDD LUCE SRL'],
+        twins: [{ description: 'SDD LUCE SRL', excluded: false }],
       },
     ];
-    await at('/#/movimenti');
+    // The dashboard counts the row too (review I2): the tab says 1 before it is opened, and
+    // still 1, not 2, once its list is read.
+    hoisted.review = { documents: 0, movements: 1 };
+    await at('/#/da-rivedere');
     const tab = () => document.querySelector('nav.tabs a[data-tab="movimenti"]');
     await vi.waitFor(() => expect(tab()?.querySelector('.review-count')?.textContent).toBe('1'));
-    expect(
-      document.querySelectorAll('main [aria-label="Righe messe da parte"] tbody tr'),
-    ).toHaveLength(1);
+    location.hash = '#/movimenti';
+    await vi.waitFor(() =>
+      expect(
+        document.querySelectorAll('main [aria-label="Righe messe da parte"] tbody tr'),
+      ).toHaveLength(1),
+    );
+    expect(tab()?.querySelector('.review-count')?.textContent).toBe('1');
     // Rows to decide: Robin does not sleep over them.
     expect(document.querySelector('main .empty-state')).toBeNull();
     // Decided, the list is read again and the chip goes with the row.
     hoisted.setAside = [];
+    hoisted.review = { documents: 0, movements: 0 };
     location.hash = '#/da-rivedere';
     await vi.waitFor(() => expect(document.querySelector('.rescan-button')).not.toBeNull());
     location.hash = '#/movimenti';

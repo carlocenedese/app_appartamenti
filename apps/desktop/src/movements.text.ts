@@ -59,14 +59,18 @@ export const TEXT = texts<{
   /** Audit BANK-1: the rows an import set aside; what they are and what the two actions do. */
   setAsideLabel: string;
   setAsideInfo: readonly string[];
-  /** In sight, at the moment of acting: a decision has no «Annulla» of its own. */
+  /** In sight, at the moment of acting: neither action has an «Annulla»; the repairs are in the «i». */
   setAsideUndo: string;
-  /** The stored movements a row looks like, in the bank's words; empty without any. */
-  setAsideTwins: (descriptions: readonly string[]) => string;
+  /**
+   * The stored movements a row looks like, in the bank's words, one a person excluded said so;
+   * empty without any.
+   */
+  setAsideTwins: (twins: readonly { description: string; excluded: boolean }[]) => string;
   setAsidePending: string;
   keep: string;
-  keepOf: (date: string, amount: string) => string;
-  excludeSetAsideOf: (date: string, amount: string) => string;
+  /** With the bank's words: rows that look alike share day and amount. */
+  keepOf: (date: string, amount: string, description: string) => string;
+  excludeSetAsideOf: (date: string, amount: string, description: string) => string;
   kept: string;
   setAsideExcluded: string;
   nothing: string;
@@ -351,17 +355,21 @@ export const TEXT = texts<{
     setAsideInfo: [
       'Importando un estratto, Robin ha messo da parte queste righe: hanno lo stesso conto, giorno e importo di un movimento che ha già, oppure la banca le segna ancora come prenotate.',
       '«Tieni»: è un altro movimento, e Robin lo registra. «Escludi»: è lo stesso movimento, e la riga non viene registrata.',
+      'Tenuta per errore: escludi il movimento che la riga ha scritto, con «Escludi con motivo» e il motivo «Doppione».',
+      'Esclusa per errore: annulla l’importazione dell’estratto da Cronologia e importalo di nuovo; se dei suoi movimenti sono già confermati, prima vanno annullate quelle conferme. Anche un estratto successivo con la stessa riga la riporta qui.',
     ],
-    setAsideUndo:
-      'Una scelta si cambia solo annullando l’importazione dell’estratto da Cronologia e importandolo di nuovo.',
-    setAsideTwins: (descriptions) =>
-      descriptions.length === 0
+    setAsideUndo: '«Tieni» ed «Escludi» non hanno «Annulla».',
+    setAsideTwins: (twins) =>
+      twins.length === 0
         ? ''
-        : `Già in Robin, stesso giorno e importo: ${descriptions.join(' · ')}`,
+        : `Già in Robin, stesso giorno e importo: ${twins
+            .map((t) => (t.excluded ? `${t.description} (escluso)` : t.description))
+            .join(' · ')}`,
     setAsidePending: 'Riga ancora prenotata dalla banca.',
     keep: 'Tieni',
-    keepOf: (date, amount) => `Tieni la riga del ${date} di ${amount}`,
-    excludeSetAsideOf: (date, amount) => `Escludi la riga del ${date} di ${amount}`,
+    keepOf: (date, amount, description) => `Tieni la riga del ${date} di ${amount}: ${description}`,
+    excludeSetAsideOf: (date, amount, description) =>
+      `Escludi la riga del ${date} di ${amount}: ${description}`,
     kept: 'Riga tenuta: il movimento è stato registrato.',
     setAsideExcluded: 'Riga esclusa.',
     nothing: 'Nessun movimento da rivedere qui.',
@@ -675,17 +683,21 @@ export const TEXT = texts<{
     setAsideInfo: [
       'While importing a bank statement, Robin set these rows aside: they have the same account, day and amount as a transaction it already has, or the bank still marks them as pending.',
       '«Keep»: it is another transaction, and Robin records it. «Exclude»: it is the same transaction, and the row is not recorded.',
+      'Kept by mistake: exclude the transaction the row wrote, with «Exclude with reason» and the reason «Duplicate».',
+      'Excluded by mistake: undo the import of the bank statement from History and import it again; if some of its transactions are already confirmed, those confirmations must be undone first. A later bank statement with the same row also brings it back here.',
     ],
-    setAsideUndo:
-      'A choice can be changed only by undoing the import of the bank statement from History and importing it again.',
-    setAsideTwins: (descriptions) =>
-      descriptions.length === 0
+    setAsideUndo: '«Keep» and «Exclude» have no «Undo».',
+    setAsideTwins: (twins) =>
+      twins.length === 0
         ? ''
-        : `Already in Robin, same day and amount: ${descriptions.join(' · ')}`,
+        : `Already in Robin, same day and amount: ${twins
+            .map((t) => (t.excluded ? `${t.description} (excluded)` : t.description))
+            .join(' · ')}`,
     setAsidePending: 'Row still pending at the bank.',
     keep: 'Keep',
-    keepOf: (date, amount) => `Keep the row of ${date} for ${amount}`,
-    excludeSetAsideOf: (date, amount) => `Exclude the row of ${date} for ${amount}`,
+    keepOf: (date, amount, description) => `Keep the row of ${date} for ${amount}: ${description}`,
+    excludeSetAsideOf: (date, amount, description) =>
+      `Exclude the row of ${date} for ${amount}: ${description}`,
     kept: 'Row kept: the transaction has been recorded.',
     setAsideExcluded: 'Row excluded.',
     nothing: 'No transactions to review here.',
