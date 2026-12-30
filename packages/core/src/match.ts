@@ -7,7 +7,9 @@
  *   the cent with the opposite sign, the debit date inside the window around the due date (for a
  *   bill without one, the end of its period). Only one-to-one is assigned automatically: the
  *   candidates form a graph and only its connected components with one item and one debit are
- *   matched; every other component is reported as `ambiguous` and left to a person (R15).
+ *   matched; every other component is reported as `ambiguous` and left to a person (R15). One
+ *   exception (user1, 30 Dec 2026): a component of bills that the supplier names alone pair
+ *   one-to-one (`pairsByName`) is matched that way.
  *   Section 42, R2 also asks for the supplier in the description of the debit: a bill whose
  *   one-to-one debit does not name its supplier (compared with `foldText`) is still paired, but
  *   as an unconfirmed proposal (`confirmed: false`, `by: 'auto'`) for a person to confirm by
@@ -88,7 +90,10 @@ export interface MatchResult {
    * it; sorted.
    */
   unverified: MatchItemRef[];
-  /** One entry per item of a component that is not one-to-one; a shared notice by its group id. */
+  /**
+   * One entry per item of a component that is not one-to-one and that the supplier names do not
+   * pair (`pairsByName`); a shared notice by its group id.
+   */
   ambiguous: { itemId: string; transactionIds: string[] }[];
   /** Transactions no match uses. */
   unmatchedTransactions: string[];
@@ -278,13 +283,42 @@ interface Solution {
 }
 
 /**
+ * Exception to R15 (user1, 30 Dec 2026): the pairs of a component that the supplier names alone
+ * give. As many debits as items; every item is a bill named by exactly one debit of the
+ * component, which is one of its candidates; every debit names exactly one item. `undefined` in
+ * every other case: a debit that names no supplier or two, two debits naming one supplier, an
+ * instalment, an item that only elimination would pair.
+ */
+function pairsByName(
+  nodes: ItemNode[],
+  transactions: BankTransaction[],
+  candidates: Map<string, BankTransaction[]>,
+): [ItemNode, BankTransaction][] | undefined {
+  if (nodes.length !== transactions.length) return undefined;
+  const pairs: [ItemNode, BankTransaction][] = [];
+  for (const node of nodes) {
+    const { supplier } = node;
+    const named =
+      supplier === undefined ? [] : transactions.filter((t) => namesSupplier(supplier, t));
+    const [only] = named;
+    if (only === undefined || named.length > 1) return undefined;
+    if (candidates.get(node.key)?.includes(only) !== true) return undefined;
+    pairs.push([node, only]);
+  }
+  // As many debits as items, each item named by one: all different, each debit names one item.
+  return new Set(pairs.map(([, t]) => t.id)).size === nodes.length ? pairs : undefined;
+}
+
+/**
  * The connected components of the candidate graph: a component with one item and one transaction
- * is a pair, every other one is ambiguous (even when only one pairing would fit: that is a choice).
+ * is a pair, every other one is ambiguous (even when only one pairing would fit: that is a
+ * choice), unless `byName` and the supplier names pair the whole component (`pairsByName`).
  */
 function solve(
   nodes: ItemNode[],
   transactions: BankTransaction[],
   isCandidate: (node: ItemNode, transaction: BankTransaction) => boolean,
+  byName = false,
 ): Solution {
   const candidates = new Map<string, BankTransaction[]>();
   const nodesOf = new Map<string, ItemNode[]>();
@@ -323,6 +357,13 @@ function solve(
     const [onlyTransaction] = componentTransactions.values();
     if (componentNodes.length === 1 && componentTransactions.size === 1 && onlyTransaction) {
       solution.pairs.push([start, onlyTransaction]);
+      continue;
+    }
+    const named = byName
+      ? pairsByName(componentNodes, [...componentTransactions.values()], candidates)
+      : undefined;
+    if (named !== undefined) {
+      solution.pairs.push(...named);
       continue;
     }
     for (const node of componentNodes) {
@@ -478,7 +519,8 @@ export function matchToTransactions(input: MatchInput): MatchResult {
   const ambiguous: Solution['ambiguous'] = [];
   /** Exact matches, then proposals of another amount; the movements and items it touched. */
   const matchPass = (items: ItemNode[], pool: BankTransaction[]) => {
-    const exact = solve(items, pool, isExact);
+    // Same amount to the cent: the only pass where the names may pair a component (R15 exception).
+    const exact = solve(items, pool, isExact, true);
     for (const [node, t] of exact.pairs) {
       // R2: the supplier must be in the description. Without it (a bill only) the pair is a
       // proposal for a person to confirm, not an automatic match.
