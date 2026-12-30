@@ -9,7 +9,8 @@
  *   candidates form a graph and only its connected components with one item and one debit are
  *   matched; every other component is reported as `ambiguous` and left to a person (R15). One
  *   exception (user1, 30 Dec 2026): a component of bills that the supplier names alone pair
- *   one-to-one (`pairsByName`) is matched that way.
+ *   one-to-one (`pairsByName`, the name as whole words) is matched that way. Its guard: a debit a
+ *   person took back that names another open bill, and not its own, is not offered to this one.
  *   Section 42, R2 also asks for the supplier in the description of the debit: a bill whose
  *   one-to-one debit does not name its supplier (compared with `foldText`) is still paired, but
  *   as an unconfirmed proposal (`confirmed: false`, `by: 'auto'`) for a person to confirm by
@@ -113,6 +114,24 @@ export interface InvalidGroup {
 /** True when the description of the movement names the supplier, both folded by `foldText`. */
 const namesSupplier = (supplier: string, transaction: BankTransaction): boolean =>
   foldText(transaction.description).includes(foldText(supplier));
+
+const WORD_CHARACTER = /[\p{L}\p{N}]/u;
+
+/**
+ * `namesSupplier` with the name as whole words: «Tim» is not named by «OTTIMO BAR». Only for the
+ * pairing by name (`pairsByName`) and its guard, where a name alone decides a pair.
+ */
+function namesWholeSupplier(supplier: string, transaction: BankTransaction): boolean {
+  const name = foldText(supplier);
+  const words = foldText(transaction.description);
+  if (name === '') return false;
+  for (let at = words.indexOf(name); at !== -1; at = words.indexOf(name, at + 1)) {
+    const before = words[at - 1] ?? '';
+    const after = words[at + name.length] ?? '';
+    if (!WORD_CHARACTER.test(before) && !WORD_CHARACTER.test(after)) return true;
+  }
+  return false;
+}
 
 /** One node of the candidate graph: a bill, an instalment or all instalments of one notice. */
 interface ItemNode {
@@ -285,9 +304,10 @@ interface Solution {
 /**
  * Exception to R15 (user1, 30 Dec 2026): the pairs of a component that the supplier names alone
  * give. As many debits as items; every item is a bill named by exactly one debit of the
- * component, which is one of its candidates; every debit names exactly one item. `undefined` in
- * every other case: a debit that names no supplier or two, two debits naming one supplier, an
- * instalment, an item that only elimination would pair.
+ * component, which is one of its candidates; every debit names exactly one item. A name counts
+ * as whole words of the bank's words (`namesWholeSupplier`). `undefined` in every other case: a
+ * debit that names no supplier or two, two debits naming one supplier, an instalment, an item
+ * that only elimination would pair.
  */
 function pairsByName(
   nodes: ItemNode[],
@@ -299,7 +319,7 @@ function pairsByName(
   for (const node of nodes) {
     const { supplier } = node;
     const named =
-      supplier === undefined ? [] : transactions.filter((t) => namesSupplier(supplier, t));
+      supplier === undefined ? [] : transactions.filter((t) => namesWholeSupplier(supplier, t));
     const [only] = named;
     if (only === undefined || named.length > 1) return undefined;
     if (candidates.get(node.key)?.includes(only) !== true) return undefined;
@@ -522,10 +542,24 @@ export function matchToTransactions(input: MatchInput): MatchResult {
     // Same amount to the cent: the only pass where the names may pair a component (R15 exception).
     const exact = solve(items, pool, isExact, true);
     for (const [node, t] of exact.pairs) {
+      const { supplier } = node;
+      // Guard of the pairing by name: a debit a person took back that names another open bill,
+      // and not this one, is that bill's. Offered here it would be the two bills crossed: the
+      // bill waits and the debit stays free.
+      if (
+        supplier !== undefined &&
+        reviewed(t.id) &&
+        !namesSupplier(supplier, t) &&
+        items.some(
+          (other) =>
+            other !== node && other.supplier !== undefined && namesWholeSupplier(other.supplier, t),
+        )
+      ) {
+        continue;
+      }
       // R2: the supplier must be in the description. Without it (a bill only) the pair is a
       // proposal for a person to confirm, not an automatic match.
-      const confirmed =
-        !reviewed(t.id) && (node.supplier === undefined || namesSupplier(node.supplier, t));
+      const confirmed = !reviewed(t.id) && (supplier === undefined || namesSupplier(supplier, t));
       for (const member of node.members) {
         created.push(makeMatch(member, 'amount', t, member.amount, confirmed, 'auto'));
       }

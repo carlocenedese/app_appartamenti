@@ -22,6 +22,8 @@ import {
   StatementSchema,
   WORKSPACE_PATH,
   importStatement,
+  planMatch,
+  runMatch,
 } from '@bollette/core';
 import type { Cents, ISODate, StatementTable } from '@bollette/core';
 import syntheticProfile from '../../../fixtures/bank/profilo-sintetico.json?raw';
@@ -448,51 +450,145 @@ describe('movements data', () => {
   });
 });
 
-describe('the rows an import set aside (audit BANK-1)', () => {
-  /** A row of the file: day, the bank's words, amount, and «Prenotato» when not booked. */
-  type Row = [date: string, words: string, amount: string, state?: string];
-  /** Imports `rows` as a statement of October of the account of the synthetic bank profile. */
-  const importRows = async (rows: Row[]) => {
-    const s = (v: string) => ({ t: 's' as const, v });
-    const table: StatementTable = {
-      v: 1,
-      sheets: [
-        {
-          name: 'x',
-          rows: [
-            ['Data contabile', 'Descrizione', 'Causale', 'Importo', 'Segno', 'Codice', 'Stato'].map(
-              s,
-            ),
-            ...rows.map(([date, words, amount, state]) => [
-              { t: 'd' as const, v: date as ISODate },
-              s(words),
-              null,
-              { t: 'n' as const, v: amount },
-              null,
-              null,
-              state === undefined ? null : s(state),
-            ]),
-          ],
-        },
-      ],
-    };
-    const result = await importStatement(
-      store,
+/** A row of the file: day, the bank's words, amount, and «Prenotato» when not booked. */
+type Row = [date: string, words: string, amount: string, state?: string];
+/** Imports `rows` as a statement of October of the account of the synthetic bank profile. */
+const importRows = async (rows: Row[]) => {
+  const s = (v: string) => ({ t: 's' as const, v });
+  const table: StatementTable = {
+    v: 1,
+    sheets: [
       {
-        accountId: 'acc-sint',
-        // Any bytes: only their hash counts.
-        fileBytes: new TextEncoder().encode(JSON.stringify(rows)),
-        fileName: 'e.csv',
-        table,
-        period: { from: '2026-10-01' as ISODate, to: '2026-10-31' as ISODate },
+        name: 'x',
+        rows: [
+          ['Data contabile', 'Descrizione', 'Causale', 'Importo', 'Segno', 'Codice', 'Stato'].map(
+            s,
+          ),
+          ...rows.map(([date, words, amount, state]) => [
+            { t: 'd' as const, v: date as ISODate },
+            s(words),
+            null,
+            { t: 'n' as const, v: amount },
+            null,
+            null,
+            state === undefined ? null : s(state),
+          ]),
+        ],
       },
-      'u-1',
-      io().clock,
-      io().newId,
-    );
-    if (result.status !== 'imported') throw new Error(result.status);
+    ],
+  };
+  const result = await importStatement(
+    store,
+    {
+      accountId: 'acc-sint',
+      // Any bytes: only their hash counts.
+      fileBytes: new TextEncoder().encode(JSON.stringify(rows)),
+      fileName: 'e.csv',
+      table,
+      period: { from: '2026-10-01' as ISODate, to: '2026-10-31' as ISODate },
+    },
+    'u-1',
+    io().clock,
+    io().newId,
+  );
+  if (result.status !== 'imported') throw new Error(result.status);
+  return result;
+};
+/** The account `acc-sint` of Appartamento Uno, with the synthetic bank profile of the fixtures. */
+const syntheticAccount = async (): Promise<void> => {
+  await put('bankProfile', JSON.parse(syntheticProfile) as { id: string });
+  await put('account', {
+    id: 'acc-sint',
+    apartmentId: 'apt-1',
+    label: 'Conto',
+    bankProfileId: 'profilo-sintetico',
+  });
+};
+
+describe('«Annulla» of the matches of two same-amount bills (review of 30 Dec 2026, I1)', () => {
+  const billOf = (id: string, supplier: string, category: string) =>
+    put('bill', {
+      id,
+      apartmentId: 'apt-1',
+      category,
+      supplier,
+      periodStart: '2026-09-01',
+      periodEnd: '2026-09-30',
+      dueDate: '2026-10-10',
+      amount: 5000,
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+      fileHash: `hash-${id}`,
+      filePath: `Appartamento Uno/Bollette/${id}.pdf`,
+    });
+  const who = () => ({ profileId: 'u-1', clock: io().clock, newId: io().newId });
+  const run = async () => {
+    const result = await runMatch(store, 'u-1', io().clock, io().newId);
+    if (result.status !== 'matched') throw new Error(result.status);
     return result;
   };
+  /** What the next opening would do, and what «Da rivedere · Movimenti» offers meanwhile. */
+  const afterUndo = async () => {
+    const { run: next, written } = await planMatch(store);
+    if (next.status !== 'matched') throw new Error(next.status);
+    const page = await loadMovementsPage(io());
+    if (page === 'refused') throw new Error('refused');
+    return {
+      written: written.length,
+      proposals: next.proposals,
+      ambiguous: next.ambiguous,
+      pending: next.pending.map((p) => p.itemId),
+      // The two debits only: the folder of the tests has other movements.
+      rows: page.rows
+        .filter((r) => r.description.startsWith('SDD '))
+        .map((r) => [r.description, r.proposal.kind])
+        .sort(),
+    };
+  };
+  // No crossed pair: both bills wait, and each debit is an outgoing to classify.
+  const BOTH_WAIT = {
+    written: 0,
+    proposals: [],
+    ambiguous: [],
+    pending: ['b-gas', 'b-luce'],
+    rows: [
+      ['SDD GAS SPA', 'outgoing'],
+      ['SDD LUCE SRL', 'outgoing'],
+    ],
+  };
+
+  beforeEach(syntheticAccount);
+
+  it('matched together by their names, then undone: Robin does not propose them crossed', async () => {
+    await billOf('b-luce', 'Luce Srl', 'elettricita');
+    await billOf('b-gas', 'Gas Spa', 'gas');
+    await importRows([
+      ['2026-10-10', 'SDD LUCE SRL', '-50.00'],
+      ['2026-10-10', 'SDD GAS SPA', '-50.00'],
+    ]);
+    const first = await run();
+    expect(first).toMatchObject({ written: 2, ambiguous: [] });
+    expect(await undoAutomatic(store, first.operationId ?? '', who())).toBe('undone-run');
+    expect(await afterUndo()).toEqual(BOTH_WAIT);
+  });
+
+  it('matched one at a time over two openings, then both undone: the same', async () => {
+    await billOf('b-luce', 'Luce Srl', 'elettricita');
+    await importRows([['2026-10-10', 'SDD LUCE SRL', '-50.00']]);
+    const first = await run();
+    expect(first.written).toBe(1);
+    // The other debit comes a day later, so the import does not take it for the first one.
+    await billOf('b-gas', 'Gas Spa', 'gas');
+    await importRows([['2026-10-11', 'SDD GAS SPA', '-50.00']]);
+    const second = await run();
+    expect(second.written).toBe(1);
+    expect(await undoAutomatic(store, second.operationId ?? '', who())).toBe('undone-run');
+    expect(await undoAutomatic(store, first.operationId ?? '', who())).toBe('undone-run');
+    expect(await afterUndo()).toEqual(BOTH_WAIT);
+  });
+});
+
+describe('the rows an import set aside (audit BANK-1)', () => {
   const setAside = async () => {
     const page = await loadMovementsPage(io());
     if (page === 'refused') throw new Error('refused');
@@ -515,15 +611,7 @@ describe('the rows an import set aside (audit BANK-1)', () => {
     return importRows(SECOND);
   };
 
-  beforeEach(async () => {
-    await put('bankProfile', JSON.parse(syntheticProfile) as { id: string });
-    await put('account', {
-      id: 'acc-sint',
-      apartmentId: 'apt-1',
-      label: 'Conto',
-      bankProfileId: 'profilo-sintetico',
-    });
-  });
+  beforeEach(syntheticAccount);
 
   it('lists each undecided row with the stored movement it was held against; none, no list', async () => {
     expect(await setAside()).toEqual([]);
