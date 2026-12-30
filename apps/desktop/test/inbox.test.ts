@@ -746,6 +746,8 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
     expect(doc.reasons.map((r) => r.message)).toEqual([
       'Importo zero o negativo: controllalo sul PDF. Se è giusto (per esempio una nota di credito), conferma.',
     ]);
+    // Not among «Registra le N» (R568): the supplier is trusted, this bill is not.
+    expect(doc.trusted).toBeUndefined();
     expect(await confirmDoc(io(), doc, { apartmentId: 'apt-1', corrections: {} })).toMatchObject({
       status: 'saved',
       moved: true,

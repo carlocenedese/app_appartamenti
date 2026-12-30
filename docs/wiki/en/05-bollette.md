@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: dfab63636ff65e90 -->
+<!-- FONTE: 3c06728de8fabe4e -->
 
 # Bills
 
@@ -77,7 +77,7 @@ Other choices:
 
 What happens next: a message says «Bill saved in Appartamento A.» with «Undo». The PDF goes into the archive folder; if it could not be moved, the message says «the PDF stayed in Da_smistare». When nothing is left, the page says «Nothing to review», with Robin asleep. If the PDF is gone, Robin says «The PDF of this document is no longer in Da_smistare: it may have been removed or replaced. If the bill came again, it is another document to review: remove this one with «Not a bill».»
 
-If you confirmed the bill without changing any field, from then on Robin trusts its supplier: the next bill of the same supplier, if the reading is clean, it records by itself. A confirmation in which you corrected a field does not make the supplier trusted: until it is, Robin still asks. Trust applies to the supplier, so to all the apartments that receive its bills. To be always asked for confirmation, untick «Record automatically» on its row, in the «Building fees» tab, under «Suppliers» (see [Building fees](08-condominio.md)).
+If you confirmed the bill without changing any field, from then on Robin trusts its supplier: the next bill of the same supplier, if the reading is clean, it records by itself. The exceptions are the bills that always wait, such as a credit note (see «Have Robin read a bill» above). A confirmation in which you corrected a field does not make the supplier trusted: until it is, Robin still asks. Trust applies to the supplier, so to all the apartments that receive its bills. To be always asked for confirmation, untick «Record automatically» on its row, in the «Building fees» tab, under «Suppliers» (see [Building fees](08-condominio.md)).
 
 In every bill Robin looks for the POD (the form `IT001E…`) and the PDR (14 digits, only if «PDR» or «Punto di riconsegna» is written next to it), whatever the supplier. With every bill you confirm, even if you corrected a field, Robin learns the codes of its utility: the POD of the electricity, the PDR of the gas (the customer code only if the bill has neither POD nor PDR, and only if the supplier's profile can read it: today none does, so water bills and the others without POD or PDR teach nothing and always need confirming). It adds them to the apartment you chose, so from the next bill it recognises them. A code another apartment already has is not added: the bill is saved anyway. You find them, and remove them, in the apartment's «Edit», under «Utility codes» (see [Apartments and utilities](02-appartamenti-e-utenze.md)). «Undo» of the confirmation, from the message or from History, also removes the codes that confirmation had added; those the apartment already had stay.
 
