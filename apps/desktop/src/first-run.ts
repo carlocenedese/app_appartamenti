@@ -30,6 +30,7 @@ import {
   readPresence,
   recordPath,
   repairDiverged,
+  setAsideDamagedJournalFiles,
   writePresence,
 } from '@bollette/core';
 import type { Store, User, WorkspaceAssessment } from '@bollette/core';
@@ -87,6 +88,11 @@ export interface FirstRunInput<S extends Store = Store> {
   newId: () => string;
   /** Calls `tick` every `ms` milliseconds until the returned function is called. */
   schedule: (ms: number, tick: () => void) => () => void;
+  /**
+   * Moves a file of the folder, never over another (the `moveFile` of the app's store): with it a
+   * damaged file of the change log that is safe to set aside gets «Metti da parte» (STORE-4).
+   */
+  move?: (store: S, from: string, to: string) => Promise<string>;
   /** «Continua» on a writable folder with a known user. */
   onReady: (ready: { folder: string; userId: string; store: S }) => void;
   presenceEveryMinutes?: number;
@@ -927,7 +933,7 @@ export function renderFirstRun<S extends Store>(
    * the core allows; then «Ricontrolla». `after` reads the folder again, with what went wrong.
    */
   function readOnlyNotices(
-    store: Store,
+    store: S,
     assessment: WorkspaceAssessment,
     note: string,
     after: (note: string) => void,
@@ -935,8 +941,21 @@ export function renderFirstRun<S extends Store>(
     const tone = (code: Parameters<typeof readOnlyTone>[0]): string =>
       `btn btn-small btn-tone btn-tone-${readOnlyTone(code)}`;
     const only = assessment.reasons.length === 1;
-    const banners = assessment.reasons.map(({ code, paths }) => {
+    const banners = assessment.reasons.map(({ code, paths, canSetAside }) => {
       const extra: HTMLElement[] = [];
+      // STORE-4: as the banner of the frame, which a folder read-only at the start never reaches.
+      const move = canSetAside === true ? input.move : undefined;
+      if (move !== undefined) {
+        const aside = button(FOLDER.setAside, () => {
+          aside.disabled = true;
+          setAsideDamagedJournalFiles(store, (from, to) => move(store, from, to)).then(
+            (result) => after(result === 'not-moved' ? FOLDER.notSetAside : ''),
+            () => after(FOLDER.notSetAside),
+          );
+        });
+        aside.className = tone(code);
+        extra.push(aside);
+      }
       // Every reason with what to do and its files (paths relative to the folder: on screen only).
       if (!paths.every((path) => path === '_app/workspace.json')) {
         const list = el('ul', 'banner-files');
@@ -1014,7 +1033,11 @@ export function renderFirstRun<S extends Store>(
         choose.className = tone(code);
         extra.push(choose, panel);
       }
-      return notice(readOnlyTone(code), el('p', 'banner-message', TEXT.readOnly[code]), ...extra);
+      const message =
+        move === undefined
+          ? TEXT.readOnly[code]
+          : `${FOLDER.reasons[code].title} ${FOLDER.setAsideDetail}`;
+      return notice(readOnlyTone(code), el('p', 'banner-message', message), ...extra);
     });
     const recheck = action(TEXT.recheck, () => after(''));
     recheck.classList.add('btn-small');

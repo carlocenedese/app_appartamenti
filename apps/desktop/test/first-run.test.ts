@@ -1597,6 +1597,44 @@ describe('renderFirstRun: opening a folder', () => {
     expect(repairDiverged).not.toHaveBeenCalled();
   });
 
+  it('a damaged journal file that is safe to set aside: «Metti da parte» moves it and the folder opens (STORE-4)', async () => {
+    await existingGroup();
+    const name = '20261113T100100000Z-u9-zzz.json';
+    fs.put(`${ROOT}/_app/journal/${name}`, '');
+    const opened = new TauriStore(ROOT, fs);
+    renderFirstRun(
+      root,
+      input({ openStore: () => opened, move: (_s, from, to) => opened.moveFile(from, to) }),
+    );
+    await screen('Sola lettura');
+    expect(root.textContent).toContain('Se resta, mettilo da parte');
+    expect(root.textContent).not.toContain('ripristina il file');
+    buttonNamed('Metti da parte').click();
+    // Writable again: the first start goes on.
+    await screen('Robin è pronto');
+    // Moved, not deleted.
+    expect(fs.files.has(`${ROOT}/_app/journal/${name}`)).toBe(false);
+    expect(fs.files.has(`${ROOT}/_app/journal-danneggiati/${name}`)).toBe(true);
+  });
+
+  it('without a way to move files, or when it fails, the damaged file stays and the card says so (STORE-4)', async () => {
+    await existingGroup();
+    const path = `${ROOT}/_app/journal/20261113T100100000Z-u9-zzz.json`;
+    fs.put(path, '');
+    renderFirstRun(root, input({ move: () => Promise.resolve('reserved-left') }));
+    await screen('Sola lettura');
+    buttonNamed('Metti da parte').click();
+    await vi.waitFor(() =>
+      expect(root.textContent).toContain('Non è stato possibile mettere da parte il file.'),
+    );
+    expect(fs.files.has(path)).toBe(true);
+    // No `move`: only «Ricontrolla», as before.
+    renderFirstRun(root, input());
+    await screen('Sola lettura');
+    expect(buttonNamed('Metti da parte')).toBeUndefined();
+    expect(root.textContent).toContain('ripristina il file');
+  });
+
   it('a second «Apri Robin» while the folder opens creates no second user', async () => {
     await existingGroup({ folder: ROOT, userId: 'u-gone' });
     renderFirstRun(root, input());
