@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Tools -->
-<!-- FONTE: 029878ece606aa7c -->
+<!-- FONTE: 43672d9771abd44b -->
 
 # Home, Search, Past periods and Settings
 
@@ -88,7 +88,7 @@ At the top, right under the row of buttons, if there are bills that fall in no p
 When: you want to put two years side by side.
 
 1. In the «Compare two lease years» section choose «Lease year A» and «Lease year B».
-2. Read the two columns: «By type» (electricity, gas, water…), then «Calculated by Robin» (Costs, Flat-rate contribution, Settlement) and, for the imported lease years, «From the imported file».
+2. Read the two columns: «By type» (electricity, gas, water…), then «Calculated by Robin» (Costs, Flat-rate contribution, Settlement) and, for the imported lease years, «From the imported file». Under each lease year of Robin it says «By type: charged to the tenants»: the amounts by type are the tenants' part and can be lower than the rows of the «Bollette» sheet of the Excel. The «i» next to the title says why.
 
 Robin calculates no difference: the two columns are read side by side.
 

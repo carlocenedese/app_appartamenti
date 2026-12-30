@@ -121,6 +121,30 @@ describe('«Storico» in English (Past periods)', () => {
     expect(texts('.history-bills .past-missing')).toContain('not in the file');
   });
 
+  it('«Compare two lease years»: the kinds of Robin are the part charged to the tenants', async () => {
+    const rows = rowsOf(
+      await loadHistory((label) => Promise.resolve(demoSettlement('demo-1', label)), DEMO_TODAY),
+    );
+    renderHistory(outlet, { kind: 'ready', apartmentId: 'demo-1', rows });
+    expect(texts('.compare-table thead th.compare-head .list-detail')).toContain(
+      'By type: charged to the tenants',
+    );
+    // Why it differs from the Excel is behind the «i» of the title, not in sight.
+    expect(outlet.querySelector('.history-compare [role=tooltip]')?.textContent).toContain(
+      'For the lease years of Robin, the amounts by type are the part charged to the tenants. The rows of the Bollette sheet of the Excel for the tenants can be higher: they also hold the bank fees and what stays with the owners, such as the months without tenants.',
+    );
+    // With imported lease years only there is nothing of Robin to explain.
+    renderHistory(outlet, {
+      kind: 'ready',
+      apartmentId: 'a',
+      rows: [],
+      past: [past(), past({ id: 'p2', label: '2021', from: '2021-01' as YearMonth })],
+    });
+    expect(outlet.querySelector('.history-compare [role=tooltip]')?.textContent).not.toContain(
+      'charged to the tenants',
+    );
+  });
+
   it('«Compare two lease years»: kinds with one and with several items', () => {
     renderHistory(outlet, {
       kind: 'ready',

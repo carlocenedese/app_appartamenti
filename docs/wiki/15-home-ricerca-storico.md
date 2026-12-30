@@ -87,7 +87,7 @@ In alto, subito sotto la riga dei pulsanti, se ci sono bollette che non cadono i
 Quando serve: vuoi mettere due anni uno accanto all'altro.
 
 1. Nella sezione «Confronta due annualità» scegli «Annualità A» e «Annualità B».
-2. Leggi le due colonne: «Per tipologia» (luce, gas, acqua…), poi «Calcolati da Robin» (Costi, Forfait, Conguaglio) e, per le annualità importate, «Dal file importato».
+2. Leggi le due colonne: «Per tipologia» (luce, gas, acqua…), poi «Calcolati da Robin» (Costi, Forfait, Conguaglio) e, per le annualità importate, «Dal file importato». Sotto ogni annualità di Robin c'è scritto «Per tipologia: a carico degli inquilini»: gli importi per tipologia sono la parte degli inquilini e possono essere più bassi delle righe del foglio «Bollette» dell'Excel. Il perché è nella «i» accanto al titolo.
 
 Robin non calcola nessuna differenza: le due colonne si leggono una accanto all'altra.
 

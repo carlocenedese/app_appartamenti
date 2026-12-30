@@ -582,7 +582,8 @@ function sideHead(side: Side): HTMLElement {
     );
     if (view === undefined) th.append(detailOf(SIGNS.unknown[1]));
     else {
-      // Review I1: what Robin's amount of a kind is, as the Conguaglio tab names it.
+      // Decision 4 of user1 (30 Dec 2026, audit MONEY-2): a kind of Robin is the tenants' part,
+      // so the Excel row of the same bills can be higher; the «i» of the section says why.
       th.append(detailOf(TEXT.byTypeRobin));
       if (view.step.state === 'provisional') th.append(detailOf(TEXT.provisional));
     }
@@ -761,7 +762,10 @@ function compare(rows: readonly HistoryRow[], past: readonly PastRow[] = []): HT
   draw();
   const section = el('section', 'history-compare');
   section.append(
-    withInfo(el('h2', '', TEXT.compare), 'compare-info', [TEXT.compareInfo(past.length > 0)]),
+    withInfo(el('h2', '', TEXT.compare), 'compare-info', [
+      TEXT.compareInfo(past.length > 0),
+      ...(rows.length > 0 ? [TEXT.byTypeInfo] : []),
+    ]),
     filters,
     wrap,
   );

@@ -705,7 +705,11 @@ describe('Storico, «Confronta due annualità» (plan 96)', () => {
         'Informazioni su Confronta due annualità',
       ),
     ).toBe(
-      'Nessuna differenza calcolata: le due colonne si leggono una accanto all’altra. Per le annualità importate le tipologie sono la somma della colonna Importo del file, solo delle righe che la hanno.',
+      // Decision 4 of 30 Dec 2026 (MONEY-2): why a kind differs from the Excel, behind the «i».
+      [
+        'Nessuna differenza calcolata: le due colonne si leggono una accanto all’altra. Per le annualità importate le tipologie sono la somma della colonna Importo del file, solo delle righe che la hanno.',
+        'Per le annualità di Robin gli importi per tipologia sono la parte a carico degli inquilini. Le righe del foglio Bollette dell’Excel per gli inquilini possono essere più alte: hanno anche le commissioni della banca e quello che resta alla proprietà, come i mesi senza inquilini.',
+      ].join('\n'),
     );
     const [a, b] = picks();
     expect([a?.getAttribute('aria-label'), b?.getAttribute('aria-label')]).toEqual([
@@ -722,7 +726,7 @@ describe('Storico, «Confronta due annualità» (plan 96)', () => {
       'Annualità 2026-27',
     ]);
     // Each says its months and what its kinds are; the one in course says so.
-    const kinds = 'Per tipologia: bollette incluse nel conguaglio';
+    const kinds = 'Per tipologia: a carico degli inquilini';
     expect(heads()).toEqual([
       ['Annualità 2025-26', 'da ottobre 2025 a settembre 2026', kinds],
       ['Annualità 2026-27', 'da ottobre 2026 a settembre 2027', kinds, 'calcolo provvisorio'],

@@ -65,6 +65,8 @@ export const TEXT = texts<{
   /** «Confronta due annualità». */
   item: string;
   byTypeRobin: string;
+  /** Why a kind of Robin is not the row of the Excel: behind the «i» of the comparison. */
+  byTypeInfo: string;
   byTypeFile: string;
   provisional: string;
   counted: (n: number) => string;
@@ -142,7 +144,9 @@ export const TEXT = texts<{
     importedInfo:
       'Importate dai vecchi Excel: chiuse e in sola lettura, non entrano in nessun conguaglio né calcolo. Le somme sono quelle delle colonne del file, solo delle righe che le hanno.',
     item: 'Voce',
-    byTypeRobin: 'Per tipologia: bollette incluse nel conguaglio',
+    byTypeRobin: 'Per tipologia: a carico degli inquilini',
+    byTypeInfo:
+      'Per le annualità di Robin gli importi per tipologia sono la parte a carico degli inquilini. Le righe del foglio Bollette dell’Excel per gli inquilini possono essere più alte: hanno anche le commissioni della banca e quello che resta alla proprietà, come i mesi senza inquilini.',
     byTypeFile: 'Per tipologia: Importo (dal file)',
     provisional: 'calcolo provvisorio',
     counted: (n) => (n === 1 ? '1 voce contata' : `${String(n)} voci contate`),
@@ -226,7 +230,9 @@ export const TEXT = texts<{
     importedInfo:
       'Imported from the old Excel files: closed and read only, they go into no settlement and no calculation. The sums are those of the columns of the file, only of the rows that have them.',
     item: 'Item',
-    byTypeRobin: 'By type: bills included in the settlement',
+    byTypeRobin: 'By type: charged to the tenants',
+    byTypeInfo:
+      'For the lease years of Robin, the amounts by type are the part charged to the tenants. The rows of the Bollette sheet of the Excel for the tenants can be higher: they also hold the bank fees and what stays with the owners, such as the months without tenants.',
     byTypeFile: 'By type: Amount (from the file)',
     provisional: 'provisional calculation',
     counted: (n) => `${String(n)} ${n === 1 ? 'item' : 'items'} counted`,
