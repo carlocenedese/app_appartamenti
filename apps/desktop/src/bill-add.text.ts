@@ -44,7 +44,7 @@ export const TEXT = texts<{
   mark: string;
 }>({
   it: {
-    unreadPdf: 'Robin non ha potuto leggere il PDF scelto.',
+    unreadPdf: 'Robin non ha potuto leggere il PDF scelto: riprova, o scegline un altro.',
     type: 'Tipo',
     supplier: 'Fornitore',
     writeSupplier: 'Scrivi il fornitore.',
@@ -94,7 +94,7 @@ export const TEXT = texts<{
     mark: 'Segna pagata',
   },
   en: {
-    unreadPdf: 'Robin could not read the PDF you chose.',
+    unreadPdf: 'Robin could not read the PDF you chose: try again, or choose another one.',
     type: 'Type',
     supplier: 'Supplier',
     writeSupplier: 'Write the supplier.',

@@ -116,7 +116,9 @@ describe('renderSupplyLink', () => {
     await vi.waitFor(() => expect(button().disabled).toBe(false));
     button().click();
     await vi.waitFor(() =>
-      expect(root.querySelector('.error')?.textContent).toBe('Non è stato possibile salvare.'),
+      expect(root.querySelector('.error')?.textContent).toBe(
+        'Non è stato possibile salvare. Riprova tra poco.',
+      ),
     );
   });
 

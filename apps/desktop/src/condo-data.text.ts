@@ -13,6 +13,8 @@ export const TEXT = texts<{
   values: string;
   zero: string;
   ownerAbove: string;
+  /** An ordinary instalment below zero: the screens have no such instalment. */
+  negative: string;
   rateThere: (index: number, esercizio: string) => string;
   /** `differs`: owner share or number of instalments unlike the others of the year. */
   rateAdded: (differs: boolean) => string;
@@ -38,6 +40,8 @@ export const TEXT = texts<{
     zero: 'Importo rata e conguaglio insieme fanno zero: non c’è un addebito.',
     ownerAbove:
       'La parte della proprietà di questa rata supera l’importo: controlla la quota dell’anno.',
+    negative:
+      'Una rata ordinaria non può avere un importo negativo: scrivi un importo, anche 0,00.',
     rateThere: (index, esercizio) =>
       `La rata ${String(index)} dell’esercizio ${esercizio} c’è già.`,
     rateAdded: (differs) =>
@@ -72,6 +76,7 @@ export const TEXT = texts<{
     zero: 'Instalment amount and settlement together make zero: there is no debit.',
     ownerAbove:
       'The owner’s part of this instalment is more than its amount: check the share for the year.',
+    negative: 'An ordinary instalment cannot have a negative amount: write an amount, 0,00 too.',
     rateThere: (index, esercizio) =>
       `Instalment ${String(index)} of the financial year ${esercizio} already exists.`,
     rateAdded: (differs) =>

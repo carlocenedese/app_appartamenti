@@ -54,7 +54,7 @@ export const TEXT = texts<{
     blocked: 'La cartella va controllata: per ora non si può scrivere.',
     gone: 'Un appartamento non c’è più: ricarica la pagina.',
     noEstimate: 'Nessuna stima cambiata.',
-    notSaved: 'Non è stato possibile salvare.',
+    notSaved: 'Non è stato possibile salvare. Riprova tra poco.',
     estimates: (n, removed) =>
       n === 1
         ? `Stima ${removed ? 'tolta' : 'salvata'}. Si annulla da Cronologia.`
@@ -74,7 +74,7 @@ export const TEXT = texts<{
     differenceChanged: 'Questa differenza è cambiata: la pagina è aggiornata.',
     noDiscrepancy: 'Questa voce non è più una discrepanza: la pagina è aggiornata.',
     writeNote: 'Scrivi una nota.',
-    notConfirmed: 'Non è stato possibile confermare la differenza.',
+    notConfirmed: 'Non è stato possibile confermare la differenza. Riprova tra poco.',
     assigned: 'Uscita assegnata. Si annulla da Cronologia.',
     assignedAlready: 'Questa uscita è già assegnata così.',
     badParts:
@@ -117,13 +117,13 @@ export const TEXT = texts<{
               ? 'La cartella del file non si può usare: controlla che non ci sia un file con lo stesso nome.'
               : reason === 'write-interrupted'
                 ? 'La scrittura si è interrotta: cancella il file a metà e riprova.'
-                : 'Non è stato possibile creare il file.',
+                : 'Non è stato possibile creare il file. Riprova tra poco.',
   },
   en: {
     blocked: 'The folder needs checking: nothing can be written for now.',
     gone: 'An apartment is no longer there: reload the page.',
     noEstimate: 'No estimate changed.',
-    notSaved: 'The change could not be saved.',
+    notSaved: 'The change could not be saved. Try again in a moment.',
     estimates: (n, removed) =>
       n === 1
         ? `Estimate ${removed ? 'removed' : 'saved'}. It can be undone from History.`
@@ -144,7 +144,7 @@ export const TEXT = texts<{
     differenceChanged: 'This difference has changed: the page is up to date.',
     noDiscrepancy: 'This item is no longer a discrepancy: the page is up to date.',
     writeNote: 'Write a note.',
-    notConfirmed: 'The difference could not be confirmed.',
+    notConfirmed: 'The difference could not be confirmed. Try again in a moment.',
     assigned: 'Outgoing assigned. It can be undone from History.',
     assignedAlready: 'This outgoing is already assigned this way.',
     badParts:
@@ -187,6 +187,6 @@ export const TEXT = texts<{
               ? 'The folder of the file cannot be used: check that there is no file with the same name.'
               : reason === 'write-interrupted'
                 ? 'The writing was interrupted: delete the half-written file and try again.'
-                : 'The file could not be created.',
+                : 'The file could not be created. Try again in a moment.',
   },
 });

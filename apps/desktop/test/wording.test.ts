@@ -8,6 +8,7 @@ import { TEXT as MOVEMENTS } from '../src/movements.text';
 import { TEXT as PAST } from '../src/past-import-data.text';
 import { TEXT as TAXES } from '../src/taxes.text';
 import { TEXT as TENANTS } from '../src/tenants.text';
+import { NEXT_STEP_SENTENCES } from './helpers/next-step-sentences';
 
 describe('Italian wording of plurals and lists (pre-release audit WORDS-2, -3, -8)', () => {
   it('«1 voce contata», «2 voci contate»', () => {
@@ -42,5 +43,11 @@ describe('Italian wording of plurals and lists (pre-release audit WORDS-2, -3, -
     ]) {
       expect(s).toContain('Aa, Bb e Cc');
     }
+  });
+});
+
+describe('a sentence said after a failure says what to do next (pre-release audit WORDS-5)', () => {
+  it.each(NEXT_STEP_SENTENCES)('%s', (_where, now, italian) => {
+    expect(now).toBe(italian);
   });
 });

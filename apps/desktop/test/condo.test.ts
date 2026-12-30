@@ -156,6 +156,14 @@ describe('what cannot be right is refused', () => {
     expect(none.text).toContain('fanno zero');
     const owner = await addCondoRate(io, rate({ quotaProprieta: cents(3 * 41333 + 3) }));
     expect(owner.text).toContain('supera l’importo');
+    // A negative ordinary instalment is refused as before, with words of its own.
+    for (const quotaProprieta of [cents(0), cents(2400)]) {
+      const negative = await addCondoRate(io, rate({ rata: cents(-3000), quotaProprieta }));
+      expect(negative).toEqual({
+        ok: false,
+        text: 'Una rata ordinaria non può avere un importo negativo: scrivi un importo, anche 0,00.',
+      });
+    }
   });
 
   it('a document of another form than the instalments', async () => {
@@ -355,7 +363,13 @@ describe('renderCondo', () => {
     submit();
     expect(a.addRate).not.toHaveBeenCalled();
     expect(outlet.textContent).toContain('oltre il numero di rate');
+    // A negative amount stops at its field, before the action is asked.
     type('condo-rata', '3');
+    type('condo-importo', '-30,00');
+    submit();
+    expect(a.addRate).not.toHaveBeenCalled();
+    expect(outlet.textContent).toContain('Scrivi un importo, come 67,00; anche 0,00.');
+    type('condo-importo', '413,34');
     submit();
     await vi.waitFor(() => expect(a.reload).toHaveBeenCalled());
     expect(a.addRate.mock.calls[0]?.[0]).toMatchObject({

@@ -30,9 +30,9 @@ export const TEXT = texts({
     notOpened: 'Robin non ha potuto aprirlo: forse è stato spostato o rinominato.',
     notImported: 'Non è stato possibile importare i file. Riprova tra poco.',
     copied: 'Testo copiato.',
-    notCopied: 'Non è stato possibile copiare il testo.',
+    notCopied: 'Non è stato possibile copiare il testo: selezionalo e copialo a mano.',
     dismissed: 'Fatto: il file non verrà più segnalato.',
-    unreadableFile: 'Robin non riesce a leggere questo file.',
+    unreadableFile: 'Robin non riesce a leggere questo file: riprova, o scegline un altro.',
     noRegister: 'In questo file Robin non trova il registro delle bollette né il foglio Conguagli.',
     folderUnread: 'Non è stato possibile leggere la cartella. Riprova tra poco.',
     apartmentGone: 'L’appartamento non c’è più: ricarica la pagina.',
@@ -55,18 +55,21 @@ export const TEXT = texts({
     loadingDocuments: 'Carico i documenti…',
     documentsUnread: 'Non è stato possibile leggere i documenti da rivedere.',
     loadingGuide: 'Carico la guida…',
-    guideUnread: 'Robin non riesce a caricare la guida.',
+    guideUnread:
+      'Robin non riesce a caricare la guida. Riprova; se succede ancora, aggiorna Robin.',
     loadingLog: 'Carico il registro…',
     moreUnread: 'Non è stato possibile leggere altre modifiche. Riprova tra poco.',
-    logUnread: 'Non è stato possibile leggere il registro delle modifiche.',
-    scanFailed: 'Qualcosa non ha funzionato nella lettura delle cartelle Da_smistare.',
+    logUnread: 'Non è stato possibile leggere il registro delle modifiche. Riprova tra poco.',
+    scanFailed:
+      'Robin non è riuscito a leggere Da_smistare. Riprova con «Controlla Da_smistare», in «Da rivedere»; se succede ancora, aggiorna Robin.',
     newDocuments: (n: number) =>
       n === 0
         ? 'Nessun documento nuovo.'
         : n === 1
           ? '1 documento nuovo.'
           : `${String(n)} documenti nuovi.`,
-    reconcileFailed: 'Qualcosa non ha funzionato nella riconciliazione automatica.',
+    reconcileFailed:
+      'Robin non ha potuto riconciliare i movimenti. Chiudi e riapri Robin; se succede ancora, aggiorna Robin.',
   },
   en: {
     devOnly:
@@ -97,9 +100,9 @@ export const TEXT = texts({
     notOpened: 'Robin could not open it: maybe it was moved or renamed.',
     notImported: 'The files could not be imported. Try again in a moment.',
     copied: 'Text copied.',
-    notCopied: 'The text could not be copied.',
+    notCopied: 'The text could not be copied: select it and copy it by hand.',
     dismissed: 'Done: the file will no longer be flagged.',
-    unreadableFile: 'Robin cannot read this file.',
+    unreadableFile: 'Robin cannot read this file: try again, or choose another one.',
     noRegister: 'In this file Robin finds neither the bill register nor the Conguagli sheet.',
     folderUnread: 'The folder could not be read. Try again in a moment.',
     apartmentGone: 'The apartment is no longer there: reload the page.',
@@ -122,13 +125,15 @@ export const TEXT = texts({
     loadingDocuments: 'Loading the documents…',
     documentsUnread: 'The documents to review could not be read.',
     loadingGuide: 'Loading the guide…',
-    guideUnread: 'Robin cannot load the guide.',
+    guideUnread: 'Robin cannot load the guide. Try again; if it happens again, update Robin.',
     loadingLog: 'Loading the change log…',
     moreUnread: 'More changes could not be read. Try again in a moment.',
-    logUnread: 'The change log could not be read.',
-    scanFailed: 'Something did not work while reading the Da_smistare folders.',
+    logUnread: 'The change log could not be read. Try again in a moment.',
+    scanFailed:
+      'Robin could not read Da_smistare. Try again with «Check Da_smistare», in «To review»; if it happens again, update Robin.',
     newDocuments: (n: number) =>
       n === 0 ? 'No new documents.' : n === 1 ? '1 new document.' : `${String(n)} new documents.`,
-    reconcileFailed: 'Something did not work in the automatic matching.',
+    reconcileFailed:
+      'Robin could not reconcile the transactions. Close and reopen Robin; if it happens again, update Robin.',
   },
 });

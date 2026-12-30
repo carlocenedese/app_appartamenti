@@ -143,7 +143,9 @@ describe('renderSupplies', () => {
     btn('Rimuovi').click();
     btn('Sì, rimuovi').click();
     await vi.waitFor(() =>
-      expect(root.querySelector('.error')?.textContent).toBe('Non è stato possibile salvare.'),
+      expect(root.querySelector('.error')?.textContent).toBe(
+        'Non è stato possibile salvare. Riprova tra poco.',
+      ),
     );
   });
 

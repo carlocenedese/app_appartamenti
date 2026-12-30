@@ -166,7 +166,9 @@ describe('renderTenant', () => {
       });
       return outlet.querySelector('.tenant-docs')?.textContent;
     };
-    expect(docs({ unreachable: true })).toBe('La cartella ora non si legge.');
+    expect(docs({ unreachable: true })).toBe(
+      'La cartella ora non si legge: controlla che Dropbox sia raggiungibile.',
+    );
     expect(docs({})).toBe('Nessun modulo nella cartella.');
   });
 

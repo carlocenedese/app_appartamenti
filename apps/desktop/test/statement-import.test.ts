@@ -257,7 +257,7 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
     const t = await openTrialFolder();
     expect(await importStatementFile(io(t), file({ v: 2 } as unknown as StatementTable))).toEqual({
       ok: false,
-      text: 'Robin non riesce a leggere questo file.',
+      text: 'Robin non riesce a leggere questo file: riprova, o scegline un altro.',
     });
     const other: StatementTable = { v: 1, sheets: [{ name: 'Foglio', rows: [[s('Altro')]] }] };
     const flat = await flatOf(t);

@@ -40,8 +40,10 @@ describe('saveErrorMessage', () => {
     expect(saveErrorMessage(stale)).toBe(
       "Un'altra persona ha cambiato questa utenza. Ricarica e riprova.",
     );
-    expect(saveErrorMessage(new Error('secret path /x'))).toBe('Non è stato possibile salvare.');
-    expect(saveErrorMessage('boh')).toBe('Non è stato possibile salvare.');
+    expect(saveErrorMessage(new Error('secret path /x'))).toBe(
+      'Non è stato possibile salvare. Riprova tra poco.',
+    );
+    expect(saveErrorMessage('boh')).toBe('Non è stato possibile salvare. Riprova tra poco.');
   });
 });
 

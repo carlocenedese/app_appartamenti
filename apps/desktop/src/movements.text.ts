@@ -340,7 +340,7 @@ export const TEXT = texts<{
       'inconsistent-store': 'La cartella va controllata: per ora non si scrive.',
       'not-decidable': 'Questa riga non è più da decidere: ricarica la pagina.',
     },
-    notConfirmed: 'Non è stato possibile confermare.',
+    notConfirmed: 'Non è stato possibile confermare. Riprova tra poco.',
     confirmFailed: 'Non è stato possibile confermare. Riprova tra poco.',
     meaning: (label, effect) => `«${label}»: ${effect.charAt(0).toLowerCase()}${effect.slice(1)}`,
     required: (label) => `${label} *`,
@@ -531,7 +531,7 @@ export const TEXT = texts<{
     aboutPayer: 'Informazioni sul pagante',
     payerInfo:
       'Né il nome né l’importo portano a un inquilino. Scegli chi è; se non è nella lista, aggiungilo prima nell’appartamento.',
-    monthsFailed: 'Non è stato possibile leggere i mesi.',
+    monthsFailed: 'Non è stato possibile leggere i mesi. Premi «Annulla» e riprova tra poco.',
     monthsInfo:
       'Robin propone i mesi scoperti, dal più vecchio. Puoi cambiarli prima di confermare.',
     confirmProposal: 'Conferma la proposta',
@@ -668,7 +668,7 @@ export const TEXT = texts<{
       'inconsistent-store': 'The folder needs checking: nothing is written for now.',
       'not-decidable': 'This row no longer needs a decision: reload the page.',
     },
-    notConfirmed: 'It could not be confirmed.',
+    notConfirmed: 'It could not be confirmed. Try again in a moment.',
     confirmFailed: 'It could not be confirmed. Try again in a moment.',
     meaning: (label, effect) => `«${label}»: ${effect.charAt(0).toLowerCase()}${effect.slice(1)}`,
     required: (label) => `${label} *`,
@@ -862,7 +862,7 @@ export const TEXT = texts<{
     aboutPayer: 'About the payer',
     payerInfo:
       'Neither the name nor the amount leads to a tenant. Choose who it is; if they are not in the list, add them to the apartment first.',
-    monthsFailed: 'The months could not be read.',
+    monthsFailed: 'The months could not be read. Press «Cancel» and try again in a moment.',
     monthsInfo:
       'Robin proposes the months not yet paid, oldest first. You can change them before confirming.',
     confirmProposal: 'Confirm the proposal',
