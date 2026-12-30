@@ -7,6 +7,8 @@ import {
   annualitaRange,
   calcConguaglio,
   cents,
+  instalmentOwnerShare,
+  ownerShareOf,
   SettlementInputError,
   rateCoverage,
   yearMonth,
@@ -265,6 +267,29 @@ describe('Step 3: condominium instalments (R3)', () => {
     ]);
     expect(result.tenants.every((t) => t.due === 0)).toBe(true);
     expect(result.unassigned).toBe(0);
+  });
+
+  it('takes no owner share from a negative instalment, as from one of zero (user1, 30 Dec 2026)', () => {
+    // A refund on a rate, −30,00 €: the owner's 6,00 € do not come off a credit.
+    const credit = rata(1, { rata: cents(-3000), conguaglioPrec: cents(0) });
+    expect(instalmentOwnerShare(credit)).toBe(0);
+    expect(sum(allocateInstalment(credit, cents(-3000)).map((p) => p.rata))).toBe(-3000);
+    const result = calc([credit], [match(credit, -3000)]);
+    expect(result.pending).toEqual([]);
+    // May–July, four present: 10,00 € a month, 2,50 € each.
+    expect(view(result)).toEqual([
+      ['a', -750, 0, -750],
+      ['b', -750, 0, -750],
+      ['c', -750, 0, -750],
+      ['d', 0, 0, 0],
+      ['e', -750, 0, -750],
+    ]);
+    expect(shared(result)).toBe(-3000);
+    // The owners' file reads the same figure.
+    expect(ownerShareOf(credit, apartment({ condominioStart: CONDOMINIO_START }), [])).toBe(0);
+    // A positive instalment and one of zero are as before.
+    expect(instalmentOwnerShare(rata(1))).toBe(600);
+    expect(instalmentOwnerShare(rata(1, { rata: cents(0) }))).toBe(0);
   });
 
   it('refuses last year settlement without the start of the fiscal year, months aside', () => {

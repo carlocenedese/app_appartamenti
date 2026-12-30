@@ -13,9 +13,10 @@
  *   with nobody present goes to the owner (`unassigned`).
  * - Only the months inside the period count: the others belong to another period's settlement.
  * - The owner's yearly condominium share (`quotaProprieta`) comes off the instalments in equal
- *   parts, only from records with a non-zero `rata` (a record that only carries last year's
- *   settlement has no owner share). An instalment whose owner share exceeds its `rata` stays
- *   pending (`parte della proprietà maggiore della rata`) rather than giving the tenants a credit.
+ *   parts, only from records with a positive `rata` (a record that only carries last year's
+ *   settlement has no owner share, nor has a negative instalment: user1, 30 Dec 2026). An
+ *   instalment whose owner share exceeds its `rata` stays pending (`parte della proprietà
+ *   maggiore della rata`) rather than giving the tenants a credit.
  *   An extraordinary instalment is the owner's alone and never reaches the tenants.
  * - A commission row matched to an item follows the item: same months, same tenants (R7).
  * - The amount due is the tenant's share of the costs minus the flat charge actually collected
@@ -352,9 +353,11 @@ export const previousToTenants = (apartment: Apartment): boolean =>
  * This instalment's part of the owner's yearly condominium share, split equally among the rates.
  * A record with `rata` 0 (last year's settlement paid on its own) carries no owner share, whatever
  * its `quotaProprieta` says (R-C8): the yearly share comes off the ordinary instalments only.
+ * Nor does a negative instalment (a refund on a rate; user1, 30 Dec 2026: «saltare»): the owner's
+ * part does not come off a credit, and no other rate takes it instead.
  */
 export function instalmentOwnerShare(instalment: Instalment): Cents {
-  if (instalment.kind !== 'condominio' || instalment.rata === 0) return cents(0);
+  if (instalment.kind !== 'condominio' || instalment.rata <= 0) return cents(0);
   return equalSplit(instalment.quotaProprieta, instalment.rateCount)[
     instalment.rateIndex - 1
   ] as Cents;
@@ -362,7 +365,7 @@ export function instalmentOwnerShare(instalment: Instalment): Cents {
 
 /**
  * The monthly shares of an instalment debited for `paid`, sorted by month. The instalment, net of
- * the owner's share (none on a record with `rata` 0), goes over the months it covers; a condominium's `conguaglioPrec` over the
+ * the owner's share (none on a record with `rata` 0 or negative), goes over the months it covers; a condominium's `conguaglioPrec` over the
  * months of `esercizioRange`, the current fiscal year (required when it is not 0). An
  * extraordinary instalment gives nothing to the tenants. An owner's share larger than the rata
  * would give the tenants a credit: `calcConguaglio` keeps such an instalment pending instead.
