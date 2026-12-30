@@ -68,7 +68,7 @@ function mountFirstRun(main: HTMLElement, other: boolean): void {
         pickFolder: store.pickFolder,
         openStore: (folder) => new store.TauriStore(folder, store.tauriFsBackend),
         move: (opened, from, to) => opened.moveFile(from, to),
-        // The same files the installer bundles (R83), taken from the repository at build time: no network.
+        // The profiles of python/seed-profiles, taken from the repository at build time: no network.
         seeds: () => Promise.resolve(Object.values(seedFiles)),
         clock: () => new Date().toISOString(),
         newId: () => crypto.randomUUID(),
