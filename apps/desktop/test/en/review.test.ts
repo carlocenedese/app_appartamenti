@@ -259,6 +259,17 @@ describe('«Da rivedere · Documenti» in English', () => {
     expect(input.toast.mock.calls.at(-1)?.[0]).toBe(
       '2 bills recorded; one is still to review. The PDF of one stayed in Da_smistare. Note: for one there is already a bill of the same type and the same period: check in Bills.',
     );
+    // NATIVE-2: the PDF that stayed is open in another program.
+    renderReview(outlet, {
+      ...input,
+      docs,
+      onRegisterTrusted: () => Promise.resolve({ ...result, samePeriod: 0, busy: 1 }),
+    });
+    button('Record all 2').click();
+    await flush();
+    expect(input.toast.mock.calls.at(-1)?.[0]).toBe(
+      '2 bills recorded; one is still to review. The PDF of one stayed in Da_smistare. The PDF is open in another program: close it and press «Check Da_smistare».',
+    );
   });
 });
 

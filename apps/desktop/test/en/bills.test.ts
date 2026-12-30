@@ -277,6 +277,14 @@ describe('messages of the bills in English', () => {
       'Robin cannot start the PDF reader: the bills in Da_smistare stay there. Close and reopen Robin; if it happens again, install it again.',
       '1 file in Da_smistare has a name Robin cannot read: rename it without the characters : ? * " < > | and without a dot or a space at the end. a:b.pdf (Flat One).',
     ]);
+    // NATIVE-2: a PDF another program holds open (Windows).
+    const held = { file: 'a.pdf', apartmentName: 'Flat One', why: 'busy' as const };
+    expect(inboxLeft({ ...base, registered: [], skipped: [held] })).toEqual([
+      '1 PDF already recorded stays in Da_smistare: it is open in another program. Close it and press «Check Da_smistare». a.pdf (Flat One).',
+    ]);
+    expect(inboxLeft({ ...base, registered: [], skipped: [held, held] })).toEqual([
+      '2 PDFs already recorded stay in Da_smistare: they are open in another program. Close them and press «Check Da_smistare». a.pdf (Flat One) and a.pdf (Flat One).',
+    ]);
     const entry = { apartmentName: 'Flat One', what: 'bill X', operationId: 'o', filedTo: 'a' };
     expect(
       inboxMessage({ ...base, skipped: [], registered: [{ ...entry, alreadyFiled: true }] }),

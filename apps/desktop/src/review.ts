@@ -321,10 +321,11 @@ function trustedBar(input: ReviewInput): HTMLElement | undefined {
       (result) => {
         batch = false;
         const same = result.samePeriod === 0 ? [] : [TEXT.trustedSame(result.samePeriod)];
-        const { emptyFiles = [] } = result;
+        const { emptyFiles = [], busy = 0 } = result;
         const done = [
           TEXT.trusted(result),
           ...(emptyFiles.length === 0 ? [] : [INBOX.emptyFiles(emptyFiles)]),
+          ...(busy === 0 ? [] : [INBOX.busy(busy)]),
         ].join(' ');
         const { onWarn } = input;
         if (onWarn === undefined) told(input.toast, [done, ...same].join(' '), result.undo);
