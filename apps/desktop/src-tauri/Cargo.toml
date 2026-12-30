@@ -22,7 +22,7 @@ tauri = { version = "=2.13.0", features = [] }
 # the picked folder in the file scope across restarts (docs/rules/disco-app.md).
 tauri-plugin-fs = "=2.8.0"
 tauri-plugin-dialog = "=2.9.0"
-tauri-plugin-persisted-scope = "=2.4.3"
+tauri-plugin-persisted-scope = "=2.5.0"
 # Updates (plan 16b): the check, download and signature verification, and the restart after it.
 # Same versions as the npm packages @tauri-apps/plugin-updater and @tauri-apps/plugin-process.
 tauri-plugin-updater = "=2.14.1"
