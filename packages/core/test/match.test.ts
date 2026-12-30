@@ -493,6 +493,289 @@ describe('matchToTransactions: supplier in the description of an exact match', (
   });
 });
 
+describe('matchToTransactions: same amount, paired by the supplier named (exception to R15)', () => {
+  // Invented suppliers; both bills due on 10 November for the same amount.
+  const luce = () => bill('b-luce', { supplier: 'Luce Srl', amount: cents(5000) });
+  const gas = () => bill('b-gas', { supplier: 'Gas Spa', category: 'gas', amount: cents(5000) });
+  const debit = (id: string, description: string) => tx(id, '2026-11-10', -5000, { description });
+  const pairs = (result: ReturnType<typeof run>) =>
+    result.matches.map((m) => [m.itemId, m.transactionId, m.confirmed]);
+
+  it('pairs Luce and Gas, each with the debit that names it, never crossed', () => {
+    const result = run({
+      bills: [luce(), gas()],
+      // Sorted by id the debits come the other way round: the names decide, not the order.
+      transactions: [debit('t1', 'SDD GAS SPA'), debit('t2', 'SDD LUCE SRL')],
+    });
+    expect(pairs(result)).toEqual([
+      ['b-gas', 't1', true],
+      ['b-luce', 't2', true],
+    ]);
+    expect(result.ambiguous).toEqual([]);
+    expect(result.pending).toEqual([]);
+    expect(result.unmatchedTransactions).toEqual([]);
+  });
+
+  it('only one debit names its supplier: both stay ambiguous, none by elimination', () => {
+    const result = run({
+      bills: [luce(), gas()],
+      transactions: [debit('t1', 'SDD LUCE SRL'), debit('t2', 'ADDEBITO DIRETTO')],
+    });
+    expect(result.matches).toEqual([]);
+    expect(result.ambiguous).toEqual([
+      { itemId: 'b-gas', transactionIds: ['t1', 't2'] },
+      { itemId: 'b-luce', transactionIds: ['t1', 't2'] },
+    ]);
+  });
+
+  it('both debits name the same supplier: ambiguous', () => {
+    const result = run({
+      bills: [luce(), gas()],
+      transactions: [debit('t1', 'SDD LUCE SRL'), debit('t2', 'SDD LUCE SRL RIF 2')],
+    });
+    expect(result.matches).toEqual([]);
+    expect(result.ambiguous.map((a) => a.itemId)).toEqual(['b-gas', 'b-luce']);
+  });
+
+  it('a debit that names two suppliers: ambiguous', () => {
+    const result = run({
+      bills: [luce(), gas()],
+      transactions: [debit('t1', 'SDD LUCE SRL E GAS SPA'), debit('t2', 'SDD GAS SPA')],
+    });
+    expect(result.matches).toEqual([]);
+    expect(result.ambiguous.map((a) => a.itemId)).toEqual(['b-gas', 'b-luce']);
+  });
+
+  it('a supplier whose name is inside another one is named by both debits: ambiguous', () => {
+    const result = run({
+      bills: [
+        bill('b-enel', { supplier: 'Enel', amount: cents(5000) }),
+        bill('b-enel-energia', { supplier: 'Enel Energia', amount: cents(5000) }),
+      ],
+      transactions: [debit('t1', 'SDD ENEL'), debit('t2', 'SDD ENEL ENERGIA')],
+    });
+    expect(result.matches).toEqual([]);
+    expect(result.ambiguous.map((a) => a.itemId)).toEqual(['b-enel', 'b-enel-energia']);
+  });
+
+  it('three and three with a strict assignment: three matches', () => {
+    const result = run({
+      bills: [luce(), gas(), bill('b-acqua', { supplier: 'Acqua Spa', amount: cents(5000) })],
+      transactions: [
+        debit('t1', 'SDD GAS SPA'),
+        debit('t2', 'SDD ACQUA SPA'),
+        debit('t3', 'SDD LUCE SRL'),
+      ],
+    });
+    expect(pairs(result)).toEqual([
+      ['b-acqua', 't2', true],
+      ['b-gas', 't1', true],
+      ['b-luce', 't3', true],
+    ]);
+    expect(result.ambiguous).toEqual([]);
+  });
+
+  it('three and three with one debit that names no one: all three stay ambiguous', () => {
+    const result = run({
+      bills: [luce(), gas(), bill('b-acqua', { supplier: 'Acqua Spa', amount: cents(5000) })],
+      transactions: [
+        debit('t1', 'SDD GAS SPA'),
+        debit('t2', 'ADDEBITO DIRETTO'),
+        debit('t3', 'SDD LUCE SRL'),
+      ],
+    });
+    expect(result.matches).toEqual([]);
+    expect(result.ambiguous.map((a) => a.itemId)).toEqual(['b-acqua', 'b-gas', 'b-luce']);
+  });
+
+  it('more debits than bills: ambiguous, whatever they name', () => {
+    const result = run({
+      bills: [luce(), gas()],
+      transactions: [
+        debit('t1', 'SDD GAS SPA'),
+        debit('t2', 'SDD LUCE SRL'),
+        debit('t3', 'ADDEBITO DIRETTO'),
+      ],
+    });
+    expect(result.matches).toEqual([]);
+    expect(result.ambiguous.map((a) => a.itemId)).toEqual(['b-gas', 'b-luce']);
+  });
+
+  it('the debit that names a bill is outside its window: ambiguous', () => {
+    // b-luce (due 1 Nov) can only take t1; t2, which names it, is 11 days after its due date.
+    const result = run({
+      bills: [{ ...luce(), dueDate: isoDate('2026-11-01') }, gas()],
+      transactions: [
+        tx('t1', '2026-11-06', -5000, { description: 'SDD GAS SPA' }),
+        tx('t2', '2026-11-12', -5000, { description: 'SDD LUCE SRL' }),
+      ],
+    });
+    expect(result.matches).toEqual([]);
+    expect(result.ambiguous).toEqual([
+      { itemId: 'b-gas', transactionIds: ['t1', 't2'] },
+      { itemId: 'b-luce', transactionIds: ['t1'] },
+    ]);
+  });
+
+  it('an instalment in the component has no supplier to name: ambiguous', () => {
+    const result = run({
+      bills: [luce()],
+      instalments: [
+        instalment('cond-1', {
+          dueDate: isoDate('2026-11-10'),
+          rata: cents(5000),
+          conguaglioPrec: cents(0),
+        }),
+      ],
+      transactions: [debit('t1', 'SDD LUCE SRL'), debit('t2', 'BONIFICO A CONDOMINIO')],
+    });
+    expect(result.matches).toEqual([]);
+    expect(result.ambiguous.map((a) => a.itemId)).toEqual(['b-luce', 'cond-1']);
+  });
+
+  it('a movement a person took back is paired by its name only as a proposal', () => {
+    const result = run({
+      bills: [luce(), gas()],
+      transactions: [debit('t1', 'SDD GAS SPA'), debit('t2', 'SDD LUCE SRL')],
+      takenBack: { movements: new Set(['t1']), matchIds: new Set() },
+    });
+    expect(pairs(result)).toEqual([
+      ['b-gas', 't1', false],
+      ['b-luce', 't2', true],
+    ]);
+  });
+
+  it('the result does not depend on the order of the input', () => {
+    const bills = [luce(), gas()];
+    const transactions = [debit('t1', 'SDD GAS SPA'), debit('t2', 'SDD LUCE SRL')];
+    expect(run({ bills: [...bills].reverse(), transactions: [...transactions].reverse() })).toEqual(
+      run({ bills, transactions }),
+    );
+  });
+
+  // Review of 30 Dec 2026 (M2): here a name is found only as whole words of the bank's words.
+  const named = (supplier: string, words: string) =>
+    run({
+      bills: [luce(), bill('b-other', { supplier, amount: cents(5000) })],
+      transactions: [debit('t1', 'SDD LUCE SRL'), debit('t2', words)],
+    });
+
+  it.each([
+    ['Tim', 'PAGAMENTO POS OTTIMO BAR'],
+    ['Eni', 'SPESA CONVENIENZA MARKET'],
+    // A letter with an accent is a letter, and a digit is part of its word.
+    ['Gas', 'GASÒLIO RISCALDAMENTO'],
+    ['Gas', 'ADDEBITO GAS2000'],
+  ])('«%s» inside another word of «%s» is not a name: ambiguous', (supplier, words) => {
+    const result = named(supplier, words);
+    expect(result.matches).toEqual([]);
+    expect(result.ambiguous.map((a) => a.itemId)).toEqual(['b-luce', 'b-other']);
+  });
+
+  it.each([
+    // Several words, other capitals and spaces, signs around the name.
+    ['Acqua e Gas  Italia', 'sdd/Acqua E Gas Italia-RIF.12'],
+    ['Tim', 'ADDEBITO TIM'],
+    ['Tim', 'TIM: FATTURA 3'],
+    // Capitals with an accent are the same letters.
+    ['Società Acqua', 'SDD SOCIETÀ ACQUA'],
+  ])('«%s» as whole words of «%s» is a name: paired', (supplier, words) => {
+    expect(pairs(named(supplier, words))).toEqual([
+      ['b-luce', 't1', true],
+      ['b-other', 't2', true],
+    ]);
+  });
+
+  it('an accent the bank does not write is another word: ambiguous, as before', () => {
+    expect(named('Società Acqua', 'SDD SOCIETA ACQUA').matches).toEqual([]);
+  });
+});
+
+describe('matchToTransactions: a debit taken back that names another bill (review of 30 Dec 2026, I1)', () => {
+  const luce = () => bill('b-luce', { supplier: 'Luce Srl', amount: cents(5000) });
+  const gas = () => bill('b-gas', { supplier: 'Gas Spa', category: 'gas', amount: cents(5000) });
+  const debit = (id: string, description: string) => tx(id, '2026-11-10', -5000, { description });
+  const pairs = (result: ReturnType<typeof run>) =>
+    result.matches.map((m) => [m.itemId, m.transactionId, m.confirmed]);
+  const cancelled = (itemId: string, transactionId: string) =>
+    matchId({ itemType: 'bill', itemId }, 'amount', transactionId);
+
+  it('both pairs taken back: no crossed proposal, the bills wait and the debits stay free', () => {
+    const result = run({
+      bills: [luce(), gas()],
+      transactions: [debit('t1', 'SDD GAS SPA'), debit('t2', 'SDD LUCE SRL')],
+      // As `cancelAutomaticMatch` leaves it: each bill has lost its own debit.
+      takenBack: {
+        movements: new Set(['t1', 't2']),
+        matchIds: new Set([cancelled('b-gas', 't1'), cancelled('b-luce', 't2')]),
+      },
+    });
+    expect(result.matches).toEqual([]);
+    expect(result.ambiguous).toEqual([]);
+    expect(result.pending).toEqual([
+      { itemType: 'bill', itemId: 'b-gas' },
+      { itemType: 'bill', itemId: 'b-luce' },
+    ]);
+    expect(result.unmatchedTransactions).toEqual(['t1', 't2']);
+  });
+
+  it('one pair taken back, the other bill has no debit yet: its debit is not offered to it', () => {
+    const result = run({
+      bills: [luce(), gas()],
+      transactions: [debit('t2', 'SDD LUCE SRL')],
+      takenBack: { movements: new Set(['t2']), matchIds: new Set([cancelled('b-luce', 't2')]) },
+    });
+    expect(result.matches).toEqual([]);
+    expect(result.pending.map((p) => p.itemId)).toEqual(['b-gas', 'b-luce']);
+  });
+
+  it('a debit taken back that names no supplier at all is proposed, as before', () => {
+    const result = run({
+      bills: [luce(), gas()],
+      transactions: [debit('t1', 'ADDEBITO DIRETTO')],
+      takenBack: { movements: new Set(['t1']), matchIds: new Set([cancelled('b-gas', 't1')]) },
+    });
+    expect(pairs(result)).toEqual([['b-luce', 't1', false]]);
+  });
+
+  it('a debit taken back that names its own supplier is proposed, as before', () => {
+    const result = run({
+      bills: [luce(), gas()],
+      transactions: [debit('t1', 'SDD LUCE SRL E GAS SPA')],
+      takenBack: { movements: new Set(['t1']), matchIds: new Set([cancelled('b-gas', 't1')]) },
+    });
+    expect(pairs(result)).toEqual([['b-luce', 't1', false]]);
+  });
+
+  it('a debit never taken back that names another bill is proposed, as before', () => {
+    const result = run({
+      // Gas is due in another month: the debit of 10 November is a candidate of Luce only.
+      bills: [luce(), { ...gas(), dueDate: isoDate('2026-08-10') }],
+      transactions: [debit('t1', 'SDD GAS SPA')],
+    });
+    expect(pairs(result)).toEqual([['b-luce', 't1', false]]);
+  });
+
+  it('a debit taken back from a transfer or a payment, not from a bill, is proposed, as before', () => {
+    const result = run({
+      bills: [luce(), { ...gas(), dueDate: isoDate('2026-08-10') }],
+      transactions: [debit('t1', 'SDD GAS SPA')],
+      // As `transfer.cancel-auto` or `payment.detach` leave it: the movement, no match.
+      takenBack: { movements: new Set(['t1']), matchIds: new Set() },
+    });
+    expect(pairs(result)).toEqual([['b-luce', 't1', false]]);
+  });
+
+  it('the other bill is a word inside the bank’s words only: proposed, as before', () => {
+    const result = run({
+      bills: [luce(), bill('b-tim', { supplier: 'Tim', amount: cents(5000) })],
+      transactions: [debit('t1', 'PAGAMENTO POS OTTIMO BAR')],
+      takenBack: { movements: new Set(['t1']), matchIds: new Set([cancelled('b-tim', 't1')]) },
+    });
+    expect(pairs(result)).toEqual([['b-luce', 't1', false]]);
+  });
+});
+
 describe('matchToTransactions: unconfirmed proposals', () => {
   it('proposes a debit of another amount with the supplier in the description, unconfirmed', () => {
     const result = run({

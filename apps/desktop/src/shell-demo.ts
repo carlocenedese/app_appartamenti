@@ -2814,7 +2814,8 @@ export async function showShellDemo(
         return;
       }
       const core = await import('@bollette/core');
-      counted(page.rows);
+      // The rows an import set aside wait for a person too (audit BANK-1).
+      counted([...page.rows, ...page.setAside]);
       renderMovements(content, {
         ...page,
         monthsFor: (row, tenantId) => m.monthsFor(io, row, tenantId),
@@ -2826,6 +2827,7 @@ export async function showShellDemo(
         onConfirmExpense: (row, choice) => m.confirmExpense(io, row, choice),
         onConfirmTenant: (row, choice) => m.confirmTenantPayment(io, row, choice),
         onExclude: (ids, reason, wrote) => m.excludeAll(io, ids, reason, wrote),
+        onDecide: (row, decision) => m.decideSetAside(io, row, decision),
         toast,
         onDone: () => {
           movementsFocus = true;

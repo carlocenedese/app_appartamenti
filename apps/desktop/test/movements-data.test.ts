@@ -16,8 +16,18 @@ import {
   BillMatchSchema,
   cancelAutomaticMatch,
   loadScadenzario,
+  BankTransactionSchema,
+  DATA_FORMAT,
+  OlderFormatError,
+  StatementSchema,
+  WORKSPACE_PATH,
+  importStatement,
+  loadDashboard,
+  planMatch,
+  runMatch,
 } from '@bollette/core';
-import type { Cents, ISODate } from '@bollette/core';
+import type { Cents, ISODate, StatementTable } from '@bollette/core';
+import syntheticProfile from '../../../fixtures/bank/profilo-sintetico.json?raw';
 
 // Pass-through by default; one test gives the core's answer to see that the data layer keeps it.
 const { confirmTenantOutgoing, undoByHand } = vi.hoisted(() => ({
@@ -37,6 +47,7 @@ import {
   confirmGiro,
   confirmMonths,
   confirmTenantPayment,
+  decideSetAside,
   excludeAll,
   loadMovements,
   loadMovementsPage,
@@ -52,6 +63,7 @@ import {
   undoText,
   undoWrote,
 } from '../src/notifications';
+import { homeModel } from '../src/home-model';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
@@ -437,6 +449,378 @@ describe('movements data', () => {
     expect(reconcileMessage('refused')).toBe(
       'Robin non ha potuto riconciliare i movimenti: guarda lo stato della cartella.',
     );
+  });
+});
+
+/** A row of the file: day, the bank's words, amount, and «Prenotato» when not booked. */
+type Row = [date: string, words: string, amount: string, state?: string];
+/** Imports `rows` as a statement of October of the account of the synthetic bank profile. */
+const importRows = async (rows: Row[]) => {
+  const s = (v: string) => ({ t: 's' as const, v });
+  const table: StatementTable = {
+    v: 1,
+    sheets: [
+      {
+        name: 'x',
+        rows: [
+          ['Data contabile', 'Descrizione', 'Causale', 'Importo', 'Segno', 'Codice', 'Stato'].map(
+            s,
+          ),
+          ...rows.map(([date, words, amount, state]) => [
+            { t: 'd' as const, v: date as ISODate },
+            s(words),
+            null,
+            { t: 'n' as const, v: amount },
+            null,
+            null,
+            state === undefined ? null : s(state),
+          ]),
+        ],
+      },
+    ],
+  };
+  const result = await importStatement(
+    store,
+    {
+      accountId: 'acc-sint',
+      // Any bytes: only their hash counts.
+      fileBytes: new TextEncoder().encode(JSON.stringify(rows)),
+      fileName: 'e.csv',
+      table,
+      period: { from: '2026-10-01' as ISODate, to: '2026-10-31' as ISODate },
+    },
+    'u-1',
+    io().clock,
+    io().newId,
+  );
+  if (result.status !== 'imported') throw new Error(result.status);
+  return result;
+};
+/** The account `acc-sint` of Appartamento Uno, with the synthetic bank profile of the fixtures. */
+const syntheticAccount = async (): Promise<void> => {
+  await put('bankProfile', JSON.parse(syntheticProfile) as { id: string });
+  await put('account', {
+    id: 'acc-sint',
+    apartmentId: 'apt-1',
+    label: 'Conto',
+    bankProfileId: 'profilo-sintetico',
+  });
+};
+
+describe('«Annulla» of the matches of two same-amount bills (review of 30 Dec 2026, I1)', () => {
+  const billOf = (id: string, supplier: string, category: string) =>
+    put('bill', {
+      id,
+      apartmentId: 'apt-1',
+      category,
+      supplier,
+      periodStart: '2026-09-01',
+      periodEnd: '2026-09-30',
+      dueDate: '2026-10-10',
+      amount: 5000,
+      includedInConguaglio: true,
+      sharedWithTenants: true,
+      fileHash: `hash-${id}`,
+      filePath: `Appartamento Uno/Bollette/${id}.pdf`,
+    });
+  const who = () => ({ profileId: 'u-1', clock: io().clock, newId: io().newId });
+  const run = async () => {
+    const result = await runMatch(store, 'u-1', io().clock, io().newId);
+    if (result.status !== 'matched') throw new Error(result.status);
+    return result;
+  };
+  /** What the next opening would do, and what «Da rivedere · Movimenti» offers meanwhile. */
+  const afterUndo = async () => {
+    const { run: next, written } = await planMatch(store);
+    if (next.status !== 'matched') throw new Error(next.status);
+    const page = await loadMovementsPage(io());
+    if (page === 'refused') throw new Error('refused');
+    return {
+      written: written.length,
+      proposals: next.proposals,
+      ambiguous: next.ambiguous,
+      pending: next.pending.map((p) => p.itemId),
+      // The two debits only: the folder of the tests has other movements.
+      rows: page.rows
+        .filter((r) => r.description.startsWith('SDD '))
+        .map((r) => [r.description, r.proposal.kind])
+        .sort(),
+    };
+  };
+  // No crossed pair: both bills wait, and each debit is an outgoing to classify.
+  const BOTH_WAIT = {
+    written: 0,
+    proposals: [],
+    ambiguous: [],
+    pending: ['b-gas', 'b-luce'],
+    rows: [
+      ['SDD GAS SPA', 'outgoing'],
+      ['SDD LUCE SRL', 'outgoing'],
+    ],
+  };
+
+  beforeEach(syntheticAccount);
+
+  it('matched together by their names, then undone: Robin does not propose them crossed', async () => {
+    await billOf('b-luce', 'Luce Srl', 'elettricita');
+    await billOf('b-gas', 'Gas Spa', 'gas');
+    await importRows([
+      ['2026-10-10', 'SDD LUCE SRL', '-50.00'],
+      ['2026-10-10', 'SDD GAS SPA', '-50.00'],
+    ]);
+    const first = await run();
+    expect(first).toMatchObject({ written: 2, ambiguous: [] });
+    expect(await undoAutomatic(store, first.operationId ?? '', who())).toBe('undone-run');
+    expect(await afterUndo()).toEqual(BOTH_WAIT);
+  });
+
+  it('matched one at a time over two openings, then both undone: the same', async () => {
+    await billOf('b-luce', 'Luce Srl', 'elettricita');
+    await importRows([['2026-10-10', 'SDD LUCE SRL', '-50.00']]);
+    const first = await run();
+    expect(first.written).toBe(1);
+    // The other debit comes a day later, so the import does not take it for the first one.
+    await billOf('b-gas', 'Gas Spa', 'gas');
+    await importRows([['2026-10-11', 'SDD GAS SPA', '-50.00']]);
+    const second = await run();
+    expect(second.written).toBe(1);
+    expect(await undoAutomatic(store, second.operationId ?? '', who())).toBe('undone-run');
+    expect(await undoAutomatic(store, first.operationId ?? '', who())).toBe('undone-run');
+    expect(await afterUndo()).toEqual(BOTH_WAIT);
+  });
+});
+
+describe('the rows an import set aside (audit BANK-1)', () => {
+  const setAside = async () => {
+    const page = await loadMovementsPage(io());
+    if (page === 'refused') throw new Error('refused');
+    return page.setAside;
+  };
+  const words = async () =>
+    (await loadAll(store, 'transaction', BankTransactionSchema)).records
+      .filter((t) => t.accountId === 'acc-sint')
+      .map((t) => t.description)
+      .sort();
+  // The second file overlaps the first: the bank wrote the same debit in other words, and a
+  // second debit of the same amount on the same day is a real one.
+  const SECOND: Row[] = [
+    ['2026-10-10', 'SDD LUCE SRL RIF 0001', '-50.00'],
+    ['2026-10-10', 'SDD GAS SPA', '-50.00'],
+    ['2026-10-12', 'CANONE CONTO', '-7.00'],
+  ];
+  const overlapped = async () => {
+    await importRows([['2026-10-10', 'SDD LUCE SRL', '-50.00']]);
+    return importRows(SECOND);
+  };
+
+  beforeEach(syntheticAccount);
+
+  it('lists each undecided row with the stored movement it was held against; none, no list', async () => {
+    expect(await setAside()).toEqual([]);
+    const second = await overlapped();
+    expect(second).toMatchObject({ added: 1, held: 2 });
+    const [luce, gas] = second.statement.held;
+    expect(await setAside()).toEqual([
+      {
+        statementId: second.statement.id,
+        row: luce?.row,
+        reason: 'possible-duplicate',
+        apartmentName: 'Appartamento Uno',
+        date: '2026-10-10',
+        amount: -5000,
+        description: 'SDD LUCE SRL RIF 0001',
+        twins: [{ description: 'SDD LUCE SRL', excluded: false }],
+      },
+      {
+        statementId: second.statement.id,
+        row: gas?.row,
+        reason: 'possible-duplicate',
+        apartmentName: 'Appartamento Uno',
+        date: '2026-10-10',
+        amount: -5000,
+        description: 'SDD GAS SPA',
+        twins: [{ description: 'SDD LUCE SRL', excluded: false }],
+      },
+    ]);
+  });
+
+  it('says when the stored movement a row looks like was excluded by a person (review M5)', async () => {
+    await importRows([['2026-10-10', 'SDD LUCE SRL', '-50.00']]);
+    const stored = (await loadAll(store, 'transaction', BankTransactionSchema)).records.find(
+      (t) => t.description === 'SDD LUCE SRL',
+    );
+    expect(await excludeAll(io(), [stored?.id ?? ''], 'privato')).toEqual([]);
+    await importRows([['2026-10-10', 'SDD LUCE SRL RIF 0001', '-50.00']]);
+    expect((await setAside()).map((r) => r.twins)).toEqual([
+      [{ description: 'SDD LUCE SRL', excluded: true }],
+    ]);
+  });
+
+  describe('one number everywhere (review I2)', () => {
+    /** What each place says is waiting among the movements. */
+    const figures = async () => {
+      const dashboard = await loadDashboard(store, { today: '2026-11-30' as ISODate });
+      if (dashboard.status !== 'computed') throw new Error(dashboard.status);
+      const model = homeModel({
+        apartments: [{ id: 'apt-1', name: 'Appartamento Uno' }],
+        dashboard,
+      });
+      const page = await loadMovementsPage(io());
+      if (page === 'refused') throw new Error('refused');
+      return {
+        // The row «Da rivedere» of the Home, and the card of the apartment.
+        home: model.rows.find((r) => r.icon === 'review')?.title,
+        card: model.cards[0]?.todo?.find((line) => line.startsWith('Da rivedere')),
+        sidebar: model.reviewCount,
+        // The tab «Movimenti» before its list is read, and once opened.
+        tab: model.review?.movements,
+        opened: page.rows.length + page.setAside.length,
+      };
+    };
+    const everywhere = (n: number, words: string) => ({
+      home: `${String(n)} ${n === 1 ? 'voce' : 'voci'} da rivedere: ${words}`,
+      card: `Da rivedere: ${words}`,
+      sidebar: n,
+      tab: n,
+      opened: n,
+    });
+
+    // The two movements of the folder are not to review any more: only what the tests import.
+    beforeEach(async () => {
+      expect(await excludeAll(io(), ['tx-in', 'tx-out'], 'privato')).toEqual([]);
+    });
+
+    it('one row set aside and nothing else: 1 everywhere, then none', async () => {
+      await importRows([['2026-10-10', 'SDD LUCE SRL', '-50.00']]);
+      const stored = (await loadAll(store, 'transaction', BankTransactionSchema)).records.find(
+        (t) => t.description === 'SDD LUCE SRL',
+      );
+      await excludeAll(io(), [stored?.id ?? ''], 'privato');
+      await importRows([['2026-10-10', 'SDD LUCE SRL RIF 0001', '-50.00']]);
+      expect(await figures()).toEqual(everywhere(1, '1 movimento'));
+      const [row] = await setAside();
+      if (row === undefined) throw new Error('no row');
+      expect(await decideSetAside(io(), row, 'exclude')).toEqual({ status: 'done' });
+      expect(await figures()).toEqual({ sidebar: 0, tab: 0, opened: 0 });
+    });
+
+    it('two movements and two rows set aside: 4 everywhere', async () => {
+      await overlapped();
+      expect(await figures()).toEqual(everywhere(4, '4 movimenti'));
+    });
+  });
+
+  it('«Tieni» writes the movement and «Escludi» drops the row: both leave the list', async () => {
+    await overlapped();
+    const [luce, gas] = await setAside();
+    if (luce === undefined || gas === undefined) throw new Error('no rows');
+    expect(await decideSetAside(io(), gas, 'keep')).toEqual({ status: 'done' });
+    expect(await words()).toEqual(['CANONE CONTO', 'SDD GAS SPA', 'SDD LUCE SRL']);
+    // The row kept is now a row of its file: no twin of the other one.
+    expect(await setAside()).toEqual([luce]);
+    expect(await decideSetAside(io(), luce, 'exclude')).toEqual({ status: 'done' });
+    expect(await words()).toEqual(['CANONE CONTO', 'SDD GAS SPA', 'SDD LUCE SRL']);
+    expect(await setAside()).toEqual([]);
+    const statement = (await loadAll(store, 'statement', StatementSchema)).records.find(
+      (x) => x.id === luce.statementId,
+    );
+    expect(statement?.held.map((h) => h.decision)).toEqual(['exclude', 'keep']);
+  });
+
+  it('refuses, as the command line does, a row decided meanwhile or of a statement undone', async () => {
+    await overlapped();
+    const [luce] = await setAside();
+    if (luce === undefined) throw new Error('no rows');
+    await decideSetAside(io(), luce, 'exclude');
+    const refused = { status: 'refused', reason: 'not-decidable' };
+    expect(await decideSetAside(io(), luce, 'keep')).toEqual(refused);
+    expect(await decideSetAside(io(), { ...luce, statementId: 'nessuno' }, 'keep')).toEqual(
+      refused,
+    );
+    expect(await words()).toEqual(['CANONE CONTO', 'SDD LUCE SRL']);
+  });
+
+  it('the undecided rows of a statement undone are not listed, and deciding one drawn before is refused', async () => {
+    const second = await overlapped();
+    const [, gas] = await setAside();
+    if (gas === undefined) throw new Error('no rows');
+    const who = { profileId: 'u-1', clock: io().clock, newId: io().newId };
+    expect(await undoAutomatic(store, second.operationId, who)).toBe('undone-statement');
+    expect(await setAside()).toEqual([]);
+    expect(await decideSetAside(io(), gas, 'keep')).toEqual({
+      status: 'refused',
+      reason: 'not-decidable',
+    });
+    expect(await words()).toEqual(['SDD LUCE SRL']);
+  });
+
+  it('writes nothing in a folder of an older data format: the error goes to the screen', async () => {
+    await overlapped();
+    const [, gas] = await setAside();
+    if (gas === undefined) throw new Error('no rows');
+    await store.writeJsonAtomic(WORKSPACE_PATH, {
+      workspaceId: 'ws-1',
+      name: 'Gruppo',
+      schemaVersion: DATA_FORMAT - 1,
+      minAppVersion: '0.1.0',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    });
+    await expect(decideSetAside(io(), gas, 'keep')).rejects.toBeInstanceOf(OlderFormatError);
+    expect(await words()).toEqual(['CANONE CONTO', 'SDD LUCE SRL']);
+    expect(await setAside()).toHaveLength(2);
+  });
+
+  it('a decision has no «Annulla» in «Cronologia»: undoing the import takes it back, and the file imported again asks again', async () => {
+    await overlapped();
+    const [luce, gas] = await setAside();
+    if (luce === undefined || gas === undefined) throw new Error('no rows');
+    await decideSetAside(io(), gas, 'keep');
+    await decideSetAside(io(), luce, 'exclude');
+    const ops = await recentOperations(store);
+    expect(
+      ops.filter((o) => o.summary.startsWith('Movimento dell’estratto')).map((o) => o.undoable),
+    ).toEqual([false, false]);
+    // Newest first: the import of the second file.
+    const imported = ops.find((o) => o.summary.startsWith('Importato un estratto conto'));
+    expect(imported?.undoable).toBe(true);
+    const who = { profileId: 'u-1', clock: io().clock, newId: io().newId };
+    expect(await undoAutomatic(store, imported?.id ?? '', who)).toBe('undone-statement');
+    // The statement is gone with the movement kept from it: nothing of it is listed.
+    expect(await words()).toEqual(['SDD LUCE SRL']);
+    expect(await setAside()).toEqual([]);
+    await importRows(SECOND);
+    expect((await setAside()).map((r) => r.description)).toEqual([
+      'SDD LUCE SRL RIF 0001',
+      'SDD GAS SPA',
+    ]);
+  });
+
+  it('a row not booked yet is listed with nothing to compare, and leaves by itself once a later statement brings it booked', async () => {
+    const first = await importRows([
+      ['2026-10-05', 'PAGAMENTO CARTA', '-10.00', 'Prenotato'],
+      ['2026-10-07', 'CANONE CONTO', '-1.00'],
+    ]);
+    expect(await setAside()).toEqual([
+      {
+        statementId: first.statement.id,
+        row: first.statement.held[0]?.row,
+        reason: 'pending',
+        apartmentName: 'Appartamento Uno',
+        date: '2026-10-05',
+        amount: -1000,
+        description: 'PAGAMENTO CARTA',
+        twins: [],
+      },
+    ]);
+    // The same words, booked: the later file writes the movement; the first statement still
+    // holds its row undecided, and there is nothing left to decide.
+    const later = await importRows([
+      ['2026-10-05', 'PAGAMENTO CARTA', '-10.00'],
+      ['2026-10-07', 'CANONE CONTO', '-1.00'],
+      ['2026-10-08', 'SDD ACQUA SPA', '-2.00'],
+    ]);
+    expect(later).toMatchObject({ added: 2, alreadyKnown: 1, held: 0 });
+    expect(await setAside()).toEqual([]);
   });
 });
 

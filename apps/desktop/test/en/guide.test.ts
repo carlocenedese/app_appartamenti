@@ -271,6 +271,8 @@ const NOT_LABELS = new Set([
   'Importato un estratto conto…',
   'Riconciliati gli incassi…',
   'Classificate le uscite…',
+  'Movimento dell’estratto tenuto',
+  'Movimento dell’estratto escluso',
   'Affitti versati',
   'Versamenti conguaglio',
   'Condominio',

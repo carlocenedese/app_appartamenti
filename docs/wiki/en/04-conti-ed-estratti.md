@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: c7ae25d2abb7374d -->
+<!-- FONTE: d4615242cc3a0bce -->
 
 # Accounts and bank statements
 
@@ -63,11 +63,24 @@ At the top of «To review · Transactions» you see the sentence «A transaction
 
 What happens next: Robin writes the name in the transactions and says so in a message with «Undo». Transactions in a closed settlement period stay without a name. If you don't see the sentence, there is nothing to read.
 
-## Rows still pending
+## Rows set aside
 
-A row the bank still marks as pending (not yet booked), or that looks like a duplicate of a transaction Robin already has, is not recorded. The import message counts them as «rows set aside» and adds «Rows set aside look like duplicates or are still pending: for now they cannot be reviewed in Robin.»
+A row that looks like a duplicate of a transaction Robin already has (same account, same day and same amount, written in other words), or that the bank still marks as pending (not yet booked), is not recorded by itself. The import message counts them as «rows set aside» and adds «Rows set aside look like duplicates or are still pending: decide in «To review · Transactions» whether to keep or exclude them.»
 
-This operation has no screen today: ask whoever looks after Robin.
+When: you imported two bank statements that overlap and the message counts some rows set aside.
+
+1. Open «To review» and then the «Transactions» tab. At the top there is the list «Rows set aside»; the number next to the word «Transactions» counts these rows too, as do those of «To review» on the Home and in the menu on the left.
+2. Each row has the date, the bank's words, the account and the amount. Under them, after «Already in Robin, same day and amount:», there are the words of the transaction Robin already has: compare them. If that transaction was excluded, it says so in brackets. A row still pending says «Row still pending at the bank.» instead.
+3. If it is another transaction (for example two different debits of the same amount on the same day), press «Keep»: Robin records it. If it is the same transaction, press «Exclude»: the row is not recorded.
+
+What happens next: the message says «Row kept: the transaction has been recorded.» or «Row excluded.», and the row leaves the list. In «History» the choice is the row «Movimento dell’estratto tenuto» or «Movimento dell’estratto escluso», and it has no «Undo» of its own, as the line under the title of the list says. A row still pending leaves the list by itself when a later bank statement brings it booked with the same words.
+
+If you made a mistake (the «i» beside the title of the list says it too):
+
+- you pressed «Keep», but it was the same transaction: in the list of transactions, further down, tick the transaction the row wrote, choose the «Reason» «Duplicate» and press «Exclude with reason» (see [Reconciliation](06-riconciliazione.md)); if the transaction is already matched or classified it is no longer in that list: first undo that confirmation from History;
+- you pressed «Exclude», but it was another transaction: undo the import of the bank statement from «History» (see below) and import it again. If some of its transactions are already confirmed, those confirmations must be undone first. A later bank statement with the same row also brings it back to the list.
+
+**Example.** The first bank statement has a debit of 50,00 € on 10 October. The second one, which covers the same days, brings it in other words and also has another debit of 50,00 € on the same day, from another supplier. Robin sets both rows aside. On the first you press «Exclude», because it is the same debit; on the second you press «Keep», because it is a real debit.
 
 ## Undo an import
 

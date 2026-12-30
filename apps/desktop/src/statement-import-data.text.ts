@@ -29,7 +29,7 @@ export const TEXT = texts<{
   apartmentGone: string;
   unknownAccount: string;
   already: string;
-  /** What was imported: new movements, those already there, the rows set aside (no screen yet). */
+  /** What was imported: new movements, those already there, the rows set aside and where to decide them. */
   imported: (added: number, known: number, held: number) => string;
   /** Where the copy of the file went (`writeNewFile`). */
   copy: (outcome: 'written' | 'file-exists' | 'not-copied') => string;
@@ -67,7 +67,7 @@ export const TEXT = texts<{
       const why =
         held === 0
           ? ''
-          : ' Le righe messe da parte sembrano doppioni o sono ancora prenotate: per ora non si possono rivedere in Robin.';
+          : ' Le righe messe da parte sembrano doppioni o sono ancora prenotate: decidi in «Da rivedere · Movimenti» se tenerle o escluderle.';
       return `Estratto importato: ${count(added, 'movimento nuovo', 'movimenti nuovi')}${k}${h}.${why}`;
     },
     copy: (outcome) =>
@@ -118,7 +118,7 @@ export const TEXT = texts<{
       const why =
         held === 0
           ? ''
-          : ' Rows set aside look like duplicates or are still pending: for now they cannot be reviewed in Robin.';
+          : ' Rows set aside look like duplicates or are still pending: decide in «To review · Transactions» whether to keep or exclude them.';
       return `Bank statement imported: ${list(parts)}.${why}`;
     },
     copy: (outcome) =>

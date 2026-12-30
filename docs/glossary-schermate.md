@@ -735,3 +735,13 @@ saldato», «Indietro») non si ripetono.
 | Segna saldato: nome                                                              | Mark as paid in full: name                                                           | Nome dell'icona € nei dettagli di una riga del conguaglio; al passaggio del mouse «Segna saldato». |
 | Annullare N modifiche?; Annullare 1 modifica?                                    | Undo N changes?; Undo 1 change?                                                      | Cronologia.                                                                                        |
 | No; Sì, annulla N                                                                | No; Yes, undo N                                                                      | Cronologia.                                                                                        |
+
+## Righe messe da parte (controllo del 30 dicembre 2026, BANK-1)
+
+«Tieni» ed «Escludi» sono le parole approvate da user1 il 30 dicembre 2026.
+
+| Italiano                           | English                        | Nota                                                                                               |
+| ---------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Righe messe da parte               | Rows set aside                 | Elenco in «Da rivedere · Movimenti»: le righe di un estratto che l'importazione non ha registrato. |
+| Tieni                              | Keep                           | Azione di una riga messa da parte: è un altro movimento, e Robin lo registra.                      |
+| Riga ancora prenotata dalla banca. | Row still pending at the bank. | Una riga messa da parte perché non ancora contabilizzata. Vedi «prenotata».                        |

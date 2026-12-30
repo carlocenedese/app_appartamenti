@@ -125,12 +125,12 @@ describe('importing a statement from «Da rivedere · Movimenti» (plan 71)', ()
     });
   });
 
-  it('counts the held rows as set aside, without promising a review (BANK-1)', () => {
+  it('counts the held rows as set aside, and says where they are decided (BANK-1)', () => {
     expect(TEXT.imported(3, 0, 1)).toBe(
-      'Estratto importato: 3 movimenti nuovi, 1 riga messa da parte. Le righe messe da parte sembrano doppioni o sono ancora prenotate: per ora non si possono rivedere in Robin.',
+      'Estratto importato: 3 movimenti nuovi, 1 riga messa da parte. Le righe messe da parte sembrano doppioni o sono ancora prenotate: decidi in «Da rivedere · Movimenti» se tenerle o escluderle.',
     );
     expect(TEXT.imported(0, 2, 2)).toBe(
-      'Estratto importato: 0 movimenti nuovi, 2 già importati, 2 righe messe da parte. Le righe messe da parte sembrano doppioni o sono ancora prenotate: per ora non si possono rivedere in Robin.',
+      'Estratto importato: 0 movimenti nuovi, 2 già importati, 2 righe messe da parte. Le righe messe da parte sembrano doppioni o sono ancora prenotate: decidi in «Da rivedere · Movimenti» se tenerle o escluderle.',
     );
   });
 

@@ -325,3 +325,77 @@ describe('«Da rivedere · Movimenti» in English', () => {
     expect(card.querySelector('button')?.textContent).toBe('Send back for review');
   });
 });
+
+describe('the rows an import set aside, in English (audit BANK-1)', () => {
+  it('names the list, the two actions, what the row looks like, the messages and the refusal', async () => {
+    const row = {
+      statementId: 'st-2',
+      row: 3,
+      reason: 'possible-duplicate' as const,
+      apartmentName: 'Flat One',
+      date: '2026-10-10' as MovementRow['date'],
+      amount: -5000 as MovementRow['amount'],
+      description: 'SDD GAS SPA',
+      twins: [{ description: 'SDD LUCE SRL', excluded: true }],
+    };
+    const onDecide = vi.fn<NonNullable<MovementsInput['onDecide']>>(() =>
+      Promise.resolve({ status: 'done' as const }),
+    );
+    input.rows = [];
+    input.setAside = [row, { ...row, row: 4, reason: 'pending', twins: [] }];
+    input.onDecide = onDecide;
+    draw();
+    const box = outlet.querySelector('[aria-label="Rows set aside"]');
+    const lines = [...(box?.querySelectorAll('tbody tr') ?? [])];
+    expect(box?.querySelector('.list-title')?.textContent).toBe('Rows set aside');
+    expect([...(box?.querySelectorAll('th') ?? [])].map((th) => th.textContent)).toEqual([
+      'Date',
+      'Transaction',
+      'Amount',
+      'Action',
+    ]);
+    expect(
+      [...(lines[0]?.querySelectorAll('.list-detail') ?? [])].map((x) => x.textContent),
+    ).toEqual([
+      'Flat One account',
+      'Already in Robin, same day and amount: SDD LUCE SRL (excluded)',
+    ]);
+    expect(lines[1]?.textContent).toContain('Row still pending at the bank.');
+    expect(
+      [...(lines[0]?.querySelectorAll('button') ?? [])].map((b) => [
+        b.textContent,
+        b.getAttribute('aria-label'),
+      ]),
+    ).toEqual([
+      ['Keep', 'Keep the row of 10/10/2026 for - € 50,00: SDD GAS SPA'],
+      ['Exclude', 'Exclude the row of 10/10/2026 for - € 50,00: SDD GAS SPA'],
+    ]);
+    expect(
+      [...(box?.querySelectorAll('[role=tooltip] .legend-paragraph') ?? [])].map(
+        (p) => p.textContent,
+      ),
+    ).toEqual([
+      'While importing a bank statement, Robin set these rows aside: they have the same account, day and amount as a transaction it already has, or the bank still marks them as pending.',
+      '«Keep»: it is another transaction, and Robin records it. «Exclude»: it is the same transaction, and the row is not recorded.',
+      'Kept by mistake: exclude the transaction the row wrote, with «Exclude with reason» and the reason «Duplicate»; if it is already matched or classified, first undo that confirmation from History.',
+      'Excluded by mistake: undo the import of the bank statement from History and import it again; if some of its transactions are already confirmed, those confirmations must be undone first. A later bank statement with the same row also brings it back here.',
+    ]);
+    expect(box?.querySelector('p.muted')?.textContent).toBe('«Keep» and «Exclude» have no «Undo».');
+    button('Keep').click();
+    await flush();
+    expect(onDecide.mock.calls).toEqual([[row, 'keep']]);
+    expect(input.toast.mock.calls).toEqual([['Row kept: the transaction has been recorded.']]);
+    // After a write the page is drawn again (`onDone`): here by hand.
+    draw();
+    onDecide.mockResolvedValue({ status: 'refused', reason: 'not-decidable' });
+    button('Exclude').click();
+    await flush();
+    expect(outlet.querySelector('.set-aside tbody [role=alert]')?.textContent).toBe(
+      'This row no longer needs a decision: reload the page.',
+    );
+    onDecide.mockResolvedValue({ status: 'done' });
+    button('Exclude').click();
+    await flush();
+    expect(input.toast.mock.calls.at(-1)).toEqual(['Row excluded.']);
+  });
+});

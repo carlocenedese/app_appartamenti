@@ -29,6 +29,7 @@ import {
   MovementClassSchema,
   PastAnnualitaSchema,
   PaymentSchema,
+  StatementSchema,
   TenancySchema,
   TransferSchema,
 } from './model';
@@ -37,6 +38,7 @@ import { movementUses } from './movements';
 import { loadScadenzario } from './payables';
 import { annualitaOf, annualitaRange, yearMonth } from './period';
 import type { ISODate, YearMonth } from './period';
+import { undecidedHeld } from './statement-import';
 import { loadAll } from './store/load';
 import type { Store } from './store/store';
 import { loadTaxTable } from './tax-store';
@@ -191,7 +193,8 @@ export async function historyFrom(store: Store, today: ISODate): Promise<string 
 /**
  * The counts of every live apartment, by id (R264: any loader refused refuses it all):
  * `documento-da-rivedere` (`pendingDocuments`), `movimento-senza-uso` (a booked movement with no
- * use in `movementUses`, the definition of the reconciliation, on the apartment of its account),
+ * use in `movementUses`, the definition of the reconciliation, on the apartment of its account;
+ * and each row an import set aside that still waits, `undecidedHeld`),
  * `scadenza:<stato>` and `scadenza-controllo:<check>` (`loadScadenzario`, for each apartment of the
  * item), `contratto:<codice>` (`loadContractChecks` in the month of `today`), `caparra:<stato>`
  * (`loadContractStatus`, once per tenant), `condominio:<stato>` and
@@ -238,10 +241,19 @@ export async function loadDashboard(
   });
   // R515 (review N2): a fee row held for a closed period is not counted, waiting for user1.
   const held = new Set((await planMatch(store)).heldFees);
-  for (const t of (await loadAll(store, 'transaction', BankTransactionSchema)).records) {
+  const transactions = (await loadAll(store, 'transaction', BankTransactionSchema)).records;
+  for (const t of transactions) {
     if (t.booked === false || uses.has(t.id) || held.has(t.id)) continue;
     const account = accounts.find((a) => a.id === t.accountId);
     add(account?.apartmentId ?? t.apartmentId, 'movimento-senza-uso');
+  }
+  // Audit BANK-1: a row an import set aside waits for a person as a movement does.
+  const live = new Set(transactions.map((t) => t.id));
+  for (const s of (await loadAll(store, 'statement', StatementSchema)).records) {
+    const apartmentId = accounts.find((a) => a.id === s.accountId)?.apartmentId;
+    for (const h of undecidedHeld(s, live)) {
+      add(apartmentId ?? h.transaction.apartmentId, 'movimento-senza-uso');
+    }
   }
 
   const scadenze = await loadScadenzario(store, {
