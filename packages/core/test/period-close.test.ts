@@ -129,6 +129,7 @@ describe('closePeriod and loadPeriodClosing (R5)', () => {
       snapshot: {
         tenants: [{ tenantId: 't-a', spese: 9000, rata: 0, commissione: 0 }],
         emptyBeds: 0,
+        emptyBedsConguaglioPrec: 0,
       },
     });
     expect(await closePeriod(store, QUERY, 'p1', clock, ids('d'))).toEqual({

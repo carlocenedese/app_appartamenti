@@ -360,6 +360,7 @@ export function snapshotOf(result: ConguaglioResult): PeriodClose['snapshot'] {
       conguaglioPrec: t.condominio.conguaglioPrec,
     })),
     emptyBeds: cents(result.unassigned - result.unassignedByBucket.conguaglioPrec),
+    emptyBedsConguaglioPrec: result.unassignedByBucket.conguaglioPrec,
   };
 }
 
@@ -423,6 +424,13 @@ export function closingOf(
       tenantId: t.tenantId,
       conguaglioPrec: t.condominio.conguaglioPrec,
     })),
+  );
+  // The same for the owner (the months with nobody present), when the snapshot kept the figure
+  // (data format 23): a closing written before has none, and absent is not 0.
+  const ownerPrecThen = close.snapshot.emptyBedsConguaglioPrec;
+  const unassignedDelta = cents(
+    supplementary.unassignedDelta +
+      (ownerPrecThen === undefined ? 0 : current.unassignedByBucket.conguaglioPrec - ownerPrecThen),
   );
   const ids = (rows: readonly { tenantId: string }[]) =>
     JSON.stringify(rows.map((t) => t.tenantId).sort());
@@ -488,10 +496,10 @@ export function closingOf(
     settled: close.settled ?? [],
     ...(close.reopened === undefined ? {} : { reopened: close.reopened }),
     tenants,
-    unassignedDelta: supplementary.unassignedDelta,
+    unassignedDelta,
     unsettled,
     differences,
-    changed: supplementary.unassignedDelta !== 0 || tenants.some((t) => t.total !== 0),
+    changed: unassignedDelta !== 0 || tenants.some((t) => t.total !== 0),
     // C3: a flat charge that only covers what was missing changes nothing to check.
     dataChanged,
     toCheck: tenants.some((t) => t.toCheck !== 0),
