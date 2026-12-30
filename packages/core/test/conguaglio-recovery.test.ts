@@ -1,7 +1,7 @@
 // Recoveries from tenants in the settlement (plan 8, group B, task 8). Invented amounts: an
 // extraordinary expense of 200,00 €, 150,01 € to recover from two tenants of a 4-bed apartment.
 import { describe, expect, it } from 'vitest';
-import { buildConguaglioWorkbook, calcConguaglio, cents } from '../src/index';
+import { buildConguaglioWorkbook, calcConguaglio, cents, EXCEL_HEADERS } from '../src/index';
 import type { ConguaglioInput, TenantRecovery } from '../src/index';
 import { apartment, bill, instalment, match, period, tenancy } from './helpers/conguaglio-builders';
 import { fixtureInput } from './helpers/excel-fixture';
@@ -113,7 +113,7 @@ describe('recoveries in calcConguaglio (plan 8, task 8, R197)', () => {
     );
   });
 
-  it("the tenants' Excel shows a recovery as a section of «Bollette» and in Spese (R300)", () => {
+  it("the tenants' Excel shows a recovery as a section of «Bollette» and in its own column «Recupero»", () => {
     const fixture = fixtureInput();
     expect(() => buildConguaglioWorkbook(fixture)).not.toThrow();
     const tenantId = calcConguaglio(fixture).tenants[0]?.tenantId ?? '';
@@ -146,14 +146,6 @@ describe('recoveries in calcConguaglio (plan 8, task 8, R197)', () => {
     );
     expect(at).toBeGreaterThan(0);
     expect(rows[at + 2]?.[1]).toEqual({ kind: 'euro', value: 500 });
-    const name = fixture.tenants.find((t) => t.id === tenantId)?.name;
-    const spese = (workbook: ReturnType<typeof buildConguaglioWorkbook>) => {
-      const row = workbook.sheets[1]?.rows.find(
-        (r) => r[1]?.kind === 'text' && r[1].value === name,
-      );
-      return row?.[4]?.kind === 'euro' ? row[4].value : undefined;
-    };
-    const without = buildConguaglioWorkbook({ ...withRecovery, recoveries: [] });
     // Waiting for the debit of its expense: listed among the pending items with the reason.
     const waiting = buildConguaglioWorkbook({ ...withRecovery, matches: fixture.matches });
     const texts = (waiting.sheets[0]?.rows ?? [])
@@ -161,7 +153,61 @@ describe('recoveries in calcConguaglio (plan 8, task 8, R197)', () => {
       .map((c) => (c?.kind === 'text' ? c.value : ''));
     expect(texts).toContain('recupero in attesa del pagamento');
     expect(texts).not.toContain('Recuperi dagli inquilini');
-    expect(spese(buildConguaglioWorkbook(withRecovery))).toBe((spese(without) ?? 0) + 500);
+
+    // Decided by user1 on 30 Dec 2026: «Spese» is the bills again, the recovery has its column.
+    const read = (input: typeof withRecovery) => {
+      const plain = (name: string) =>
+        (buildConguaglioWorkbook(input).sheets.find((s) => s.name === name)?.rows ?? []).map((r) =>
+          r.map((c) => c?.value ?? null),
+        );
+      const conguagli = plain('Conguagli');
+      const headers = conguagli[1] ?? [];
+      const named = (who: string) => conguagli.find((r) => r[0] === who || r[1] === who) ?? [];
+      const cell = (who: string, column: string) => named(who)[headers.indexOf(column)];
+      const nameOf = (id: string) => fixture.tenants.find((t) => t.id === id)?.name ?? '';
+      const settled = calcConguaglio(input).tenants;
+      return {
+        headers,
+        cell,
+        bills: plain('Bollette').find((r) => r[0] === 'Totale')?.[9],
+        // Every tenant: the cells of the row and what `calcConguaglio` says is due.
+        tenants: settled.map((t) => ({
+          id: t.tenantId,
+          due: t.due,
+          conguaglio: cell(nameOf(t.tenantId), 'Conguaglio'),
+          spese: cell(nameOf(t.tenantId), 'Spese'),
+          recupero: cell(nameOf(t.tenantId), 'Recupero'),
+        })),
+      };
+    };
+    const now = read(withRecovery);
+    const without = read({ ...withRecovery, recoveries: [] });
+    expect(now.headers).toEqual(EXCEL_HEADERS.Conguagli);
+    expect(now.headers.slice(4, 8)).toEqual([
+      'Spese',
+      'Condominio',
+      'Recupero',
+      'Forfait incassato',
+    ]);
+    expect(Number(now.cell('Totale', 'Spese')) + Number(now.cell('Totale', 'Condominio'))).toBe(
+      now.bills,
+    );
+    expect(now.bills).toBe(without.bills);
+    expect(now.cell('Totale', 'Recupero')).toBe(500);
+    expect(now.cell('Mesi senza inquilini', 'Recupero')).toBeUndefined();
+    expect(now.tenants.map((t) => [t.id, t.recupero])).toEqual(
+      now.tenants.map((t) => [t.id, t.id === tenantId ? 500 : 0]),
+    );
+    // Not one cent moves: «Conguaglio» is what `calcConguaglio` says, «Spese» what it was.
+    expect(now.tenants.map((t) => t.conguaglio)).toEqual(now.tenants.map((t) => t.due));
+    expect(now.tenants.map((t) => t.spese)).toEqual(without.tenants.map((t) => t.spese));
+    expect(now.tenants.map((t) => t.due)).toEqual(
+      without.tenants.map((t) => t.due + (t.id === tenantId ? 500 : 0)),
+    );
+    // Without recoveries the sheet has no such column and the totals are those of before.
+    expect(without.headers).toEqual(EXCEL_HEADERS.Conguagli.filter((h) => h !== 'Recupero'));
+    expect(without.tenants.map((t) => t.conguaglio)).toEqual(without.tenants.map((t) => t.due));
+    expect(without.tenants.map((t) => t.recupero)).toEqual(without.tenants.map(() => undefined));
   });
 });
 

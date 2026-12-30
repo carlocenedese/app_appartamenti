@@ -85,7 +85,7 @@ Gli inquilini si aggiungono dalla sezione **Inquilini** dell'appartamento, con *
 
 Quando serve: avvisi che valgono per più appartamenti, come la TARI condivisa, oppure i codici delle utenze luce e gas (POD e PDR) con cui Robin riconosce le bollette di un appartamento.
 
-I codici non si scrivono: Robin li impara. Quando confermi una bolletta in «Da rivedere», il suo POD o il suo PDR diventano codici dell'appartamento (vedi [Bollette](05-bollette.md)). Da lì in poi, la bolletta dopo di un fornitore fidato, letta senza dubbi, si registra da sola.
+I codici non si scrivono: Robin li impara. Quando confermi una bolletta in «Da rivedere», il suo POD o il suo PDR diventano codici dell'appartamento (vedi [Bollette](05-bollette.md)). Da lì in poi, la bolletta dopo di un fornitore fidato, letta senza dubbi, si registra da sola. Fanno eccezione le bollette che aspettano sempre, come una nota di credito: vedi «Far leggere una bolletta a Robin» in [Bollette](05-bollette.md).
 
 Per vederli o toglierli:
 

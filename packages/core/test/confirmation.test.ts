@@ -366,6 +366,100 @@ describe('decideRegistration', () => {
   });
 });
 
+// Decided by user1 on 30 Dec 2026 (audit IMPORT-4): a trusted profile that misreads no longer
+// registers by itself an amount of zero or less, or a date decades ahead.
+describe('decideRegistration: an implausible bill goes to a person', () => {
+  const today = '2026-11-12' as NonNullable<ProposalContext['today']>;
+  const decide = (fields: Record<string, unknown>, extra: Partial<ProposalContext> = {}) => {
+    const result = billResult('a'.repeat(64), { fields });
+    const proposal = proposalFromExtraction(result, context({ today, ...extra }), ids('p'));
+    return { proposal, decision: decideRegistration({ proposal, result, profile: profile() }) };
+  };
+
+  it.each([0, -6300])('an amount of %i is proposed, and waits', (amount) => {
+    const { proposal, decision } = decide({ amount: field(amount) });
+    expect(proposal.kind === 'bill' && proposal.bill.amount).toBe(amount);
+    expect(decision).toEqual({
+      action: 'review',
+      reasons: [
+        'Importo zero o negativo: controllalo sul PDF. Se è giusto (per esempio una nota di credito), conferma.',
+      ],
+      codes: ['amount-not-positive'],
+    });
+    expect(proposal.checks.find((c) => c.code === 'amount-not-positive')).toMatchObject({
+      severity: 'warn',
+      about: { what: 'amount-not-positive' },
+    });
+  });
+
+  it('a period that ends 13 months after the day of the reading waits', () => {
+    const { proposal, decision } = decide({
+      periodStart: field('2027-11-01'),
+      periodEnd: field('2027-12-12'),
+    });
+    expect(decision).toEqual({
+      action: 'review',
+      reasons: ['La fine del periodo è oltre 12 mesi nel futuro: controlla la data sul PDF.'],
+      codes: ['date-far-ahead'],
+    });
+    expect(proposal.checks.find((c) => c.code === 'date-far-ahead')).toMatchObject({
+      severity: 'warn',
+      about: { what: 'date-far-ahead', field: 'periodEnd' },
+    });
+  });
+
+  it('an issue date 13 months after the day of the reading waits', () => {
+    const { proposal, decision } = decide({ issueDate: field('2027-12-12') });
+    expect(decision).toEqual({
+      action: 'review',
+      reasons: ['La data di emissione è oltre 12 mesi nel futuro: controlla la data sul PDF.'],
+      codes: ['date-far-ahead'],
+    });
+    expect(proposal.checks.find((c) => c.code === 'date-far-ahead')?.about).toEqual({
+      what: 'date-far-ahead',
+      field: 'issueDate',
+    });
+  });
+
+  it('12 months ahead to the day is not too far; one day more is', () => {
+    const edge = (day: string) =>
+      decide({
+        issueDate: field(day),
+        periodStart: field('2027-10-01'),
+        periodEnd: field(day),
+      }).decision;
+    expect(edge('2027-11-12')).toEqual({ action: 'auto-register', reasons: [], codes: [] });
+    expect(edge('2027-11-13')).toMatchObject({ action: 'review', codes: ['date-far-ahead'] });
+    // 29 February: the same day of the year after does not exist, 1 March is past it.
+    const leap = (day: string) =>
+      decide(
+        { issueDate: field(day) },
+        { today: '2028-02-29' as NonNullable<ProposalContext['today']> },
+      ).decision.action;
+    expect([leap('2029-02-28'), leap('2029-03-01')]).toEqual(['auto-register', 'review']);
+  });
+
+  it('a bill of two years ago inside a tenancy still registers by itself', () => {
+    const old = { ...tenancy('ten-1', 'apt-1'), from: '2024-01' };
+    const { decision } = decide(
+      {
+        issueDate: field('2024-12-05'),
+        dueDate: field('2024-12-27'),
+        periodStart: field('2024-10-01'),
+        periodEnd: field('2024-11-30'),
+      },
+      { tenancies: [old] as ProposalContext['tenancies'] },
+    );
+    expect(decision).toEqual({ action: 'auto-register', reasons: [], codes: [] });
+  });
+
+  it('without the day of the reading there is no check of the dates', () => {
+    const result = billResult('a'.repeat(64), { fields: { issueDate: field('2099-02-05') } });
+    const proposal = proposalFromExtraction(result, context(), ids('p'));
+    expect(proposal.checks.map((c) => c.code)).not.toContain('date-far-ahead');
+  });
+});
+
 describe('registerProposal: bills', () => {
   it('registers an automatic bill with one bill.register-auto operation, and can undo it', async () => {
     const store = await withProfiles(new MemoryStore());

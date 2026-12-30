@@ -81,6 +81,10 @@ function checkText(check: ProposalCheck, consumption?: ConsumptionAlarm): string
       return `There is already a bill from ${about.supplier} with number ${about.number}.`;
     case 'file-name':
       return 'Issue date missing: the file name uses the end of the period.';
+    case 'amount-not-positive':
+      return 'Amount zero or negative: check it on the PDF. If it is right (for example a credit note), confirm.';
+    case 'date-far-ahead':
+      return `The ${FIELD_NAMES[about.field]} is more than 12 months in the future: check the date on the PDF.`;
     case 'tari-months':
       return about.declared === undefined
         ? `Period of the notice not read: the months ${months(about.from, about.to)} come from the due date.`

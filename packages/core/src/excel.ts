@@ -395,7 +395,8 @@ export type ExcelSheetName = (typeof EXCEL_SHEETS)[number];
 
 /**
  * The headers of each sheet, in one place until user1 sends the format of the example (question
- * 2). «Affitti versati» goes on with one column per month of the period (`ott 2026`).
+ * 2). «Affitti versati» goes on with one column per month of the period (`ott 2026`); «Conguagli»
+ * has «Recupero» only when a tenant of the period has a recovery.
  */
 export const EXCEL_HEADERS: Record<ExcelSheetName, readonly string[]> = {
   Bollette: [
@@ -419,6 +420,7 @@ export const EXCEL_HEADERS: Record<ExcelSheetName, readonly string[]> = {
     'N. mesi',
     'Spese',
     'Condominio',
+    'Recupero',
     'Forfait incassato',
     'Conguaglio',
     'Versato',
@@ -593,8 +595,10 @@ export function buildConguaglioWorkbook(input: ExcelInput, generatedOn?: ISODate
     ),
   ]);
   // Plan 17, R300 (plan 8 question 10): the recoveries from tenants, a section of their own after
-  // the total; in «Conguagli» they are in the column Spese.
+  // the total; in «Conguagli» they are the column «Recupero» (user1, 30 Dec 2026).
   const recovering = result.tenants.filter((t) => t.recupero !== undefined);
+  // Shown only with a recovery, as «Non in Robin» of the owners' TARI sheet (R611).
+  const recoveryColumn = recovering.length > 0;
   if (recovering.length > 0) {
     bollette.push([], [text('Recuperi dagli inquilini')], [text('Inquilino'), text('Importo')]);
     for (const t of recovering)
@@ -682,8 +686,9 @@ export function buildConguaglioWorkbook(input: ExcelInput, generatedOn?: ISODate
   const columns = settlements.map((t) => {
     const versato = total(paidBy(t.tenantId).map((p) => p.amount));
     return [
-      t.spese + t.commissione + (t.recupero ?? 0),
+      t.spese + t.commissione,
       t.condominio.rata + t.condominio.conguaglioPrec,
+      ...(recoveryColumn ? [t.recupero ?? 0] : []),
       t.forfaitIncassato,
       t.due,
       versato,
@@ -709,7 +714,8 @@ export function buildConguaglioWorkbook(input: ExcelInput, generatedOn?: ISODate
     ];
   });
   // The months with no tenant present, left to the owner (question 4, plan 21): with them Spese +
-  // Condominio of the total is the bills' total.
+  // Condominio of the total is the total of «Bollette». A recovery (R197) is no bill: it is in
+  // «Recupero», never in Spese.
   const empty = result.unassignedByBucket;
   const emptyBeds = [empty.spese + empty.commissione, empty.rata + empty.conguaglioPrec];
   conguagli.push([
@@ -726,7 +732,7 @@ export function buildConguaglioWorkbook(input: ExcelInput, generatedOn?: ISODate
     null,
     null,
     null,
-    ...[0, 1, 2, 3, 4, 5].map((c) =>
+    ...Array.from({ length: recoveryColumn ? 7 : 6 }, (_, c) =>
       euro(total([...columns.map((col) => col[c] ?? 0), emptyBeds[c] ?? 0])),
     ),
   ]);
@@ -762,7 +768,9 @@ export function buildConguaglioWorkbook(input: ExcelInput, generatedOn?: ISODate
   ]);
 
   const header = (name: ExcelSheetName, extra: string[] = []): XlsxCell[] =>
-    [...EXCEL_HEADERS[name], ...extra].map((value) => ({ kind: 'text', value }));
+    [...EXCEL_HEADERS[name], ...extra]
+      .filter((value) => recoveryColumn || value !== 'Recupero')
+      .map((value) => ({ kind: 'text', value }));
   // Question 5, R171: provisional unless closed (R5) with nothing waiting.
   const closing = input.closing;
   const provisional: XlsxCell[] = [
