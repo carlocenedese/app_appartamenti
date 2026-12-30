@@ -62,7 +62,7 @@ Grafico dello Storico: incassi affitto `#3730A3` | `#A5B4FC`, incassi bollette `
 - Distanze: solo 0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64.
 - Raggi: piccolo 8, medio 10, grande e card 14, pulsante 24 (a pillola), categoria tondo.
 - Pagina: margine laterale 32, sopra e sotto 20, tra le sezioni 22. Card: margine interno 16. Righe di elenco: 12 sopra e sotto.
-- Barra laterale larga 240, voce alta 36. Campo alto 44. Pulsante alto 44 (grande) o 36 (piccolo), margine laterale 20 o 14.
+- Barra laterale larga 240, voce alta 36; una voce che non sta in una riga va a capo e la sua riga cresce, non si taglia mai. Campo alto 44. Pulsante alto 44 (grande) o 36 (piccolo), margine laterale 20 o 14.
 - Ombre: nessuna sulle card ferme (bordo `neutri/filo` da 1 px). L'ombra compare solo sulle card cliccabili al passaggio del mouse, sui menu, sui suggerimenti e sulle finestre.
 
 ### Caratteri
