@@ -11,7 +11,7 @@ Cosa mostra ogni schermata e a quale sezione della specifica risponde è in `sch
 
 ## 1. Token
 
-Nel codice non si scrive mai un colore, una distanza o un raggio a mano: si usa il token. I nomi sono quelli delle variabili Figma; in CSS diventano proprietà personalizzate (`testo/primario` → `--testo-primario`).
+Nel codice non si scrive mai un colore, una distanza o un raggio a mano: si usa il token. I nomi sono quelli delle variabili Figma; in CSS diventano proprietà personalizzate (`testo/primario` → `--testo-primario`). In `tokens.css` stanno solo i token che l'app usa (`test/tokens.test.ts` lo controlla): una variabile Figma che nessuna schermata legge ancora (i colori del grafico dello Storico, `stato/rimborso`, `simbolo/inchiostro` e `accento`, la categoria affitto, la distanza 64, «Cifra grande») entra nel CSS e in questo elenco quando serve.
 
 ### Colori (chiaro | scuro)
 
@@ -36,9 +36,7 @@ Nel codice non si scrive mai un colore, una distanza o un raggio a mano: si usa 
 | `stato/in-regola/testo` · `pieno` · `fondo`  | `#16653F` · `#1F8A54` · `#E7F4EC` | `#7BD3A2` · `#4CC38A` · `#12301F` | verde                                                         |
 | `stato/da-fare/testo` · `pieno` · `fondo`    | `#7A4B00` · `#C98500` · `#FBF0D9` | `#F2C66D` · `#E6B24A` · `#332811` | giallo                                                        |
 | `stato/in-ritardo/testo` · `pieno` · `fondo` | `#A3201A` · `#C4271F` · `#FBE7E5` | `#FF8A80` · `#F0635A` · `#3A1917` | rosso                                                         |
-| `stato/rimborso/testo` · `pieno` · `fondo`   | `#3F4A5C` · `#56627A` · `#ECEEF2` | `#B7C2D6` · `#8E9BB5` · `#1F283A` | grigio-blu                                                    |
 | `fuoco`                                      | `#4338CA`                         | `#A5ABFF`                         | anello del fuoco da tastiera                                  |
-| `simbolo/inchiostro` · `accento`             | `#4338CA` · `#E05A38`             | `#8E95FF` · `#C43917`             | pettirosso                                                    |
 | `illustrazione/fondo`                        | `#FFFFFF`                         | `#FFFFFF`                         | fondo delle illustrazioni del benvenuto (uguale nei due temi) |
 
 Categorie (tondo con icona: fondo | segno):
@@ -51,15 +49,12 @@ Categorie (tondo con icona: fondo | segno):
 | internet   | `#FCE7F3` · `#BE185D` | `#3A1830` · `#F9A8D4` |
 | TARI       | `#F1ECE2` · `#6B5B3E` | `#2E2A22` · `#D6C7A8` |
 | condominio | `#EEF0F3` · `#475467` | `#262B33` · `#CBD5E1` |
-| affitto    | `#E8EAFD` · `#3730A3` | `#23264A` · `#A5B4FC` |
 | banca      | `#E6F1F7` · `#0B5C8A` | `#11293A` · `#7DD3FC` |
 | imposte    | `#F3EEE7` · `#7A4B12` | `#33281A` · `#E8C08A` |
 
-Grafico dello Storico: incassi affitto `#3730A3` | `#A5B4FC`, incassi bollette `#A5B4FC` | `#4F46E5`; costi bollette `#1E293B` | `#E2E8F0`, condominio `#475569` | `#94A3B8`, imposte `#94A3B8` | `#475569`, straordinarie `#CBD5E1` | `#334155`.
-
 ### Misure
 
-- Distanze: solo 0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64.
+- Distanze: solo 0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48.
 - Raggi: piccolo 8, medio 10, grande e card 14, pulsante 24 (a pillola), categoria tondo.
 - Pagina: margine laterale 32, sopra e sotto 20, tra le sezioni 22. Card: margine interno 16. Righe di elenco: 12 sopra e sotto.
 - Barra laterale larga 240, voce alta 36; una voce che non sta in una riga va a capo e la sua riga cresce, non si taglia mai. Campo alto 44. Pulsante alto 44 (grande) o 36 (piccolo), margine laterale 20 o 14.
@@ -85,7 +80,6 @@ Su macOS esce SF Pro, su Windows Segoe UI: l'app si vede un po' diversa sui due 
 | Titolo 1                             | 28                      | 600             |
 | Titolo 3 (nome dell'appartamento)    | 20                      | 600             |
 | Titolo 2 (titolo di sezione)         | 18                      | 600             |
-| Cifra grande                         | 52                      | 600             |
 | Cifra                                | 24                      | 600             |
 | Corpo                                | 15                      | 400 (forte 600) |
 | Voce                                 | 14,5                    | 500             |

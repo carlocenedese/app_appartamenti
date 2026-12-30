@@ -11,6 +11,13 @@ function declarations(selector: string): Map<string, string> {
   );
 }
 
+/** Everything that can read a token: the stylesheets, the code, the drawings and the page. */
+const readers = import.meta.glob<string>(['../src/**/*.{css,ts,svg}', '../index.html'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
 const themed = (value: string): boolean => /^#|^url\(/.test(value);
 
 const luminance = (hex: string): number => {
@@ -96,8 +103,18 @@ describe('tokens.css', () => {
     }
   });
 
+  it('declares no token that nothing reads (audit of 29 Dec 2026, 15 removed)', () => {
+    const read = new Set(
+      Object.values(readers).flatMap((text) =>
+        [...text.matchAll(/var\(\s*(--[a-z0-9-]+)/g)].map((m) => m[1]),
+      ),
+    );
+    expect(Object.keys(readers).length).toBeGreaterThan(100);
+    expect([...light.keys()].filter((name) => !read.has(name))).toEqual([]);
+  });
+
   it('uses only the allowed distances', () => {
-    const allowed = [0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64];
+    const allowed = [0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48];
     for (const [name, value] of light) {
       if (name.startsWith('--spazio-')) expect(allowed).toContain(Number.parseInt(value, 10));
     }
