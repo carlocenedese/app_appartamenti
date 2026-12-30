@@ -355,7 +355,7 @@ export const TEXT = texts<{
     setAsideInfo: [
       'Importando un estratto, Robin ha messo da parte queste righe: hanno lo stesso conto, giorno e importo di un movimento che ha già, oppure la banca le segna ancora come prenotate.',
       '«Tieni»: è un altro movimento, e Robin lo registra. «Escludi»: è lo stesso movimento, e la riga non viene registrata.',
-      'Tenuta per errore: escludi il movimento che la riga ha scritto, con «Escludi con motivo» e il motivo «Doppione».',
+      'Tenuta per errore: escludi il movimento che la riga ha scritto, con «Escludi con motivo» e il motivo «Doppione»; se è già abbinato o classificato, prima annulla quella conferma da Cronologia.',
       'Esclusa per errore: annulla l’importazione dell’estratto da Cronologia e importalo di nuovo; se dei suoi movimenti sono già confermati, prima vanno annullate quelle conferme. Anche un estratto successivo con la stessa riga la riporta qui.',
     ],
     setAsideUndo: '«Tieni» ed «Escludi» non hanno «Annulla».',
@@ -683,7 +683,7 @@ export const TEXT = texts<{
     setAsideInfo: [
       'While importing a bank statement, Robin set these rows aside: they have the same account, day and amount as a transaction it already has, or the bank still marks them as pending.',
       '«Keep»: it is another transaction, and Robin records it. «Exclude»: it is the same transaction, and the row is not recorded.',
-      'Kept by mistake: exclude the transaction the row wrote, with «Exclude with reason» and the reason «Duplicate».',
+      'Kept by mistake: exclude the transaction the row wrote, with «Exclude with reason» and the reason «Duplicate»; if it is already matched or classified, first undo that confirmation from History.',
       'Excluded by mistake: undo the import of the bank statement from History and import it again; if some of its transactions are already confirmed, those confirmations must be undone first. A later bank statement with the same row also brings it back here.',
     ],
     setAsideUndo: '«Keep» and «Exclude» have no «Undo».',

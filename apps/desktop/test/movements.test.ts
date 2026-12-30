@@ -1864,7 +1864,7 @@ describe('the rows an import set aside (audit BANK-1)', () => {
     expect(tip).toEqual([
       'Importando un estratto, Robin ha messo da parte queste righe: hanno lo stesso conto, giorno e importo di un movimento che ha già, oppure la banca le segna ancora come prenotate.',
       '«Tieni»: è un altro movimento, e Robin lo registra. «Escludi»: è lo stesso movimento, e la riga non viene registrata.',
-      'Tenuta per errore: escludi il movimento che la riga ha scritto, con «Escludi con motivo» e il motivo «Doppione».',
+      'Tenuta per errore: escludi il movimento che la riga ha scritto, con «Escludi con motivo» e il motivo «Doppione»; se è già abbinato o classificato, prima annulla quella conferma da Cronologia.',
       'Esclusa per errore: annulla l’importazione dell’estratto da Cronologia e importalo di nuovo; se dei suoi movimenti sono già confermati, prima vanno annullate quelle conferme. Anche un estratto successivo con la stessa riga la riporta qui.',
     ]);
     // In sight, before the click, only that neither action has an «Annulla».

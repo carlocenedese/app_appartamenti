@@ -377,7 +377,7 @@ describe('the rows an import set aside, in English (audit BANK-1)', () => {
     ).toEqual([
       'While importing a bank statement, Robin set these rows aside: they have the same account, day and amount as a transaction it already has, or the bank still marks them as pending.',
       '«Keep»: it is another transaction, and Robin records it. «Exclude»: it is the same transaction, and the row is not recorded.',
-      'Kept by mistake: exclude the transaction the row wrote, with «Exclude with reason» and the reason «Duplicate».',
+      'Kept by mistake: exclude the transaction the row wrote, with «Exclude with reason» and the reason «Duplicate»; if it is already matched or classified, first undo that confirmation from History.',
       'Excluded by mistake: undo the import of the bank statement from History and import it again; if some of its transactions are already confirmed, those confirmations must be undone first. A later bank statement with the same row also brings it back here.',
     ]);
     expect(box?.querySelector('p.muted')?.textContent).toBe('«Keep» and «Exclude» have no «Undo».');

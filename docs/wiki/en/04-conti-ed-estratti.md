@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: cdfb9d51ef73aaef -->
+<!-- FONTE: d4615242cc3a0bce -->
 
 # Accounts and bank statements
 
@@ -77,7 +77,7 @@ What happens next: the message says «Row kept: the transaction has been recorde
 
 If you made a mistake (the «i» beside the title of the list says it too):
 
-- you pressed «Keep», but it was the same transaction: in the list of transactions, further down, tick the transaction the row wrote, choose the «Reason» «Duplicate» and press «Exclude with reason» (see [Reconciliation](06-riconciliazione.md));
+- you pressed «Keep», but it was the same transaction: in the list of transactions, further down, tick the transaction the row wrote, choose the «Reason» «Duplicate» and press «Exclude with reason» (see [Reconciliation](06-riconciliazione.md)); if the transaction is already matched or classified it is no longer in that list: first undo that confirmation from History;
 - you pressed «Exclude», but it was another transaction: undo the import of the bank statement from «History» (see below) and import it again. If some of its transactions are already confirmed, those confirmations must be undone first. A later bank statement with the same row also brings it back to the list.
 
 **Example.** The first bank statement has a debit of 50,00 € on 10 October. The second one, which covers the same days, brings it in other words and also has another debit of 50,00 € on the same day, from another supplier. Robin sets both rows aside. On the first you press «Exclude», because it is the same debit; on the second you press «Keep», because it is a real debit.

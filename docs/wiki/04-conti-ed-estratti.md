@@ -76,7 +76,7 @@ Cosa succede dopo: il messaggio dice «Riga tenuta: il movimento è stato regist
 
 Se hai sbagliato (lo dice anche la «i» accanto al titolo dell'elenco):
 
-- hai premuto «Tieni», ma era lo stesso movimento: nell'elenco dei movimenti, più sotto, spunta il movimento che la riga ha scritto, scegli il «Motivo» «Doppione» e premi «Escludi con motivo» (vedi [Riconciliazione](06-riconciliazione.md));
+- hai premuto «Tieni», ma era lo stesso movimento: nell'elenco dei movimenti, più sotto, spunta il movimento che la riga ha scritto, scegli il «Motivo» «Doppione» e premi «Escludi con motivo» (vedi [Riconciliazione](06-riconciliazione.md)); se il movimento è già abbinato o classificato non è più in quell'elenco: prima annulla quella conferma da Cronologia;
 - hai premuto «Escludi», ma era un altro movimento: annulla l'importazione dell'estratto da «Cronologia» (vedi sotto) e importalo di nuovo. Se dei suoi movimenti sono già confermati, prima vanno annullate quelle conferme. Anche un estratto successivo con la stessa riga la riporta nell'elenco.
 
 **Esempio.** Il primo estratto ha un addebito di 50,00 € del 10 ottobre. Il secondo, che copre gli stessi giorni, lo riporta con altre parole e ha anche un altro addebito di 50,00 € dello stesso giorno, di un altro fornitore. Robin mette da parte tutte e due le righe. Sulla prima premi «Escludi», perché è lo stesso addebito; sulla seconda premi «Tieni», perché è un addebito vero.
