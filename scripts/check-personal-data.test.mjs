@@ -190,7 +190,7 @@ describe('scanText', () => {
   });
 
   it('flags a house number after an apartment name, not years or amounts', () => {
-    expect(kinds('Berchet 3, Pulci 2a, Lovarini_5, GAL. G. BERCHET 3')).toEqual([
+    expect(kinds('Berchet 901, Pulci 902a, Lovarini_903, GAL. G. BERCHET 901')).toEqual([
       'address',
       'address',
       'address',
@@ -317,7 +317,7 @@ describe('scanFiles and the command line', { timeout: 60_000 }, () => {
   });
 
   it('does not check addresses and paths in the files of the check itself, but does check names', () => {
-    const text = `Zorbaldo, Berchet 3, ${parts('/Users/', 'pinco')}\n`;
+    const text = `Zorbaldo, Berchet 901, ${parts('/Users/', 'pinco')}\n`;
     const root = makeRepo({
       'scripts/check-personal-data.mjs': text,
       'scripts/check-personal-data.test.mjs': `${text}${UNLISTED_IBAN}\n`,
