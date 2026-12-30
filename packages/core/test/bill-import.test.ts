@@ -192,6 +192,37 @@ describe('importBill', () => {
     },
   );
 
+  it('a date more than 12 months after the day of the reading waits for a person', async () => {
+    const { store, input, clock } = await setup();
+    const ahead = (fields: Record<string, unknown>) =>
+      importBill(
+        store,
+        {
+          ...input,
+          result: reading(input.result.fileHash, { fields: { ...input.result.fields, ...fields } }),
+        },
+        'user1',
+        clock,
+        ids('a'),
+      );
+    // The clock of the tests says 17 Nov 2026.
+    expect(
+      await ahead({ periodStart: field('2027-11-01'), periodEnd: field('2027-12-17') }),
+    ).toMatchObject({ status: 'da-rivedere', codes: ['date-far-ahead'] });
+    expect(await ahead({ issueDate: field('2027-12-17') })).toMatchObject({
+      status: 'da-rivedere',
+      codes: ['date-far-ahead'],
+      reasons: ['La data di emissione è oltre 12 mesi nel futuro: controlla la data sul PDF.'],
+    });
+    expect(
+      await ahead({
+        issueDate: field('2027-11-17'),
+        periodStart: field('2027-10-01'),
+        periodEnd: field('2027-11-17'),
+      }),
+    ).toMatchObject({ status: 'registrata-automaticamente' });
+  });
+
   it('a bill of two years ago inside a tenancy is still registered by itself', async () => {
     const { store, input, clock } = await setup();
     const tenancy = await store.readJson(recordPath('tenancy', 'ten-1'));

@@ -40,6 +40,7 @@ import {
 import type { Apartment, Bill, Instalment, PendingDocument } from './model';
 import { apartmentFolder } from './accounts';
 import { parseOrThrow } from './parse';
+import { isoDate } from './period';
 import { proposalFromExtraction, tariNoticePath } from './proposal';
 import type { Proposal, ProposalCheck } from './proposal';
 import { loadAll } from './store/load';
@@ -413,6 +414,8 @@ export async function importBill(
         (await loadAll(store, 'contract', ContractSchema)).records,
       ),
       supplies: (await loadAll(store, 'supply', SupplySchema)).records,
+      // user1, 30 Dec 2026: the day of the reading, for the check `date-far-ahead`.
+      today: isoDate(clock().slice(0, 10)),
       ...(input.outside === undefined ? {} : { outside: input.outside }),
       ...(legacy === undefined ? {} : { thresholds: legacy }),
     },
