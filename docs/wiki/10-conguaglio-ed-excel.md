@@ -110,6 +110,8 @@ Quando serve: dopo la chiusura arriva una bolletta tardiva o cambia un costo.
 
 La nota «dopo la chiusura c'è un conguaglio supplementare» compare nella riga in alto dell'Excel, e la Home segnala i conguagli supplementari da fare. Per segnare il saldo si usa lo stesso «Segna un saldo» di sopra, anche in parte. Nell'elenco del pannello vedi, per ogni inquilino, quanto resta da saldare o da restituire.
 
+Se nessun inquilino ha un importo, la differenza riguarda solo i proprietari (per esempio un costo arrivato dopo, su mesi senza inquilini): non c'è niente da segnare. La segnalazione in Home va via con «Riapri il conguaglio» e una nuova chiusura; dopo serve di nuovo «Segna inviato».
+
 Se il supplementare è fatto solo di affitto pagato in più e spostato nei mesi chiusi (un credito dell'inquilino), si segna come ogni altro supplementare: prima Robin lo rifiutava.
 
 ## Forfait da verificare e canone non incassato
