@@ -1669,6 +1669,12 @@ const PeriodSnapshotSchema = z.object({
   ),
   /** The months with no tenant present (plan 21; before, the empty beds), last year's condominium settlement excluded. */
   emptyBeds: CentsSchema,
+  /**
+   * Last year's condominium settlement of those months (data format 23, user1 on 30 Dec 2026): a
+   * change after closing is the owner's supplementary. A closing written before has none, which
+   * is not 0: nothing is compared.
+   */
+  emptyBedsConguaglioPrec: CentsSchema.optional(),
 });
 
 /**

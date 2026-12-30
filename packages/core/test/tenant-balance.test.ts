@@ -143,8 +143,8 @@ describe('closingOf, third review (finding 6)', () => {
   const tenancies: Tenancy[] = [];
 
   it("K: last year's condominium settlement changed after closing goes into each tenant's delta", () => {
-    // 6,00 more each for t-a and t-b; the empty beds' share (4,00 here) is not tracked: the
-    // snapshot keeps no empty-bed share of that settlement (open question d).
+    // 6,00 more each for t-a and t-b; the empty beds' share (4,00 here) is not tracked: this
+    // snapshot, written before data format 23, keeps no empty-bed share of that settlement.
     const result = closingOf(
       closed(),
       current([tenant('t-a', 1600, 3000), tenant('t-b', 1600, 3000)], 400),

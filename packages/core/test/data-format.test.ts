@@ -82,6 +82,8 @@ const FINGERPRINTS: Record<number, string> = {
   21: '20e66f4dc70341167bf3311ce5ee8877924b7ddbcc3fc97246d4e22e4af71e7c',
   // R611 (user1, 21 Dec 2026): outside of a shared TARI notice (utilities not in Robin).
   22: 'dc435335ccbbc0389d33275f27540659d73d3b5ccf7e6532a7c4b38e35339471',
+  // MONEY-4 (approved by user1, 30 Dec 2026): emptyBedsConguaglioPrec of a closing snapshot.
+  23: '8dc4d7d23a96ec13f67811ad1ea2e62028b0db5203df39cb5786aebe9f5186a6',
 };
 
 const SCHEMAS_DIR = fileURLToPath(new URL('../../../docs/schemas', import.meta.url));
