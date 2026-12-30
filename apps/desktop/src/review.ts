@@ -325,7 +325,7 @@ function trustedBar(input: ReviewInput): HTMLElement | undefined {
         const done = [
           TEXT.trusted(result),
           ...(emptyFiles.length === 0 ? [] : [INBOX.emptyFiles(emptyFiles)]),
-          ...(busy === 0 ? [] : [INBOX.busy(busy)]),
+          ...(busy === 0 ? [] : [INBOX.busy(busy, result.notMoved)]),
         ].join(' ');
         const { onWarn } = input;
         if (onWarn === undefined) told(input.toast, [done, ...same].join(' '), result.undo);

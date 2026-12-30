@@ -939,6 +939,21 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
       'Registrate 2 bollette. I PDF di 2 sono rimasti in Da_smistare. 2 PDF sono aperti in un altro programma: chiudili e premi «Controlla Da_smistare».',
       ['o1', 'o2'],
     );
+    // One of the two: «Il PDF» would not say which.
+    input.onRegisterTrusted = register({
+      registered: 2,
+      stayed: 0,
+      notMoved: 2,
+      busy: 1,
+      undo: ['o1', 'o2'],
+    });
+    draw();
+    button('Registra le 2').click();
+    await flush();
+    expect(input.toast).toHaveBeenLastCalledWith(
+      'Registrate 2 bollette. I PDF di 2 sono rimasti in Da_smistare. Uno è aperto in un altro programma: chiudilo e premi «Controlla Da_smistare».',
+      ['o1', 'o2'],
+    );
   });
 });
 

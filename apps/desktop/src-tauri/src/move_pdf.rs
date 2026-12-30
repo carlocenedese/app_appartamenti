@@ -74,26 +74,41 @@ fn plain_name(name: &OsStr) -> bool {
     })
 }
 
-/// Whether the file at `path` cannot be renamed now. Windows refuses to rename a file that another
-/// program (a PDF viewer, a scan under way) holds open without delete sharing, and refuses the
-/// same way to open it with delete access; the handle opened here closes at once.
+/// Whether the file at `path` cannot be renamed now because a program has it open. Windows refuses
+/// to rename a file that another program (a PDF viewer, a scan under way) holds open without
+/// delete sharing, and refuses the same way to open it with delete access; the handle opened here
+/// closes at once. Only that refusal is «open in another program»: any other failure of the open
+/// (no permission, a disk error) is an error, and nothing is created either way.
 #[cfg(windows)]
-fn held_open(path: &Path) -> bool {
+fn held_open(path: &Path) -> Result<bool, ReadError> {
     use std::os::windows::fs::OpenOptionsExt;
     const DELETE: u32 = 0x0001_0000;
     // FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE: whoever has it open is not disturbed.
     const SHARE_ALL: u32 = 0x7;
-    OpenOptions::new()
+    const ERROR_SHARING_VIOLATION: i32 = 32;
+    const ERROR_LOCK_VIOLATION: i32 = 33;
+    match OpenOptions::new()
         .access_mode(DELETE)
         .share_mode(SHARE_ALL)
         .open(path)
-        .is_err()
+    {
+        Ok(_) => Ok(false),
+        Err(error)
+            if matches!(
+                error.raw_os_error(),
+                Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)
+            ) =>
+        {
+            Ok(true)
+        }
+        Err(_) => Err(ReadError::Internal),
+    }
 }
 
 /// Elsewhere a file that is open can be renamed.
 #[cfg(not(windows))]
-fn held_open(_path: &Path) -> bool {
-    false
+fn held_open(_path: &Path) -> Result<bool, ReadError> {
+    Ok(false)
 }
 
 /// Moves the PDF `from` to `to` when its SHA-256 is `file_hash`. Both absolute and in the file
@@ -125,7 +140,7 @@ pub fn move_checked(
     if sha256(&source)? != file_hash {
         return Ok(MoveOutcome::NotTheFile);
     }
-    if held_open(&source) {
+    if held_open(&source)? {
         return Ok(MoveOutcome::Busy);
     }
     match OpenOptions::new()

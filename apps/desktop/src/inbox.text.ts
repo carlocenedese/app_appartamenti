@@ -13,8 +13,8 @@ export const TEXT = texts<{
    */
   registered: (n: number, stayed: number, already?: number) => string;
   emptyFiles: (paths: readonly string[]) => string;
-  /** After «il PDF è rimasto in Da_smistare»: `n` of them are open in another program. */
-  busy: (n: number) => string;
+  /** After «il PDF è rimasto in Da_smistare»: `n` of the `stayed` are open in another program. */
+  busy: (n: number, stayed?: number) => string;
   /** Each as `what (apartment)`. */
   samePeriod: (items: readonly string[]) => string;
   item: (what: string, apartment: string) => string;
@@ -55,9 +55,9 @@ export const TEXT = texts<{
     },
     emptyFiles: (paths) =>
       `${paths.length === 1 ? 'Togli a mano il file vuoto' : 'Togli a mano i file vuoti'} in ${list(paths)}.`,
-    busy: (n) =>
+    busy: (n, stayed = n) =>
       n === 1
-        ? 'Il PDF è aperto in un altro programma: chiudilo e premi «Controlla Da_smistare».'
+        ? `${stayed === 1 ? 'Il PDF' : 'Uno'} è aperto in un altro programma: chiudilo e premi «Controlla Da_smistare».`
         : `${String(n)} PDF sono aperti in un altro programma: chiudili e premi «Controlla Da_smistare».`,
     samePeriod: (items) =>
       `Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo per ${list(items)}: controlla in Bollette.`,
@@ -161,9 +161,9 @@ export const TEXT = texts<{
     },
     emptyFiles: (paths) =>
       `${paths.length === 1 ? 'Remove the empty file' : 'Remove the empty files'} in ${list(paths)} by hand.`,
-    busy: (n) =>
+    busy: (n, stayed = n) =>
       n === 1
-        ? 'The PDF is open in another program: close it and press «Check Da_smistare».'
+        ? `${stayed === 1 ? 'The PDF' : 'One'} is open in another program: close it and press «Check Da_smistare».`
         : `${String(n)} PDFs are open in another program: close them and press «Check Da_smistare».`,
     samePeriod: (items) =>
       `Note: there is already a bill of the same type and the same period for ${list(items)}: check in Bills.`,
