@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Cents } from '@bollette/core';
+import type { Cents, DepositStatus, YearMonth } from '@bollette/core';
+import { renderRent } from '../src/rent';
+import type { RentGrid } from '../src/rent-data';
 import { addRegistration, renderTenants } from '../src/tenants';
 import type { PeriodChoice } from '../src/settlement-data';
 import type { TenantLine, TenantsView } from '../src/tenants-data';
@@ -102,9 +104,101 @@ describe('the deposit sign (R548)', () => {
     ).toEqual([
       'Caparra versata, documenti a posto',
       'Caparra versata',
+      'Caparra diversa da quella attesa',
+      'Caparra non versata',
       'Caparra non impostata',
       '—Caparra trattenuta',
     ]);
+  });
+});
+
+describe('the deposit, the same in «Affitti» and in «Inquilini» (VISUAL-11)', () => {
+  it('has the same sign, the same word and the amount after it, in both tables', () => {
+    const facts: { status: DepositStatus; amount?: Cents; papers?: true }[] = [
+      { status: 'versata', amount: c(50000), papers: true },
+      { status: 'versata', amount: c(50000) },
+      { status: 'diversa', amount: c(20000) },
+      { status: 'mancante', amount: c(50000) },
+      { status: 'non-impostata' },
+    ];
+    const marks = (root: HTMLElement, cell: string) =>
+      [...root.querySelectorAll(`tbody ${cell} .deposit-mark`)].map((mark) => [
+        mark.firstElementChild?.className,
+        mark.firstElementChild?.getAttribute('aria-label'),
+        mark.textContent,
+      ]);
+    const rent = document.createElement('div');
+    renderRent(rent, {
+      kind: 'ready',
+      grid: {
+        label: '2026-27',
+        months: ['2026-10'] as YearMonth[],
+        current: '2026-10' as YearMonth,
+        rows: facts.map((deposit, i) => ({
+          tenantId: `t${String(i)}`,
+          name: `Inquilino ${String(i)}`,
+          monthly: c(45000),
+          deposit,
+          months: ['paid'],
+          collected: c(45000),
+        })),
+        expected: c(0),
+        collected: c(0),
+        toReceive: c(0),
+        deposits: { versate: 2, of: 5, paid: c(120000) },
+        monthCounts: [null],
+        regular: { n: 5, of: 5 },
+      } as RentGrid,
+    });
+    renderTenants(outlet, {
+      kind: 'ready',
+      view: {
+        ...VIEW,
+        handovers: [],
+        rows: facts.map(({ status, amount = c(0), papers }, i) =>
+          line({
+            tenantId: `t${String(i)}`,
+            deposit:
+              status === 'versata'
+                ? { state: status, amount, on: '2025-09-22', ...(papers ? { papers } : {}) }
+                : status === 'diversa'
+                  ? { state: status, amount, expected: c(50000) }
+                  : status === 'mancante'
+                    ? { state: status, amount }
+                    : { state: status },
+          } as Partial<TenantLine>),
+        ),
+      },
+      periods: PERIODS,
+      apartmentId: 'a1',
+      onPeriod: () => undefined,
+    });
+    const expected = [
+      ['sign sign-ok', 'Caparra versata, documenti a posto', '€ 500,00'],
+      ['sign sign-ok-soft', 'Caparra versata', '€ 500,00'],
+      ['sign sign-partial', 'Caparra diversa da quella attesa', '€ 200,00'],
+      ['sign sign-late', 'Caparra non versata', '€ 500,00'],
+      ['sign sign-todo', 'Caparra non impostata', ''],
+    ];
+    expect(marks(rent, 'td.deposit')).toEqual(expected);
+    expect(marks(outlet, 'td')).toEqual(expected);
+    // What only «Inquilini» knows comes under it: the day, or the amount expected; never the
+    // state in words, which the sign and the legend say.
+    expect(
+      [...outlet.querySelectorAll('tbody tr')].map(
+        (r) => r.querySelectorAll('td')[3]?.querySelector('.list-detail')?.textContent ?? '',
+      ),
+    ).toEqual(['versata 22/09/2025', 'versata 22/09/2025', 'attesa €\u00a0500,00', '', '']);
+    // One legend, in the same order; «Inquilini» adds what «Affitti» never shows.
+    const legend = (root: ParentNode, id: string) =>
+      [...(root.querySelector(`#${id}`)?.querySelectorAll('.legend-item') ?? [])].map(
+        (i) => i.textContent,
+      );
+    expect(legend(outlet, 'tenants-deposit-legend')).toEqual([
+      ...legend(rent, 'rent-deposit-legend'),
+      '—Caparra trattenuta',
+    ]);
+    expect(legend(rent, 'rent-deposit-legend')).toHaveLength(5);
   });
 });
 
@@ -189,7 +283,8 @@ describe('renderTenants', () => {
       );
     expect(rows.map(cells)).toEqual([
       ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 500,00versata 22/09/2025', '—', '—'],
-      ['', 'da dic 2025', '€ 450,00 + € 30,00', '€ 500,00attesa, non versata', '—', '2 note'],
+      // Not paid: the sign says it, as in «Affitti» (VISUAL-11), not words beside the amount.
+      ['', 'da dic 2025', '€ 450,00 + € 30,00', '€ 500,00', '—', '2 note'],
       ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '€ 500,00da restituire', '—', '1 nota'],
       // A deposit to set is up to the person: the triangle, named in the legend (audit A25).
       ['', 'ott 2025 – set 2027', '€ 450,00 + € 30,00', '', '—', '—'],

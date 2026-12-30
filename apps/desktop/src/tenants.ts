@@ -14,7 +14,7 @@ import { periodName } from './settlement';
 import { routeHash } from './shell';
 import type { RegistrationLine } from './registration-data';
 import type { ActionOutcome, PeriodChoice } from './settlement-data';
-import { DEPOSIT_PAPERS, DEPOSIT_SIGNS } from './rent';
+import { DEPOSIT_PAPERS, DEPOSIT_SIGNS, depositMark } from './rent';
 import { pageToDo } from './tenants-data';
 import type { DepositLine, DocumentGap, Situation, TenantLine, TenantsView } from './tenants-data';
 import { tabInfo } from './info-tip';
@@ -77,8 +77,6 @@ const DOCUMENT_SIGNS = {
   none: ['dash', TEXT.documents.none],
 } as const satisfies Record<string, Signed>;
 
-const PAID = DEPOSIT_SIGNS.versata;
-const NOT_SET: Signed = ['todo', TEXT.depositNotSet];
 const WITHHELD: Signed = ['dash', TEXT.depositWithheld];
 
 /** R518 (answer 17): beside the name, the page of the tenant has things to do. */
@@ -100,7 +98,7 @@ function documentsSign(line: TenantLine): Signed {
 }
 
 const DEPOSIT_DETAIL: Record<
-  Exclude<DepositLine['state'], 'non-impostata' | 'trattenuta' | 'versata' | 'diversa'>,
+  Extract<DepositLine['state'], 'restituita' | 'da-restituire'>,
   string
 > = TEXT.depositDetail;
 
@@ -150,28 +148,27 @@ function row(line: TenantLine, apartmentId: string): HTMLElement {
   );
   const deposit = el('td');
   const d = line.deposit;
-  // To set: up to the person, as the Home counts it (R415).
-  // The sign alone, named in the legend of the column (audit A25).
-  if (d.state === 'non-impostata') deposit.append(signOf(NOT_SET));
   // Nothing given back (#31, E6): «—» where the amount would be, not «da restituire».
-  else if (d.state === 'trattenuta') deposit.append(signOf(WITHHELD));
-  else {
-    const amount = el('span', 'list-title-plain', nbsp(formatEuro(d.amount)));
-    // R548: a deposit paid has its sign before the amount, full with its documents in order (as
-    // in «Affitti»).
-    if (d.state === 'versata') amount.prepend(signOf(d.papers === true ? DEPOSIT_PAPERS : PAID));
+  if (d.state === 'trattenuta') deposit.append(signOf(WITHHELD));
+  else if (d.state === 'restituita' || d.state === 'da-restituire') {
     deposit.append(
-      amount,
-      el(
-        'span',
-        'list-detail',
-        d.state === 'versata'
-          ? TEXT.paidOn(day(d.on))
-          : d.state === 'diversa'
-            ? TEXT.expected(nbsp(formatEuro(d.expected)))
-            : DEPOSIT_DETAIL[d.state],
+      el('span', 'list-title-plain', nbsp(formatEuro(d.amount))),
+      el('span', 'list-detail', DEPOSIT_DETAIL[d.state]),
+    );
+  } else {
+    // The states «Affitti» shows too, drawn as there (VISUAL-11, R548): the sign, then the
+    // amount. Under it only what the sign does not say: the day, or the amount expected.
+    deposit.append(
+      depositMark(
+        d.state,
+        d.state === 'non-impostata' ? undefined : d.amount,
+        d.state === 'versata' && d.papers === true,
       ),
     );
+    if (d.state === 'versata') deposit.append(el('span', 'list-detail', TEXT.paidOn(day(d.on))));
+    if (d.state === 'diversa') {
+      deposit.append(el('span', 'list-detail', TEXT.expected(nbsp(formatEuro(d.expected)))));
+    }
   }
   // The documents of the stay (plan 82): icon only, the missing ones said on hover; a form back
   // unsigned (plan 75) is the one up to the person.
@@ -244,7 +241,7 @@ function table(view: TenantsView, period: string, apartmentId: string): HTMLElem
   const depositHead = legendHeader(
     TEXT.deposit,
     'tenants-deposit-legend',
-    legendOf([DEPOSIT_PAPERS, PAID, NOT_SET, WITHHELD]),
+    legendOf([DEPOSIT_PAPERS, ...Object.values(DEPOSIT_SIGNS), WITHHELD]),
   );
   depositHead.classList.remove('state');
   head.append(
