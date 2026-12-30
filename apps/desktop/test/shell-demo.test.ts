@@ -31,6 +31,8 @@ const hoisted = vi.hoisted(() => ({
   reviewDocs: undefined as (() => Promise<unknown>) | undefined,
   /** The movements cannot be read. */
   movementsFail: false,
+  /** The rows an import set aside, in place of those of the folder when a test gives some. */
+  setAside: [] as unknown[],
   /** What «Importa da un’altra cartella» picks, or null when the dialog is cancelled. */
   pdfs: null as unknown,
   /** How many times the PDF dialog opened. */
@@ -71,7 +73,15 @@ vi.mock('../src/movements-data', async (importOriginal) => {
   return {
     ...real,
     loadMovementsPage: (...args: Parameters<typeof real.loadMovementsPage>) =>
-      hoisted.movementsFail ? Promise.reject(new Error('disk')) : real.loadMovementsPage(...args),
+      hoisted.movementsFail
+        ? Promise.reject(new Error('disk'))
+        : real
+            .loadMovementsPage(...args)
+            .then((page) =>
+              page === 'refused' || hoisted.setAside.length === 0
+                ? page
+                : { ...page, setAside: hoisted.setAside as typeof page.setAside },
+            ),
   };
 });
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
@@ -186,6 +196,7 @@ beforeEach(async () => {
   hoisted.reviewDocs = undefined;
   hoisted.review = undefined;
   hoisted.movementsFail = false;
+  hoisted.setAside = [];
   hoisted.pdfs = null;
   hoisted.picks = 0;
   document.body.replaceChildren();
@@ -1737,6 +1748,43 @@ describe('«Da rivedere» while it loads, and when the movements fail (UI audit 
     hoisted.review = { documents: 0, movements: 5 };
     found();
     await vi.waitFor(() => expect(chip()).toBe('5'));
+  });
+
+  it('the chip of «Movimenti» counts the rows an import set aside, listed on the page (audit BANK-1)', async () => {
+    // Invented: one row held as a possible duplicate, and no movement to review.
+    hoisted.setAside = [
+      {
+        statementId: 'st-1',
+        row: 2,
+        reason: 'possible-duplicate',
+        apartmentName: 'Appartamento A',
+        date: '2026-10-10',
+        amount: -5000,
+        description: 'SDD GAS SPA',
+        twins: ['SDD LUCE SRL'],
+      },
+    ];
+    await at('/#/movimenti');
+    const tab = () => document.querySelector('nav.tabs a[data-tab="movimenti"]');
+    await vi.waitFor(() => expect(tab()?.querySelector('.review-count')?.textContent).toBe('1'));
+    expect(
+      document.querySelectorAll('main [aria-label="Righe messe da parte"] tbody tr'),
+    ).toHaveLength(1);
+    // Rows to decide: Robin does not sleep over them.
+    expect(document.querySelector('main .empty-state')).toBeNull();
+    // Decided, the list is read again and the chip goes with the row.
+    hoisted.setAside = [];
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(document.querySelector('.rescan-button')).not.toBeNull());
+    location.hash = '#/movimenti';
+    await vi.waitFor(() => {
+      expect(document.querySelector('nav.tabs [aria-current="page"]')?.textContent).toBe(
+        'Movimenti',
+      );
+      expect(document.querySelector('main .empty-state')).not.toBeNull();
+    });
+    expect(document.querySelector('main [aria-label="Righe messe da parte"]')).toBeNull();
+    expect(tab()?.querySelector('.review-count')).toBeNull();
   });
 
   it('says a movement list that cannot be read with «Riprova», as the other pages', async () => {
