@@ -13,6 +13,19 @@ function declarations(selector: string): Map<string, string> {
 
 const themed = (value: string): boolean => /^#|^url\(/.test(value);
 
+const luminance = (hex: string): number => {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+/** The WCAG contrast of two colours written `#rrggbb`. */
+const contrast = (a: string, b: string): number => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
+};
+
 describe('tokens.css', () => {
   const light = declarations(':root');
   const dark = declarations(":root[data-theme='dark']");
@@ -43,17 +56,6 @@ describe('tokens.css', () => {
   });
 
   it('keeps every bird of an avatar at 3:1 on its circle, in both themes (R566)', () => {
-    const luminance = (hex: string): number => {
-      const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
-        const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
-        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const contrast = (a: string, b: string): number => {
-      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-      return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
-    };
     const colours = ['indaco', 'pettirosso', 'salvia', 'cielo', 'prugna', 'senape', 'ciliegia'];
     for (const theme of [light, dark]) {
       for (const c of [...colours, 'ardesia', 'laguna']) {
@@ -66,6 +68,32 @@ describe('tokens.css', () => {
       }
     }
     expect(light.get('--avatar-indaco-uccello')).toBe('#2e3a8c');
+  });
+
+  it('draws the secondary button apart from its ground, with a hover that shows, in both themes', () => {
+    // VISUAL-5, SCREENS-11: in dark the fill was the banner's own colour, and no hover showed.
+    for (const [name, theme] of [
+      ['light', light],
+      ['dark', dark],
+    ] as const) {
+      const of = (token: string): string => theme.get(token) ?? '';
+      const fill = of('--secondario-tenue');
+      const hover = of('--secondario-tenue-sopra');
+      const card = of('--neutri-superficie');
+      // As far from a card and from a banner as the light theme always was (1.26 and 1.12).
+      expect(contrast(fill, card), `${name}, on a card`).toBeGreaterThanOrEqual(1.25);
+      expect(contrast(fill, of('--neutri-incavo')), `${name}, on a banner`).toBeGreaterThanOrEqual(
+        1.1,
+      );
+      // The hover is a step further from the ground: darker in light, lighter in dark.
+      expect(contrast(hover, fill), `${name}, hover`).toBeGreaterThanOrEqual(1.1);
+      expect(contrast(hover, card), `${name}, hover side`).toBeGreaterThan(contrast(fill, card));
+      // Its words, and the initial of an avatar on the same fill, stay readable (REGOLE §2).
+      for (const ground of [fill, hover]) {
+        expect(contrast(of('--testo-collegamento'), ground), name).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(contrast(of('--testo-primario'), fill), name).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('uses only the allowed distances', () => {

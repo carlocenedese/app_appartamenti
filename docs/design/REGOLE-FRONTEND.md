@@ -27,7 +27,7 @@ Nel codice non si scrive mai un colore, una distanza o un raggio a mano: si usa 
 | `testo/collegamento`                         | `#4338CA`                         | `#A5ABFF`                         | collegamenti, pulsanti Testo e Secondario                     |
 | `accento/base` · `sopra` · `premuto`         | `#4338CA` · `#3B31B2` · `#3730A3` | `#8E95FF` · `#9CA2FF` · `#A9AEFF` | pulsante Primario                                             |
 | `accento/su`                                 | `#FFFFFF`                         | `#0B1220`                         | testo e icona sul Primario                                    |
-| `secondario/tenue` · `tenue-sopra`           | `#E3E4F6` · `#E6E7F7`             | `#1A2440` · `#172038`             | fondo del pulsante Secondario                                 |
+| `secondario/tenue` · `tenue-sopra`           | `#E3E4F6` · `#D5D7F1`             | `#27325F` · `#303D73`             | fondo del pulsante Secondario, e col mouse sopra              |
 | `barra/fondo`                                | `#E9EAF7`                         | `#070C16`                         | barra laterale                                                |
 | `barra/attiva` · `attiva-testo`              | `#D9DBF3` · `#3730A3`             | `#1A2440` · `#FFFFFF`             | voce attiva                                                   |
 | `barra/contatore` · `su-contatore`           | `#4338CA` · `#FFFFFF`             | `#8E95FF` · `#0B1220`             | pallino col numero                                            |
