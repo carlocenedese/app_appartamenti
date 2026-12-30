@@ -68,7 +68,10 @@ describe('buildConguaglioWorkbook on the fixture', () => {
   it('has the four sheets with the headers of EXCEL_HEADERS', () => {
     expect(book.sheets.map((s) => s.name)).toEqual([...EXCEL_SHEETS]);
     expect(rowsOf(get('Bollette'))[1]).toEqual(EXCEL_HEADERS.Bollette);
-    expect(rowsOf(get('Conguagli'))[1]).toEqual(EXCEL_HEADERS.Conguagli);
+    // No recovery in the fixture: no column «Recupero» (user1, 30 Dec 2026).
+    expect(rowsOf(get('Conguagli'))[1]).toEqual(
+      EXCEL_HEADERS.Conguagli.filter((h) => h !== 'Recupero'),
+    );
     expect(rowsOf(get('Affitti versati'))[0]).toEqual([
       ...EXCEL_HEADERS['Affitti versati'],
       ...MONTHS,
@@ -466,7 +469,12 @@ describe('paid, residual and status of the settlement (question 3)', () => {
       ?.slice(7);
 
   it('has the three columns after Conguaglio', () => {
-    expect(EXCEL_HEADERS.Conguagli.slice(7)).toEqual(['Conguaglio', 'Versato', 'Residuo', 'Stato']);
+    expect(EXCEL_HEADERS.Conguagli.slice(-4)).toEqual([
+      'Conguaglio',
+      'Versato',
+      'Residuo',
+      'Stato',
+    ]);
   });
 
   it('is partial while a payment is not in the statement, even when the total is paid', () => {

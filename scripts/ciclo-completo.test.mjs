@@ -1317,16 +1317,18 @@ describe.sequential('ciclo completo: verifiche incrociate', () => {
             id,
             {
               calc: {
-                spese: c.spese + c.commissione + (c.recupero ?? 0),
+                spese: c.spese + c.commissione,
                 condominio: c.condominio.rata + c.condominio.conguaglioPrec,
+                recupero: c.recupero ?? 0,
                 forfait: c.forfaitIncassato,
                 due: c.due,
               },
               excel: {
                 spese: cents(x[4]),
                 condominio: cents(x[5]),
-                forfait: cents(x[6]),
-                due: cents(x[7]),
+                recupero: cents(x[6]),
+                forfait: cents(x[7]),
+                due: cents(x[8]),
               },
             },
           ];
@@ -1342,18 +1344,26 @@ describe.sequential('ciclo completo: verifiche incrociate', () => {
     // months, then 22,36; the odd cent of a month to the first id, `t-due`).
     expect(Object.fromEntries(Object.entries(t).map(([id, v]) => [id, v.calc]))).toEqual({
       't-uno': {
-        spese: 10500 + 40 + 1000 - 1500 + 4472,
+        spese: 10500 + 40 + 4472,
         condominio: 7200 + 2400,
+        recupero: 1000 - 1500,
         forfait: 60000,
         due: -40360 + 4472,
       },
       't-due': {
         spese: 10500 + 40 + 3357,
         condominio: 7200 + 1200,
+        recupero: 0,
         forfait: 30000,
         due: -11060 + 3357,
       },
-      't-tre': { spese: 1000 + 1118, condominio: 1200, forfait: 30000, due: -27800 + 1118 },
+      't-tre': {
+        spese: 1118,
+        condominio: 1200,
+        recupero: 1000,
+        forfait: 30000,
+        due: -27800 + 1118,
+      },
     });
     // The matched debits of A (gas, luce + commission, condominio, TARI share) less the owner share of the rata
     // (18,00 a year / 3) are exactly what the tenants carry, and the «Quota nel periodo» total.
@@ -1373,7 +1383,11 @@ describe.sequential('ciclo completo: verifiche incrociate', () => {
     const total = shared.sheets['Appartamento-A'].Bollette.find((r) => r[0] === 'Totale');
     expect(cents(total[9])).toBe(matched - 600);
     const totals = shared.sheets['Appartamento-A'].Conguagli.find((r) => r[0] === 'Totale');
-    expect([cents(totals[4]) + cents(totals[5])]).toEqual([carried + 1000 + 1000 - 1500]);
+    // The recoveries have their column (user1, 30 Dec 2026): Spese + Condominio is the bills.
+    expect([cents(totals[4]) + cents(totals[5]), cents(totals[6])]).toEqual([
+      carried,
+      1000 + 1000 - 1500,
+    ]);
     // B: one tenant on two beds bears it all (plan 21, decided by user1 on 19 Nov 2026), nothing to
     // the owners; TARI 75,53 = 18,88 or 18,89 a month.
     expect(shared.calc['apt-b'].tenants[0]).toMatchObject({
