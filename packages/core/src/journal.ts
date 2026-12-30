@@ -1335,3 +1335,26 @@ export async function damagedJournalFiles(
     blockedBy: reasons,
   }));
 }
+
+/**
+ * Sets aside the damaged operation files, all or none: only when every one of them is safe to set
+ * aside (`damagedJournalFiles`, read again here, right before the first move). `move` is the
+ * platform's move, which never replaces a file and answers `'moved'` when it did (`moveFile` of
+ * the desktop store, `moveFileNoOverwrite` of store-fs). Nothing is deleted.
+ * - `set-aside`: every damaged file is at its `setAsideTo`;
+ * - `none`: no file is damaged (any more);
+ * - `not-safe`: one of them cannot be set aside safely; nothing was moved;
+ * - `not-moved`: a move did not happen; it stops there, and a file moved before it stays aside.
+ */
+export async function setAsideDamagedJournalFiles(
+  store: Store,
+  move: (from: string, to: string) => Promise<string>,
+): Promise<'set-aside' | 'none' | 'not-safe' | 'not-moved'> {
+  const files = await damagedJournalFiles(store);
+  if (files.length === 0) return 'none';
+  if (files.some((file) => !file.safeToSetAside)) return 'not-safe';
+  for (const file of files) {
+    if ((await move(file.path, file.setAsideTo)) !== 'moved') return 'not-moved';
+  }
+  return 'set-aside';
+}

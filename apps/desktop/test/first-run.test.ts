@@ -1588,7 +1588,8 @@ describe('renderFirstRun: opening a folder', () => {
     renderFirstRun(root, input());
     await screen('Sola lettura');
     expect(buttonNamed('Ripara')).toBeUndefined();
-    expect(root.textContent).toContain('Aspetta che Dropbox finisca');
+    // True for a folder that is not in Dropbox too (STORE-4).
+    expect(root.textContent).toContain('Aspetta che finisca la sincronizzazione e ricontrolla');
     expect(root.textContent).not.toContain('usa «Ripara»');
     fs.put(`${ROOT}/_app/journal/2026-11-13T10-00-00.000Z-u-1-zz.json`, '{}');
     buttonNamed('Ricontrolla').click();

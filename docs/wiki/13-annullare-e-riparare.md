@@ -91,6 +91,16 @@ Altri riquadri dicono «Alcuni file della cartella non si possono usare.», «Dr
 - Un file rovinato si ripristina dalla cronologia delle versioni di Dropbox, senza cancellarlo.
 - Una copia in conflitto va confrontata con il file originale e, se non serve, spostata fuori dalla cartella `_app`. Robin non sceglie da solo.
 
+### Un file del registro vuoto o rovinato
+
+Può succedere se il computer si spegne mentre Robin salva, o se la sincronizzazione porta un file a metà. Il riquadro dice «Un file del registro delle modifiche è vuoto o rovinato.» e la cartella è in sola lettura.
+
+1. Aspetta che finisca la sincronizzazione e premi «Ricontrolla»: se il file stava ancora arrivando, il riquadro sparisce.
+2. Se resta e accanto a «Ricontrolla» c'è «Metti da parte», premilo. Robin lo propone solo quando vede che quel file non ha lasciato niente nei dati.
+3. Se «Metti da parte» non c'è, ripristina il file, senza cancellarlo, da una versione precedente (per esempio dalla cronologia delle versioni di Dropbox) o da una copia di sicurezza, poi premi «Ricontrolla».
+
+Cosa succede dopo: «File messo da parte. Se una modifica recente manca, rifalla.» Robin sposta il file nella cartella `_app/journal-danneggiati`, senza cancellarlo, e la cartella torna modificabile. La modifica che quel file registrava non è nei dati: controlla l'ultima cosa che avevi fatto e, se manca, rifalla. Se Robin dice «Non è stato possibile mettere da parte il file. Riprova tra poco.», il file è ancora al suo posto.
+
 ## Riferimenti mancanti
 
 Robin sa elencare i dati che puntano a un dato mancante, ma questa operazione oggi non ha una schermata: chiedi a chi gestisce Robin.

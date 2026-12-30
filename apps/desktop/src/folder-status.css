@@ -11,7 +11,10 @@
   gap: var(--spazio-12);
 }
 
-/* Banner (REGOLE §4 «Avvisi»): tone background, robin of the tone or the «i», at most one button. */
+/*
+ * Banner (REGOLE §4 «Avvisi»): tone background, robin of the tone or the «i», at most one button;
+ * two only for a damaged file of the change log, «Ricontrolla» and «Metti da parte» (STORE-4).
+ */
 .banner {
   display: flex;
   align-items: center;

@@ -56,4 +56,58 @@ describe('the banners of a read-only folder in English', () => {
     expect(one.querySelector('.fork-summary')?.getAttribute('lang')).toBe('it');
     expect(one.querySelector('.fork-version button')?.textContent).toBe('Keep this one');
   });
+
+  it('a damaged file of the change log: what to do, «Set aside» and its messages (STORE-4)', async () => {
+    const draw = (canSetAside: boolean, result: 'set-aside' | 'not-moved' = 'set-aside') => {
+      const root = document.createElement('div');
+      const toast = vi.fn();
+      renderFolderStatus(root, {
+        reasons: [
+          {
+            code: 'damaged-journal',
+            paths: ['_app/journal/x.json'],
+            ...(canSetAside ? { canSetAside } : {}),
+          },
+        ],
+        actions: {
+          recheck: vi.fn(),
+          raise: vi.fn(() => Promise.resolve()),
+          repair: vi.fn(() => Promise.resolve('repaired' as const)),
+          canKeep: true,
+          versions: vi.fn(() => Promise.resolve([])),
+          keep: vi.fn(() => Promise.resolve()),
+          setAside: () => Promise.resolve(result),
+        },
+        toast,
+      });
+      const buttons = [...root.querySelectorAll('button')];
+      return { root, toast, buttons, detail: root.querySelector('.banner-detail')?.textContent };
+    };
+    const plain = draw(false);
+    expect(plain.root.querySelector('.banner-title')?.textContent).toBe(
+      'A file of the change log is empty or damaged.',
+    );
+    expect(plain.detail).toBe(
+      'Wait for the sync to finish and check again. If it persists, restore it, without deleting it, from an earlier version (for example from the version history of Dropbox) or from a backup.',
+    );
+    expect(plain.buttons.map((b) => b.textContent)).toEqual(['Check again']);
+
+    const safe = draw(true);
+    expect(safe.detail).toBe(
+      'Wait for the sync to finish and check again. If it persists, set it aside: Robin moves it out of the change log, without deleting it.',
+    );
+    expect(safe.buttons.map((b) => b.textContent)).toEqual(['Check again', 'Set aside']);
+    safe.buttons[1]?.click();
+    await flush();
+    expect(safe.toast).toHaveBeenCalledWith(
+      'File set aside. If a recent change is missing, make it again.',
+    );
+
+    const stuck = draw(true, 'not-moved');
+    stuck.buttons[1]?.click();
+    await flush();
+    expect(stuck.root.querySelector('[role="alert"]')?.textContent).toBe(
+      'The file could not be set aside. Try again in a moment.',
+    );
+  });
 });

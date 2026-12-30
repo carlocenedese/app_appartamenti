@@ -853,6 +853,7 @@ export async function showShellDemo(
       clock,
       newId,
       recheck,
+      move: (from, to) => store.moveFile(from, to),
     });
   }
 

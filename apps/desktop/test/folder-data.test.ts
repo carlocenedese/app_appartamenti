@@ -19,6 +19,7 @@ const actions = () =>
     recheck: () => {
       rechecks += 1;
     },
+    move: (from, to) => store.moveFile(from, to),
   });
 
 beforeEach(async () => {
@@ -81,6 +82,56 @@ describe('assessFolder and folderActions', () => {
       'both',
     );
     expect(await broken.repair(['_app/dati/user/nessuno.json'])).toBe('refused');
+  });
+
+  describe('a damaged file of the change log (STORE-4)', () => {
+    const NAME = '20261113T100100000Z-u9-zzz.json';
+    const journal = () =>
+      [...fs.files.keys()].filter((path) => path.startsWith(`${ROOT}/_app/journal/`));
+
+    it('is set aside when that is safe, nothing deleted, and the folder is writable again', async () => {
+      // As a save cut by a power failure leaves it: the name is there, the content is not.
+      fs.put(`${ROOT}/_app/journal/${NAME}`, '');
+      expect(await assessFolder(store)).toEqual([
+        { code: 'damaged-journal', paths: [`_app/journal/${NAME}`], canSetAside: true },
+      ]);
+      expect(await actions().setAside?.()).toBe('set-aside');
+      expect(fs.files.has(`${ROOT}/_app/journal/${NAME}`)).toBe(false);
+      expect(fs.files.get(`${ROOT}/_app/journal-danneggiati/${NAME}`)).toHaveLength(0);
+      expect(await assessFolder(store)).toEqual([]);
+      // Again: nothing to do.
+      expect(await actions().setAside?.()).toBe('none');
+    });
+
+    it('is left where it is when the operation it held wrote data nothing else explains', async () => {
+      const before = journal();
+      for (const path of before) fs.put(path, '{"id": "op');
+      const reasons = await assessFolder(store);
+      expect(reasons.find(({ code }) => code === 'damaged-journal')?.canSetAside).toBeUndefined();
+      expect(await actions().setAside?.()).toBe('not-safe');
+      expect(journal()).toEqual(before);
+      expect([...fs.files.keys()].some((path) => path.includes('journal-danneggiati'))).toBe(false);
+    });
+
+    it('says that it did not move when a file of that name is already aside', async () => {
+      fs.put(`${ROOT}/_app/journal/${NAME}`, '');
+      fs.dirs.add(`${ROOT}/_app/journal-danneggiati`);
+      fs.put(`${ROOT}/_app/journal-danneggiati/${NAME}`, 'set aside before');
+      expect(await actions().setAside?.()).toBe('not-moved');
+      expect(fs.files.has(`${ROOT}/_app/journal/${NAME}`)).toBe(true);
+      expect(
+        new TextDecoder().decode(fs.files.get(`${ROOT}/_app/journal-danneggiati/${NAME}`)),
+      ).toBe('set aside before');
+    });
+
+    it('is not offered without a way to move files', () => {
+      const plain = folderActions(store, {
+        clock: () => NOW,
+        newId: () => 'x',
+        recheck: () => undefined,
+      });
+      expect(plain.setAside).toBeUndefined();
+    });
   });
 
   it('has no versions to choose for a record that is not forked, and passes recheck on', async () => {

@@ -54,8 +54,9 @@ export const TEXT = texts({
       'damaged-journal': {
         title: 'Un file del registro delle modifiche è vuoto o rovinato.',
         detail: () =>
-          'Aspetta che Dropbox finisca e ricontrolla; se resta, ripristinalo dalla cronologia delle ' +
-          'versioni di Dropbox, senza cancellarlo.',
+          'Aspetta che finisca la sincronizzazione e ricontrolla. Se resta, ripristinalo, senza ' +
+          'cancellarlo, da una versione precedente (per esempio dalla cronologia delle versioni di ' +
+          'Dropbox) o da una copia di sicurezza.',
       },
       diverged: {
         title: 'Alcuni dati non sono ancora come dice il registro.',
@@ -84,6 +85,12 @@ export const TEXT = texts({
     whoAreYou: 'Per scegliere, Robin deve sapere chi sei: scegli il tuo nome al primo avvio.',
     versionsUnread: 'Non è stato possibile leggere le versioni. Usa «Ricontrolla».',
     showFiles: 'Mostra i file',
+    setAside: 'Metti da parte',
+    setAsideDetail:
+      'Aspetta che finisca la sincronizzazione e ricontrolla. Se resta, mettilo da parte: Robin ' +
+      'lo sposta fuori dal registro, senza cancellarlo.',
+    setAsideDone: 'File messo da parte. Se una modifica recente manca, rifalla.',
+    notSetAside: 'Non è stato possibile mettere da parte il file. Riprova tra poco.',
     raised: 'Dati della cartella aggiornati.',
     notRaised: 'Non è stato possibile aggiornare i dati della cartella. Riprova tra poco.',
     repaired: 'Cartella riparata.',
@@ -144,8 +151,9 @@ export const TEXT = texts({
       'damaged-journal': {
         title: 'A file of the change log is empty or damaged.',
         detail: () =>
-          'Wait for Dropbox to finish and check again; if it persists, restore it from the version ' +
-          'history of Dropbox, without deleting it.',
+          'Wait for the sync to finish and check again. If it persists, restore it, without ' +
+          'deleting it, from an earlier version (for example from the version history of Dropbox) ' +
+          'or from a backup.',
       },
       diverged: {
         title: 'Some data are not yet as the change log says.',
@@ -174,6 +182,12 @@ export const TEXT = texts({
     whoAreYou: 'To choose, Robin needs to know who you are: choose your name at the first start.',
     versionsUnread: 'The versions could not be read. Use «Check again».',
     showFiles: 'Show the files',
+    setAside: 'Set aside',
+    setAsideDetail:
+      'Wait for the sync to finish and check again. If it persists, set it aside: Robin moves it ' +
+      'out of the change log, without deleting it.',
+    setAsideDone: 'File set aside. If a recent change is missing, make it again.',
+    notSetAside: 'The file could not be set aside. Try again in a moment.',
     raised: 'Folder data refreshed.',
     notRaised: 'The folder data could not be refreshed. Try again in a moment.',
     repaired: 'Folder repaired.',

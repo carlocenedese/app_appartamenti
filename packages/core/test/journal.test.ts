@@ -10,6 +10,7 @@ import {
   readJournal,
   recordPath,
   damagedJournalFiles,
+  setAsideDamagedJournalFiles,
   BillSchema,
   NoteSchema,
   forkVersions,
@@ -1507,6 +1508,72 @@ describe('damaged operation files (revisione 2026-11-18, G4)', () => {
     store.putRaw(await opFile(store, 1), '{"id": "op');
     const [file] = await damagedJournalFiles(store, kinds);
     expect(file).toMatchObject({ safeToSetAside: false, blockedBy: ['broken-chain'] });
+  });
+
+  describe('setAsideDamagedJournalFiles (STORE-4)', () => {
+    const ASIDE = '_app/journal-danneggiati';
+    /** The platform's move on the store of the tests: never over a file, `moved` when done. */
+    const mover = (store: MemoryStore) => {
+      const moves: [string, string][] = [];
+      const move = (from: string, to: string): Promise<string> => {
+        const text = store.getRaw(from);
+        if (text === undefined) return Promise.resolve('missing');
+        if (store.getRaw(to) !== undefined) return Promise.resolve('file-exists');
+        store.putRaw(to, text);
+        store.delete(from);
+        moves.push([from, to]);
+        return Promise.resolve('moved');
+      };
+      return { move, moves };
+    };
+
+    it('moves a safe file to its name aside, nothing deleted, and a second run does nothing', async () => {
+      const { store, commit } = setup();
+      await commit(createBill());
+      store.putRaw(`${JOURNAL_DIR}/20261102T100000000Z-u9-zzz.json`, '{"id": "op');
+      const { move, moves } = mover(store);
+      expect(await setAsideDamagedJournalFiles(store, move)).toBe('set-aside');
+      expect(moves).toEqual([
+        [
+          `${JOURNAL_DIR}/20261102T100000000Z-u9-zzz.json`,
+          `${ASIDE}/20261102T100000000Z-u9-zzz.json`,
+        ],
+      ]);
+      expect(store.getRaw(`${ASIDE}/20261102T100000000Z-u9-zzz.json`)).toBe('{"id": "op');
+      expect((await readJournal(store)).problems).toEqual([]);
+      expect(await checkConsistency(store)).toEqual([]);
+      expect(await setAsideDamagedJournalFiles(store, move)).toBe('none');
+      expect(moves).toHaveLength(1);
+    });
+
+    it('moves nothing when a damaged file is not safe to set aside', async () => {
+      const { store, commit } = setup();
+      await commit(createBill());
+      await commit(changeBill(await store.readJson(BILL_PATH), bill('bill-1', { amount: 2 })));
+      const last = await opFile(store, 1);
+      store.putRaw(last, (store.getRaw(last) ?? '').slice(0, 40));
+      // A second damaged file, that alone would be safe: all or none.
+      store.putRaw(`${JOURNAL_DIR}/20261102T100000000Z-u9-zzz.json`, '');
+      const { move, moves } = mover(store);
+      expect(await setAsideDamagedJournalFiles(store, move)).toBe('not-safe');
+      expect(moves).toEqual([]);
+      expect(await store.list(ASIDE)).toEqual([]);
+      expect(store.getRaw(last)).toHaveLength(40);
+    });
+
+    it('never moves over a file already aside, and says that it did not move', async () => {
+      const { store, commit } = setup();
+      await commit(createBill());
+      store.putRaw(`${JOURNAL_DIR}/a.json`, '');
+      store.putRaw(`${JOURNAL_DIR}/b.json`, '');
+      store.putRaw(`${ASIDE}/b.json`, 'set aside before');
+      const { move, moves } = mover(store);
+      expect(await setAsideDamagedJournalFiles(store, move)).toBe('not-moved');
+      // The first went; the second stays in the journal, and what was aside is untouched.
+      expect(moves).toEqual([[`${JOURNAL_DIR}/a.json`, `${ASIDE}/a.json`]]);
+      expect(store.getRaw(`${JOURNAL_DIR}/b.json`)).toBe('');
+      expect(store.getRaw(`${ASIDE}/b.json`)).toBe('set aside before');
+    });
   });
 
   it('lists nothing for a sound journal, nor for a file from a newer app', async () => {

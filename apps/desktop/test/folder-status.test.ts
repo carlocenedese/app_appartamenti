@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReadOnlyCode, ReadOnlyReason } from '@bollette/core';
 import { localTime, renderFolderStatus } from '../src/folder-status';
-import type { ForkVersion } from '../src/folder-status';
+import type { FolderActions, ForkVersion } from '../src/folder-status';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const reason = (code: ReadOnlyCode, paths = ['_app/dati/bill/b1.json']): ReadOnlyReason => ({
@@ -22,6 +22,9 @@ const makeActions = () => ({
   canKeep: true,
   versions: vi.fn<(path: string) => Promise<ForkVersion[]>>(() => Promise.resolve(versions)),
   keep: vi.fn<(path: string, opId: string) => Promise<void>>(() => Promise.resolve()),
+  setAside: vi.fn<() => Promise<'set-aside' | 'none' | 'not-safe' | 'not-moved'>>(() =>
+    Promise.resolve('set-aside'),
+  ),
 });
 
 let root: HTMLElement;
@@ -129,6 +132,84 @@ describe('renderFolderStatus', () => {
     expect(root.querySelector('[role="alert"]')?.textContent).toBe(
       'Non è stato possibile riparare la cartella. Riprova tra poco.',
     );
+  });
+
+  describe('a damaged file of the change log (STORE-4)', () => {
+    const FILE = '_app/journal/20261102T100000000Z-u9-zzz.json';
+    const damaged = (canSetAside: boolean): ReadOnlyReason => ({
+      code: 'damaged-journal',
+      paths: [FILE],
+      ...(canSetAside ? { canSetAside } : {}),
+    });
+    const buttons = () => [...root.querySelectorAll('button')].map((b) => b.textContent);
+    const NOT_MOVED = 'Non è stato possibile mettere da parte il file. Riprova tra poco.';
+
+    it('stays with «Ricontrolla» alone when it is not safe to set aside, in words true without Dropbox', () => {
+      render(damaged(false));
+      expect(buttons()).toEqual(['Ricontrolla']);
+      expect(root.querySelector('.banner-detail')?.textContent).toBe(
+        'Aspetta che finisca la sincronizzazione e ricontrolla. Se resta, ripristinalo, senza cancellarlo, da una versione precedente (per esempio dalla cronologia delle versioni di Dropbox) o da una copia di sicurezza.',
+      );
+      button('Ricontrolla').click();
+      expect(actions.recheck).toHaveBeenCalledOnce();
+      expect(actions.setAside).not.toHaveBeenCalled();
+    });
+
+    it('offers «Metti da parte» beside «Ricontrolla» when every file is safe to set aside', async () => {
+      render(damaged(true));
+      expect(buttons()).toEqual(['Ricontrolla', 'Metti da parte']);
+      expect(root.querySelector('.banner-detail')?.textContent).toBe(
+        'Aspetta che finisca la sincronizzazione e ricontrolla. Se resta, mettilo da parte: Robin lo sposta fuori dal registro, senza cancellarlo.',
+      );
+      // Which file it is stays one click away.
+      expect([...root.querySelectorAll('.banner-files li')].map((li) => li.textContent)).toEqual([
+        FILE,
+      ]);
+      button('Metti da parte').click();
+      expect(button('Metti da parte').disabled).toBe(true);
+      await flush();
+      expect(actions.setAside).toHaveBeenCalledOnce();
+      expect(toast).toHaveBeenCalledWith(
+        'File messo da parte. Se una modifica recente manca, rifalla.',
+      );
+      expect(actions.recheck).toHaveBeenCalledOnce();
+    });
+
+    it('only checks again when nothing was moved: the file is sound now, or no longer safe to move', async () => {
+      for (const result of ['none', 'not-safe'] as const) {
+        actions.setAside.mockResolvedValueOnce(result);
+        render(damaged(true));
+        button('Metti da parte').click();
+        await flush();
+      }
+      expect(toast).not.toHaveBeenCalled();
+      expect(actions.recheck).toHaveBeenCalledTimes(2);
+    });
+
+    it('says under the banner when the file could not be moved, never the error', async () => {
+      actions.setAside.mockResolvedValueOnce('not-moved');
+      render(damaged(true));
+      button('Metti da parte').click();
+      await flush();
+      expect(root.querySelector('[role="alert"]')?.textContent).toBe(NOT_MOVED);
+      expect(button('Metti da parte').disabled).toBe(false);
+
+      actions.setAside.mockRejectedValueOnce(new Error('/percorso/segreto'));
+      button('Metti da parte').click();
+      await flush();
+      expect(root.querySelector('[role="alert"]')?.textContent).toBe(NOT_MOVED);
+      expect(root.textContent).not.toContain('segreto');
+      expect(toast).not.toHaveBeenCalled();
+      expect(actions.recheck).not.toHaveBeenCalled();
+    });
+
+    it('does not offer it where the folder has no way to move files', () => {
+      const plain: FolderActions = { ...actions };
+      delete plain.setAside;
+      renderFolderStatus(root, { reasons: [damaged(true)], actions: plain, toast });
+      expect(buttons()).toEqual(['Ricontrolla']);
+      expect(root.querySelector('.banner-detail')?.textContent).toContain('ripristinalo');
+    });
   });
 
   it('lets the person choose the version to keep of a record changed in two places', async () => {

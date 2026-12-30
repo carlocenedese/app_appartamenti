@@ -1336,6 +1336,25 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     await vi.waitFor(() => expect(toastText()).toContain('spostati nel Cestino'));
   });
 
+  it('a damaged file of the change log is set aside from its banner, and the folder is writable again (STORE-4)', async () => {
+    hoisted.inbox = vi.fn(() => Promise.resolve(read(0)));
+    const name = '20261113T100100000Z-u9-zzz.json';
+    // Not an operation. (Not an empty file: these tests load the modules again for each test, and
+    // the error of a file that does not parse is then of another copy of the core's class.)
+    await open(() => Promise.resolve(fs.put(`${ROOT}/_app/journal/${name}`, '{}')));
+    const aside = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('.banner button')].find(
+        (b) => b.textContent === 'Metti da parte',
+      );
+    await vi.waitFor(() => expect(aside()).toBeDefined());
+    aside()?.click();
+    await vi.waitFor(() => expect(document.querySelector('.banner-problem')).toBeNull());
+    expect(toastText()).toContain('File messo da parte.');
+    // Moved, not deleted.
+    expect(fs.files.has(`${ROOT}/_app/journal/${name}`)).toBe(false);
+    expect(fs.files.has(`${ROOT}/_app/journal-danneggiati/${name}`)).toBe(true);
+  });
+
   it('is off while every Da_smistare is empty, and on when a PDF arrives and Robin is back in front', async () => {
     hoisted.inbox = vi.fn(() => Promise.resolve(read(0)));
     await open();

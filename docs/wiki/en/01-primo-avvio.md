@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: First steps -->
-<!-- FONTE: c9a492e97aed2fb1 -->
+<!-- FONTE: 2736dbf2725f4b5f -->
 
 # Getting started
 
@@ -84,7 +84,7 @@ There is always **Check again**: press it after fixing something, to have the fo
 | Some files cannot be used                         | Close the programs that may keep them open (Excel, the antivirus), wait for Dropbox to finish and press **Check again**. A damaged file is restored from the version history of Dropbox. |
 | Dropbox created conflicted copies                 | Compare each copy with the original file and, if the copy is not needed, move it out of the `_app` folder. Robin does not choose by itself.                                              |
 | Some data are not yet as the log says             | Usually Dropbox is still syncing: wait a few minutes and press **Check again**. If the notice stays, press **Repair**.                                                                   |
-| A log file is empty or damaged                    | Wait for Dropbox to finish and press **Check again**. If it stays, restore the file from the version history of Dropbox, without deleting it.                                            |
+| A log file is empty or damaged                    | Wait for the sync to finish and press **Check again**. If it stays, restore the file from an earlier version or from a backup, without deleting it.                                      |
 | Two people changed the same data almost together  | Press **Choose the version**, then **Keep this one** on the right version (see [Undo and repair](13-annullare-e-riparare.md)). To keep it Robin must know who you are on this computer.  |
 
 What happens next: when everything is fixed, the folder opens and you can change it. If you cannot fix the notice, press **Choose another folder**.
