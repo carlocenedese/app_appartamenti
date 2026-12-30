@@ -588,6 +588,10 @@ export async function showShellDemo(
     scanning = Promise.allSettled([scanning, run]);
     return run;
   };
+  // VISUAL-12: an undo brought a PDF back to Da_smistare. It is read when «Da rivedere» is next
+  // opened, as its button would; never after the undo itself, or the next undo would wait behind
+  // the reading of the PDFs (R621 e).
+  let inboxStale = false;
   // R583: whether every Da_smistare is empty, by the names alone; a folder only.
   let inboxEmpty: (() => Promise<boolean>) | undefined;
   // R583: the readings of Da_smistare under way (start, import, «Controlla Da_smistare»): the
@@ -724,7 +728,10 @@ export async function showShellDemo(
       undo = (id) => {
         // It may wait minutes for a reading of scans: said, or the button seems broken.
         if (readsUnderWay > 0) showToast(TEXT.undoWaits);
-        return alone(() => notes.undoAutomatic(store, id, who));
+        return alone(() => notes.undoAutomatic(store, id, who)).then((result) => {
+          if (result === 'undone') inboxStale = true;
+          return result;
+        });
       };
       // Newest first, as Cronologia asks; it stops at the first refusal and says it.
       undoInToast = notes.undoToast({
@@ -1584,6 +1591,7 @@ export async function showShellDemo(
     // R565: no write offered while the folder is read-only (the button is off too).
     if (rescanning || importing || reasons.length > 0 || assessFailed) return;
     rescanning = true;
+    inboxStale = false;
     try {
       const result = await reading(alone(scan));
       if (result === undefined) return;
@@ -2846,6 +2854,7 @@ export async function showShellDemo(
   let reviewTurn = 0;
   const showReview = (outlet: HTMLElement): void => {
     const mine = (reviewTurn += 1);
+    if (inboxStale) void rescan();
     // The tabs already there while it reads, as in «Movimenti»: nothing moves when it arrives.
     outlet.replaceChildren(
       el('h1', '', pageTitle('da-rivedere')),

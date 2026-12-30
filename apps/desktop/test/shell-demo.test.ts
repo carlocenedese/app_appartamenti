@@ -1619,6 +1619,52 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     // The press during the reading at start did nothing.
     expect(inbox).toHaveBeenCalledOnce();
   });
+
+  it('reads Da_smistare when «Da rivedere» is next opened after an undo brought a PDF back, never between the undos (VISUAL-12)', async () => {
+    fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
+    const inbox = vi.fn(() => Promise.resolve<unknown>(read(1)));
+    hoisted.inbox = inbox;
+    const settled = () => new Promise((done) => setTimeout(done, 30));
+    // Read through a function: the compiler does not see the drawing that sets it.
+    const drawn = () => hoisted.notifications;
+    const undoFrom = async (page: string, result: string): Promise<void> => {
+      hoisted.undo = () => Promise.resolve(result);
+      hoisted.notifications = undefined;
+      location.hash = page;
+      await vi.waitFor(() => expect(hoisted.notifications).toBeDefined());
+      await drawn()?.onUndo('op-apt');
+    };
+    await open();
+    // The reading of the start.
+    await vi.waitFor(() => expect(inbox).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    // Two registrations undone in a row from Cronologia: the PDFs are back, nothing is read.
+    await undoFrom('#/cronologia', 'undone');
+    await drawn()?.onUndo('op-apt');
+    await settled();
+    expect(inbox).toHaveBeenCalledTimes(1);
+    // «Da rivedere» opened: one reading, as its button would start, and what it found is said.
+    document.querySelector('.toast-region')?.replaceChildren();
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(inbox).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(toastText()).toContain('1 documento nuovo.'));
+    // Once: the page drawn again with the new data, and opened again, reads nothing more.
+    await settled();
+    location.hash = '#/cronologia';
+    await settled();
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(rescan()).not.toBeNull());
+    await settled();
+    expect(inbox).toHaveBeenCalledTimes(2);
+    // An undo that brings no PDF back to Da_smistare leaves «Da rivedere» as it is.
+    for (const result of ['undone-change', 'undone-not-moved', 'refused']) {
+      await undoFrom('#/cronologia', result);
+      location.hash = '#/da-rivedere';
+      await vi.waitFor(() => expect(rescan()).not.toBeNull());
+      await settled();
+    }
+    expect(inbox).toHaveBeenCalledTimes(2);
+  }, 20_000);
 });
 
 // UI audit B 8: an import from another folder says how many documents are new, as «Controlla
