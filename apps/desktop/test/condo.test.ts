@@ -313,17 +313,17 @@ describe('renderCondo', () => {
 
   it('adds a document and goes to its year; a wrong year stops the write', async () => {
     const a = show(demo());
-    press('Aggiungi documento');
+    press('Aggiungi preventivo o consuntivo');
     expect(
       infoText(
         outlet.querySelector('[role=dialog]') ?? outlet,
-        'Informazioni su Aggiungi documento',
+        'Informazioni su Aggiungi preventivo o consuntivo',
       ),
     ).toBe('Gli importi di un preventivo o di un consuntivo, come li scrive l’amministratore.');
     type('condo-tipo', 'consuntivo');
     type('condo-esercizio', '2026-28');
     type('condo-totale', '1.300,00');
-    press('Aggiungi documento');
+    press('Aggiungi preventivo o consuntivo');
     expect(a.addDocument).not.toHaveBeenCalled();
     type('condo-esercizio', '2025-26');
     const form = outlet.querySelector('form');

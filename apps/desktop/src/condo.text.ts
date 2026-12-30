@@ -184,7 +184,7 @@ export const TEXT = texts<{
     document: 'Documento',
     chooseDocument: 'Scegli il documento.',
     ifGiven: 'Se il documento la dà.',
-    addDocument: 'Aggiungi documento',
+    addDocument: 'Aggiungi preventivo o consuntivo',
     documentAbout:
       'Gli importi di un preventivo o di un consuntivo, come li scrive l’amministratore.',
     signedError: 'Scrivi un importo come 48,00 o -48,00.',
@@ -308,7 +308,7 @@ export const TEXT = texts<{
     document: 'Document',
     chooseDocument: 'Choose the document.',
     ifGiven: 'If the document gives it.',
-    addDocument: 'Add document',
+    addDocument: 'Add budget or final accounts',
     documentAbout:
       'The amounts of a budget or of final accounts, as the building manager writes them.',
     signedError: 'Write an amount such as 48,00 or -48,00.',

@@ -64,7 +64,10 @@ describe('«Condominio» in English', () => {
         'About Instalments of the financial year',
       ),
     ).toBe('An instalment goes into the settlement when its debit is in the bank statement.');
-    expect(texts('.condo-buttons button')).toEqual(['Add instalment', 'Add document']);
+    expect(texts('.condo-buttons button')).toEqual([
+      'Add instalment',
+      'Add budget or final accounts',
+    ]);
   });
 
   it('the suppliers: trades, states and «Registra da solo»', () => {

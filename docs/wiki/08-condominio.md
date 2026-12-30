@@ -8,7 +8,7 @@ La scheda «Condominio» è una delle sezioni di ogni appartamento: aprila da «
 
 ## Cosa vedi nella scheda
 
-In alto c'è il selettore «Esercizio» (per esempio «Esercizio 2026-27») con le date da – a dell'esercizio, e a destra i pulsanti «Aggiungi rata» e «Aggiungi documento».
+In alto c'è il selettore «Esercizio» (per esempio «Esercizio 2026-27») con le date da – a dell'esercizio, e a destra i pulsanti «Aggiungi rata» e «Aggiungi preventivo o consuntivo».
 
 Sotto trovi tre riquadri:
 
@@ -64,10 +64,10 @@ Se il pulsante «Aggiungi rata» non c'è, manca il mese in cui comincia l'eserc
 Quando serve: l'amministratore ti manda il preventivo o il consuntivo dell'esercizio.
 
 1. Apri la scheda «Condominio».
-2. Premi «Aggiungi documento».
+2. Premi «Aggiungi preventivo o consuntivo».
 3. Scegli il «Documento»: «Preventivo» o «Consuntivo».
 4. Scrivi l'«Esercizio», il «Totale dell’unità» (come 1.240,00) e, se il documento la dà, la «Quota conduttore».
-5. Premi «Aggiungi documento».
+5. Premi «Aggiungi preventivo o consuntivo».
 
 Cosa succede dopo: i tre riquadri in alto si aggiornano. Nel riquadro «Consuntivo», quando ci sono sia il preventivo sia il consuntivo, vedi la «Differenza col preventivo» e la quota conduttore. Robin dice solo a chi va la differenza, secondo la regola scritta nell'appartamento («al proprietario» o «agli inquilini»): qui non scrive nulla.
 

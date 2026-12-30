@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Property and taxes -->
-<!-- FONTE: 7c43689520c2f1ef -->
+<!-- FONTE: 36e1307d0e70067e -->
 
 # Building fees
 
@@ -9,7 +9,7 @@ The «Building fees» tab is one of the sections of every apartment: open it fro
 
 ## What you see in the tab
 
-At the top there is the «Financial year» selector (for example «Financial year 2026-27») with the from–to dates of the financial year, and on the right the «Add instalment» and «Add document» buttons.
+At the top there is the «Financial year» selector (for example «Financial year 2026-27») with the from–to dates of the financial year, and on the right the «Add instalment» and «Add budget or final accounts» buttons.
 
 Below there are three boxes:
 
@@ -65,10 +65,10 @@ If the «Add instalment» button is not there, the month in which the financial 
 When: the building manager sends you the budget or the final accounts for the financial year.
 
 1. Open the «Building fees» tab.
-2. Press «Add document».
+2. Press «Add budget or final accounts».
 3. Choose the «Document»: «Budget» or «Final accounts».
 4. Write the «Financial year», the «Total for the unit» (such as 1.240,00) and, if the document gives it, the «Tenants’ share».
-5. Press «Add document».
+5. Press «Add budget or final accounts».
 
 What happens next: the three boxes at the top are updated. In the «Final accounts» box, when there are both the budget and the final accounts, you see the «Difference from the budget» and the tenants' share. Robin only says who the difference goes to, following the rule written in the apartment («to the owner» or «to the tenants»): it writes nothing here.
 
