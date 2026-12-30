@@ -11,10 +11,7 @@
   gap: var(--spazio-12);
 }
 
-/*
- * Banner (REGOLE §4 «Avvisi»): tone background, robin of the tone or the «i», at most one button;
- * two only for a damaged file of the change log, «Ricontrolla» and «Metti da parte» (STORE-4).
- */
+/* Banner (REGOLE §4 «Avvisi»): tone background, robin of the tone or the «i», at most one button. */
 .banner {
   display: flex;
   align-items: center;
@@ -79,6 +76,10 @@
   margin: var(--spazio-4) 0 0;
   padding-left: var(--spazio-20);
   overflow-wrap: anywhere;
+}
+/* «Metti da parte», under the names of the files it moves. */
+.banner-files .btn {
+  margin-top: var(--spazio-8);
 }
 .shell .banner-error {
   color: var(--stato-in-ritardo-testo);

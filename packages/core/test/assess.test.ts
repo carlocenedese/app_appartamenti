@@ -389,6 +389,54 @@ describe('a damaged operation file that can be set aside (STORE-4)', () => {
     expect(damaged?.canSetAside).toBeUndefined();
   });
 
+  it('does not say so beside a newer format, newer data or a conflict copy (review, Minor 1)', async () => {
+    const NAME = '20261113T090100000Z-u9-zzz';
+    const newerFormat = await cleanFolder({ schemaVersion: DATA_FORMAT + 1 });
+    const newerData = await cleanFolder();
+    // An operation of a newer app: by itself it leaves the damaged file safe to set aside.
+    newerData.putRaw(`${JOURNAL_DIR}/op.json`, JSON.stringify({ id: 'op-9', v: 2 }));
+    // The copy may be the whole version of the very file that is damaged.
+    const copy = await cleanFolder();
+    copy.putRaw(`${JOURNAL_DIR}/${NAME} (conflicted copy).json`, '{"id": "op-9"}');
+    for (const [store, other] of [
+      [newerFormat, 'newer-format'],
+      [newerData, 'newer-data'],
+      [copy, 'conflict-copies'],
+    ] as const) {
+      store.putRaw(`${JOURNAL_DIR}/${NAME}.json`, '');
+      const { reasons } = await assessWorkspace(store, app);
+      expect(reasons.map(({ code }) => code)).toContain(other);
+      const damaged = reasons.find(({ code }) => code === 'damaged-journal');
+      expect(damaged?.paths, other).toEqual([`${JOURNAL_DIR}/${NAME}.json`]);
+      expect(damaged?.canSetAside, other).toBeUndefined();
+    }
+  });
+
+  it('still says so in a folder of an older format, which is raised only once it is alone', async () => {
+    const store = await cleanFolder({ schemaVersion: DATA_FORMAT - 1 });
+    store.putRaw(`${JOURNAL_DIR}/20261113T090100000Z-u9-zzz.json`, '');
+    expect((await assessWorkspace(store, app)).reasons).toEqual([
+      { code: 'older-format', paths: [WORKSPACE_PATH] },
+      {
+        code: 'damaged-journal',
+        paths: [`${JOURNAL_DIR}/20261113T090100000Z-u9-zzz.json`],
+        canSetAside: true,
+      },
+    ]);
+  });
+
+  it('does not say so for a file whose name the store refuses: it could never move', async () => {
+    const store = await cleanFolder();
+    // On disk, never through the store, which refuses the name.
+    const list = store.list.bind(store);
+    store.list = async (dir) => [
+      ...(await list(dir)),
+      ...(dir === JOURNAL_DIR ? ['CON.json'] : []),
+    ];
+    const { reasons } = await assessWorkspace(store, app);
+    expect(reasons).toEqual([{ code: 'damaged-journal', paths: [`${JOURNAL_DIR}/CON.json`] }]);
+  });
+
   it('still answers with every reason when a record is broken or locked too', async () => {
     const broken = await cleanFolder();
     broken.putRaw(`${JOURNAL_DIR}/20261113T090100000Z-u9-zzz.json`, '');

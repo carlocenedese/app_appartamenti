@@ -113,15 +113,40 @@ describe('assessFolder and folderActions', () => {
       expect([...fs.files.keys()].some((path) => path.includes('journal-danneggiati'))).toBe(false);
     });
 
-    it('says that it did not move when a file of that name is already aside', async () => {
-      fs.put(`${ROOT}/_app/journal/${NAME}`, '');
+    it('goes under the next free name when a file of that name is already aside, never over it', async () => {
+      fs.put(`${ROOT}/_app/journal/${NAME}`, 'damaged now');
       fs.dirs.add(`${ROOT}/_app/journal-danneggiati`);
       fs.put(`${ROOT}/_app/journal-danneggiati/${NAME}`, 'set aside before');
+      expect(await actions().setAside?.()).toBe('set-aside');
+      const text = (name: string) =>
+        new TextDecoder().decode(fs.files.get(`${ROOT}/_app/journal-danneggiati/${name}`));
+      expect(text(NAME)).toBe('set aside before');
+      expect(text(NAME.replace('.json', '.2.json'))).toBe('damaged now');
+      expect(fs.files.has(`${ROOT}/_app/journal/${NAME}`)).toBe(false);
+      expect(await assessFolder(store)).toEqual([]);
+    });
+
+    it('works at the next press after a rename that failed once (a file held for a moment)', async () => {
+      fs.put(`${ROOT}/_app/journal/${NAME}`, '');
+      const rename = fs.rename.bind(fs);
+      let fail = true;
+      fs.rename = (from, to) => {
+        if (!fail) return rename(from, to);
+        fail = false;
+        return Promise.reject(new Error('os error 32'));
+      };
       expect(await actions().setAside?.()).toBe('not-moved');
+      // The name was taken by the try that failed: the file is still in the journal, and offered.
       expect(fs.files.has(`${ROOT}/_app/journal/${NAME}`)).toBe(true);
+      expect(await assessFolder(store)).toEqual([
+        { code: 'damaged-journal', paths: [`_app/journal/${NAME}`], canSetAside: true },
+      ]);
+      expect(await actions().setAside?.()).toBe('set-aside');
+      expect(fs.files.has(`${ROOT}/_app/journal/${NAME}`)).toBe(false);
       expect(
-        new TextDecoder().decode(fs.files.get(`${ROOT}/_app/journal-danneggiati/${NAME}`)),
-      ).toBe('set aside before');
+        fs.files.has(`${ROOT}/_app/journal-danneggiati/${NAME.replace('.json', '.2.json')}`),
+      ).toBe(true);
+      expect(await assessFolder(store)).toEqual([]);
     });
 
     it('is not offered without a way to move files', () => {

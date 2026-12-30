@@ -5,7 +5,7 @@
 import type { ZodType } from 'zod';
 import { JOURNAL_DIR, checkConsistency, damagedJournalFiles, readJournal } from './journal';
 import { WorkspaceSchema, recordSchemas } from './model';
-import { DEFAULT_CONFLICT_RULES, loadAll } from './store/load';
+import { DEFAULT_CONFLICT_RULES, isSafePath, loadAll } from './store/load';
 import { compareText } from './text';
 import type { ConflictNameRule } from './store/load';
 import { MalformedJsonError, WORKSPACE_PATH, isFileAccessError } from './store/store';
@@ -31,7 +31,10 @@ export type ReadOnlyCode =
 export type ReadOnlyReason = {
   code: ReadOnlyCode;
   paths: string[];
-  /** Only for `damaged-journal`: every damaged file is safe to set aside (`damagedJournalFiles`). */
+  /**
+   * Only for `damaged-journal`: every damaged file is safe to set aside (`damagedJournalFiles`),
+   * and the folder has no `newer-format`, `newer-data` or `conflict-copies` reason.
+   */
   canSetAside?: true;
 };
 
@@ -193,11 +196,18 @@ export async function assessWorkspace(
     const paths = byCode.get(code);
     return paths === undefined ? [] : [{ code, paths }];
   });
-  // The screen offers to set the damaged operation files aside only when it is safe for all.
+  // The screen offers to set the damaged operation files aside only when it is safe for all, and
+  // never in a folder a newer app wrote (the safety looks only at the kinds of record this app
+  // knows) nor beside a conflict copy (it may be the whole version of the damaged file).
   const damaged = reasons.find(({ code }) => code === 'damaged-journal');
-  if (damaged !== undefined) {
+  const unsure = (['newer-format', 'newer-data', 'conflict-copies'] as const).some((code) =>
+    byCode.has(code),
+  );
+  if (damaged !== undefined && !unsure) {
     const files = await damagedJournalFiles(store);
-    if (files.length > 0 && files.every((file) => file.safeToSetAside)) damaged.canSetAside = true;
+    // A name the store refuses could never move.
+    const all = files.every((file) => file.safeToSetAside && isSafePath(file.path));
+    if (files.length > 0 && all) damaged.canSetAside = true;
   }
 
   // An operation file cut short is a journal that has not fully arrived (or a damaged one).

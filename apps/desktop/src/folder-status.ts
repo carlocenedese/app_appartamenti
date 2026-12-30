@@ -205,7 +205,9 @@ function banner(reason: ReadOnlyReason, input: FolderStatusInput): HTMLElement {
   // STORE-4: only when the core found every damaged file safe to set aside.
   const setAside = reason.canSetAside === true ? input.actions.setAside : undefined;
   const detail =
-    setAside === undefined ? text.detail(count, input.reasons.length === 1) : TEXT.setAsideDetail;
+    setAside === undefined
+      ? text.detail(count, input.reasons.length === 1)
+      : TEXT.setAsideDetail(count);
   body.append(el('p', 'banner-title', text.title), el('p', 'banner-detail', detail));
   const problem = el('p', 'banner-error');
   problem.setAttribute('role', 'alert');
@@ -216,6 +218,27 @@ function banner(reason: ReadOnlyReason, input: FolderStatusInput): HTMLElement {
     const ul = el('ul');
     for (const path of reason.paths) ul.append(el('li', '', path));
     list.append(ul);
+    if (setAside !== undefined) {
+      // In the text, under the names of the files it moves (all or none), and in view: on the
+      // right stays «Ricontrolla» alone, the first thing to try (REGOLE §4 «Avvisi»).
+      list.open = true;
+      const aside = toneButton(TEXT.setAside, text.tone, () => {
+        aside.disabled = true;
+        problem.textContent = '';
+        const failed = (): void => {
+          aside.disabled = false;
+          aside.focus();
+          problem.textContent = TEXT.notSetAside(count);
+        };
+        setAside().then((result) => {
+          if (result === 'not-moved') return failed();
+          // Nothing moved: the file is sound now, or no longer safe to move; the banner says which.
+          if (result === 'set-aside') input.toast(TEXT.setAsideDone(count));
+          input.actions.recheck();
+        }, failed);
+      });
+      list.append(aside);
+    }
     body.append(list);
   }
   body.append(problem);
@@ -276,25 +299,6 @@ function banner(reason: ReadOnlyReason, input: FolderStatusInput): HTMLElement {
     };
     const button = toneButton(LABELS[action], text.tone, () => run(button));
     box.append(button);
-    if (setAside !== undefined) {
-      // After «Ricontrolla», which stays the first thing to try (the file may still be arriving).
-      const aside = toneButton(TEXT.setAside, text.tone, () => {
-        aside.disabled = true;
-        problem.textContent = '';
-        const failed = (): void => {
-          aside.disabled = false;
-          aside.focus();
-          problem.textContent = TEXT.notSetAside;
-        };
-        setAside().then((result) => {
-          if (result === 'not-moved') return failed();
-          // Nothing moved: the file is sound now, or no longer safe to move; the banner says which.
-          if (result === 'set-aside') input.toast(TEXT.setAsideDone);
-          input.actions.recheck();
-        }, failed);
-      });
-      box.append(aside);
-    }
     if (action === 'choose') {
       const wrap = el('div', 'banner-group');
       wrap.append(box, panel);

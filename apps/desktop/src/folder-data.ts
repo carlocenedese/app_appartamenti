@@ -55,9 +55,10 @@ export function folderActions(
     /**
      * The folder's move, never over a file, `moved` when done (`TauriStore.moveFile`): with it
      * the damaged files of the change log can be set aside (STORE-4).
-     * shortcut: `moveFile` takes the name with an empty file first; a rename that fails after that
-     * leaves it aside and every later try finds the name taken, until it is removed by hand. A
-     * move that reserves nothing (a Rust command) would close that.
+     * shortcut: `moveFile` takes the name with an empty file first, and a rename that fails after
+     * that leaves it aside (the app cannot delete); the next press goes under the next free name
+     * (the core tries up to `.9.json`). A move that reserves nothing (a Rust command) would leave
+     * no empty file.
      */
     move?: (from: string, to: string) => Promise<string>;
   },

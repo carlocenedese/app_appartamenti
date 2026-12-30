@@ -949,8 +949,8 @@ export function renderFirstRun<S extends Store>(
         const aside = button(FOLDER.setAside, () => {
           aside.disabled = true;
           setAsideDamagedJournalFiles(store, (from, to) => move(store, from, to)).then(
-            (result) => after(result === 'not-moved' ? FOLDER.notSetAside : ''),
-            () => after(FOLDER.notSetAside),
+            (result) => after(result === 'not-moved' ? FOLDER.notSetAside(paths.length) : ''),
+            () => after(FOLDER.notSetAside(paths.length)),
           );
         });
         aside.className = tone(code);
@@ -1036,7 +1036,7 @@ export function renderFirstRun<S extends Store>(
       const message =
         move === undefined
           ? TEXT.readOnly[code]
-          : `${FOLDER.reasons[code].title} ${FOLDER.setAsideDetail}`;
+          : `${FOLDER.reasons[code].title} ${FOLDER.setAsideDetail(paths.length)}`;
       return notice(readOnlyTone(code), el('p', 'banner-message', message), ...extra);
     });
     const recheck = action(TEXT.recheck, () => after(''));

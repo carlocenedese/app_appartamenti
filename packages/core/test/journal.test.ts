@@ -1561,18 +1561,61 @@ describe('damaged operation files (revisione 2026-11-18, G4)', () => {
       expect(store.getRaw(last)).toHaveLength(40);
     });
 
-    it('never moves over a file already aside, and says that it did not move', async () => {
+    it('never moves over a file already aside: it takes the next free name', async () => {
       const { store, commit } = setup();
       await commit(createBill());
       store.putRaw(`${JOURNAL_DIR}/a.json`, '');
-      store.putRaw(`${JOURNAL_DIR}/b.json`, '');
+      store.putRaw(`${JOURNAL_DIR}/b.json`, 'damaged now');
+      // Set aside before, and one more after it: a file of that name came back to the journal twice.
       store.putRaw(`${ASIDE}/b.json`, 'set aside before');
+      store.putRaw(`${ASIDE}/b.2.json`, 'and again');
       const { move, moves } = mover(store);
-      expect(await setAsideDamagedJournalFiles(store, move)).toBe('not-moved');
-      // The first went; the second stays in the journal, and what was aside is untouched.
-      expect(moves).toEqual([[`${JOURNAL_DIR}/a.json`, `${ASIDE}/a.json`]]);
-      expect(store.getRaw(`${JOURNAL_DIR}/b.json`)).toBe('');
+      expect(await setAsideDamagedJournalFiles(store, move)).toBe('set-aside');
+      expect(moves).toEqual([
+        [`${JOURNAL_DIR}/a.json`, `${ASIDE}/a.json`],
+        [`${JOURNAL_DIR}/b.json`, `${ASIDE}/b.3.json`],
+      ]);
+      // What was aside is untouched.
       expect(store.getRaw(`${ASIDE}/b.json`)).toBe('set aside before');
+      expect(store.getRaw(`${ASIDE}/b.2.json`)).toBe('and again');
+      expect(store.getRaw(`${ASIDE}/b.3.json`)).toBe('damaged now');
+      expect((await readJournal(store)).problems).toEqual([]);
+    });
+
+    it('after a move that failed half way, the next press takes another name', async () => {
+      const { store, commit } = setup();
+      await commit(createBill());
+      store.putRaw(`${JOURNAL_DIR}/a.json`, '');
+      const { move, moves } = mover(store);
+      const asked: string[] = [];
+      // As the desktop store: the name is taken with an empty file, then the rename fails.
+      const failing = (from: string, to: string): Promise<string> => {
+        asked.push(to);
+        store.putRaw(to, '');
+        return Promise.resolve('reserved-left');
+      };
+      expect(await setAsideDamagedJournalFiles(store, failing)).toBe('not-moved');
+      // One try for one press: no other name while the file cannot move.
+      expect(asked).toEqual([`${ASIDE}/a.json`]);
+      expect(store.getRaw(`${JOURNAL_DIR}/a.json`)).toBe('');
+      expect(await setAsideDamagedJournalFiles(store, move)).toBe('set-aside');
+      expect(moves).toEqual([[`${JOURNAL_DIR}/a.json`, `${ASIDE}/a.2.json`]]);
+    });
+
+    it('gives up, moving nothing, when every name it tries is taken', async () => {
+      const { store, commit } = setup();
+      await commit(createBill());
+      store.putRaw(`${JOURNAL_DIR}/a.json`, '');
+      const asked: string[] = [];
+      const taken = (_from: string, to: string): Promise<string> => {
+        asked.push(to);
+        return Promise.resolve('file-exists');
+      };
+      expect(await setAsideDamagedJournalFiles(store, taken)).toBe('not-moved');
+      expect(asked).toEqual([
+        `${ASIDE}/a.json`,
+        ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => `${ASIDE}/a.${String(n)}.json`),
+      ]);
     });
   });
 

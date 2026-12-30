@@ -86,11 +86,21 @@ export const TEXT = texts({
     versionsUnread: 'Non è stato possibile leggere le versioni. Usa «Ricontrolla».',
     showFiles: 'Mostra i file',
     setAside: 'Metti da parte',
-    setAsideDetail:
-      'Aspetta che finisca la sincronizzazione e ricontrolla. Se resta, mettilo da parte: Robin ' +
-      'lo sposta fuori dal registro, senza cancellarlo.',
-    setAsideDone: 'File messo da parte. Se una modifica recente manca, rifalla.',
-    notSetAside: 'Non è stato possibile mettere da parte il file. Riprova tra poco.',
+    // What follows is said before the click: the first-start card has no toast (STORE-4 review).
+    setAsideDetail: (n: number) =>
+      n === 1
+        ? 'Aspetta che finisca la sincronizzazione e ricontrolla. Se resta, mettilo da parte: ' +
+          'Robin lo sposta fuori dal registro senza cancellarlo; poi controlla ' +
+          "l'ultima modifica che avevi fatto e, se manca, rifalla."
+        : 'Aspetta che finisca la sincronizzazione e ricontrolla. Se restano, mettili da parte: ' +
+          'Robin li sposta fuori dal registro senza cancellarli; poi controlla le ultime ' +
+          'modifiche che avevi fatto e, se ne manca una, rifalla.',
+    setAsideDone: (n: number) =>
+      n === 1 ? 'File messo da parte.' : `${String(n)} file messi da parte.`,
+    notSetAside: (n: number): string =>
+      n === 1
+        ? 'Non è stato possibile mettere da parte il file. Riprova tra poco.'
+        : 'Non è stato possibile mettere da parte tutti i file. Riprova tra poco.',
     raised: 'Dati della cartella aggiornati.',
     notRaised: 'Non è stato possibile aggiornare i dati della cartella. Riprova tra poco.',
     repaired: 'Cartella riparata.',
@@ -183,11 +193,19 @@ export const TEXT = texts({
     versionsUnread: 'The versions could not be read. Use «Check again».',
     showFiles: 'Show the files',
     setAside: 'Set aside',
-    setAsideDetail:
-      'Wait for the sync to finish and check again. If it persists, set it aside: Robin moves it ' +
-      'out of the change log, without deleting it.',
-    setAsideDone: 'File set aside. If a recent change is missing, make it again.',
-    notSetAside: 'The file could not be set aside. Try again in a moment.',
+    setAsideDetail: (n: number) =>
+      n === 1
+        ? 'Wait for the sync to finish and check again. If it persists, set it aside: Robin ' +
+          'moves it out of the change log without deleting it; then check the last change you ' +
+          'had made and, if it is missing, make it again.'
+        : 'Wait for the sync to finish and check again. If they persist, set them aside: Robin ' +
+          'moves them out of the change log without deleting them; then check the last changes ' +
+          'you had made and, if one is missing, make it again.',
+    setAsideDone: (n: number) => (n === 1 ? 'File set aside.' : `${String(n)} files set aside.`),
+    notSetAside: (n: number) =>
+      n === 1
+        ? 'The file could not be set aside. Try again in a moment.'
+        : 'Not all the files could be set aside. Try again in a moment.',
     raised: 'Folder data refreshed.',
     notRaised: 'The folder data could not be refreshed. Try again in a moment.',
     repaired: 'Folder repaired.',

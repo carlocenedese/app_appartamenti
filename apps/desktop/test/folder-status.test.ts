@@ -142,11 +142,15 @@ describe('renderFolderStatus', () => {
       ...(canSetAside ? { canSetAside } : {}),
     });
     const buttons = () => [...root.querySelectorAll('button')].map((b) => b.textContent);
+    /** The buttons on the right of the banner: at most one (REGOLE §4 «Avvisi»). */
+    const onTheRight = () => [...root.querySelectorAll('.banner > .btn')].map((b) => b.textContent);
+    const files = () => root.querySelector<HTMLDetailsElement>('details.banner-files');
     const NOT_MOVED = 'Non è stato possibile mettere da parte il file. Riprova tra poco.';
 
     it('stays with «Ricontrolla» alone when it is not safe to set aside, in words true without Dropbox', () => {
       render(damaged(false));
       expect(buttons()).toEqual(['Ricontrolla']);
+      expect(files()?.open).toBe(false);
       expect(root.querySelector('.banner-detail')?.textContent).toBe(
         'Aspetta che finisca la sincronizzazione e ricontrolla. Se resta, ripristinalo, senza cancellarlo, da una versione precedente (per esempio dalla cronologia delle versioni di Dropbox) o da una copia di sicurezza.',
       );
@@ -155,24 +159,50 @@ describe('renderFolderStatus', () => {
       expect(actions.setAside).not.toHaveBeenCalled();
     });
 
-    it('offers «Metti da parte» beside «Ricontrolla» when every file is safe to set aside', async () => {
+    it('offers «Metti da parte» under the name of the file, and says before the click what follows', async () => {
       render(damaged(true));
-      expect(buttons()).toEqual(['Ricontrolla', 'Metti da parte']);
-      expect(root.querySelector('.banner-detail')?.textContent).toBe(
-        'Aspetta che finisca la sincronizzazione e ricontrolla. Se resta, mettilo da parte: Robin lo sposta fuori dal registro, senza cancellarlo.',
-      );
-      // Which file it is stays one click away.
+      // One button on the right; the other in the text, in view under the file it moves.
+      expect(onTheRight()).toEqual(['Ricontrolla']);
+      expect(files()?.open).toBe(true);
+      expect([...(files()?.children ?? [])].map((part) => part.tagName)).toEqual([
+        'SUMMARY',
+        'UL',
+        'BUTTON',
+      ]);
       expect([...root.querySelectorAll('.banner-files li')].map((li) => li.textContent)).toEqual([
         FILE,
       ]);
+      expect(files()?.querySelector('button')?.textContent).toBe('Metti da parte');
+      expect(root.querySelector('.banner-detail')?.textContent).toBe(
+        "Aspetta che finisca la sincronizzazione e ricontrolla. Se resta, mettilo da parte: Robin lo sposta fuori dal registro senza cancellarlo; poi controlla l'ultima modifica che avevi fatto e, se manca, rifalla.",
+      );
       button('Metti da parte').click();
       expect(button('Metti da parte').disabled).toBe(true);
       await flush();
       expect(actions.setAside).toHaveBeenCalledOnce();
-      expect(toast).toHaveBeenCalledWith(
-        'File messo da parte. Se una modifica recente manca, rifalla.',
-      );
+      expect(toast).toHaveBeenCalledWith('File messo da parte.');
       expect(actions.recheck).toHaveBeenCalledOnce();
+    });
+
+    it('counts the files in its words when they are several', async () => {
+      const two: ReadOnlyReason = { ...damaged(true), paths: [FILE, '_app/journal/b.json'] };
+      render(two);
+      expect(root.querySelector('.banner-detail')?.textContent).toBe(
+        'Aspetta che finisca la sincronizzazione e ricontrolla. Se restano, mettili da parte: Robin li sposta fuori dal registro senza cancellarli; poi controlla le ultime modifiche che avevi fatto e, se ne manca una, rifalla.',
+      );
+      // One button for all: they move all or none.
+      expect(buttons().filter((label) => label === 'Metti da parte')).toHaveLength(1);
+      button('Metti da parte').click();
+      await flush();
+      expect(toast).toHaveBeenCalledWith('2 file messi da parte.');
+
+      actions.setAside.mockResolvedValueOnce('not-moved');
+      render(two);
+      button('Metti da parte').click();
+      await flush();
+      expect(root.querySelector('[role="alert"]')?.textContent).toBe(
+        'Non è stato possibile mettere da parte tutti i file. Riprova tra poco.',
+      );
     });
 
     it('only checks again when nothing was moved: the file is sound now, or no longer safe to move', async () => {
@@ -208,6 +238,7 @@ describe('renderFolderStatus', () => {
       delete plain.setAside;
       renderFolderStatus(root, { reasons: [damaged(true)], actions: plain, toast });
       expect(buttons()).toEqual(['Ricontrolla']);
+      expect(files()?.open).toBe(false);
       expect(root.querySelector('.banner-detail')?.textContent).toContain('ripristinalo');
     });
   });

@@ -1607,14 +1607,78 @@ describe('renderFirstRun: opening a folder', () => {
       input({ openStore: () => opened, move: (_s, from, to) => opened.moveFile(from, to) }),
     );
     await screen('Sola lettura');
-    expect(root.textContent).toContain('Se resta, mettilo da parte');
+    // The card has no message afterwards: what follows is said before the click, as in the frame.
+    expect(root.querySelector('.banner-message')?.textContent).toBe(
+      "Un file del registro delle modifiche è vuoto o rovinato. Aspetta che finisca la sincronizzazione e ricontrolla. Se resta, mettilo da parte: Robin lo sposta fuori dal registro senza cancellarlo; poi controlla l'ultima modifica che avevi fatto e, se manca, rifalla.",
+    );
     expect(root.textContent).not.toContain('ripristina il file');
+    // Under the name of the file it moves (the card puts the button under the text).
+    expect(
+      [...(root.querySelector('.banner')?.children ?? [])].map((part) => part.tagName),
+    ).toEqual(['SPAN', 'DIV', 'BUTTON']);
+    expect(root.querySelector('.banner-text > ul.banner-files:last-child')?.textContent).toBe(
+      `_app/journal/${name}`,
+    );
     buttonNamed('Metti da parte').click();
     // Writable again: the first start goes on.
     await screen('Robin è pronto');
     // Moved, not deleted.
     expect(fs.files.has(`${ROOT}/_app/journal/${name}`)).toBe(false);
     expect(fs.files.has(`${ROOT}/_app/journal-danneggiati/${name}`)).toBe(true);
+  });
+
+  it('on «Apri una cartella di Robin» too: «Metti da parte», then «Avanti» opens the folder (STORE-4)', async () => {
+    await existingGroup({});
+    const name = '20261113T100100000Z-u9-zzz.json';
+    fs.put(`${ROOT}/_app/journal/${name}`, '');
+    const opened = new TauriStore(ROOT, fs);
+    renderFirstRun(
+      root,
+      input({
+        mode: 'join',
+        openStore: () => opened,
+        move: (_s, from, to) => opened.moveFile(from, to),
+      }),
+    );
+    await screen(JOIN);
+    await pickJoin();
+    expect(buttonNamed('Avanti').disabled).toBe(true);
+    expect(root.textContent).toContain('se manca, rifalla');
+    const notices = root.querySelector('.folder-notices') as HTMLElement;
+    const before = Number(notices.dataset.checks);
+    buttonNamed('Metti da parte').click();
+    await vi.waitFor(() => expect(Number(notices.dataset.checks)).toBe(before + 1));
+    expect(fs.files.has(`${ROOT}/_app/journal-danneggiati/${name}`)).toBe(true);
+    expect(buttonNamed('Metti da parte')).toBeUndefined();
+    expect(buttonNamed('Avanti').disabled).toBe(false);
+    buttonNamed('Avanti').click();
+    await screen('Chi sei?');
+  });
+
+  it('in a folder of a newer format «Metti da parte» is not offered; in an older one it is (STORE-4)', async () => {
+    for (const [delta, offered] of [
+      [1, false],
+      [-1, true],
+    ] as const) {
+      fs = new MemoryFs();
+      fs.dirs.add('/Dropbox');
+      fs.dirs.add(ROOT);
+      await existingGroup();
+      const file = `${ROOT}/_app/workspace.json`;
+      const group = JSON.parse(new TextDecoder().decode(fs.files.get(file))) as {
+        schemaVersion: number;
+      };
+      fs.put(file, JSON.stringify({ ...group, schemaVersion: group.schemaVersion + delta }));
+      fs.put(`${ROOT}/_app/journal/20261113T100100000Z-u9-zzz.json`, '');
+      const opened = new TauriStore(ROOT, fs);
+      renderFirstRun(
+        root,
+        input({ openStore: () => opened, move: (_s, from, to) => opened.moveFile(from, to) }),
+      );
+      await screen('Sola lettura');
+      await vi.waitFor(() => expect(root.querySelectorAll('.banner')).toHaveLength(2));
+      expect(buttonNamed('Metti da parte') !== undefined, String(delta)).toBe(offered);
+    }
   });
 
   it('without a way to move files, or when it fails, the damaged file stays and the card says so (STORE-4)', async () => {
