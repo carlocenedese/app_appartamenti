@@ -268,7 +268,7 @@ function table(view: TenantsView, period: string, apartmentId: string): HTMLElem
   body.append(...view.rows.map((line) => row(line, apartmentId)));
   const node = el('table', 'table tenants-table');
   node.append(thead, body);
-  // At 1024 the table scrolls sideways, as in Figma: the keyboard reaches it too.
+  // Where the table still scrolls sideways (a larger text), the keyboard reaches it too.
   const wrap = el('div', 'table-wrap');
   wrap.tabIndex = 0;
   wrap.setAttribute('role', 'region');

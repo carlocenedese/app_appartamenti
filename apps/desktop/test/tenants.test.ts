@@ -3,6 +3,7 @@ import type { Cents } from '@bollette/core';
 import { addRegistration, renderTenants } from '../src/tenants';
 import type { PeriodChoice } from '../src/settlement-data';
 import type { TenantLine, TenantsView } from '../src/tenants-data';
+import tenantsCss from '../src/tenants.css?raw';
 import { infoText } from './helpers/info';
 
 const c = (n: number) => n as Cents;
@@ -502,5 +503,19 @@ describe('registration box (plan 77)', () => {
     expect(box()).toBeNull();
     ready(base);
     expect(box()).toBeNull();
+  });
+});
+
+describe('the table of «Inquilini» at 1280 (VISUAL-10)', () => {
+  it('wraps a long name and a long column title; amounts and dates keep their line', () => {
+    expect(tenantsCss).toMatch(/\n\.shell \.tenants-table td \{\s*white-space: nowrap;/);
+    expect(tenantsCss).not.toMatch(/\.tenants-table th,\s*\.shell \.tenants-table td \{/);
+    expect(tenantsCss).toMatch(/\.shell \.tenants-table thead \.num \{\s*white-space: normal;/);
+  });
+
+  it('has the tight cells of «Storico» at the smallest window', () => {
+    expect(tenantsCss).toMatch(
+      /@media \(max-width: 1200px\) \{\s*\.shell \.tenants \.tenants-table :is\(th, td\) \{\s*padding-inline: var\(--spazio-4\);/,
+    );
   });
 });
