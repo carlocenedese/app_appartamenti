@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Settlement and documents -->
-<!-- FONTE: bf7b16a1a61eeccb -->
+<!-- FONTE: 947bdc5ecac25e68 -->
 
 # Settlement and Excel
 
@@ -110,6 +110,8 @@ A closing can also be removed with «Undo» in History, if nothing has changed s
 When: after the closing a late bill arrives or a cost changes.
 
 The note «dopo la chiusura c'è un conguaglio supplementare» appears in the top row of the Excel (in Italian, like the whole file), and the Home points out the supplementary settlements to do. To record the balance payment you use the same «Record a balance payment» as above, partial too. In the list of the panel you see, for each tenant, how much is still to be paid or refunded.
+
+If no tenant has an amount, the difference concerns only the owners (for example a cost that arrived later, for months with no tenants): there is nothing to record. The note on the Home goes away with «Reopen the settlement» and a new closing; after that «Mark as sent» is needed again.
 
 If the supplementary settlement is made only of overpaid rent and moved into the closed months (a credit of the tenant), it is recorded like any other supplementary settlement: Robin used to refuse it.
 
