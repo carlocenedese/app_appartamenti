@@ -173,6 +173,11 @@ describe('renderFolderStatus', () => {
         FILE,
       ]);
       expect(files()?.querySelector('button')?.textContent).toBe('Metti da parte');
+      // Tied to the list of the files it moves, for the screen reader.
+      expect(button('Metti da parte').getAttribute('aria-describedby')).toBe(
+        files()?.querySelector('ul')?.id,
+      );
+      expect(files()?.querySelector('ul')?.id).not.toBe('');
       expect(root.querySelector('.banner-detail')?.textContent).toBe(
         "Aspetta che finisca la sincronizzazione e ricontrolla. Se resta, mettilo da parte: Robin lo sposta fuori dal registro senza cancellarlo; poi controlla l'ultima modifica che avevi fatto e, se manca, rifalla.",
       );

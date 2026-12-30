@@ -222,6 +222,8 @@ function banner(reason: ReadOnlyReason, input: FolderStatusInput): HTMLElement {
       // In the text, under the names of the files it moves (all or none), and in view: on the
       // right stays «Ricontrolla» alone, the first thing to try (REGOLE §4 «Avvisi»).
       list.open = true;
+      // The screen reader says which files go with the button.
+      ul.id = `banner-files-${reason.code}`;
       const aside = toneButton(TEXT.setAside, text.tone, () => {
         aside.disabled = true;
         problem.textContent = '';
@@ -237,6 +239,7 @@ function banner(reason: ReadOnlyReason, input: FolderStatusInput): HTMLElement {
           input.actions.recheck();
         }, failed);
       });
+      aside.setAttribute('aria-describedby', ul.id);
       list.append(aside);
     }
     body.append(list);
