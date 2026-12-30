@@ -10,7 +10,8 @@
  *   matched; every other component is reported as `ambiguous` and left to a person (R15). One
  *   exception (user1, 30 Dec 2026): a component of bills that the supplier names alone pair
  *   one-to-one (`pairsByName`, the name as whole words) is matched that way. Its guard: a debit a
- *   person took back that names another open bill, and not its own, is not offered to this one.
+ *   person took back from another item, that names another open bill and not its own, is not
+ *   offered to this one.
  *   Section 42, R2 also asks for the supplier in the description of the debit: a bill whose
  *   one-to-one debit does not name its supplier (compared with `foldText`) is still paired, but
  *   as an unconfirmed proposal (`confirmed: false`, `by: 'auto'`) for a person to confirm by
@@ -543,12 +544,13 @@ export function matchToTransactions(input: MatchInput): MatchResult {
     const exact = solve(items, pool, isExact, true);
     for (const [node, t] of exact.pairs) {
       const { supplier } = node;
-      // Guard of the pairing by name: a debit a person took back that names another open bill,
-      // and not this one, is that bill's. Offered here it would be the two bills crossed: the
-      // bill waits and the debit stays free.
+      // Guard of the pairing by name: a debit a person took back from another item, that names
+      // another open bill and not this one, is not this one's. Offered here it would be the two
+      // bills crossed: the bill waits and the debit stays free.
       if (
         supplier !== undefined &&
         reviewed(t.id) &&
+        nodes.some((other) => other !== node && isCancelled(other, t)) &&
         !namesSupplier(supplier, t) &&
         items.some(
           (other) =>

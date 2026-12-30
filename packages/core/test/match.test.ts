@@ -756,6 +756,16 @@ describe('matchToTransactions: a debit taken back that names another bill (revie
     expect(pairs(result)).toEqual([['b-luce', 't1', false]]);
   });
 
+  it('a debit taken back from a transfer or a payment, not from a bill, is proposed, as before', () => {
+    const result = run({
+      bills: [luce(), { ...gas(), dueDate: isoDate('2026-08-10') }],
+      transactions: [debit('t1', 'SDD GAS SPA')],
+      // As `transfer.cancel-auto` or `payment.detach` leave it: the movement, no match.
+      takenBack: { movements: new Set(['t1']), matchIds: new Set() },
+    });
+    expect(pairs(result)).toEqual([['b-luce', 't1', false]]);
+  });
+
   it('the other bill is a word inside the bank’s words only: proposed, as before', () => {
     const result = run({
       bills: [luce(), bill('b-tim', { supplier: 'Tim', amount: cents(5000) })],
