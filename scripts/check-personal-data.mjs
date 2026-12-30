@@ -29,8 +29,9 @@
 //                      home folder of a user (/Users/<name>, /home/<name>, C:\Users\<name>) other
 //                      than the placeholders user1, user2, <nome>, x.
 //   address            A house number after an apartment name (Berchet, Lovarini, Pulci):
-//                      "Berchet 3", "Pulci 2a", "Lovarini_5". Years ("Berchet 2024-25") and
+//                      "Berchet 901", "Pulci 902a", "Lovarini_903". Years ("Berchet 2024-25") and
 //                      amounts ("Berchet 90,03 €") are not house numbers. The bare names are fine.
+//                      The house numbers in the examples, here and in the test, are invented.
 //
 // Addresses and private paths are not checked in the files that define them (NAME_CHECK_FILES):
 // their tests spell examples. Names are checked there too.
