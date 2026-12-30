@@ -23,9 +23,8 @@
 // app does not use them and the TCL licence is not in the allowed list. On macOS `bin/python3` is
 // then made the only copy of the interpreter (keepOneLauncher), and its shared library and headers,
 // which nothing loads, are removed (BUILD_ONLY_PATHS).
-// Run as a script it first checks python/seed-profiles/ and copies it into
-// resources/seed-profiles/ (scripts/seed-profiles.mjs).
-// Then it puts the OCR language data into resources/ocr-data/ (scripts/ocr-data.mjs): downloaded
+// Run as a script it first puts the OCR language data into resources/ocr-data/
+// (scripts/ocr-data.mjs): downloaded
 // and checked on macOS, only a note on Windows, where OCR is not shipped yet.
 // Only Node built-ins: no npm dependencies.
 
@@ -49,7 +48,6 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { bundleOcrData } from './ocr-data.mjs';
-import { bundleSeedProfiles } from './seed-profiles.mjs';
 
 /** Destination, relative to the root of the repository. */
 export const RUNTIME_DIR = join('apps', 'desktop', 'src-tauri', 'resources', 'python');
@@ -388,11 +386,7 @@ const isEntryPoint =
   process.argv[1] !== undefined &&
   realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
 if (isEntryPoint) {
-  // Before the download: a missing or broken profile folder stops the build early.
   Promise.resolve()
-    .then(() => {
-      bundleSeedProfiles(fileURLToPath(new URL('..', import.meta.url)));
-    })
     .then(() => bundleOcrData(fileURLToPath(new URL('..', import.meta.url))))
     .then(() => main())
     .catch((error) => {

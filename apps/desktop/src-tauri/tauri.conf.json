@@ -31,7 +31,6 @@
     },
     "resources": {
       "resources/python/": "python/",
-      "resources/seed-profiles/": "seed-profiles/",
       "resources/ocr-data/": "ocr-data/"
     },
     "icon": [
