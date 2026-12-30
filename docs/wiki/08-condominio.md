@@ -34,7 +34,7 @@ Le colonne «di cui proprietà» e «Conguaglio» compaiono solo se almeno una r
 
 Gli stati di una rata sono: «Pagata», «Importo diverso», «Da verificare», «Addebitata due volte», «Scaduta senza addebito» e «In programma». Una rata entra nel conguaglio quando il suo addebito è nell'estratto conto.
 
-Sotto la tabella, «Dettagli voce per voce» elenca le voci del documento, ciascuna con la sua quota conduttore. In fondo ci sono due riquadri, uno sotto l'altro: «Amministratore» (nome e recapiti, se sono nella rubrica) e «Consuntivo» dell'esercizio.
+Sotto la tabella, «Dettagli voce per voce» elenca le voci del documento, ciascuna con la sua quota conduttore. In fondo ci sono due riquadri, uno sotto l'altro: «Amministratore» (nome e recapiti; se non c'è ancora, lo aggiungi da lì) e «Consuntivo» dell'esercizio.
 
 In fondo alla scheda c'è la parte «Fornitori» (vedi sotto).
 
@@ -85,6 +85,17 @@ Cosa succede dopo: una rata «Scaduta senza addebito» o «Addebitata due volte�
 Una spesa pagata dalla proprietà che gli inquilini devono rimborsare. Il recupero entra nel conguaglio solo quando la spesa è pagata.
 
 Questa operazione oggi non ha una schermata dedicata nella scheda «Condominio»: chiedi a chi gestisce Robin. La Home e la chiusura del conguaglio ti dicono quando un recupero aspetta il pagamento.
+
+## Aggiungere l'amministratore
+
+Quando serve: vuoi avere nella scheda il nome e i recapiti dell'amministratore del condominio.
+
+1. Apri la scheda «Condominio» dell'appartamento e scorri fino al riquadro «Amministratore».
+2. Premi «+ Aggiungi amministratore»: il pulsante c'è finché il riquadro dice «Non è ancora nella rubrica.».
+3. Scrivi il «Nome» e, se li hai, «Telefono» ed «Email».
+4. Premi «Salva».
+
+Cosa succede dopo: il riquadro mostra l'amministratore con i suoi recapiti. Con «⋯» sulla sua riga scegli «Modifica» per cambiarlo o «Togli» per toglierlo: «Togli» non chiede conferma, e si annulla con «Annulla» nel messaggio o da «Cronologia» (vedi [Annullare e riparare](13-annullare-e-riparare.md)). Ogni appartamento ha il suo: se lo stesso amministratore segue un altro appartamento, aggiungilo anche lì.
 
 ## Fornitori
 

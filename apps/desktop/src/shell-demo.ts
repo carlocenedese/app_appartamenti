@@ -38,7 +38,9 @@ import {
   addCondoDocument,
   addCondoRate,
   loadCondoPage,
+  removeAdministrator,
   removeSupplier,
+  saveAdministrator,
   saveSupplier,
   setAutoRegister,
 } from './condo-data';
@@ -2023,6 +2025,8 @@ export async function showShellDemo(
               autoRegister: io === undefined ? none : (id, on) => setAutoRegister(io, id, on),
               saveSupplier: io === undefined ? none : (input) => saveSupplier(io, input),
               removeSupplier: io === undefined ? none : (id) => removeSupplier(io, id),
+              saveAdministrator: io === undefined ? none : (input) => saveAdministrator(io, input),
+              removeAdministrator: io === undefined ? none : (id) => removeAdministrator(io, id),
               toast,
               reload: (esercizio) => {
                 if (esercizio !== undefined) condoYear.set(apartmentId, esercizio);

@@ -1,4 +1,4 @@
-<!-- FONTE: 94dbbdba9d577313 -->
+<!-- FONTE: 4e37414a643cd5ee -->
 
 # Frequently asked questions
 
@@ -14,7 +14,7 @@ In the apartment's «Bills» tab press «Add bill» and write the data by hand. 
 
 ### Can I change the utility codes or the contacts from the app?
 
-Trusted suppliers, yes: in the «Building fees» tab, under «Suppliers», you add them with «+ Add supplier» and change or remove them with «⋯». Robin learns the utility codes (POD and PDR) when you confirm a bill; you see and remove them in the apartment's «Edit», under «Utility codes» (see [Apartments and utilities](02-appartamenti-e-utenze.md)). Building managers, no: they have no screen today: ask whoever looks after Robin. See [Contacts and consumption alarm](12-rubrica-e-consumi.md).
+Trusted suppliers, yes: in the «Building fees» tab, under «Suppliers», you add them with «+ Add supplier» and change or remove them with «⋯». The building manager too: in the same tab, in the «Building manager» box, you add it with «+ Add building manager» and change or remove it with «⋯». Robin learns the utility codes (POD and PDR) when you confirm a bill; you see and remove them in the apartment's «Edit», under «Utility codes» (see [Apartments and utilities](02-appartamenti-e-utenze.md)). See [Contacts and consumption alarm](12-rubrica-e-consumi.md).
 
 ### Why does Robin always ask me to confirm the bills?
 

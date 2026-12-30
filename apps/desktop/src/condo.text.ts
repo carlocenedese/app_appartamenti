@@ -112,6 +112,9 @@ export const TEXT = texts<{
   supplierTitle: (name?: string) => string;
   save: string;
   addSupplier: string;
+  /** «Amministratore»: the button of its card, and the title of the panel of a new one. */
+  addManager: string;
+  managerTitle: string;
   suppliers: string;
   hired: string;
   noContacts: string;
@@ -228,6 +231,8 @@ export const TEXT = texts<{
     supplierTitle: (name) => (name === undefined ? 'Aggiungi fornitore' : `Modifica · ${name}`),
     save: 'Salva',
     addSupplier: '+ Aggiungi fornitore',
+    addManager: '+ Aggiungi amministratore',
+    managerTitle: 'Aggiungi amministratore',
     suppliers: 'Fornitori',
     hired: 'Manutenzione e altri contatti',
     noContacts:
@@ -353,6 +358,8 @@ export const TEXT = texts<{
     supplierTitle: (name) => (name === undefined ? 'Add supplier' : `Edit · ${name}`),
     save: 'Save',
     addSupplier: '+ Add supplier',
+    addManager: '+ Add building manager',
+    managerTitle: 'Add building manager',
     suppliers: 'Suppliers',
     hired: 'Maintenance and other contacts',
     noContacts: 'No contacts. Add your trusted plumber or electrician with «+ Add supplier».',

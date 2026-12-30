@@ -3,7 +3,14 @@ import { cents } from '@bollette/core';
 import type { ISODate } from '@bollette/core';
 import { renderCondo } from '../../src/condo';
 import type { CondoActions } from '../../src/condo';
-import { addCondoDocument, addCondoRate, loadCondoPage, saveSupplier } from '../../src/condo-data';
+import {
+  addCondoDocument,
+  addCondoRate,
+  loadCondoPage,
+  removeAdministrator,
+  saveAdministrator,
+  saveSupplier,
+} from '../../src/condo-data';
 import type { CondoView } from '../../src/condo-data';
 import { DEMO_TODAY, demoCondo } from '../../src/demo-data';
 import { recentOperations } from '../../src/notifications';
@@ -36,6 +43,8 @@ const show = (view: CondoView) =>
       autoRegister: vi.fn(),
       saveSupplier: vi.fn(),
       removeSupplier: vi.fn(),
+      saveAdministrator: vi.fn(),
+      removeAdministrator: vi.fn(),
     } as unknown as CondoActions,
   });
 const texts = (selector: string) =>
@@ -93,6 +102,30 @@ describe('«Condominio» in English', () => {
     );
   });
 
+  it('the building manager: the card, its «⋯» and its panel', () => {
+    const card = () =>
+      [...outlet.querySelectorAll('section.card')].find(
+        (c) => c.querySelector(':scope > h3')?.textContent === 'Building manager',
+      );
+    show({ ...demo(), administrators: [] });
+    expect(card()?.textContent).toContain('Not in the contacts yet.');
+    const add = card()?.querySelector('button');
+    expect(add?.textContent).toBe('+ Add building manager');
+    add?.click();
+    expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe('Add building manager');
+    expect(texts('.payables-slot .field-label')).toEqual(['Name *', 'Phone', 'Email']);
+    expect(texts('.payables-slot button')).toEqual(['Cancel', 'Save']);
+    outlet.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(outlet.querySelector('#amm-nome-errore')?.textContent).toBe('Write the name.');
+    show(demo());
+    expect(card()?.querySelector('.row-menu-button')?.getAttribute('aria-label')).toBe(
+      'Actions: Studio Ferri',
+    );
+    expect(texts('section.card .row-menu-item')).toEqual(['Edit', 'Remove']);
+    card()?.querySelector<HTMLButtonElement>('.row-menu-item')?.click();
+    expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe('Edit · Studio Ferri');
+  });
+
   it('the panels of a document and of an instalment', () => {
     show(demo());
     [...outlet.querySelectorAll('button')].find((b) => b.textContent === 'Add instalment')?.click();
@@ -130,6 +163,25 @@ describe('«Condominio» in English', () => {
     ).toMatchObject({ ok: true, text: 'Supplier added.' });
     const [saved] = await recentOperations(io.store);
     expect(saved?.summary).toBe('Salvato il fornitore Elettricista.');
+    expect(await removeAdministrator(io, 'amm-1')).toMatchObject({
+      ok: true,
+      text: 'Building manager removed.',
+    });
+    expect(await saveAdministrator(io, { id: 'amm-1', apartmentId: FLAT, name: 'x' })).toEqual({
+      ok: false,
+      text: 'This building manager is no longer there.',
+      gone: true,
+    });
+    expect(await saveAdministrator(io, { apartmentId: FLAT, name: 'Studio Prova' })).toMatchObject({
+      ok: true,
+      text: 'Building manager added.',
+    });
+    expect((await recentOperations(io.store))[0]?.summary).toBe('Contatto della rubrica salvato.');
+    const added = await loadCondoPage(folder.store, { apartmentId: FLAT, today });
+    const made = added.status === 'loaded' ? added.view.administrators[0] : undefined;
+    expect(
+      await saveAdministrator(io, { id: made?.id ?? '', apartmentId: FLAT, name: 'Studio Nuovo' }),
+    ).toMatchObject({ ok: true, text: 'Building manager saved.' });
     const doc = {
       apartmentId: FLAT,
       esercizio: '2026-27',

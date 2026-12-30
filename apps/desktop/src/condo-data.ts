@@ -81,7 +81,7 @@ export interface CondoView {
   difference?: CondoDifference;
   rates: CondoRate[];
   totals: { rata: Cents; owner: Cents; previous: Cents; expected: Cents };
-  administrators: { name: string; phone?: string; email?: string }[];
+  administrators: { id: string; name: string; phone?: string; email?: string }[];
   /** Recoveries above the expense they come from (R198). */
   recoveryAbove: boolean;
   /** The apartment says when its fiscal year starts: without it an instalment has no months. */
@@ -233,6 +233,7 @@ export async function loadCondoPage(
           expected: sum(rates.map((r) => r.expected)),
         },
         administrators: contacts.contacts.map((c) => ({
+          id: c.id,
           name: c.name,
           ...(c.phone === undefined ? {} : { phone: c.phone }),
           ...(c.email === undefined ? {} : { email: c.email }),
@@ -519,4 +520,71 @@ export const removeSupplier = (io: SettlementIo, id: string): Promise<ActionOutc
     return result.reason === 'inconsistent-store'
       ? { ok: false, text: CHECK }
       : { ok: false, text: GONE_SUPPLIER, gone: true };
+  });
+
+export interface AdministratorInput {
+  /** Absent: a new one, of `apartmentId`. */
+  id?: string;
+  apartmentId: string;
+  name: string;
+  phone?: string;
+  email?: string;
+}
+
+/**
+ * «+ Aggiungi amministratore» and «Modifica» of its card, as `saveSupplier`: what the form does
+ * not show (the notes and the other apartments of one written by the command line) stays.
+ */
+export const saveAdministrator = (
+  io: SettlementIo,
+  input: AdministratorInput,
+): Promise<ActionOutcome> =>
+  orNewer(async () => {
+    const { id, apartmentId, ...fields } = input;
+    const before =
+      id === undefined
+        ? undefined
+        : (await loadAll(io.store, 'contact', ContactSchema)).records.find((c) => c.id === id);
+    if (id !== undefined && before === undefined)
+      return { ok: false, text: TEXT.goneManager, gone: true };
+    const result = await saveContact(
+      io.store,
+      {
+        ...(before?.notes === undefined ? {} : { notes: before.notes }),
+        ...(before?.supplyIds === undefined ? {} : { supplyIds: before.supplyIds }),
+        ...(before?.categories === undefined ? {} : { categories: before.categories }),
+        ...fields,
+        id: id ?? io.newId(),
+        role: 'amministratore',
+        apartmentIds: before?.apartmentIds ?? [apartmentId],
+      },
+      io.profileId,
+      io.clock,
+      io.newId,
+    );
+    if (result.status === 'unchanged') return { ok: true, text: TEXT.unchanged };
+    if (result.status === 'saved') {
+      return { ok: true, text: TEXT.managerSaved(before === undefined), ...undoOf(result) };
+    }
+    const { reason } = result;
+    return {
+      ok: false,
+      text:
+        reason === 'inconsistent-store'
+          ? CHECK
+          : reason === 'unknown-apartment'
+            ? TEXT.apartmentGone
+            : TEXT.values,
+    };
+  });
+
+/** «Togli» of an administrator, as `removeSupplier`: the whole contact, undone the same way. */
+export const removeAdministrator = (io: SettlementIo, id: string): Promise<ActionOutcome> =>
+  orNewer(async () => {
+    const result = await removeContact(io.store, id, io.profileId, io.clock, io.newId);
+    if (result.status === 'removed')
+      return { ok: true, text: TEXT.managerRemoved, ...undoOf(result) };
+    return result.reason === 'inconsistent-store'
+      ? { ok: false, text: CHECK }
+      : { ok: false, text: TEXT.goneManager, gone: true };
   });

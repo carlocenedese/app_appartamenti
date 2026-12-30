@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Property and taxes -->
-<!-- FONTE: 36e1307d0e70067e -->
+<!-- FONTE: 5e85856b5aa4af8f -->
 
 # Building fees
 
@@ -35,7 +35,7 @@ The «of which owner» and «Settlement» columns appear only if at least one in
 
 The statuses of an instalment are: «Paid», «Different amount», «To verify», «Charged twice», «Overdue, no debit found» and «Scheduled». An instalment goes into the settlement when its debit is in the bank statement.
 
-Below the table, «Item-by-item details» lists the items of the document, each with its tenants' share. At the bottom there are two boxes, one under the other: «Building manager» (name and contact details, if they are in the contacts) and the «Final accounts» of the financial year.
+Below the table, «Item-by-item details» lists the items of the document, each with its tenants' share. At the bottom there are two boxes, one under the other: «Building manager» (name and contact details; if it is not there yet, you add it from there) and the «Final accounts» of the financial year.
 
 At the bottom of the tab is the «Suppliers» part (see below).
 
@@ -86,6 +86,17 @@ What happens next: an instalment that is «Overdue, no debit found» or «Charge
 An expense paid by the owner that the tenants must pay back. The recovery goes into the settlement only when the expense is paid.
 
 Today this operation has no screen of its own in the «Building fees» tab: ask whoever looks after Robin. The Home and the closing of the settlement tell you when a recovery is waiting for the payment.
+
+## Add the building manager
+
+When: you want the name and contact details of the building manager in the tab.
+
+1. Open the apartment's «Building fees» tab and scroll down to the «Building manager» box.
+2. Press «+ Add building manager»: the button is there while the box says «Not in the contacts yet.».
+3. Write the «Name» and, if you have them, «Phone» and «Email».
+4. Press «Save».
+
+What happens next: the box shows the building manager with its contact details. With «⋯» on its row choose «Edit» to change it or «Remove» to remove it: «Remove» does not ask for confirmation, and it is undone with «Undo» in the message or from «History» (see [Undo and repair](13-annullare-e-riparare.md)). Each apartment has its own: if the same building manager looks after another apartment, add it there too.
 
 ## Suppliers
 
