@@ -127,7 +127,7 @@ async fn open_path(app: tauri::AppHandle, path: String) -> Result<(), serde_json
 
 /// Moves the PDF of a bill (plan 80, R502): only when the file at `from` is the PDF of
 /// `file_hash`, never over another file, both ends in the file scope (`move_pdf::move_checked`).
-/// Resolves with `moved`, `not-the-file`, `file-exists` or `reserved-left`.
+/// Resolves with `moved`, `not-the-file`, `file-exists`, `reserved-left` or `busy`.
 #[tauri::command]
 async fn move_pdf(
     app: tauri::AppHandle,

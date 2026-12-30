@@ -138,6 +138,10 @@ disco senza Cestino o un Cestino spento. Da provare lì prima di una versione.
   `_app/excel_versioni/<appartamento>/<periodo>/`, poi il nuovo si scrive in un file `.tmp-*`
   nuovo (`createNew`) nella stessa cartella delle versioni, che `rename` mette al suo posto (anche
   la versione passa da un file `.tmp-*`). Un `.tmp-*` lasciato da un errore resta solo in `_app`.
+  Con lo stesso `rename`, `moveFile` (nome prenotato con `createNew`, mai sopra un file) sposta un
+  file del registro vuoto o rovinato da `_app/journal` a `_app/journal-danneggiati`, solo quando la
+  persona preme «Metti da parte» e il core lo giudica sicuro (STORE-4); se il nome è preso usa il
+  successivo libero (`<nome>.2.json` … `.9.json`). Niente viene cancellato.
   Nessun permesso nuovo. Nell'elenco sopra restano omessi i permessi dell'aggiornamento
   (`updater:*`, `process:allow-restart`).
 - Impostazioni della macchina (piano 6, task 6): `mkdir`, lettura e scrittura di testo hanno in più un

@@ -29,9 +29,10 @@ export const TEXT = texts({
         'Alcuni dati non sono come dice il registro: sincronizzazione in corso o incompleta, o un ' +
         'salvataggio interrotto. Aspetta che Dropbox finisca; se il messaggio resta, usa «Ripara».',
       'damaged-journal':
-        'Un file del registro è vuoto o rovinato. Aspetta che Dropbox finisca e ricontrolla; se il ' +
-        'messaggio resta, ripristina il file dalla cronologia delle versioni di Dropbox (non ' +
-        'cancellarlo).',
+        'Un file del registro è vuoto o rovinato. Aspetta che finisca la sincronizzazione e ' +
+        'ricontrolla; se il messaggio resta, ripristina il file, senza cancellarlo, da una versione ' +
+        'precedente (per esempio dalla cronologia delle versioni di Dropbox) o da una copia di ' +
+        'sicurezza.',
       'unreadable-files':
         'Alcuni file dei dati non si possono usare: sono vuoti o rovinati, di una forma che questa ' +
         'app non conosce, con un nome diverso dal loro id, oppure non si leggono ora (aperti in un ' +
@@ -153,9 +154,9 @@ export const TEXT = texts({
         'Some data are not as the change log says: syncing in progress or incomplete, or an ' +
         'interrupted save. Wait for Dropbox to finish; if the message persists, use «Repair».',
       'damaged-journal':
-        'A file of the change log is empty or damaged. Wait for Dropbox to finish and check again; if the ' +
-        'message persists, restore the file from the version history of Dropbox (do not ' +
-        'delete it).',
+        'A file of the change log is empty or damaged. Wait for the sync to finish and check ' +
+        'again; if the message persists, restore the file, without deleting it, from an earlier ' +
+        'version (for example from the version history of Dropbox) or from a backup.',
       'unreadable-files':
         'Some data files cannot be used: they are empty or damaged, of a form this ' +
         'app does not know, with a name different from their id, or they cannot be read now (open in ' +

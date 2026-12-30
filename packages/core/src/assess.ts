@@ -3,9 +3,9 @@
  * and 7). Nothing is repaired here: `repairDiverged` runs only when the user asks for it.
  */
 import type { ZodType } from 'zod';
-import { JOURNAL_DIR, checkConsistency, readJournal } from './journal';
+import { JOURNAL_DIR, checkConsistency, damagedJournalFiles, readJournal } from './journal';
 import { WorkspaceSchema, recordSchemas } from './model';
-import { DEFAULT_CONFLICT_RULES, loadAll } from './store/load';
+import { DEFAULT_CONFLICT_RULES, isSafePath, loadAll } from './store/load';
 import { compareText } from './text';
 import type { ConflictNameRule } from './store/load';
 import { MalformedJsonError, WORKSPACE_PATH, isFileAccessError } from './store/store';
@@ -28,7 +28,15 @@ export type ReadOnlyCode =
   | 'damaged-journal'
   | 'newer-data'
   | 'unreadable-files';
-export type ReadOnlyReason = { code: ReadOnlyCode; paths: string[] };
+export type ReadOnlyReason = {
+  code: ReadOnlyCode;
+  paths: string[];
+  /**
+   * Only for `damaged-journal`: every damaged file is safe to set aside (`damagedJournalFiles`),
+   * and the folder has no `newer-format`, `newer-data` or `conflict-copies` reason.
+   */
+  canSetAside?: true;
+};
 
 export type WorkspaceAssessment = {
   /** `checkCompat`, or `invalid` when `workspace.json` is missing, not JSON or not a workspace. */
@@ -75,9 +83,10 @@ const READ_ONLY_MESSAGES: Record<ReadOnlyCode, string> = {
     'Alcuni dati non sono come dice il registro: sincronizzazione in corso o incompleta, o un ' +
     'salvataggio interrotto. Aspetta che Dropbox finisca; se il messaggio resta, usa «Ripara».',
   'damaged-journal':
-    'Un file del registro è vuoto o rovinato. Aspetta che Dropbox finisca e ricontrolla; se il ' +
-    'messaggio resta, ripristina il file dalla cronologia delle versioni di Dropbox (non ' +
-    'cancellarlo).',
+    'Un file del registro è vuoto o rovinato. Aspetta che finisca la sincronizzazione e ' +
+    'ricontrolla; se il messaggio resta, ripristina il file, senza cancellarlo, da una versione ' +
+    'precedente (per esempio dalla cronologia delle versioni di Dropbox) o da una copia di ' +
+    'sicurezza.',
   'unreadable-files':
     'Alcuni file dei dati non si possono usare: sono vuoti o rovinati, di una forma che questa ' +
     'app non conosce, con un nome diverso dal loro id, oppure non si leggono ora (aperti in un ' +
@@ -183,10 +192,23 @@ export async function assessWorkspace(
   for (const path of [...unusable].sort(compareText)) {
     if (!(byCode.get('unreadable-files') ?? []).includes(path)) add('unreadable-files', path);
   }
-  const reasons = REASON_ORDER.flatMap((code) => {
+  const reasons = REASON_ORDER.flatMap((code): ReadOnlyReason[] => {
     const paths = byCode.get(code);
     return paths === undefined ? [] : [{ code, paths }];
   });
+  // The screen offers to set the damaged operation files aside only when it is safe for all, and
+  // never in a folder a newer app wrote (the safety looks only at the kinds of record this app
+  // knows) nor beside a conflict copy (it may be the whole version of the damaged file).
+  const damaged = reasons.find(({ code }) => code === 'damaged-journal');
+  const unsure = (['newer-format', 'newer-data', 'conflict-copies'] as const).some((code) =>
+    byCode.has(code),
+  );
+  if (damaged !== undefined && !unsure) {
+    const files = await damagedJournalFiles(store);
+    // A name the store refuses could never move.
+    const all = files.every((file) => file.safeToSetAside && isSafePath(file.path));
+    if (files.length > 0 && all) damaged.canSetAside = true;
+  }
 
   // An operation file cut short is a journal that has not fully arrived (or a damaged one).
   const halfArrived = journal.some(({ reason }) => reason === 'malformed-json');

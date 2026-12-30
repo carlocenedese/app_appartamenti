@@ -323,7 +323,7 @@ export async function confirmDoc(
   if (!('ids' in result)) {
     return { status: result.status === 'possible-duplicate' ? 'possible-duplicate' : 'duplicate' };
   }
-  const { bill, moved, emptyFileAt } = await fileRegistered(io, doc, result.ids);
+  const { bill, moved, emptyFileAt, busy } = await fileRegistered(io, doc, result.ids);
   const apartmentName = apartment?.name ?? '';
   const warning = bill === undefined ? '' : await samePeriodOf(store, bill);
   // As «Aggiungi bolletta»: none for a bill out of the conguaglio. The bill is saved by now: a
@@ -337,6 +337,7 @@ export async function confirmDoc(
   const note = [
     ...(closed.length === 0 ? [] : [ADD.where(false, closed)]),
     ...(emptyFileAt === undefined ? [] : [INBOX.emptyFiles([emptyFileAt])]),
+    ...(busy === true ? [INBOX.busy(1)] : []),
   ].join(' ');
   return {
     status: 'saved',
@@ -361,16 +362,19 @@ async function fileRegistered(io: ReviewIo, doc: ReviewDoc, ids: readonly string
   if (pdf === undefined || doc.path === undefined) return { bill };
   let moved = false;
   let emptyFileAt: string | undefined;
+  let busy = false;
   try {
     const result = await io.store.moveFiled(doc.path, pdf.filed, pdf.fileHash);
     // The same PDF already there (an undo left it, or a reading filed it) is filed too (R610).
     moved = result === 'moved' || (await holdsFile(io.store, pdf.filed, pdf.fileHash));
     // The move failed after the name was taken: an empty file is left there (as inbox.ts).
     if (!moved && result === 'reserved-left') emptyFileAt = pdf.filed;
+    // Another program holds the PDF open (Windows): nothing was put in Bollette.
+    busy = !moved && result === 'busy';
   } catch {
     // Registered all the same: the screen says the PDF stayed in Da_smistare.
   }
-  return { bill, moved, emptyFileAt };
+  return { bill, moved, emptyFileAt, busy };
 }
 
 export interface TrustedResult {
@@ -383,6 +387,8 @@ export interface TrustedResult {
   samePeriod: number;
   /** Empty files left by a move that failed half way (relative paths, screen only). */
   emptyFiles?: string[];
+  /** Of `notMoved`, those whose PDF is open in another program. */
+  busy?: number;
   /** The registrations, oldest first, for «Annulla» in the message. */
   undo: string[];
 }
@@ -413,9 +419,10 @@ export async function registerTrustedDocs(
       out.undo.push(result.operationId);
       // Registered: from here a failure leaves its PDF where it is, never the bill unsaid.
       try {
-        const { bill, moved, emptyFileAt } = await fileRegistered(io, doc, result.ids);
+        const { bill, moved, emptyFileAt, busy } = await fileRegistered(io, doc, result.ids);
         if (moved === false) out.notMoved += 1;
         if (emptyFileAt !== undefined) (out.emptyFiles ??= []).push(emptyFileAt);
+        if (busy === true) out.busy = (out.busy ?? 0) + 1;
         if (bill !== undefined && (await samePeriodOf(io.store, bill)) !== '') out.samePeriod += 1;
       } catch {
         out.notMoved += 1;

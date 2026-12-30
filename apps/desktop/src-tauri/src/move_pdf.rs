@@ -10,13 +10,15 @@ use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 
 /// What became of the move; `ReservedLeft`: the name was taken with an empty file and the rename
-/// failed, so that empty file stays (the app deletes nothing).
+/// failed, so that empty file stays (the app deletes nothing). `Busy`: another program holds the
+/// PDF open (Windows); found before the name is taken, so nothing is created.
 #[derive(Debug, PartialEq, Eq)]
 pub enum MoveOutcome {
     Moved,
     NotTheFile,
     FileExists,
     ReservedLeft,
+    Busy,
 }
 
 impl MoveOutcome {
@@ -26,6 +28,7 @@ impl MoveOutcome {
             MoveOutcome::NotTheFile => "not-the-file",
             MoveOutcome::FileExists => "file-exists",
             MoveOutcome::ReservedLeft => "reserved-left",
+            MoveOutcome::Busy => "busy",
         }
     }
 }
@@ -71,10 +74,48 @@ fn plain_name(name: &OsStr) -> bool {
     })
 }
 
+/// Whether the file at `path` cannot be renamed now because a program has it open. Windows refuses
+/// to rename a file that another program (a PDF viewer, a scan under way) holds open without
+/// delete sharing, and refuses the same way to open it with delete access; the handle opened here
+/// closes at once. Only that refusal is «open in another program»: any other failure of the open
+/// (no permission, a disk error) is an error, and nothing is created either way.
+#[cfg(windows)]
+fn held_open(path: &Path) -> Result<bool, ReadError> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const DELETE: u32 = 0x0001_0000;
+    // FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE: whoever has it open is not disturbed.
+    const SHARE_ALL: u32 = 0x7;
+    const ERROR_SHARING_VIOLATION: i32 = 32;
+    const ERROR_LOCK_VIOLATION: i32 = 33;
+    match OpenOptions::new()
+        .access_mode(DELETE)
+        .share_mode(SHARE_ALL)
+        .open(path)
+    {
+        Ok(_) => Ok(false),
+        Err(error)
+            if matches!(
+                error.raw_os_error(),
+                Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)
+            ) =>
+        {
+            Ok(true)
+        }
+        Err(_) => Err(ReadError::Internal),
+    }
+}
+
+/// Elsewhere a file that is open can be renamed.
+#[cfg(not(windows))]
+fn held_open(_path: &Path) -> Result<bool, ReadError> {
+    Ok(false)
+}
+
 /// Moves the PDF `from` to `to` when its SHA-256 is `file_hash`. Both absolute and in the file
 /// scope after links are resolved: `from` an existing `.pdf`, `to` a plain `.pdf` name in a folder
 /// that exists (the caller makes it). The name is taken with `create_new` before the rename, which
-/// then replaces only that empty file.
+/// then replaces only that empty file; a PDF that cannot be renamed now (`held_open`) is `Busy`
+/// before that.
 /// shortcut: a file swapped at `from` between the reading and the rename (microseconds) still
 /// moves, and something written into the empty file reserved at `to` before the rename is
 /// replaced; a rename that never replaces needs a call of each system (`renamex_np` with
@@ -98,6 +139,9 @@ pub fn move_checked(
     }
     if sha256(&source)? != file_hash {
         return Ok(MoveOutcome::NotTheFile);
+    }
+    if held_open(&source)? {
+        return Ok(MoveOutcome::Busy);
     }
     match OpenOptions::new()
         .write(true)
@@ -233,6 +277,56 @@ mod tests {
         );
         let real_dir = std::fs::canonicalize(folder.join("2026-2027")).unwrap();
         assert!(seen.borrow().contains(&real_dir.join("c.pdf")));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn leaves_nothing_when_another_program_holds_the_pdf_open() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let root = std::env::temp_dir().join(format!("robin-move-busy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let folder = root.join("gruppo");
+        std::fs::create_dir_all(folder.join("Da_smistare")).unwrap();
+        std::fs::create_dir_all(folder.join("2026-2027")).unwrap();
+        let inside = std::fs::canonicalize(&folder).unwrap();
+        let allowed = move |p: &Path| p.starts_with(&inside);
+        let at = |rel: &str| folder.join(rel).to_str().unwrap().to_owned();
+        let pdf = b"%PDF bolletta";
+        let hash = sha(pdf);
+        std::fs::write(folder.join("Da_smistare/a.pdf"), pdf).unwrap();
+        // As a viewer holds it: others may read (the hash is still checked), not delete or rename.
+        const FILE_SHARE_READ: u32 = 0x1;
+        let holder = OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(folder.join("Da_smistare/a.pdf"))
+            .unwrap();
+        assert_eq!(
+            move_checked(
+                &at("Da_smistare/a.pdf"),
+                &at("2026-2027/a.pdf"),
+                &hash,
+                &allowed
+            ),
+            Ok(MoveOutcome::Busy)
+        );
+        // Nothing took the name, and the PDF is where it was.
+        assert!(!folder.join("2026-2027/a.pdf").exists());
+        assert!(folder.join("Da_smistare/a.pdf").exists());
+        // Closed: it moves as before.
+        drop(holder);
+        assert_eq!(
+            move_checked(
+                &at("Da_smistare/a.pdf"),
+                &at("2026-2027/a.pdf"),
+                &hash,
+                &allowed
+            ),
+            Ok(MoveOutcome::Moved)
+        );
+        assert_eq!(std::fs::read(folder.join("2026-2027/a.pdf")).unwrap(), pdf);
+        assert!(!folder.join("Da_smistare/a.pdf").exists());
         let _ = std::fs::remove_dir_all(&root);
     }
 

@@ -1588,12 +1588,115 @@ describe('renderFirstRun: opening a folder', () => {
     renderFirstRun(root, input());
     await screen('Sola lettura');
     expect(buttonNamed('Ripara')).toBeUndefined();
-    expect(root.textContent).toContain('Aspetta che Dropbox finisca');
+    // True for a folder that is not in Dropbox too (STORE-4).
+    expect(root.textContent).toContain('Aspetta che finisca la sincronizzazione e ricontrolla');
     expect(root.textContent).not.toContain('usa «Ripara»');
     fs.put(`${ROOT}/_app/journal/2026-11-13T10-00-00.000Z-u-1-zz.json`, '{}');
     buttonNamed('Ricontrolla').click();
     await vi.waitFor(() => expect(heading()).toBe('Sola lettura'));
     expect(repairDiverged).not.toHaveBeenCalled();
+  });
+
+  it('a damaged journal file that is safe to set aside: «Metti da parte» moves it and the folder opens (STORE-4)', async () => {
+    await existingGroup();
+    const name = '20261113T100100000Z-u9-zzz.json';
+    fs.put(`${ROOT}/_app/journal/${name}`, '');
+    const opened = new TauriStore(ROOT, fs);
+    renderFirstRun(
+      root,
+      input({ openStore: () => opened, move: (_s, from, to) => opened.moveFile(from, to) }),
+    );
+    await screen('Sola lettura');
+    // The card has no message afterwards: what follows is said before the click, as in the frame.
+    expect(root.querySelector('.banner-message')?.textContent).toBe(
+      "Un file del registro delle modifiche è vuoto o rovinato. Aspetta che finisca la sincronizzazione e ricontrolla. Se resta, mettilo da parte: Robin lo sposta fuori dal registro senza cancellarlo; poi controlla l'ultima modifica che avevi fatto e, se manca, rifalla.",
+    );
+    expect(root.textContent).not.toContain('ripristina il file');
+    // Under the name of the file it moves (the card puts the button under the text).
+    expect(
+      [...(root.querySelector('.banner')?.children ?? [])].map((part) => part.tagName),
+    ).toEqual(['SPAN', 'DIV', 'BUTTON']);
+    expect(root.querySelector('.banner-text > ul.banner-files:last-child')?.textContent).toBe(
+      `_app/journal/${name}`,
+    );
+    buttonNamed('Metti da parte').click();
+    // Writable again: the first start goes on.
+    await screen('Robin è pronto');
+    // Moved, not deleted.
+    expect(fs.files.has(`${ROOT}/_app/journal/${name}`)).toBe(false);
+    expect(fs.files.has(`${ROOT}/_app/journal-danneggiati/${name}`)).toBe(true);
+  });
+
+  it('on «Apri una cartella di Robin» too: «Metti da parte», then «Avanti» opens the folder (STORE-4)', async () => {
+    await existingGroup({});
+    const name = '20261113T100100000Z-u9-zzz.json';
+    fs.put(`${ROOT}/_app/journal/${name}`, '');
+    const opened = new TauriStore(ROOT, fs);
+    renderFirstRun(
+      root,
+      input({
+        mode: 'join',
+        openStore: () => opened,
+        move: (_s, from, to) => opened.moveFile(from, to),
+      }),
+    );
+    await screen(JOIN);
+    await pickJoin();
+    expect(buttonNamed('Avanti').disabled).toBe(true);
+    expect(root.textContent).toContain('se manca, rifalla');
+    const notices = root.querySelector('.folder-notices') as HTMLElement;
+    const before = Number(notices.dataset.checks);
+    buttonNamed('Metti da parte').click();
+    await vi.waitFor(() => expect(Number(notices.dataset.checks)).toBe(before + 1));
+    expect(fs.files.has(`${ROOT}/_app/journal-danneggiati/${name}`)).toBe(true);
+    expect(buttonNamed('Metti da parte')).toBeUndefined();
+    expect(buttonNamed('Avanti').disabled).toBe(false);
+    buttonNamed('Avanti').click();
+    await screen('Chi sei?');
+  });
+
+  it('in a folder of a newer format «Metti da parte» is not offered; in an older one it is (STORE-4)', async () => {
+    for (const [delta, offered] of [
+      [1, false],
+      [-1, true],
+    ] as const) {
+      fs = new MemoryFs();
+      fs.dirs.add('/Dropbox');
+      fs.dirs.add(ROOT);
+      await existingGroup();
+      const file = `${ROOT}/_app/workspace.json`;
+      const group = JSON.parse(new TextDecoder().decode(fs.files.get(file))) as {
+        schemaVersion: number;
+      };
+      fs.put(file, JSON.stringify({ ...group, schemaVersion: group.schemaVersion + delta }));
+      fs.put(`${ROOT}/_app/journal/20261113T100100000Z-u9-zzz.json`, '');
+      const opened = new TauriStore(ROOT, fs);
+      renderFirstRun(
+        root,
+        input({ openStore: () => opened, move: (_s, from, to) => opened.moveFile(from, to) }),
+      );
+      await screen('Sola lettura');
+      await vi.waitFor(() => expect(root.querySelectorAll('.banner')).toHaveLength(2));
+      expect(buttonNamed('Metti da parte') !== undefined, String(delta)).toBe(offered);
+    }
+  });
+
+  it('without a way to move files, or when it fails, the damaged file stays and the card says so (STORE-4)', async () => {
+    await existingGroup();
+    const path = `${ROOT}/_app/journal/20261113T100100000Z-u9-zzz.json`;
+    fs.put(path, '');
+    renderFirstRun(root, input({ move: () => Promise.resolve('reserved-left') }));
+    await screen('Sola lettura');
+    buttonNamed('Metti da parte').click();
+    await vi.waitFor(() =>
+      expect(root.textContent).toContain('Non è stato possibile mettere da parte il file.'),
+    );
+    expect(fs.files.has(path)).toBe(true);
+    // No `move`: only «Ricontrolla», as before.
+    renderFirstRun(root, input());
+    await screen('Sola lettura');
+    expect(buttonNamed('Metti da parte')).toBeUndefined();
+    expect(root.textContent).toContain('ripristina il file');
   });
 
   it('a second «Apri Robin» while the folder opens creates no second user', async () => {

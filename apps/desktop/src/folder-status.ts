@@ -37,6 +37,13 @@ export interface FolderActions {
   /** False when nobody is chosen on this computer: a version cannot be kept without an author. */
   readonly canKeep: boolean;
   keep(path: string, opId: string): Promise<void>;
+  /**
+   * STORE-4: moves the damaged files of the change log out of it, only when that is safe for all
+   * of them (`set-aside`); `none` when no file is damaged any more, `not-safe` when one cannot go,
+   * both having moved nothing. `not-moved`, or a rejection: a file could not be moved. Absent
+   * where the folder has no way to move files.
+   */
+  setAside?: () => Promise<'set-aside' | 'none' | 'not-safe' | 'not-moved'>;
 }
 
 export interface FolderStatusInput {
@@ -195,10 +202,13 @@ function banner(reason: ReadOnlyReason, input: FolderStatusInput): HTMLElement {
   mark.setAttribute('aria-hidden', 'true');
   const body = el('div', 'banner-text');
   const count = reason.paths.length;
-  body.append(
-    el('p', 'banner-title', text.title),
-    el('p', 'banner-detail', text.detail(count, input.reasons.length === 1)),
-  );
+  // STORE-4: only when the core found every damaged file safe to set aside.
+  const setAside = reason.canSetAside === true ? input.actions.setAside : undefined;
+  const detail =
+    setAside === undefined
+      ? text.detail(count, input.reasons.length === 1)
+      : TEXT.setAsideDetail(count);
+  body.append(el('p', 'banner-title', text.title), el('p', 'banner-detail', detail));
   const problem = el('p', 'banner-error');
   problem.setAttribute('role', 'alert');
   // The files are for the person who fixes them by hand (relative paths, on screen only).
@@ -208,6 +218,30 @@ function banner(reason: ReadOnlyReason, input: FolderStatusInput): HTMLElement {
     const ul = el('ul');
     for (const path of reason.paths) ul.append(el('li', '', path));
     list.append(ul);
+    if (setAside !== undefined) {
+      // In the text, under the names of the files it moves (all or none), and in view: on the
+      // right stays «Ricontrolla» alone, the first thing to try (REGOLE §4 «Avvisi»).
+      list.open = true;
+      // The screen reader says which files go with the button.
+      ul.id = `banner-files-${reason.code}`;
+      const aside = toneButton(TEXT.setAside, text.tone, () => {
+        aside.disabled = true;
+        problem.textContent = '';
+        const failed = (): void => {
+          aside.disabled = false;
+          aside.focus();
+          problem.textContent = TEXT.notSetAside(count);
+        };
+        setAside().then((result) => {
+          if (result === 'not-moved') return failed();
+          // Nothing moved: the file is sound now, or no longer safe to move; the banner says which.
+          if (result === 'set-aside') input.toast(TEXT.setAsideDone(count));
+          input.actions.recheck();
+        }, failed);
+      });
+      aside.setAttribute('aria-describedby', ul.id);
+      list.append(aside);
+    }
     body.append(list);
   }
   body.append(problem);

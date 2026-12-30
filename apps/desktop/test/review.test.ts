@@ -789,6 +789,7 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
     notMoved: number;
     samePeriod?: number;
     emptyFiles?: string[];
+    busy?: number;
     undo: string[];
   }) => vi.fn(() => Promise.resolve({ samePeriod: 0, ...result }));
 
@@ -919,6 +920,39 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
     expect(input.toast).toHaveBeenCalledWith(
       'Registrata una bolletta. Il PDF di una è rimasto in Da_smistare. Togli a mano il file vuoto in A/x.pdf.',
       ['o1'],
+    );
+  });
+
+  it('says when the PDFs that stayed are open in another program (NATIVE-2)', async () => {
+    input.docs = [trusted('doc-1'), trusted('doc-2')];
+    input.onRegisterTrusted = register({
+      registered: 2,
+      stayed: 0,
+      notMoved: 2,
+      busy: 2,
+      undo: ['o1', 'o2'],
+    });
+    draw();
+    button('Registra le 2').click();
+    await flush();
+    expect(input.toast).toHaveBeenCalledWith(
+      'Registrate 2 bollette. I PDF di 2 sono rimasti in Da_smistare. 2 PDF sono aperti in un altro programma: chiudili e premi «Controlla Da_smistare».',
+      ['o1', 'o2'],
+    );
+    // One of the two: «Il PDF» would not say which.
+    input.onRegisterTrusted = register({
+      registered: 2,
+      stayed: 0,
+      notMoved: 2,
+      busy: 1,
+      undo: ['o1', 'o2'],
+    });
+    draw();
+    button('Registra le 2').click();
+    await flush();
+    expect(input.toast).toHaveBeenLastCalledWith(
+      'Registrate 2 bollette. I PDF di 2 sono rimasti in Da_smistare. Uno è aperto in un altro programma: chiudilo e premi «Controlla Da_smistare».',
+      ['o1', 'o2'],
     );
   });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { FileAccessError, UnreadableRecordsError, createWorkspace } from '@bollette/core';
 import { presenceText, renderFirstRun } from '../../src/first-run';
 import type { FirstRunInput } from '../../src/first-run';
+import { TEXT } from '../../src/first-run.text';
 import type { SettingsBackend } from '../../src/machine-settings';
 import { TauriStore } from '../../src/tauri-store';
 import { MemoryFs } from '../helpers/memory-fs';
@@ -146,5 +147,13 @@ describe('the first start in English', () => {
         expect(root.textContent).not.toContain(internal);
       }
     }
+  });
+});
+
+describe('the read-only texts of the first start in English', () => {
+  it('a damaged file of the change log: what to do, also outside Dropbox (STORE-4)', () => {
+    expect(TEXT.readOnly['damaged-journal']).toBe(
+      'A file of the change log is empty or damaged. Wait for the sync to finish and check again; if the message persists, restore the file, without deleting it, from an earlier version (for example from the version history of Dropbox) or from a backup.',
+    );
   });
 });

@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Tools -->
-<!-- FONTE: 04fd0dd4b2f6376d -->
+<!-- FONTE: 3615985fa0aeda55 -->
 
 # Undo and repair
 
@@ -86,11 +86,23 @@ What happens next: «Version kept.» If there are more items to choose, you choo
 
 ### Files that cannot be used
 
-Other boxes say «Some files of the folder cannot be used.», «Dropbox has created conflicted copies.» or «A file of the change log is empty or damaged.» The button is «Check again»; «Show the files» lists which ones they are.
+Other boxes say «Some files of the folder cannot be used.» or «Dropbox has created conflicted copies.» The button is «Check again»; «Show the files» lists which ones they are.
 
 - Close the programs that may keep the files open (Excel, the antivirus), wait for Dropbox to finish and press «Check again».
 - A damaged file is restored from the version history of Dropbox, without deleting it.
 - A conflicted copy must be compared with the original file and, if it is not needed, moved out of the `_app` folder (Robin's own data). Robin does not choose by itself.
+
+### An empty or damaged file of the change log
+
+It can happen if the computer goes off while Robin is saving, or if syncing brings half a file. The box says «A file of the change log is empty or damaged.», with the name of the file, and the folder is read-only. At the start the same box is on the «Read-only» card.
+
+1. Wait for the sync to finish and press «Check again»: if the file was still arriving, the box goes away.
+2. If it stays and «Set aside» is under the name of the file, press it. Robin offers it only when it sees that the file left nothing in the data.
+3. If «Set aside» is not there, restore the file, without deleting it, from an earlier version (for example from the version history of Dropbox) or from a backup, then press «Check again».
+
+What happens next: «File set aside.» Robin moves the file to the folder `_app/journal-danneggiati`, without deleting it, and the folder can be changed again. The change that file recorded is not in the data: check the last change you had made and, if it is missing, make it again. If Robin says «The file could not be set aside. Try again in a moment.», the file is still in its place.
+
+To go back: if afterwards «Some data are not yet as the change log says.» appears and «Repair» does not work, the file set aside was needed: on another computer it was whole. Put it back in `_app/journal` from `_app/journal-danneggiati` and press «Check again»; if it is still empty or damaged, restore it from an earlier version (for example from the version history of Dropbox) or from a backup.
 
 ## Missing references
 

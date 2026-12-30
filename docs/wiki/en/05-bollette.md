@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 3c06728de8fabe4e -->
+<!-- FONTE: 225834f116d10ba0 -->
 
 # Bills
 
@@ -46,7 +46,7 @@ When Robin reads `Da_smistare` and finds the PDF of a bill already recorded:
 
 - if the same copy, identical, is in `Bollette`, it moves the one in `Da_smistare` to the computer's Trash (on Windows the Recycle Bin), but not at once: the first time it only points it out («1 PDF already recorded: Robin moves it to the Trash at the next reading, after 10 minutes.»), and it moves it at a reading made at least 10 minutes later, when you open Robin again or press «Check Da_smistare». This way, if two of you work on the folder, Dropbox has time to sync. The message then says, for example, «28 PDFs already recorded, moved to the Trash.» Robin never deletes the file: you can put it back from the Trash;
 - if the copy in `Bollette` is missing, it moves it there: «1 PDF already recorded, moved from Da_smistare to Bollette.»;
-- if it cannot (there is no Trash, as on some network drives, another file has the place in `Bollette`, the folder is read-only), the PDF stays where it is and Robin tells you.
+- if it cannot (there is no Trash, as on some network drives, another file has the place in `Bollette`, the folder is read-only), the PDF stays where it is and Robin tells you. On Windows a PDF open in another program does not move: Robin says that «it is open in another program»; close it and press «Check Da_smistare».
 
 What stays and Robin does not read or cannot file is in the yellow strip at the top of «To review», one line per reason: a recorded PDF that could not be moved, a PDF that may be of a bill already recorded but with a different file, a PDF that cannot be read, a file that does not end in `.pdf`, a folder. A file with a name Robin cannot read (for example with `:`, which the Mac puts in place of a `/` typed in the Finder) is not read: rename it as the strip says. If Robin cannot start the PDF reader it says so once, and the bills stay in `Da_smistare`. The message at the bottom points you to the strip only when there is something new since the last reading. An Excel file in `Da_smistare` is not read: a bank statement is imported in «Transactions» (see [Accounts and bank statements](04-conti-ed-estratti.md)). With more than three files, «Show the files» opens the names. Hidden files and those that end with `_archivio` are not in the list. A document waiting in «To review», or one you set aside with «Not a bill», stays in `Da_smistare`: Robin never puts it in the Trash. The same goes for a PDF with several documents, recorded in parts; these files are not in the list.
 

@@ -182,6 +182,9 @@ describe('«Cronologia» in English (History)', () => {
 
   it('the words of an undo, with the rule that brought back one and several', () => {
     expect(undoText('undone-payment')).toBe('Undone: the payments are back as they were before.');
+    expect(undoText('undone-busy')).toBe(
+      'Undone: the bill is no longer recorded. The PDF is open in another program and stayed in the folder of the bill: close it and move it to Da_smistare yourself.',
+    );
     expect(undoText('undone-class-rule-1')).toMatch(
       /^Undone: .* The outgoing that Robin had classified with this rule must/,
     );
