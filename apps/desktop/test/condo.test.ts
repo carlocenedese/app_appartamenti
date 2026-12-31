@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ContactSchema,
+  NewerDataError,
+  OlderFormatError,
   cents,
   closePeriod,
   recordPath,
@@ -16,7 +18,9 @@ import {
   addCondoRate,
   GONE_SUPPLIER,
   loadCondoPage,
+  removeAdministrator,
   removeSupplier,
+  saveAdministrator,
   saveSupplier,
   setAutoRegister,
 } from '../src/condo-data';
@@ -75,7 +79,8 @@ describe('loadCondoPage', () => {
       [3, 'in-programma'],
     ]);
     expect(v.totals.expected).toBe(108600);
-    expect(v.administrators.map((a) => a.name)).toEqual(['Studio Ferri']);
+    // With its id: the card changes and removes it.
+    expect(v.administrators).toEqual([{ id: 'amm-1', name: 'Studio Ferri', others: [] }]);
   });
 
   it('says which apartment is not there and which folder cannot be read', async () => {
@@ -223,6 +228,12 @@ describe('renderCondo', () => {
     removeSupplier: vi.fn<CondoActions['removeSupplier']>(() =>
       Promise.resolve({ ok: true, text: 'tolto', undo: ['op-2'] }),
     ),
+    saveAdministrator: vi.fn<CondoActions['saveAdministrator']>(() =>
+      Promise.resolve({ ok: true, text: 'salvato', undo: ['op-4'] }),
+    ),
+    removeAdministrator: vi.fn<CondoActions['removeAdministrator']>(() =>
+      Promise.resolve({ ok: true, text: 'tolto', undo: ['op-5'] }),
+    ),
   });
   const show = (view: CondoView, writable?: boolean) => {
     const a = actions();
@@ -313,17 +324,17 @@ describe('renderCondo', () => {
 
   it('adds a document and goes to its year; a wrong year stops the write', async () => {
     const a = show(demo());
-    press('Aggiungi documento');
+    press('Aggiungi preventivo o consuntivo');
     expect(
       infoText(
         outlet.querySelector('[role=dialog]') ?? outlet,
-        'Informazioni su Aggiungi documento',
+        'Informazioni su Aggiungi preventivo o consuntivo',
       ),
     ).toBe('Gli importi di un preventivo o di un consuntivo, come li scrive l’amministratore.');
     type('condo-tipo', 'consuntivo');
     type('condo-esercizio', '2026-28');
     type('condo-totale', '1.300,00');
-    press('Aggiungi documento');
+    press('Aggiungi preventivo o consuntivo');
     expect(a.addDocument).not.toHaveBeenCalled();
     type('condo-esercizio', '2025-26');
     const form = outlet.querySelector('form');
@@ -542,6 +553,174 @@ describe('the suppliers of the tab (R565)', () => {
   });
 });
 
+describe('the administrator of the tab', () => {
+  const CHECK = 'La cartella va controllata: per ora non si può scrivere.';
+  const GONE = { ok: false, text: 'Questo amministratore non c’è più.', gone: true };
+
+  it('removes, adds for this apartment only, and undoes from Cronologia', async () => {
+    const { io, view, folder } = await trial();
+    const removed = await removeAdministrator(io, 'amm-1');
+    expect(removed).toMatchObject({ ok: true, text: 'Amministratore tolto.' });
+    expect((await view()).administrators).toEqual([]);
+    // Marked, never off the disk.
+    expect(await io.store.readJson(recordPath('contact', 'amm-1'))).toMatchObject({
+      name: 'Studio Ferri',
+      deleted: true,
+    });
+    const [taken] = await recentOperations(io.store);
+    expect([taken?.summary, taken?.undoable]).toEqual(['Tolto un contatto della rubrica.', true]);
+    expect(removed.ok && removed.undo).toEqual([taken?.id]);
+    expect(await removeAdministrator(io, 'amm-1')).toEqual(GONE);
+
+    const added = await saveAdministrator(io, {
+      apartmentId: FLAT,
+      name: 'Studio Prova',
+      phone: '333 000 0003',
+      email: 'studio@example.com',
+    });
+    expect(added).toMatchObject({ ok: true, text: 'Amministratore aggiunto.' });
+    const [made] = (await view()).administrators;
+    expect(made).toEqual({
+      id: expect.stringMatching(/^[A-Za-z0-9_-]{1,64}$/) as string,
+      name: 'Studio Prova',
+      phone: '333 000 0003',
+      email: 'studio@example.com',
+      others: [],
+    });
+    const record = await io.store.readJson(recordPath('contact', made?.id ?? ''));
+    expect(record).toMatchObject({ role: 'amministratore', apartmentIds: [FLAT] });
+    expect(record as object).not.toHaveProperty('trade');
+    const other = await loadCondoPage(folder.store, { apartmentId: 'demo-2', today });
+    expect(other.status === 'loaded' && other.view.administrators).toEqual([]);
+    // Never among the suppliers.
+    expect((await view()).suppliers.map((s) => s.id)).toEqual(['forn-1']);
+    const [saved] = await recentOperations(io.store);
+    expect([saved?.summary, saved?.undoable]).toEqual(['Contatto della rubrica salvato.', true]);
+    expect(added.ok && added.undo).toEqual([saved?.id]);
+    expect(await undoAutomatic(io.store, saved?.id ?? '', io)).toBe('undone-new');
+    expect((await view()).administrators).toEqual([]);
+    expect(await undoAutomatic(io.store, taken?.id ?? '', io)).toBe('undone-removal');
+    expect((await view()).administrators).toEqual([
+      { id: 'amm-1', name: 'Studio Ferri', others: [] },
+    ]);
+  });
+
+  it('«Modifica» keeps what the form does not show, and is undone', async () => {
+    const { io, view } = await trial();
+    // As the command line writes one: two apartments, a note.
+    const path = recordPath('contact', 'amm-1');
+    const raw = ContactSchema.parse(await io.store.readJson(path));
+    await saveContact(
+      io.store,
+      {
+        ...raw,
+        apartmentIds: [FLAT, 'demo-2'],
+        notes: 'Riceve il martedì.',
+        phone: '333 000 0004',
+      },
+      io.profileId,
+      io.clock,
+      io.newId,
+    );
+    // The card says which other apartments it is of, as a supplier row (review M1).
+    expect((await view()).administrators).toMatchObject([
+      { id: 'amm-1', others: ['Corte degli Olmi 2'] },
+    ]);
+    const input = {
+      id: 'amm-1',
+      apartmentId: FLAT,
+      name: 'Studio Ferri e Soci',
+      email: 'studio@example.com',
+    };
+    expect(await saveAdministrator(io, input)).toMatchObject({
+      ok: true,
+      text: 'Amministratore salvato.',
+    });
+    const after = await io.store.readJson(path);
+    expect(after).toMatchObject({
+      role: 'amministratore',
+      name: 'Studio Ferri e Soci',
+      email: 'studio@example.com',
+      apartmentIds: [FLAT, 'demo-2'],
+      notes: 'Riceve il martedì.',
+    });
+    // Emptied in the form: taken away.
+    expect(after as object).not.toHaveProperty('phone');
+    const [edited] = await recentOperations(io.store);
+    // The same again: nothing written.
+    expect(await saveAdministrator(io, input)).toEqual({
+      ok: true,
+      text: 'Nessuna modifica da salvare.',
+    });
+    expect((await recentOperations(io.store))[0]?.id).toBe(edited?.id);
+    expect(await undoAutomatic(io.store, edited?.id ?? '', io)).toBe('undone-change');
+    expect((await view()).administrators).toEqual([
+      { id: 'amm-1', name: 'Studio Ferri', phone: '333 000 0004', others: ['Corte degli Olmi 2'] },
+    ]);
+    // Removed meanwhile.
+    expect(await saveAdministrator(io, { ...input, id: 'no' })).toEqual(GONE);
+  });
+
+  it('a contact that became the other kind is as one gone: nothing written (review M2)', async () => {
+    const { io, view } = await trial();
+    const files = () => io.store.list('_app/journal');
+    const before = {
+      journal: await files(),
+      supplier: await io.store.readJson(recordPath('contact', 'forn-1')),
+      manager: await io.store.readJson(recordPath('contact', 'amm-1')),
+    };
+    const goneSupplier = { ok: false, text: GONE_SUPPLIER, gone: true };
+    expect(await saveAdministrator(io, { id: 'forn-1', apartmentId: FLAT, name: 'x' })).toEqual(
+      GONE,
+    );
+    expect(await removeAdministrator(io, 'forn-1')).toEqual(GONE);
+    expect(
+      await saveSupplier(io, { id: 'amm-1', trade: 'altro', name: 'x', apartmentIds: [FLAT] }),
+    ).toEqual(goneSupplier);
+    expect(await removeSupplier(io, 'amm-1')).toEqual(goneSupplier);
+    expect(await files()).toEqual(before.journal);
+    expect(await io.store.readJson(recordPath('contact', 'forn-1'))).toEqual(before.supplier);
+    expect(await io.store.readJson(recordPath('contact', 'amm-1'))).toEqual(before.manager);
+    const v = await view();
+    expect([v.suppliers.map((s) => s.id), v.administrators.map((a) => a.id)]).toEqual([
+      ['forn-1'],
+      ['amm-1'],
+    ]);
+  });
+
+  it('is refused as the other writes of the tab', async () => {
+    const input = { apartmentId: FLAT, name: 'Studio Prova' };
+    // A folder written by a newer Robin: said, not thrown.
+    const newer = await trial();
+    vi.spyOn(newer.io.store, 'writeJsonAtomic').mockRejectedValue(
+      new NewerDataError('_app/workspace.json'),
+    );
+    expect(await saveAdministrator(newer.io, input)).toEqual({ ok: false, text: CHECK });
+    expect(await removeAdministrator(newer.io, 'amm-1')).toEqual({ ok: false, text: CHECK });
+    // A folder of an older format, read-only: thrown, the screen says what to press.
+    const older = await trial();
+    vi.spyOn(older.io.store, 'writeJsonAtomic').mockRejectedValue(new OlderFormatError());
+    await expect(saveAdministrator(older.io, input)).rejects.toBeInstanceOf(OlderFormatError);
+    await expect(removeAdministrator(older.io, 'amm-1')).rejects.toBeInstanceOf(OlderFormatError);
+    vi.restoreAllMocks();
+    // A folder to check: a copy left by the synchronisation.
+    const broken = await trial();
+    const path = recordPath('user', broken.io.profileId);
+    await broken.io.store.writeJsonAtomic(
+      path.replace('.json', ' (conflicted copy 2026-12-31).json'),
+      await broken.io.store.readJson(path),
+    );
+    expect(await saveAdministrator(broken.io, input)).toEqual({ ok: false, text: CHECK });
+    expect(await removeAdministrator(broken.io, 'amm-1')).toEqual({ ok: false, text: CHECK });
+    // An apartment no longer in the group.
+    const fine = await trial();
+    expect(await saveAdministrator(fine.io, { ...input, apartmentId: 'demo-x' })).toEqual({
+      ok: false,
+      text: 'Uno degli appartamenti non è più nel gruppo: ricarica la pagina.',
+    });
+  });
+});
+
 describe('renderCondo: «Fornitori» (R565)', () => {
   let outlet: HTMLElement;
   beforeEach(() => {
@@ -567,6 +746,12 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     ),
     removeSupplier: vi.fn<CondoActions['removeSupplier']>(() =>
       Promise.resolve({ ok: true, text: 'tolto', undo: ['op-2'] }),
+    ),
+    saveAdministrator: vi.fn<CondoActions['saveAdministrator']>(() =>
+      Promise.resolve({ ok: true, text: 'salvato', undo: ['op-4'] }),
+    ),
+    removeAdministrator: vi.fn<CondoActions['removeAdministrator']>(() =>
+      Promise.resolve({ ok: true, text: 'tolto', undo: ['op-5'] }),
     ),
   });
   const show = (view: CondoView, writable?: boolean) => {
@@ -709,6 +894,8 @@ describe('renderCondo: «Fornitori» (R565)', () => {
       apartmentIds: ['demo-2'],
     });
     expect(a.toast).toHaveBeenCalledWith('salvato', ['op-3']);
+    // Read again with the keyboard on «Fornitori», its own title (review I1).
+    expect(a.refresh).toHaveBeenCalledWith();
   });
 
   it('«⋯»: «Modifica» opens the form filled, «Togli» takes it away at once', async () => {
@@ -743,7 +930,7 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     item('Togli')?.click();
     expect(b.removeSupplier).toHaveBeenCalledWith('forn-1');
     await vi.waitFor(() => expect(b.toast).toHaveBeenCalledWith('tolto', ['op-2']));
-    expect(b.refresh).toHaveBeenCalled();
+    expect(b.refresh).toHaveBeenCalledWith();
   });
 
   it('a supplier gone meanwhile: the tab is read again, for «Togli» and «Modifica»', async () => {
@@ -780,5 +967,265 @@ describe('renderCondo: «Fornitori» (R565)', () => {
       (b) => b.textContent === '+ Aggiungi fornitore',
     );
     expect(add?.disabled).toBe(true);
+  });
+});
+
+describe('renderCondo: «Amministratore»', () => {
+  let outlet: HTMLElement;
+  beforeEach(() => {
+    outlet = document.createElement('div');
+    document.body.replaceChildren(outlet);
+  });
+  type Manager = CondoView['administrators'][number];
+  const demo = (
+    administrators?: (Omit<Manager, 'others'> & { others?: string[] })[],
+  ): CondoView => {
+    const data = demoCondo(FLAT);
+    if (data.status !== 'loaded') throw new Error(data.status);
+    return administrators === undefined
+      ? data.view
+      : { ...data.view, administrators: administrators.map((a) => ({ others: [], ...a })) };
+  };
+  const show = (view: CondoView, writable?: boolean) => {
+    const a = {
+      addDocument: vi.fn<CondoActions['addDocument']>(),
+      addRate: vi.fn<CondoActions['addRate']>(),
+      toast: vi.fn(),
+      reload: vi.fn(),
+      refresh: vi.fn(),
+      autoRegister: vi.fn<CondoActions['autoRegister']>(),
+      saveSupplier: vi.fn<CondoActions['saveSupplier']>(),
+      removeSupplier: vi.fn<CondoActions['removeSupplier']>(),
+      saveAdministrator: vi.fn<CondoActions['saveAdministrator']>(() =>
+        Promise.resolve({ ok: true, text: 'salvato', undo: ['op-4'] }),
+      ),
+      removeAdministrator: vi.fn<CondoActions['removeAdministrator']>(() =>
+        Promise.resolve({ ok: true, text: 'tolto', undo: ['op-5'] }),
+      ),
+    };
+    renderCondo(outlet, {
+      kind: 'ready',
+      view,
+      actions: a,
+      ...(writable === undefined ? {} : { writable }),
+    });
+    return a;
+  };
+  const card = (): HTMLElement => {
+    const node = [...outlet.querySelectorAll<HTMLElement>('section.card')].find(
+      (c) => c.querySelector(':scope > h3')?.textContent === 'Amministratore',
+    );
+    if (node === undefined) throw new Error('card');
+    return node;
+  };
+  const button = (label: string): HTMLButtonElement | undefined =>
+    [...outlet.querySelectorAll('button')].find((b) => b.textContent === label);
+  const dialogs = (): (string | null | undefined)[] =>
+    [...outlet.querySelectorAll('[role=dialog]')].map((d) => d.querySelector('h2')?.textContent);
+  const submit = () =>
+    outlet.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+  const type = (id: string, value: string): void => {
+    const node = outlet.querySelector<HTMLInputElement>(`#${id}`);
+    if (node === null) throw new Error(id);
+    node.value = value;
+  };
+  const item = (label: string) =>
+    [...card().querySelectorAll<HTMLButtonElement>('.row-menu-item')].find(
+      (b) => b.textContent === label,
+    );
+
+  it('without one the card offers to add it; with one it does not', () => {
+    show(demo([]));
+    expect(card().textContent).toContain('Non è ancora nella rubrica.');
+    const add = button('+ Aggiungi amministratore');
+    expect(card().contains(add ?? null)).toBe(true);
+    // As «+ Aggiungi fornitore»: the screen keeps its one primary button.
+    expect(add?.className).toBe(button('+ Aggiungi fornitore')?.className);
+    expect(outlet.querySelectorAll('.btn-primary')).toHaveLength(1);
+    expect(card().querySelector('.row-menu')).toBeNull();
+    show(demo());
+    expect(button('+ Aggiungi amministratore')).toBeUndefined();
+    expect(card().textContent).not.toContain('Non è ancora nella rubrica.');
+    // The demo and the trial folder: the row with its «⋯».
+    expect(card().textContent).toContain('Studio Ferri');
+    expect(card().querySelector('.row-menu-button')?.getAttribute('aria-label')).toBe(
+      'Azioni: Studio Ferri',
+    );
+  });
+
+  it('adds one: the name required, phone and e-mail, nothing of a supplier', async () => {
+    const a = show(demo([]));
+    const add = button('+ Aggiungi amministratore');
+    add?.click();
+    // Under its card, one form at a time.
+    expect(dialogs()).toEqual(['Aggiungi amministratore']);
+    expect(card().nextElementSibling?.querySelector('[role=dialog]')).not.toBeNull();
+    expect(document.activeElement?.textContent).toBe('Aggiungi amministratore');
+    const form = outlet.querySelector('form');
+    expect([...(form?.querySelectorAll('.field-label') ?? [])].map((l) => l.textContent)).toEqual([
+      'Nome *',
+      'Telefono',
+      'Email',
+    ]);
+    expect(form?.querySelector('select, fieldset, textarea')).toBeNull();
+    expect(form?.textContent).toContain('* Campo obbligatorio');
+    submit();
+    expect(a.saveAdministrator).not.toHaveBeenCalled();
+    // The error under its field, the keyboard on it.
+    const name = outlet.querySelector<HTMLInputElement>('#amm-nome');
+    expect(name?.getAttribute('aria-invalid')).toBe('true');
+    expect(outlet.querySelector('#amm-nome-errore')?.textContent).toBe('Scrivi il nome.');
+    expect(document.activeElement).toBe(name);
+    type('amm-nome', ' Studio Prova ');
+    type('amm-telefono', '333 000 0003');
+    type('amm-email', 'studio@example.com');
+    // While it saves «Salva» is off, «Annulla» stays.
+    let done: (outcome: Awaited<ReturnType<CondoActions['saveAdministrator']>>) => void = () =>
+      undefined;
+    a.saveAdministrator.mockReturnValueOnce(new Promise((resolve) => (done = resolve)));
+    submit();
+    expect(button('Salva')?.disabled).toBe(true);
+    expect(button('Annulla')?.disabled).toBe(false);
+    expect(a.saveAdministrator).toHaveBeenCalledWith({
+      apartmentId: FLAT,
+      name: 'Studio Prova',
+      phone: '333 000 0003',
+      email: 'studio@example.com',
+    });
+    done({ ok: true, text: 'salvato', undo: ['op-4'] });
+    // Read again with the keyboard on the card, not on «Fornitori» (review I1).
+    await vi.waitFor(() => expect(a.refresh).toHaveBeenCalledWith('manager'));
+    expect(a.toast).toHaveBeenCalledWith('salvato', ['op-4']);
+    expect(a.reload).not.toHaveBeenCalled();
+  });
+
+  it('the panel closes with «Annulla» and Esc, and opens alone', () => {
+    show(demo([]));
+    const add = button('+ Aggiungi amministratore');
+    add?.click();
+    button('Annulla')?.click();
+    expect(dialogs()).toEqual([]);
+    expect(document.activeElement).toBe(add);
+    add?.click();
+    outlet
+      .querySelector('[role=dialog]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(dialogs()).toEqual([]);
+    expect(document.activeElement).toBe(add);
+    // One form open at a time, whichever opens.
+    button('Aggiungi preventivo o consuntivo')?.click();
+    add?.click();
+    expect(dialogs()).toEqual(['Aggiungi amministratore']);
+    button('+ Aggiungi fornitore')?.click();
+    expect(dialogs()).toEqual(['Aggiungi fornitore']);
+    add?.click();
+    expect(dialogs()).toEqual(['Aggiungi amministratore']);
+    button('Aggiungi rata')?.click();
+    expect(dialogs()).toEqual(['Aggiungi rata']);
+  });
+
+  it('«⋯»: «Modifica» opens the form filled, «Togli» takes it away at once', async () => {
+    const a = show(demo([{ id: 'amm-1', name: 'Studio Ferri', phone: '333 000 0004' }]));
+    expect(card().textContent).toContain('333 000 0004');
+    // The icons of the same actions elsewhere (R601).
+    expect(item('Modifica')?.querySelector('.icon-pencil')).not.toBeNull();
+    expect(item('Togli')?.querySelector('.icon-trash')).not.toBeNull();
+    card().querySelector<HTMLButtonElement>('.row-menu-button')?.click();
+    item('Modifica')?.click();
+    expect(dialogs()).toEqual(['Modifica · Studio Ferri']);
+    expect(outlet.querySelector<HTMLInputElement>('#amm-nome')?.value).toBe('Studio Ferri');
+    expect(outlet.querySelector<HTMLInputElement>('#amm-telefono')?.value).toBe('333 000 0004');
+    type('amm-telefono', '');
+    type('amm-email', 'studio@example.com');
+    submit();
+    await vi.waitFor(() => expect(a.refresh).toHaveBeenCalled());
+    expect(a.saveAdministrator).toHaveBeenCalledWith({
+      id: 'amm-1',
+      apartmentId: FLAT,
+      name: 'Studio Ferri',
+      email: 'studio@example.com',
+    });
+    const b = show(demo());
+    card().querySelector<HTMLButtonElement>('.row-menu-button')?.click();
+    item('Togli')?.click();
+    expect(b.removeAdministrator).toHaveBeenCalledWith('amm-1');
+    await vi.waitFor(() => expect(b.toast).toHaveBeenCalledWith('tolto', ['op-5']));
+    expect(b.refresh).toHaveBeenCalledWith('manager');
+  });
+
+  it('after a write of its own the keyboard is on the title of the card (review I1)', () => {
+    const view = demo();
+    renderCondo(outlet, { kind: 'ready', view, actions: show(view), focus: 'manager' });
+    expect(document.activeElement).toBe(card().querySelector('h3'));
+    expect(document.activeElement?.textContent).toBe('Amministratore');
+  });
+
+  it('one of several apartments says «anche …», as a supplier row (review M1)', () => {
+    show(
+      demo([
+        { id: 'amm-1', name: 'Studio Ferri', phone: '333 000 0004' },
+        { id: 'amm-2', name: 'Studio Prova', others: ['Appartamento due', 'Appartamento tre'] },
+      ]),
+    );
+    expect([...card().querySelectorAll('.list-detail')].map((d) => d.textContent)).toEqual([
+      // Of this apartment only: nothing more.
+      '333 000 0004',
+      'anche Appartamento due e Appartamento tre',
+    ]);
+  });
+
+  it('several written by the command line: each with its «⋯», none to add', () => {
+    show(
+      demo([
+        { id: 'amm-1', name: 'Studio Ferri' },
+        { id: 'amm-2', name: 'Studio Prova', email: 'studio@example.com' },
+      ]),
+    );
+    expect(
+      [...card().querySelectorAll('.row-menu-button')].map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Azioni: Studio Ferri', 'Azioni: Studio Prova']);
+    expect(button('+ Aggiungi amministratore')).toBeUndefined();
+  });
+
+  it('one gone meanwhile: the tab is read again, for «Togli» and «Modifica»', async () => {
+    const a = show(demo());
+    const gone = { ok: false, text: 'Questo amministratore non c’è più.', gone: true } as const;
+    a.removeAdministrator.mockResolvedValue(gone);
+    a.saveAdministrator.mockResolvedValue(gone);
+    card().querySelector<HTMLButtonElement>('.row-menu-button')?.click();
+    item('Togli')?.click();
+    await vi.waitFor(() => expect(a.toast).toHaveBeenCalledWith(gone.text, undefined));
+    expect(a.refresh).toHaveBeenCalledTimes(1);
+    card().querySelector<HTMLButtonElement>('.row-menu-button')?.click();
+    item('Modifica')?.click();
+    submit();
+    await vi.waitFor(() => expect(a.refresh).toHaveBeenCalledTimes(2));
+    expect(a.refresh.mock.calls).toEqual([['manager'], ['manager']]);
+  });
+
+  it('read-only: nothing to press; a write the folder refuses says what to do', async () => {
+    show(demo(), false);
+    expect(card().querySelector('.row-menu')).toBeNull();
+    expect(card().textContent).toContain('Studio Ferri');
+    show(demo([]), false);
+    expect(button('+ Aggiungi amministratore')?.disabled).toBe(true);
+    const older =
+      'La cartella è in sola lettura: premi «Aggiorna i dati» nell’avviso in alto, poi riprova.';
+    const a = show(demo([]));
+    a.saveAdministrator.mockRejectedValue(new OlderFormatError());
+    button('+ Aggiungi amministratore')?.click();
+    type('amm-nome', 'Studio Prova');
+    submit();
+    await vi.waitFor(() => expect(a.toast).toHaveBeenCalledWith(older));
+    expect(a.refresh).not.toHaveBeenCalled();
+    // The panel stays, to try again.
+    expect(dialogs()).toEqual(['Aggiungi amministratore']);
+    expect(button('Salva')?.disabled).toBe(false);
+    const b = show(demo());
+    b.removeAdministrator.mockRejectedValue(new OlderFormatError());
+    card().querySelector<HTMLButtonElement>('.row-menu-button')?.click();
+    item('Togli')?.click();
+    await vi.waitFor(() => expect(b.toast).toHaveBeenCalledWith(older));
+    expect(b.refresh).not.toHaveBeenCalled();
   });
 });

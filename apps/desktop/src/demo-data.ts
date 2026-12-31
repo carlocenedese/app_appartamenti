@@ -1178,7 +1178,7 @@ export function demoCondo(apartmentId: string): CondoData {
         rate(3, '2027-01', '2027-04', '2027-02-10', [41334, 9334, 0], 'in-programma'),
       ],
       totals: { rata: 124000, owner: 28000, previous: 4800, expected: 128800 },
-      administrators: [{ name: 'Studio Ferri' }],
+      administrators: [{ id: 'amm-1', name: 'Studio Ferri', others: [] }],
       recoveryAbove: false,
       canAddRate: true,
       differenceTo: 'tenants',

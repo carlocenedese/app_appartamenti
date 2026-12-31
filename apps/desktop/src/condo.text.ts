@@ -112,6 +112,9 @@ export const TEXT = texts<{
   supplierTitle: (name?: string) => string;
   save: string;
   addSupplier: string;
+  /** «Amministratore»: the button of its card, and the title of the panel of a new one. */
+  addManager: string;
+  managerTitle: string;
   suppliers: string;
   hired: string;
   noContacts: string;
@@ -184,7 +187,7 @@ export const TEXT = texts<{
     document: 'Documento',
     chooseDocument: 'Scegli il documento.',
     ifGiven: 'Se il documento la dà.',
-    addDocument: 'Aggiungi documento',
+    addDocument: 'Aggiungi preventivo o consuntivo',
     documentAbout:
       'Gli importi di un preventivo o di un consuntivo, come li scrive l’amministratore.',
     signedError: 'Scrivi un importo come 48,00 o -48,00.',
@@ -228,6 +231,8 @@ export const TEXT = texts<{
     supplierTitle: (name) => (name === undefined ? 'Aggiungi fornitore' : `Modifica · ${name}`),
     save: 'Salva',
     addSupplier: '+ Aggiungi fornitore',
+    addManager: '+ Aggiungi amministratore',
+    managerTitle: 'Aggiungi amministratore',
     suppliers: 'Fornitori',
     hired: 'Manutenzione e altri contatti',
     noContacts:
@@ -308,7 +313,7 @@ export const TEXT = texts<{
     document: 'Document',
     chooseDocument: 'Choose the document.',
     ifGiven: 'If the document gives it.',
-    addDocument: 'Add document',
+    addDocument: 'Add budget or final accounts',
     documentAbout:
       'The amounts of a budget or of final accounts, as the building manager writes them.',
     signedError: 'Write an amount such as 48,00 or -48,00.',
@@ -353,6 +358,8 @@ export const TEXT = texts<{
     supplierTitle: (name) => (name === undefined ? 'Add supplier' : `Edit · ${name}`),
     save: 'Save',
     addSupplier: '+ Add supplier',
+    addManager: '+ Add building manager',
+    managerTitle: 'Add building manager',
     suppliers: 'Suppliers',
     hired: 'Maintenance and other contacts',
     noContacts: 'No contacts. Add your trusted plumber or electrician with «+ Add supplier».',

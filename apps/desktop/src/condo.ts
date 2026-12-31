@@ -9,6 +9,7 @@ import type { AvatarOf } from './avatar';
 import { CATEGORIES, categoryTile, figure, select, voci } from './bills';
 import { TRADE_ORDER } from './condo-data';
 import type {
+  AdministratorInput,
   CondoSupplier,
   CondoView,
   NewCondoDocument,
@@ -38,12 +39,18 @@ export interface CondoActions {
   toast: (text: string, undo?: readonly string[]) => void;
   /** Reads the tab again, on `esercizio` when given. */
   reload: (esercizio?: string) => void;
-  /** R565: reads the tab again in place, after a write of «Fornitori». */
-  refresh: () => void;
+  /**
+   * R565: reads the tab again in place, after a write of «Fornitori»; with `manager`, after one of
+   * the card «Amministratore»: the keyboard goes back to the title of the part that wrote.
+   */
+  refresh: (place?: 'manager') => void;
   /** R565: «Registra da solo» of a supplier profile. */
   autoRegister: (profileId: string, on: boolean) => Promise<ActionOutcome>;
   saveSupplier: (input: SupplierInput) => Promise<ActionOutcome>;
   removeSupplier: (id: string) => Promise<ActionOutcome>;
+  /** The card «Amministratore»: the same two writes. */
+  saveAdministrator: (input: AdministratorInput) => Promise<ActionOutcome>;
+  removeAdministrator: (id: string) => Promise<ActionOutcome>;
 }
 
 export type CondoState =
@@ -60,9 +67,10 @@ export type CondoState =
       avatarOf?: AvatarOf;
       /**
        * `year`: the year was just chosen, the keyboard goes back to its selector; `suppliers`
-       * (R565): a write of «Fornitori», the keyboard goes back to its title.
+       * (R565): a write of «Fornitori», the keyboard goes back to its title; `manager`: a write of
+       * the card «Amministratore», the keyboard goes back to the title of the card.
        */
-      focus?: 'year' | 'suppliers';
+      focus?: 'year' | 'suppliers' | 'manager';
     };
 
 const STATES: Record<CondoView['rates'][number]['status'], Signed> = {
@@ -193,23 +201,9 @@ function lines(view: CondoView): HTMLElement[] {
   return [details];
 }
 
-/** «Amministratore» and «Consuntivo», one under the other on the page (C-L14, R604). */
-function cards(view: CondoView): HTMLElement[] {
-  const admin = el('section', 'card');
-  admin.append(el('h3', '', TEXT.manager));
-  if (view.administrators.length === 0) {
-    admin.append(el('p', 'muted', TEXT.noManager));
-  }
-  for (const a of view.administrators) {
-    const row = el('div', 'bill-cell');
-    const text = el('span', 'bill-text');
-    const contact = [a.phone, a.email].filter((v) => v !== undefined).join(' · ');
-    text.append(el('span', 'list-title-plain', a.name));
-    if (contact !== '') text.append(el('span', 'list-detail', contact));
-    row.append(categoryTile(TEXT.condo, 'condominium'), text);
-    admin.append(row);
-  }
-  if (view.esercizio === undefined) return [admin];
+/** «Consuntivo», under «Amministratore» on the page (C-L14, R604). */
+function finalCard(view: CondoView): HTMLElement[] {
+  if (view.esercizio === undefined) return [];
   const final = el('section', 'card');
   // What the card does not do, in its «i» (audit L8).
   final.append(
@@ -235,7 +229,7 @@ function cards(view: CondoView): HTMLElement[] {
     }
     final.append(el('p', 'muted', TEXT.rule(tenants)));
   }
-  return [admin, final];
+  return [final];
 }
 
 const YEAR = /^\d{4}(-\d{2})?$/;
@@ -517,6 +511,26 @@ function utilitiesGroup(view: CondoView, actions: CondoActions, writable: boolea
   return [head, ...short, list];
 }
 
+/** «Nome», «Telefono» and «Email»: the fields a supplier and an administrator share. */
+function contactFields(prefix: string, row?: { name: string; phone?: string; email?: string }) {
+  const optional = (id: string, label: string, value?: string) => {
+    const input = textInput(value ?? '', () => undefined);
+    const { wrap } = fieldOf(id, label, input);
+    return { wrap, read: () => input.value.trim() || undefined, input };
+  };
+  const nameInput = textInput(row?.name ?? '', () => readName());
+  const name = fieldOf(`${prefix}-nome`, TEXT.name, nameInput, { required: true });
+  const readName = (): string | null => {
+    const text = nameInput.value.trim();
+    return name.say(text === '' ? TEXT.writeName : '') ? text : null;
+  };
+  const phone = optional(`${prefix}-telefono`, TEXT.phone, row?.phone);
+  phone.input.type = 'tel';
+  const email = optional(`${prefix}-email`, TEXT.email, row?.email);
+  email.input.type = 'email';
+  return { name, readName, phone, email };
+}
+
 function supplierPanel(
   view: CondoView,
   actions: CondoActions,
@@ -531,21 +545,7 @@ function supplierPanel(
     TEXT.chooseTrade,
   );
   if (row !== undefined) trade.node.value = row.trade;
-  const optional = (id: string, label: string, value?: string) => {
-    const input = textInput(value ?? '', () => undefined);
-    const { wrap } = fieldOf(id, label, input);
-    return { wrap, read: () => input.value.trim() || undefined, input };
-  };
-  const nameInput = textInput(row?.name ?? '', () => readName());
-  const name = fieldOf('forn-nome', TEXT.name, nameInput, { required: true });
-  const readName = (): string | null => {
-    const text = nameInput.value.trim();
-    return name.say(text === '' ? TEXT.writeName : '') ? text : null;
-  };
-  const phone = optional('forn-telefono', TEXT.phone, row?.phone);
-  phone.input.type = 'tel';
-  const email = optional('forn-email', TEXT.email, row?.email);
-  email.input.type = 'email';
+  const { name, readName, phone, email } = contactFields('forn', row);
   const served = el('fieldset', 'field');
   // Required, starred as `fieldOf` does (audit M10).
   served.append(el('legend', 'field-label', PAY.required(TEXT.served)));
@@ -691,6 +691,101 @@ function suppliersSection(
   return { section, close: () => slot.replaceChildren() };
 }
 
+// --- «Amministratore» --------------------------------------------------------------------------
+
+type Manager = CondoView['administrators'][number];
+
+/** The panel of an administrator: of the fields of a supplier, the three it has too. */
+function managerPanel(
+  view: CondoView,
+  actions: CondoActions,
+  row: Manager | undefined,
+  onClose: () => void,
+): HTMLElement {
+  const { name, readName, phone, email } = contactFields('amm', row);
+  return formPanel({
+    title: row === undefined ? TEXT.managerTitle : TEXT.supplierTitle(row.name),
+    fields: [name.wrap, phone.wrap, email.wrap],
+    submit: TEXT.save,
+    run: () => {
+      const v = { name: readName(), phone: phone.read(), email: email.read() };
+      if (v.name === null) return;
+      return gone(
+        actions,
+        actions.saveAdministrator({
+          ...(row === undefined ? {} : { id: row.id }),
+          apartmentId: view.apartmentId,
+          name: v.name,
+          ...(v.phone === undefined ? {} : { phone: v.phone }),
+          ...(v.email === undefined ? {} : { email: v.email }),
+        }),
+      );
+    },
+    actions: { toast: actions.toast, reload: actions.refresh },
+    onClose,
+  });
+}
+
+/** «Amministratore»: its card and, under it, the place of its panel. */
+function managerCard(
+  view: CondoView,
+  actions: CondoActions,
+  writable: boolean,
+  /** Closes the panels open elsewhere, so one form is open at a time. */
+  closeOthers: () => void,
+): { nodes: HTMLElement[]; title: HTMLElement; close: () => void } {
+  // After a write of the card the tab is read again with the keyboard on its title, not on
+  // «Fornitori».
+  const here: CondoActions = { ...actions, refresh: () => actions.refresh('manager') };
+  const slot = el('div', 'payables-slot');
+  const open = (row: Manager | undefined, opener: HTMLElement): void => {
+    closeOthers();
+    const panel = managerPanel(view, here, row, () => {
+      slot.replaceChildren();
+      opener.focus();
+    });
+    slot.replaceChildren(panel);
+    panel.querySelector<HTMLElement>('h2')?.focus();
+  };
+  const card = el('section', 'card');
+  const title = el('h3', '', TEXT.manager);
+  title.tabIndex = -1;
+  card.append(title);
+  // One from the app; several written by the command line are all listed.
+  if (view.administrators.length === 0) {
+    const add = el('button', 'btn btn-secondary', TEXT.addManager);
+    add.type = 'button';
+    add.disabled = !writable;
+    add.addEventListener('click', () => open(undefined, add));
+    // In a box of its own: the card would stretch the button to its width.
+    const box = el('div');
+    box.append(add);
+    card.append(el('p', 'muted', TEXT.noManager), box);
+  }
+  for (const a of view.administrators) {
+    const row = el('div', 'bill-cell');
+    const text = el('span', 'bill-text');
+    // The other apartments it is of, as a supplier row: «Modifica» and «Togli» act on all.
+    const contact = [a.phone, a.email, a.others.length === 0 ? undefined : TEXT.also(a.others)]
+      .filter((v) => v !== undefined)
+      .join(' · ');
+    text.append(el('span', 'list-title-plain', a.name));
+    if (contact !== '') text.append(el('span', 'list-detail', contact));
+    row.append(categoryTile(TEXT.condo, 'condominium'), text);
+    if (writable) {
+      row.append(
+        rowMenu(a.name, [
+          [TEXT.edit, (opener) => open(a, opener), 'edit'],
+          // As a supplier (R82): asks nothing; «Annulla» in its message and in Cronologia.
+          [TEXT.remove, () => carry(gone(here, here.removeAdministrator(a.id)), here), 'remove'],
+        ]),
+      );
+    }
+    card.append(row);
+  }
+  return { nodes: [card, slot], title, close: () => slot.replaceChildren() };
+}
+
 /** Draws the tab into `outlet`, replacing what was there. */
 export function renderCondo(outlet: HTMLElement, state: CondoState): void {
   outlet.classList.add('condo');
@@ -716,11 +811,20 @@ export function renderCondo(outlet: HTMLElement, state: CondoState): void {
   }
   const { view, actions } = state;
   const slot = el('div', 'payables-slot');
+  const writable = state.writable !== false;
+  // One form open at a time: each of the three places closes the other two.
+  const manager = managerCard(view, actions, writable, () => {
+    slot.replaceChildren();
+    suppliers.close();
+  });
   const suppliers = suppliersSection(
     view,
     actions,
-    state.writable !== false,
-    () => slot.replaceChildren(),
+    writable,
+    () => {
+      slot.replaceChildren();
+      manager.close();
+    },
     state.avatarOf,
   );
   const opener = (label: string, primary: boolean, panelOf: Panel): HTMLButtonElement => {
@@ -728,6 +832,7 @@ export function renderCondo(outlet: HTMLElement, state: CondoState): void {
     open.type = 'button';
     open.addEventListener('click', () => {
       suppliers.close();
+      manager.close();
       const panel = panelOf(view, actions, () => {
         slot.replaceChildren();
         open.focus();
@@ -773,8 +878,9 @@ export function renderCondo(outlet: HTMLElement, state: CondoState): void {
     }
     body.push(...lines(view));
   }
-  body.push(...cards(view), suppliers.section);
+  body.push(...manager.nodes, ...finalCard(view), suppliers.section);
   outlet.replaceChildren(...body);
   if (state.focus === 'year') bar.querySelector('select')?.focus();
   if (state.focus === 'suppliers') suppliers.section.querySelector<HTMLElement>('h2')?.focus();
+  if (state.focus === 'manager') manager.title.focus();
 }
