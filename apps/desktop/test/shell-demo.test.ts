@@ -433,7 +433,6 @@ describe('showShellDemo: «Condominio», the keyboard after a write (review I1 o
         ?.click();
     };
     await vi.waitFor(() => expect(card().textContent).toContain('Studio Ferri'));
-    await new Promise((resolve) => setTimeout(resolve, 100));
     const frame = document.querySelector('main');
     // Read again in place: never the grey boxes of a page that loads.
     const drawn: string[] = [];
