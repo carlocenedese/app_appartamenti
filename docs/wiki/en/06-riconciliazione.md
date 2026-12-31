@@ -9,7 +9,7 @@ Reconciliation brings together the transactions of the accounts and what Robin k
 
 Every time it opens, Robin matches the debits of bills and instalments by itself, records the rents it recognises, classifies the outgoings whose rule it remembers and recognises the internal transfers already confirmed other times. Then it says so with a message, for example «Robin matched a debit and recorded a rent payment by itself: you will find them in History.»
 
-If it cannot, the message is «Robin could not reconcile the transactions: look at the folder status.» See [Undo and repair](13-annullare-e-riparare.md).
+If it cannot, the message is «Robin could not match the transactions: look at the status of the folder.» See [Undo and repair](13-annullare-e-riparare.md).
 
 What Robin does by itself can be undone (see below). What is not certain waits for your confirmation, and does not go into the data until you give it.
 

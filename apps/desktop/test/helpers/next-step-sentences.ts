@@ -96,7 +96,7 @@ export const NEXT_STEP_SENTENCES: readonly (readonly [string, string, string, st
     'shell-demo.text.ts reconcileFailed',
     SHELL_DEMO.reconcileFailed,
     'Robin non ha potuto riconciliare i movimenti. Chiudi e riapri Robin; se succede ancora, aggiorna Robin.',
-    'Robin could not reconcile the transactions. Close and reopen Robin; if it happens again, update Robin.',
+    'Robin could not match the transactions. Close and reopen Robin; if it happens again, update Robin.',
   ],
   [
     'shell-demo.text.ts notCopied',

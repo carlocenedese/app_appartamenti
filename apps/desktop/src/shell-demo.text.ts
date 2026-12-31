@@ -134,6 +134,6 @@ export const TEXT = texts({
     newDocuments: (n: number) =>
       n === 0 ? 'No new documents.' : n === 1 ? '1 new document.' : `${String(n)} new documents.`,
     reconcileFailed:
-      'Robin could not reconcile the transactions. Close and reopen Robin; if it happens again, update Robin.',
+      'Robin could not match the transactions. Close and reopen Robin; if it happens again, update Robin.',
   },
 });
