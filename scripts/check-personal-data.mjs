@@ -30,15 +30,16 @@
 //                      than the placeholders user1, user2, <nome>, x.
 //   address            A house number after an apartment name (Berchet, Lovarini, Pulci):
 //                      "Berchet 901", "Pulci 902a", "Lovarini_903". Years ("Berchet 2024-25"),
-//                      amounts ("Berchet 90,03 €") and counts ("Berchet 3 su 4") are not house
-//                      numbers. The bare names are fine.
+//                      amounts ("Berchet 90,03 €") and counts ("Berchet 3 su 4", the first number
+//                      not larger than the second) are not house numbers. The bare names are fine.
 //                      The house numbers in the examples, here and in the test, are invented.
 //
 // Text carried as base64 in a `data:` URI is read too: an SVG embedded in a page, JSON, plain
-// text (types text/*, image/svg+xml, application/…json, …xml, …javascript, or no type). The
-// decoded text goes through the same checks, embedded URIs included, and each finding is
-// reported on the line of the URI as "<kind> in base64 data URI". Binary types (png, jpeg,
-// woff, …) are not decoded. Names drawn as shapes or pixels cannot be found.
+// text. Every base64 data URI is decoded, whatever type it declares and also when its payload
+// is broken by spaces or line breaks or written with JSON-escaped slashes. Unless the bytes are
+// binary (same test as for files: a raster, a font), the decoded text goes through the same
+// checks, embedded URIs included, and each finding is reported on the line of the URI as
+// "<kind> in base64 data URI". Names drawn as shapes or pixels cannot be found.
 //
 // Addresses and private paths are not checked in the files that define them (NAME_CHECK_FILES):
 // their tests spell examples. Names are checked there too.
@@ -47,7 +48,9 @@
 // The pnpm lockfile (hashes only) and binary files are not scanned.
 //
 // The output never prints a whole code, not even inside a file name: logs must not carry
-// personal data. Codes are masked ("IT***KL") wherever they appear, paths included.
+// personal data. Codes are masked ("IT***KL") wherever they appear, paths included. A person
+// name is not shown even in part: the output says "<name>" (the logs of the CI are public, and
+// two letters at each end are most of a short name).
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -202,17 +205,29 @@ const DETECTORS = [
   },
   {
     kind: 'address',
-    // 1-3 digits and an optional letter, not the start of a year, of an amount or of a count
-    // ("3 su 4").
-    pattern: /\b(?:Berchet|Lovarini|Pulci)[ _]\d{1,3}[a-z]?\b(?![.,]\d| su \d)/gi,
+    // 1-3 digits and an optional letter, not the start of a year or of an amount.
+    pattern: /\b(?:Berchet|Lovarini|Pulci)[ _](\d{1,3})([a-z]?)\b(?![.,]\d)/gi,
+    // Not a count either ("3 su 4"): there the first number is never larger than the second.
+    accept: ([match, number, letter], text, index) => {
+      const after = text.slice(index + match.length, index + match.length + 12);
+      const total = /^ su (\d+)/i.exec(after);
+      return !(total && letter === '' && Number(number) <= Number(total[1]));
+    },
   },
 ];
 
-// A base64 data URI whose type is text. Params such as `;charset=utf-8` may come before `;base64`.
-// shortcut: a payload broken by spaces or line breaks is read up to the break, percent-encoded
-// (non-base64) URIs are not decoded; upgrade if such a file ever enters the repository.
-const TEXT_DATA_URI =
-  /data:(?:text\/[\w.+-]+|image\/svg\+xml|application\/[\w.+-]*(?:json|xml|javascript))?(?:;[\w-]+=[\w.+-]+)*;base64,([A-Za-z0-9+/=]+)/gi;
+// A base64 data URI of any type: whatever stands between `data:` and `;base64,` (at most 100
+// characters, so a crafted file cannot make the search slow), then the payload, which may be
+// broken by white space and, inside a JSON string, hold escapes (`\/` for a slash, `\n` for a
+// line break). The payload is in a lookahead, so a second URI is found even when the payload
+// of the first runs into it; it is one character class, because a repeated group with
+// alternatives overflows the stack of the regex engine on a payload of some megabytes.
+// shortcut: a payload split by string concatenation in code ("…" + "…") is read up to the
+// split, percent-encoded (non-base64) URIs are not decoded; upgrade if such a file ever enters
+// the repository.
+const BASE64_DATA_URI = /data:[^,\s]{0,100}?;base64,(?=([A-Za-z0-9+/\s\\]+=*))/gi;
+/** The base64 characters of a payload: without white space, `\n`-like escapes and backslashes. */
+const base64Of = (payload) => payload.replace(/\\[nrt]|[\s\\]/g, '');
 const EMBEDDED = ' in base64 data URI';
 
 function lineOf(text, index) {
@@ -249,12 +264,19 @@ export function scanText(rawText, allowed = new Set(), names = NAME_FINGERPRINTS
       found.set(`${kind}:${index}`, { index, kind, line: lineOf(text, index), value });
     }
   }
-  for (const match of text.matchAll(TEXT_DATA_URI)) {
+  for (const match of text.matchAll(BASE64_DATA_URI)) {
+    // Buffer never throws on malformed base64: it decodes what it can.
+    let bytes = Buffer.from(base64Of(match[1]), 'base64');
+    // The words after an unquoted URI were read as payload and may make it look binary: its
+    // first run alone is the URI.
+    if (isBinary(bytes)) bytes = Buffer.from(base64Of(match[1].trim().split(/\s/, 1)[0]), 'base64');
+    if (isBinary(bytes)) continue;
+    const hits = scanText(bytes.toString('utf8'), allowed, names);
+    if (hits.length === 0) continue;
+    // The line only now: looking it up for every URI made a file full of them quadratic.
     const index = match.index;
     const line = lineOf(text, index);
-    // Buffer never throws on malformed base64: it decodes what it can.
-    const decoded = Buffer.from(match[1], 'base64').toString('utf8');
-    scanText(decoded, allowed, names).forEach(({ kind, value }, position) => {
+    hits.forEach(({ kind, value }, position) => {
       // One key per finding: the hits of an image all share the index of its URI.
       found.set(`data:${index}:${position}`, {
         index,
@@ -341,12 +363,27 @@ function mask(value) {
   return `${compact.slice(0, 2)}***${compact.slice(-2)}`;
 }
 
-/** The path with every code found in it masked, so a file name can be printed safely. */
-export function maskPath(path) {
-  const values = scanText(path).map(({ value }) => value);
+/** What the output shows of a finding: a masked code, and nothing at all of a person name. */
+function shown({ kind, value }) {
+  return kind.startsWith('person name') ? '<name>' : mask(value);
+}
+
+/**
+ * The path with every code found in it masked and every name replaced, so a file name can be
+ * printed safely. `names` as in `scanText`.
+ */
+export function maskPath(path, names = NAME_FINGERPRINTS) {
+  const hits = scanText(path, undefined, names);
   // Longest first, so a code that contains another one is masked as a whole.
-  values.sort((a, b) => b.length - a.length);
-  return values.reduce((masked, value) => masked.replaceAll(value, mask(value)), path);
+  hits.sort((a, b) => b.value.length - a.value.length);
+  return hits.reduce((masked, hit) => masked.replaceAll(hit.value, shown(hit)), path);
+}
+
+/** One line of the output: where, which kind, and what may be shown of the value. */
+export function describeFinding({ file, line, kind, value }, names = NAME_FINGERPRINTS) {
+  const safeFile = maskPath(file, names);
+  const where = line === 0 ? `${safeFile} (file name)` : `${safeFile}:${line}`;
+  return `${where}: ${kind} ${shown({ kind, value })}`;
 }
 
 function main() {
@@ -370,11 +407,7 @@ function main() {
   console.error(
     `Personal data check failed: ${findings.length} possible personal data in tracked files.`,
   );
-  for (const { file, line, kind, value } of findings) {
-    const safeFile = maskPath(file);
-    const where = line === 0 ? `${safeFile} (file name)` : `${safeFile}:${line}`;
-    console.error(`  ${where}: ${kind} ${mask(value)}`);
-  }
+  for (const finding of findings) console.error(`  ${describeFinding(finding)}`);
   console.error(
     `Use anonymised values (spec section 28). A fictitious example may be declared in ${ALLOWED_CODES_FILE}.`,
   );
