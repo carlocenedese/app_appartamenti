@@ -601,6 +601,182 @@ describe('showShellDemo: «Nuovo contratto» (choice 5, R602)', () => {
   });
 });
 
+describe('showShellDemo: a panel opens under what opens it (VISUAL-9)', () => {
+  const barButton = (text: string): HTMLButtonElement | undefined =>
+    [...document.querySelectorAll<HTMLButtonElement>('.settlement-bar > button')].find(
+      (b) => b.textContent === text,
+    );
+  const bar = (): Element | null => document.querySelector('main > .page > .settlement-bar');
+  const panels = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.over-panel')];
+  /** The panel with this title, once it is open. */
+  const opened = async (title: RegExp): Promise<HTMLElement> => {
+    await vi.waitFor(() =>
+      expect(document.querySelector('.over-panel h2')?.textContent).toMatch(title),
+    );
+    return panels()[0] as HTMLElement;
+  };
+  /** «Inquilini» of the trial folder, with a reading at start that finds nothing. */
+  const tenantsTab = async (): Promise<void> => {
+    hoisted.inbox = () =>
+      Promise.resolve({
+        status: 'read',
+        registered: [],
+        waiting: 0,
+        trashed: 0,
+        filed: 0,
+        emptyFiles: [],
+        skipped: [],
+      });
+    history.replaceState(null, '', '/?prova#/appartamenti/demo-1/inquilini');
+    await showShellDemo(true);
+    await vi.waitFor(() => expect(barButton('Nuovo contratto')).toBeDefined());
+  };
+  /** Another lease year: the tab is drawn again, with a new bar. */
+  const otherYear = async (): Promise<void> => {
+    const before = bar();
+    const year = before?.querySelector('select');
+    const other = [...(year?.options ?? [])].find((o) => !o.selected);
+    if (year == null || other === undefined) throw new Error('no other lease year');
+    year.value = other.value;
+    year.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => {
+      expect(bar()).not.toBeNull();
+      expect(bar()).not.toBe(before);
+    });
+    expect(bar()?.querySelector('select')?.value).toBe(other.value);
+  };
+
+  it.each([
+    ['Aggiungi inquilino', /^Aggiungi inquilino$/],
+    ['Nuovo contratto', /^Nuovo contratto · /],
+  ])('«%s» opens right after the bar and before the table', async (name, title) => {
+    await tenantsTab();
+    barButton(name)?.click();
+    const panel = await opened(title);
+    expect(bar()?.nextElementSibling).toBe(panel);
+    const list = document.querySelector('main > .page > :is(.table-wrap, .empty-state)');
+    if (list === null) throw new Error('no list');
+    expect(panel.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(document.activeElement).toBe(panel.querySelector('h2'));
+  });
+
+  it('stays open under the new bar, with what was typed, when the lease year changes; a reading that waits for it still waits (R605)', async () => {
+    let release = (): void => undefined;
+    hoisted.inbox = () =>
+      new Promise((resolve) => {
+        release = () =>
+          resolve({
+            status: 'read',
+            registered: [],
+            waiting: 1,
+            trashed: 0,
+            filed: 0,
+            emptyFiles: [],
+            skipped: [],
+          });
+      });
+    history.replaceState(null, '', '/?prova#/appartamenti/demo-1/inquilini');
+    await showShellDemo(true);
+    await vi.waitFor(() => expect(barButton('Aggiungi inquilino')).toBeDefined());
+    barButton('Aggiungi inquilino')?.click();
+    const panel = await opened(/^Aggiungi inquilino$/);
+    const field = panel.querySelector<HTMLInputElement>('input:not([type=checkbox])');
+    if (field === null) throw new Error('no field');
+    field.value = 'scritto a metà';
+    // The drawings of the frame from now on (each puts a new skip link).
+    let draws = 0;
+    const frame = document.body.firstElementChild;
+    if (frame === null) throw new Error('no frame');
+    const watch = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof HTMLElement && node.classList.contains('skip')) draws += 1;
+        }
+      }
+    });
+    watch.observe(frame, { childList: true });
+    // The reading at start finds something while the panel is open: the frame waits for it.
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(draws).toBe(0);
+    const changed = otherYear();
+    // Also while the tab reads the other year: never out of the page, or the frame would be
+    // drawn again and the panel lost.
+    expect(panel.isConnected).toBe(true);
+    await changed;
+    expect(panels()).toEqual([panel]);
+    expect(bar()?.nextElementSibling).toBe(panel);
+    expect([field.isConnected, field.value]).toEqual([true, 'scritto a metà']);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(draws).toBe(0);
+    watch.disconnect();
+  });
+
+  it('closed with «Annulla», it does not come back when the tab is drawn again; the focus goes back to its button', async () => {
+    await tenantsTab();
+    const opener = barButton('Aggiungi inquilino');
+    opener?.focus();
+    opener?.click();
+    const panel = await opened(/^Aggiungi inquilino$/);
+    expect(bar()?.nextElementSibling).toBe(panel);
+    [...panel.querySelectorAll('button')].find((b) => b.textContent === 'Annulla')?.click();
+    expect(panels()).toEqual([]);
+    expect(document.activeElement).toBe(opener);
+    await otherYear();
+    expect(panels()).toEqual([]);
+  });
+
+  it('left open on another tab, it is not there on the way back', async () => {
+    await tenantsTab();
+    barButton('Aggiungi inquilino')?.click();
+    await opened(/^Aggiungi inquilino$/);
+    location.hash = '#/appartamenti/demo-1/affitti';
+    await vi.waitFor(() => expect(barButton('Nuovo contratto')).toBeUndefined());
+    expect(panels()).toEqual([]);
+    location.hash = '#/appartamenti/demo-1/inquilini';
+    await vi.waitFor(() => expect(barButton('Nuovo contratto')).toBeDefined());
+    await otherYear();
+    expect(panels()).toEqual([]);
+  });
+
+  it('a second panel takes the place of the first: one panel, under the bar, also after a drawing', async () => {
+    await tenantsTab();
+    barButton('Aggiungi inquilino')?.click();
+    await opened(/^Aggiungi inquilino$/);
+    barButton('Nuovo contratto')?.click();
+    const second = await opened(/^Nuovo contratto · /);
+    expect(panels()).toEqual([second]);
+    expect(bar()?.nextElementSibling).toBe(second);
+    await otherYear();
+    expect(panels()).toEqual([second]);
+    expect(bar()?.nextElementSibling).toBe(second);
+  });
+
+  it('the pencil of the head, above the tab, keeps its panel over the tab, not under the bar of «Inquilini»', async () => {
+    await tenantsTab();
+    document.querySelector<HTMLButtonElement>('.apartment-head .head-edit button')?.click();
+    const panel = await opened(/^Modifica/);
+    const page = (): Element | null => document.querySelector('main > .page');
+    expect(page()?.previousElementSibling).toBe(panel);
+    expect(panel.previousElementSibling?.classList.contains('tabs')).toBe(true);
+    await otherYear();
+    expect(panels()).toEqual([panel]);
+    expect(page()?.previousElementSibling).toBe(panel);
+  });
+
+  it('the pencil of a tenant, in the head of the page, opens its panel right under that head', async () => {
+    await tenantsTab();
+    document.querySelector<HTMLAnchorElement>('.tenants-table a[href*="/inquilini/"]')?.click();
+    const pencil = (): HTMLButtonElement | null =>
+      document.querySelector('.tenant-head .head-edit button');
+    await vi.waitFor(() => expect(pencil()).not.toBeNull());
+    pencil()?.click();
+    const panel = await opened(/^Modifica/);
+    expect(document.querySelector('main > .page > .tenant-head')?.nextElementSibling).toBe(panel);
+    expect(document.activeElement).toBe(panel.querySelector('h2'));
+  });
+});
+
 describe('showShellDemo: the filters of Cronologia (R560)', () => {
   it('a filter on an apartment that is no longer there goes back to «Tutti»', async () => {
     await group();

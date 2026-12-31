@@ -2275,12 +2275,35 @@ export async function showShellDemo(
     );
   };
 
+  // The open panel of `openOver`, the outlet of its tab and what it opens under.
+  let over: { panel: HTMLElement; outlet: HTMLElement; under: string | undefined } | undefined;
   /**
-   * «Modifica» and «Aggiungi inquilino» (plan 69): one panel at a time, over the screen of the tab,
-   * read from the folder when opened. Nothing without a folder to write to.
+   * Puts the open panel right after what holds its opener (VISUAL-9), or over the tab while that
+   * is not drawn. Called again after each drawing of the tab, which empties the outlet.
+   */
+  const placeOver = (): void => {
+    if (over === undefined) return;
+    const { panel, outlet, under } = over;
+    if (!outlet.isConnected) {
+      // Another page, or the frame drawn again after a save: the panel went with it.
+      over = undefined;
+      return;
+    }
+    const anchor = under === undefined ? null : outlet.querySelector(under);
+    // Not moved when already there: a move takes the focus away from a field inside it.
+    if (anchor === null) {
+      if (outlet.previousElementSibling !== panel) outlet.before(panel);
+    } else if (anchor.nextElementSibling !== panel) anchor.after(panel);
+  };
+  /**
+   * «Modifica», «Aggiungi inquilino» and «Nuovo contratto» (plan 69): one panel at a time, read
+   * from the folder when opened. `under`: what holds its opener inside the outlet (a selector), and
+   * the panel opens right after it; without one (an opener above the outlet) over the screen of
+   * the tab. Nothing without a folder to write to.
    */
   const openOver = <T>(
     outlet: HTMLElement,
+    under: string | undefined,
     read: (store: SettlementIo['store']) => Promise<T | undefined>,
     make: (choices: T, io: SettlementIo, close: () => void) => HTMLElement,
     gone = TEXT.apartmentGone,
@@ -2304,11 +2327,14 @@ export async function showShellDemo(
         document.querySelector('.over-panel')?.remove();
         const back = document.activeElement;
         const panel = make(choices, io, () => {
+          // Closed for good: a later drawing of the tab does not put it back.
+          if (over?.panel === panel) over = undefined;
           panel.remove();
           if (back instanceof HTMLElement && back.isConnected) back.focus();
         });
         panel.classList.add('over-panel');
-        outlet.before(panel);
+        over = { panel, outlet, under };
+        placeOver();
         panel.querySelector<HTMLElement>('h2')?.focus();
       },
       () => {
@@ -2320,6 +2346,8 @@ export async function showShellDemo(
   const editApartment = (outlet: HTMLElement, apartmentId: string): void =>
     openOver(
       outlet,
+      // The pencil is in the head of the page, above the outlet.
+      undefined,
       (store) => editChoices(store, apartmentId),
       (choices, io, close) =>
         apartmentEditPanel(
@@ -2335,6 +2363,7 @@ export async function showShellDemo(
   const newContract = (outlet: HTMLElement, apartmentId: string): void =>
     openOver(
       outlet,
+      ':scope > .settlement-bar',
       (store) => editChoices(store, apartmentId),
       (choices, io, close) =>
         contractNewPanel(
@@ -2353,6 +2382,7 @@ export async function showShellDemo(
   const addTenantTo = (outlet: HTMLElement, apartmentId: string): void =>
     openOver(
       outlet,
+      ':scope > .settlement-bar',
       (store) => editChoices(store, apartmentId),
       (choices, io, close) =>
         tenantAddPanel(
@@ -2370,6 +2400,8 @@ export async function showShellDemo(
   const editTenant = (outlet: HTMLElement, apartmentId: string, tenantId: string): void =>
     openOver(
       outlet,
+      // The page of a tenant is not drawn again in place once shown: no `placeOver` there.
+      ':scope > .tenant-head',
       (store) => tenantEditChoices(store, apartmentId, tenantId),
       (choices, io, close) =>
         tenantEditPanel(
@@ -2390,9 +2422,13 @@ export async function showShellDemo(
   const showTenants = (outlet: HTMLElement, apartmentId: string, focusPeriod = false): void => {
     const mine = (tenantsTurn += 1);
     const draw = (state: TenantsState): void => {
-      if (mine === tenantsTurn && outlet.isConnected) renderTenants(outlet, state);
+      if (mine !== tenantsTurn || !outlet.isConnected) return;
+      renderTenants(outlet, state);
+      placeOver();
     };
     renderTenants(outlet, { kind: 'loading' });
+    // At once, not when the list is read: a panel out of the page does not hold a reading (R605).
+    placeOver();
     const retry = (): void => showTenants(outlet, apartmentId);
     tenants(apartmentId, tenantsPeriod.get(apartmentId)).then(
       (result) => {
