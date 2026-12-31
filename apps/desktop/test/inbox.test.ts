@@ -26,7 +26,7 @@ import type { ExtractionResult } from '@bollette/core';
 import { inboxIsEmpty, inboxLeft, inboxMessage, inboxWarnings, readInbox } from '../src/inbox';
 import type { InboxResult, Seen } from '../src/inbox';
 import { assessFolder } from '../src/folder-data';
-import { canUndo, recentOperations, undoAll, undoAutomatic } from '../src/notifications';
+import { canUndo, recentOperations, undoAll, undoAutomatic, undoText } from '../src/notifications';
 import { renderReview } from '../src/review';
 import { confirmDoc, dismissDoc, loadReviewDocs, registerTrustedDocs } from '../src/review-data';
 import { TauriStore } from '../src/tauri-store';
@@ -1689,6 +1689,40 @@ describe('R610: what is left in Da_smistare', () => {
     expect(trash).not.toHaveBeenCalled();
     expect(move).not.toHaveBeenCalled();
     untouched();
+  });
+
+  it('undoes a bill filed in a folder of the owners and leaves its PDF there (before plan 94)', async () => {
+    const op = await putBack();
+    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
+    if (bill === undefined) throw new Error('no bill');
+    // As an app between plans 78 and 94 wrote it: by hand, in the record and in its operation.
+    const path = recordPath('bill', bill.id);
+    const places = { folder: 'Proprietari/Bollette', inbox: 'Proprietari/Da_smistare' };
+    await store.writeJsonAtomic(path, { ...((await store.readJson(path)) as object), ...places });
+    for (const name of await store.list('_app/journal')) {
+      const file = `_app/journal/${name}`;
+      const operation = (await store.readJson(file)) as {
+        changes: { path: string; after: object }[];
+      };
+      await store.writeJsonAtomic(file, {
+        ...operation,
+        changes: operation.changes.map((c) =>
+          c.path === path ? { ...c, after: { ...c.after, ...places } } : c,
+        ),
+      });
+    }
+    expect(await assessFolder(store)).toEqual([]);
+    const filed = `${ROOT}/${places.folder}/${bill.filePath ?? ''}`;
+    fs.put(filed, text);
+    const move = vi.spyOn(store, 'moveFiled');
+    const undone = await undoAutomatic(store, op, who);
+    expect(undone).toBe('undone-owners');
+    expect(undoText(undone)).toBe(
+      'Registrazione annullata. Il PDF resta nella tua cartella delle bollette, dove era archiviato: Robin non la usa più.',
+    );
+    expect(move).not.toHaveBeenCalled();
+    expect(fs.files.has(filed)).toBe(true);
+    expect((await loadAll(store, 'bill', BillSchema)).records).toEqual([]);
   });
 
   it('lists a PDF of a bill registered from another file, and other files, once per reason', async () => {

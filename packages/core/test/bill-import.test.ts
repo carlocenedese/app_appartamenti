@@ -776,23 +776,51 @@ describe('the undo of a bill registered today', () => {
 });
 
 describe('a bill of older data, filed in a folder of the owners (plan 94)', () => {
-  it('is told apart by its `folder`, which nothing writes any more', async () => {
+  /**
+   * A bill as an app between plans 78 and 94 wrote it: `folder` and `inbox` put by hand in the
+   * record and in the operation that made it, since nothing writes them any more.
+   */
+  async function older() {
     const { store, input, clock } = await setup();
     await importBill(store, input, 'user1', clock, ids('a'));
     const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
     if (bill === undefined) throw new Error('no bill');
-    expect(await registeredPdf(store, (r) => r.id === bill.id)).toMatchObject({ owners: false });
-    // As an app before plan 94 wrote it (a record by hand: its undo is not tried here).
-    const old = {
-      ...bill,
-      folder: 'Esempio/03.Bollette',
-      inbox: 'Esempio/03.Bollette/Da_smistare',
-    };
-    await store.writeJsonAtomic(recordPath('bill', bill.id), old);
+    const path = recordPath('bill', bill.id);
+    const places = { folder: 'Esempio/03.Bollette', inbox: 'Esempio/03.Bollette/Da_smistare' };
+    await store.writeJsonAtomic(path, { ...((await store.readJson(path)) as object), ...places });
+    for (const name of await store.list('_app/journal')) {
+      const file = `_app/journal/${name}`;
+      const operation = (await store.readJson(file)) as {
+        changes: { path: string; after: object }[];
+      };
+      await store.writeJsonAtomic(file, {
+        ...operation,
+        changes: operation.changes.map((c) =>
+          c.path === path ? { ...c, after: { ...c.after, ...places } } : c,
+        ),
+      });
+    }
+    return { store, input, bill, places };
+  }
+
+  it('is told apart by its `folder`, which nothing writes any more', async () => {
+    const { store, bill, places } = await older();
     expect(await registeredPdf(store, (r) => r.id === bill.id)).toMatchObject({
       owners: true,
-      pdf: { filed: `${old.folder}/${bill.filePath ?? ''}` },
+      pdf: { filed: `${places.folder}/${bill.filePath ?? ''}` },
     });
+  });
+
+  it('is undone with its PDF left where it is, never moved', async () => {
+    const { store, input, bill } = await older();
+    // The same file also where a bill of today is filed: only `folder` keeps it from a move.
+    const plan = billFileMove({ name: 'Appartamento Uno' }, bill.filePath ?? '', bill.originalName);
+    store.putBytes(plan.filed, PDF);
+    expect(await holdsFile(store, plan.filed, input.result.fileHash)).toBe(true);
+    const undone = await undoBillCommand(store, { bytes: PDF }, undoCtx, { details: false });
+    expect(undone.body.status).toBe('undone');
+    expect(undone.move).toBeUndefined();
+    expect((await loadAll(store, 'bill', BillSchema)).records).toEqual([]);
   });
 });
 
