@@ -1282,6 +1282,28 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
   });
   const off = () => rescan()?.getAttribute('aria-disabled') === 'true';
   const tip = () => rescan()?.parentElement?.querySelector('[role="tooltip"]')?.textContent;
+  const settled = () => new Promise((done) => setTimeout(done, 30));
+  // Read through a function: the compiler does not see the drawing that sets it.
+  const drawn = () => hoisted.notifications;
+  /** «Annulla» of a row of Cronologia, answered with `result`. */
+  const undoFrom = async (page: string, result: string): Promise<void> => {
+    hoisted.undo = () => Promise.resolve(result);
+    hoisted.notifications = undefined;
+    location.hash = page;
+    await vi.waitFor(() => expect(hoisted.notifications).toBeDefined());
+    await drawn()?.onUndo('op-apt');
+  };
+  /** Robin open and the start read, then a registration undone from Cronologia: its PDF is back. */
+  async function undone(first: unknown = read(0)) {
+    const inbox = vi.fn(() => Promise.resolve(first));
+    hoisted.inbox = inbox;
+    await open();
+    await vi.waitFor(() => expect(inbox).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    await undoFrom('#/cronologia', 'undone');
+    document.querySelector('.toast-region')?.replaceChildren();
+    return inbox;
+  }
   async function open(before?: () => Promise<void>): Promise<void> {
     await group();
     await commitChange(
@@ -1624,16 +1646,6 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
     const inbox = vi.fn(() => Promise.resolve<unknown>(read(1)));
     hoisted.inbox = inbox;
-    const settled = () => new Promise((done) => setTimeout(done, 30));
-    // Read through a function: the compiler does not see the drawing that sets it.
-    const drawn = () => hoisted.notifications;
-    const undoFrom = async (page: string, result: string): Promise<void> => {
-      hoisted.undo = () => Promise.resolve(result);
-      hoisted.notifications = undefined;
-      location.hash = page;
-      await vi.waitFor(() => expect(hoisted.notifications).toBeDefined());
-      await drawn()?.onUndo('op-apt');
-    };
     await open();
     // The reading of the start.
     await vi.waitFor(() => expect(inbox).toHaveBeenCalledTimes(1));
@@ -1664,6 +1676,93 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
       await settled();
     }
     expect(inbox).toHaveBeenCalledTimes(2);
+  }, 20_000);
+
+  it('reads it also when «Da rivedere» is opened on «Movimenti» (review M1)', async () => {
+    const inbox = await undone(read(1));
+    location.hash = '#/movimenti';
+    await vi.waitFor(() => expect(inbox).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(toastText()).toContain('1 documento nuovo.'));
+  });
+
+  it('does not read it again after an import from another folder has read Da_smistare (review M2)', async () => {
+    const inbox = await undone(read(1));
+    hoisted.pdfs = {
+      files: [{ name: 'altra.pdf', bytes: new TextEncoder().encode('%PDF altra') }],
+      unreadable: 0,
+    };
+    location.hash = '#/appartamenti/apt-1/bollette';
+    const importOther = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent === 'Importa da un’altra cartella',
+      );
+    await vi.waitFor(() => expect(importOther()).toBeDefined());
+    importOther()?.click();
+    await vi.waitFor(() => expect(toastText()).toContain('1 documento nuovo.'));
+    expect(inbox).toHaveBeenCalledTimes(2);
+    // The import is over: «Da rivedere» would read now, if something were still to read.
+    await settled();
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(rescan()).not.toBeNull());
+    await settled();
+    expect(inbox).toHaveBeenCalledTimes(2);
+  });
+
+  it('says nothing when the reading nobody asked for found nothing; the button still says so (review M2)', async () => {
+    fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
+    const inbox = await undone();
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(inbox).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    await settled();
+    expect(toastText()).toBe('');
+    rescan()?.click();
+    await vi.waitFor(() => expect(toastText()).toContain('Nessun documento nuovo.'));
+    expect(inbox).toHaveBeenCalledTimes(3);
+    // What that reading did is still said, without the count.
+    await undoFrom('#/cronologia', 'undone');
+    document.querySelector('.toast-region')?.replaceChildren();
+    inbox.mockImplementation(() => Promise.resolve({ ...read(0), trashed: 1 }));
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(toastText()).toContain('Cestino'));
+    expect(toastText()).not.toContain('Nessun documento nuovo.');
+  });
+
+  it('tries again at the next opening when that reading failed, never while the page stays (review M3)', async () => {
+    const inbox = await undone();
+    // The reading stops: the data are read and the page drawn again, and it is not tried again.
+    let release = (): void => undefined;
+    inbox.mockImplementation(
+      () => new Promise((resolve) => (release = () => resolve({ ...read(0), status: 'refused' }))),
+    );
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(inbox).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(rescan()).not.toBeNull());
+    const before = rescan();
+    release();
+    await vi.waitFor(() => expect(rescan()).not.toBe(before));
+    await vi.waitFor(() => expect(rescan()).not.toBeNull());
+    await settled();
+    expect(inbox).toHaveBeenCalledTimes(2);
+    // The next opening tries. It fails: the person is told, and the opening after it tries again.
+    inbox.mockImplementation(() => Promise.reject(new Error('EIO')));
+    location.hash = '#/cronologia';
+    await settled();
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() =>
+      expect(toastText()).toContain('Robin non è riuscito a leggere Da_smistare.'),
+    );
+    await settled();
+    expect(inbox).toHaveBeenCalledTimes(3);
+    // Read at last, once.
+    inbox.mockImplementation(() => Promise.resolve(read(1)));
+    location.hash = '#/movimenti';
+    await vi.waitFor(() => expect(toastText()).toContain('1 documento nuovo.'));
+    await settled();
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(rescan()).not.toBeNull());
+    await settled();
+    expect(inbox).toHaveBeenCalledTimes(4);
   }, 20_000);
 });
 
