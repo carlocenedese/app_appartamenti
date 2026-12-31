@@ -63,8 +63,7 @@ export const TEXT = texts<{
     notSaved: 'Non è stato possibile salvare. Riprova tra poco.',
   },
   en: {
-    reconcileRefused:
-      'Robin could not reconcile the transactions: look at the status of the folder.',
+    reconcileRefused: 'Robin could not match the transactions: look at the status of the folder.',
     reconciled: (matched, paid, other) => {
       const parts = [
         ...(matched === 0

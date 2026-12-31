@@ -73,7 +73,9 @@ describe('a failed save and a closed period in English (R594)', () => {
     expect(saveErrorMessage(stale)).toBe(
       'Someone else changed this utility. Reload and try again.',
     );
-    expect(saveErrorMessage(new Error('secret path /x'))).toBe('The change could not be saved.');
+    expect(saveErrorMessage(new Error('secret path /x'))).toBe(
+      'The change could not be saved. Try again in a moment.',
+    );
     expect(saveErrorMessage(new OlderFormatError())).toBe(
       'The folder is read-only: press «Upgrade the data» in the notice at the top, then try again.',
     );

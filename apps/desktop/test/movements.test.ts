@@ -3,7 +3,7 @@ import { rentParts } from '@bollette/core';
 import type { RentMonth, YearMonth } from '@bollette/core';
 import { renderMovements } from '../src/movements';
 import type { MovementsInput } from '../src/movements';
-import type { MovementRow } from '../src/movements-data';
+import type { MovementRow, SetAsideRow } from '../src/movements-data';
 import movementsCss from '../src/movements.css?raw';
 
 /** The cell «Proposta di Robin» of row `n`: what is in sight, and the reason in its tip (R543). */
@@ -1793,5 +1793,191 @@ describe('wave 2 of the UI review (R603)', () => {
     draw();
     button('Classifica').click();
     expect(radios()).toHaveLength(0);
+  });
+});
+
+describe('the rows an import set aside (audit BANK-1)', () => {
+  // Invented: the bank wrote one debit in other words, and a real one has its amount and day.
+  const row = (over: Partial<SetAsideRow> = {}): SetAsideRow => ({
+    statementId: 'st-2',
+    row: 3,
+    reason: 'possible-duplicate',
+    apartmentName: 'Appartamento Uno',
+    date: '2026-10-10' as SetAsideRow['date'],
+    amount: -5000 as SetAsideRow['amount'],
+    description: 'SDD GAS SPA',
+    twins: [{ description: 'SDD LUCE SRL', excluded: false }],
+    ...over,
+  });
+  const luce = row({ row: 2, description: 'SDD LUCE SRL RIF 0001' });
+  const box = () => outlet.querySelector<HTMLElement>('[aria-label="Righe messe da parte"]');
+  const lines = () => [...(box()?.querySelectorAll('tbody tr') ?? [])];
+  const act = (n: number, name: string) =>
+    [...(lines()[n]?.querySelectorAll('button') ?? [])].find(
+      (b) => b.textContent === name,
+    ) as HTMLButtonElement;
+  const said = (n: number) => lines()[n]?.querySelector('[role=alert]')?.textContent;
+  let onDecide: ReturnType<typeof vi.fn<NonNullable<MovementsInput['onDecide']>>>;
+  beforeEach(() => {
+    onDecide = vi.fn<NonNullable<MovementsInput['onDecide']>>(() =>
+      Promise.resolve({ status: 'done' as const }),
+    );
+    input.setAside = [luce, row()];
+    input.onDecide = onDecide;
+  });
+
+  it('shows each row with its day, the words of the bank, the amount in red and the movement it looks like', () => {
+    draw();
+    expect(lines()).toHaveLength(2);
+    const [first, second] = lines();
+    expect(first?.querySelector('.date')?.textContent).toBe('10/10/2026');
+    expect(first?.querySelector('.list-title')?.textContent).toBe('SDD LUCE SRL RIF 0001');
+    expect([...(second?.querySelectorAll('.list-detail') ?? [])].map((x) => x.textContent)).toEqual(
+      ['Conto Appartamento Uno', 'Già in Robin, stesso giorno e importo: SDD LUCE SRL'],
+    );
+    const amount = second?.querySelector('.amount');
+    expect(amount?.textContent).toBe('- € 50,00');
+    expect(amount?.classList.contains('negative')).toBe(true);
+    // The two words the owner approved, as links of the row, each named with its row.
+    expect([...(second?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toEqual([
+      'Tieni',
+      'Escludi',
+    ]);
+    // Rows that look alike share day and amount: the bank's words tell their buttons apart.
+    expect(
+      [...(box()?.querySelectorAll('button.row-action') ?? [])].map((b) =>
+        b.getAttribute('aria-label'),
+      ),
+    ).toEqual([
+      'Tieni la riga del 10/10/2026 di - € 50,00: SDD LUCE SRL RIF 0001',
+      'Escludi la riga del 10/10/2026 di - € 50,00: SDD LUCE SRL RIF 0001',
+      'Tieni la riga del 10/10/2026 di - € 50,00: SDD GAS SPA',
+      'Escludi la riga del 10/10/2026 di - € 50,00: SDD GAS SPA',
+    ]);
+    expect(act(1, 'Tieni').className).toBe('btn-link row-action');
+    expect(outlet.querySelectorAll('.btn-primary')).toHaveLength(0);
+    // What the list is, what the two actions do and how a mistake is repaired: behind the «i»
+    // of its title.
+    const tip = [...(box()?.querySelectorAll('[role=tooltip] .legend-paragraph') ?? [])].map(
+      (p) => p.textContent,
+    );
+    expect(tip).toEqual([
+      'Importando un estratto, Robin ha messo da parte queste righe: hanno lo stesso conto, giorno e importo di un movimento che ha già, oppure la banca le segna ancora come prenotate.',
+      '«Tieni»: è un altro movimento, e Robin lo registra. «Escludi»: è lo stesso movimento, e la riga non viene registrata.',
+      'Tenuta per errore: escludi il movimento che la riga ha scritto, con «Escludi con motivo» e il motivo «Doppione»; se è già abbinato o classificato, prima annulla quella conferma da Cronologia.',
+      'Esclusa per errore: annulla l’importazione dell’estratto da Cronologia e importalo di nuovo; se dei suoi movimenti sono già confermati, prima vanno annullate quelle conferme. Anche un estratto successivo con la stessa riga la riporta qui.',
+    ]);
+    // In sight, before the click, only that neither action has an «Annulla».
+    expect(box()?.querySelector('p.muted')?.textContent).toBe(
+      '«Tieni» ed «Escludi» non hanno «Annulla».',
+    );
+    // The movements keep their own table, under it.
+    expect(outlet.querySelectorAll('.table-wrap')).toHaveLength(2);
+  });
+
+  it('is not there, title included, without rows; alone, it takes the place of «nothing to review»', () => {
+    input.setAside = [];
+    draw();
+    expect(box()).toBeNull();
+    expect(outlet.textContent).not.toContain('Righe messe da parte');
+    input.setAside = [row()];
+    input.rows = [];
+    draw();
+    expect(lines()).toHaveLength(1);
+    expect(outlet.querySelector('.empty-state')).toBeNull();
+    input.setAside = [];
+    draw();
+    expect(outlet.querySelector('.empty-state')).not.toBeNull();
+  });
+
+  it('a stored movement that a person excluded is said so, not as one that counts (review M5)', () => {
+    input.setAside = [
+      row({
+        twins: [
+          { description: 'SDD LUCE SRL', excluded: true },
+          { description: 'SDD ACQUA SPA', excluded: false },
+        ],
+      }),
+    ];
+    draw();
+    expect(lines()[0]?.querySelectorAll('.list-detail')[1]?.textContent).toBe(
+      'Già in Robin, stesso giorno e importo: SDD LUCE SRL (escluso) · SDD ACQUA SPA',
+    );
+  });
+
+  it('a row not booked yet says so where the movement to compare would be', () => {
+    input.setAside = [row({ reason: 'pending', twins: [] })];
+    draw();
+    expect(
+      [...(lines()[0]?.querySelectorAll('.list-detail') ?? [])].map((x) => x.textContent),
+    ).toEqual(['Conto Appartamento Uno', 'Riga ancora prenotata dalla banca.']);
+  });
+
+  it('«Tieni» writes: every button of the list waits, then the message and the list read again', async () => {
+    let done: (result: { status: 'done' }) => void = () => undefined;
+    onDecide.mockReturnValue(new Promise((resolve) => (done = resolve)));
+    draw();
+    act(1, 'Tieni').click();
+    expect(onDecide.mock.calls).toEqual([[row(), 'keep']]);
+    // Each decision rewrites the same statement: none of the others starts meanwhile.
+    expect(
+      [...(box()?.querySelectorAll<HTMLButtonElement>('button.row-action') ?? [])].map(
+        (b) => b.disabled,
+      ),
+    ).toEqual([true, true, true, true]);
+    expect(input.toast).not.toHaveBeenCalled();
+    done({ status: 'done' });
+    await flush();
+    // No «Annulla» in the message: «Cronologia» has none for a decision.
+    expect(input.toast.mock.calls).toEqual([['Riga tenuta: il movimento è stato registrato.']]);
+    expect(input.onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('«Escludi» drops the row', async () => {
+    draw();
+    act(0, 'Escludi').click();
+    await flush();
+    expect(onDecide.mock.calls).toEqual([[luce, 'exclude']]);
+    expect(input.toast.mock.calls).toEqual([['Riga esclusa.']]);
+    expect(input.onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('a refusal is said on its row, and the keyboard goes back to the button pressed', async () => {
+    onDecide.mockResolvedValue({ status: 'refused', reason: 'not-decidable' });
+    draw();
+    act(1, 'Escludi').click();
+    await flush();
+    expect(said(1)).toBe('Questa riga non è più da decidere: ricarica la pagina.');
+    expect(said(0)).toBe('');
+    expect(document.activeElement).toBe(act(1, 'Escludi'));
+    expect(
+      [...(box()?.querySelectorAll<HTMLButtonElement>('button.row-action') ?? [])].some(
+        (b) => b.disabled,
+      ),
+    ).toBe(false);
+    expect(input.toast).not.toHaveBeenCalled();
+    expect(input.onDone).not.toHaveBeenCalled();
+    // A folder to check, in the words of the other refusals of this page.
+    onDecide.mockResolvedValue({ status: 'refused', reason: 'inconsistent-store' });
+    act(1, 'Tieni').click();
+    await flush();
+    expect(said(1)).toBe('La cartella va controllata: per ora non si scrive.');
+  });
+
+  it('a read-only folder is said in the words of the banner; any other failure, in general', async () => {
+    const { OlderFormatError } = await import('@bollette/core');
+    onDecide.mockRejectedValue(new OlderFormatError());
+    draw();
+    act(0, 'Tieni').click();
+    await flush();
+    expect(said(0)).toBe(
+      'La cartella è in sola lettura: premi «Aggiorna i dati» nell’avviso in alto, poi riprova.',
+    );
+    expect(document.activeElement).toBe(act(0, 'Tieni'));
+    onDecide.mockRejectedValue(new Error('disk'));
+    act(0, 'Tieni').click();
+    await flush();
+    expect(said(0)).toBe('Non è stato possibile salvare. Riprova tra poco.');
+    expect(input.onDone).not.toHaveBeenCalled();
   });
 });

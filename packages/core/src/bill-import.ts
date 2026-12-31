@@ -40,11 +40,11 @@ import {
 import type { Apartment, Bill, Instalment, PendingDocument } from './model';
 import { apartmentFolder } from './accounts';
 import { parseOrThrow } from './parse';
+import { isoDate } from './period';
 import { proposalFromExtraction, tariNoticePath } from './proposal';
 import type { Proposal, ProposalCheck } from './proposal';
 import { loadAll } from './store/load';
 import { recordPath } from './store/records';
-import { assertSafeRelPath } from './store/store';
 import type { Store } from './store/store';
 import { undoFile } from './undo-file';
 import { forgetLearnedCodes, learnSupplyCodes } from './learned-codes';
@@ -223,13 +223,6 @@ export async function freeFilePath(
   return bill.filePath;
 }
 
-/** Plan 78: where the caller files a bill; `dir` is relative to `folder`. */
-export interface BillFiling {
-  folder: string;
-  dir: string;
-  inbox: string;
-}
-
 export interface ImportBillInput {
   result: ExtractionResult;
   bytes: Uint8Array;
@@ -258,13 +251,6 @@ export interface ImportBillInput {
    * undone registration (`inboxFileState` `undone`) goes to a person.
    */
   holdForReview?: true;
-  /**
-   * Plan 78: file the bill under `folder/dir`, remembering `folder` and `inbox`; not for TARI.
-   * shortcut: no caller since plan 94 (the app files in Robin's own folders only); kept so the
-   * tests can make a bill filed in the owners' folders as before, for the legacy undo. Delete it
-   * with those tests when no such bill is left in the data.
-   */
-  filing?: BillFiling;
 }
 
 const METRIC_LABELS: Record<ConsumptionMetric, string> = {
@@ -355,16 +341,6 @@ export async function importBill(
   if (input.corrections !== undefined && input.result.kind === 'tari') {
     throw new RangeError('Corrections are for bills: a TARI notice is confirmed as read');
   }
-  if (input.filing !== undefined) {
-    if (input.result.kind === 'tari') {
-      throw new RangeError('A TARI notice has no folder of its own: filing is for bills');
-    }
-    for (const part of [input.filing.folder, input.filing.dir, input.filing.inbox]) {
-      if (part !== part.normalize('NFC')) throw new RangeError('Filing paths must be in NFC');
-    }
-    assertSafeRelPath(`${input.filing.folder}/${input.filing.dir}`);
-    assertSafeRelPath(input.filing.inbox);
-  }
   const corrections =
     input.corrections === undefined ? undefined : BillCorrectionsSchema.parse(input.corrections);
   const asRead = input.result;
@@ -413,6 +389,8 @@ export async function importBill(
         (await loadAll(store, 'contract', ContractSchema)).records,
       ),
       supplies: (await loadAll(store, 'supply', SupplySchema)).records,
+      // user1, 30 Dec 2026: the day of the reading, for the check `date-far-ahead`.
+      today: isoDate(clock().slice(0, 10)),
       ...(input.outside === undefined ? {} : { outside: input.outside }),
       ...(legacy === undefined ? {} : { thresholds: legacy }),
     },
@@ -451,25 +429,11 @@ export async function importBill(
     proposedPath === undefined || fileDocumentOf(asRead) !== undefined
       ? proposedPath
       : await freeFilePath(store, apartment, { filePath: proposedPath }, result.fileHash);
-  const fileName = proposal.kind === 'bill' ? proposal.bill.filePath?.split('/').pop() : undefined;
-  if (input.filing !== undefined && proposal.kind === 'bill' && !fileName) {
-    throw new RangeError('A filed bill needs a file name');
-  }
   const filed: Proposal =
     proposal.kind === 'bill'
       ? {
           ...proposal,
-          bill: {
-            ...proposal.bill,
-            ...named,
-            ...(input.filing === undefined
-              ? {}
-              : {
-                  folder: input.filing.folder,
-                  inbox: input.filing.inbox,
-                  filePath: `${input.filing.dir}/${fileName as string}`,
-                }),
-          },
+          bill: { ...proposal.bill, ...named },
         }
       : proposal.kind === 'tari'
         ? {

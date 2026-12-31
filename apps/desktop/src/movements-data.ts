@@ -37,9 +37,12 @@ import {
   proposedRentMonths,
   rentMonths,
   rentParts,
+  resolveHeld,
   runReconciliation,
   splitSharedDebit,
+  undecidedHeld,
   withContractEnds,
+  writesBlocked,
 } from '@bollette/core';
 import type {
   Cents,
@@ -51,6 +54,7 @@ import type {
   OutgoingKind,
   OutgoingProposal,
   RentMonth,
+  Statement,
   Store,
   TransferProposal,
   TransferPurpose,
@@ -236,6 +240,28 @@ export interface MissingDocument {
   description: string;
 }
 
+/**
+ * A row of a statement the import set aside (`statement.held`), waiting for a person (audit
+ * BANK-1): it looks like a stored movement, or the bank has not booked it yet.
+ */
+export interface SetAsideRow {
+  statementId: string;
+  /** The row of the file: with the statement, what the core's `resolveHeld` takes. */
+  row: number;
+  reason: Statement['held'][number]['reason'];
+  apartmentName: string;
+  date: ISODate;
+  amount: Cents;
+  /** The bank's own words: on screen only, never in a log. */
+  description: string;
+  /**
+   * The stored movements it was held against (same account, day and amount, not rows of its
+   * file), in the bank's words, on screen only; `excluded` when a person excluded that one, which
+   * is stored but does not count. None for a row not booked yet.
+   */
+  twins: { description: string; excluded: boolean }[];
+}
+
 /** The movements of `loadMovementsPage`. */
 export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'refused'> {
   const page = await loadMovementsPage(io);
@@ -248,11 +274,16 @@ export async function loadMovements(io: MovementsIo): Promise<MovementRow[] | 'r
  * statement left out. Oldest first. `missing`: the outgoings without their document, from the
  * same run (plan 80), oldest first; they are not rows and need nothing here. `held` (R515): the
  * fee rows of bills of a closed period that the matching holds (the dry run), oldest first.
+ * `setAside` (audit BANK-1): the rows the imports set aside, still to decide, oldest first.
  */
-export async function loadMovementsPage(
-  io: MovementsIo,
-): Promise<
-  { rows: MovementRow[]; missing: MissingDocument[]; held: MissingDocument[] } | 'refused'
+export async function loadMovementsPage(io: MovementsIo): Promise<
+  | {
+      rows: MovementRow[];
+      missing: MissingDocument[];
+      held: MissingDocument[];
+      setAside: SetAsideRow[];
+    }
+  | 'refused'
 > {
   const { store } = io;
   const dry = await runReconciliation(store, io.profileId, io.clock, io.newId, { dryRun: true });
@@ -493,7 +524,91 @@ export async function loadMovementsPage(
       },
     ];
   });
-  return { rows: rows.sort(byDate), missing: missing.sort(byDate), held: held.sort(byDate) };
+  // Audit BANK-1: the rows of the live statements that still wait (`undecidedHeld`, the same
+  // rows the dashboard counts).
+  const liveIds = new Set(transactions.map((t) => t.id));
+  const waiting = (await loadAll(store, 'statement', StatementSchema)).records.map(
+    (s) => [s, undecidedHeld(s, liveIds)] as const,
+  );
+  // A movement a person excluded is stored but does not count: the row beside it says so.
+  const excluded = new Set(
+    waiting.every(([, undecided]) => undecided.length === 0)
+      ? []
+      : (await loadAll(store, 'movementClass', MovementClassSchema)).records.flatMap((c) =>
+          c.excludeReason === undefined ? [] : [c.transactionId],
+        ),
+  );
+  const setAside = waiting
+    .flatMap(([s, undecided]) => {
+      // As the import looked for them: the movements of the account that are no row of this file.
+      const ownIds = new Set([...s.transactionIds, ...s.held.map((h) => h.transaction.id)]);
+      const apartmentId = accounts.find((a) => a.id === s.accountId)?.apartmentId;
+      return undecided.map(
+        ({ row, reason, transaction: { date, amount, description } }): SetAsideRow => ({
+          statementId: s.id,
+          row,
+          reason,
+          apartmentName: apartments.find((a) => a.id === apartmentId)?.name ?? '',
+          date,
+          amount,
+          description,
+          twins:
+            reason === 'pending'
+              ? []
+              : transactions
+                  .filter(
+                    (t) =>
+                      t.accountId === s.accountId &&
+                      t.date === date &&
+                      t.amount === amount &&
+                      !ownIds.has(t.id),
+                  )
+                  .map((t) => ({ description: t.description, excluded: excluded.has(t.id) })),
+        }),
+      );
+    })
+    .sort(
+      (a, b) =>
+        (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) ||
+        (a.statementId < b.statementId ? -1 : a.statementId > b.statementId ? 1 : 0) ||
+        a.row - b.row,
+    );
+  return {
+    rows: rows.sort(byDate),
+    missing: missing.sort(byDate),
+    held: held.sort(byDate),
+    setAside,
+  };
+}
+
+/**
+ * «Tieni» (the row is a movement of its own: it is written) or «Escludi» (it is the stored one:
+ * dropped) on a row set aside: the core's `resolveHeld`, refused as the command line refuses it
+ * (`not-decidable`: decided meanwhile, or its statement undone). Its operation has no «Annulla»
+ * in «Cronologia»: it goes with the undo of the import. A read-only folder is thrown to the screen.
+ */
+export async function decideSetAside(
+  io: MovementsIo,
+  row: Pick<SetAsideRow, 'statementId' | 'row'>,
+  decision: 'keep' | 'exclude',
+): Promise<ConfirmResult> {
+  // `resolveHeld` has no gate of its own: a folder to look at is not written.
+  if (await writesBlocked(io.store)) return { status: 'refused', reason: 'inconsistent-store' };
+  try {
+    await resolveHeld(
+      io.store,
+      row.statementId,
+      row.row,
+      decision,
+      io.profileId,
+      io.clock,
+      io.newId,
+    );
+  } catch (error) {
+    if (error instanceof RangeError) return { status: 'refused', reason: 'not-decidable' };
+    throw error;
+  }
+  return { status: 'done' };
 }
 
 /** From `until` back to `first`, newest first; only `until` when `first` is later. */

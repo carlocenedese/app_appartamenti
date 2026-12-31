@@ -122,12 +122,8 @@
 .list-title-plain {
   display: block;
 }
-/* Only the name wraps (down to 140 px); the rest keeps its line and the table scrolls (05b). */
-.apartments-table .card-note,
-.apartments-table .list-detail,
-.apartments-table .list-title-plain {
-  white-space: nowrap;
-}
+/* Words wrap, here and in «Storico», so the table never scrolls sideways at 1280; only the
+   amounts keep their line (`.num`, VISUAL-10). */
 .shell .apartments-table .state {
   text-align: center;
   white-space: nowrap;
@@ -362,13 +358,30 @@
   letter-spacing: 0;
   text-transform: none;
 }
+/* Above 1200 px the months of a period stay on one line: the columns are closer to pay for it,
+   the two edges of the table keep their room. */
+@media (min-width: 1201px) {
+  .shell .history-table > :is(thead, tbody) > tr:not(.history-bills-row) > :is(th, td) {
+    padding-inline: var(--spazio-8);
+  }
+  .shell .history-table > :is(thead, tbody) > tr:not(.history-bills-row) > :first-child {
+    padding-left: var(--spazio-16);
+  }
+  .shell .history-table > :is(thead, tbody) > tr:not(.history-bills-row) > :last-child {
+    padding-right: var(--spazio-16);
+  }
+  .history-table tbody th[scope='row'] > .list-detail {
+    white-space: nowrap;
+  }
+}
 /* Seven columns at 1024 px without scrolling. */
 @media (max-width: 1200px) {
   .shell .history-table :is(th, td) {
     padding-inline: var(--spazio-4);
   }
 }
-.shell .history-table thead th:last-child {
+/* A long title of amounts («Cedolare ripartita», «Flat-rate contribution») takes two lines. */
+.shell .history-table thead .num {
   white-space: normal;
 }
 .history-table .list-detail {
@@ -393,10 +406,6 @@
   font-size: var(--tipo-piccolo);
   cursor: pointer;
 }
-/* A long «Non nel file: …» wraps, so the imported table and its bills fit at 1024 px. */
-.shell .past-annualita .history-table .list-detail {
-  white-space: normal;
-}
 .shell .history-table tbody tr.history-bills-row:hover {
   background: none;
 }
@@ -409,6 +418,10 @@
 .history-bills .past-missing {
   color: var(--testo-secondario);
   font-style: italic;
+}
+/* An amount outside a column of amounts keeps its line too. */
+.history-bills .bill-crossing {
+  white-space: nowrap;
 }
 .shell .history-bill-open {
   padding: 0;

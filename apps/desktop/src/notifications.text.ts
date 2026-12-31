@@ -205,6 +205,8 @@ export const TEXT = texts<{
       'undone-empty-left':
         'Registrazione annullata. Il PDF è rimasto nella cartella della bolletta e in Da_smistare ' +
         "c'è un file vuoto con il suo nome: togli il file vuoto e sposta il PDF in Da_smistare.",
+      'undone-busy':
+        'Registrazione annullata. Il PDF è aperto in un altro programma ed è rimasto nella cartella della bolletta: chiudilo e spostalo tu in Da_smistare.',
       refused:
         'Non si può annullare: forse un pagamento è già collegato a questa bolletta, o la cartella va riparata.',
     },
@@ -398,6 +400,8 @@ export const TEXT = texts<{
         'It cannot be undone: it was undone already, first what was written afterwards on the same estimates or the same confirmation must be undone, or the folder needs checking.',
       'undone-empty-left':
         'Undone: the bill is no longer recorded. The PDF stayed in the folder of the bill and in Da_smistare there is an empty file with its name: remove the empty file and move the PDF to Da_smistare.',
+      'undone-busy':
+        'Undone: the bill is no longer recorded. The PDF is open in another program and stayed in the folder of the bill: close it and move it to Da_smistare yourself.',
       refused:
         'It cannot be undone: perhaps a payment is already linked to this bill, or the folder needs repairing.',
     },

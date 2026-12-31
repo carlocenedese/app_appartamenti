@@ -12,11 +12,10 @@ export const TEXT = texts<{
   unsignedMissing: (gaps: readonly string[]) => string;
   partialMissing: (gaps: readonly string[]) => string;
   pageToDo: string;
-  depositDetail: { restituita: string; 'da-restituire': string; mancante: string };
+  depositDetail: { restituita: string; 'da-restituire': string };
   /** «31 dicembre», «1° gennaio». */
   dayName: (day: number, month: string) => string;
   since: (month: string) => string;
-  depositNotSet: string;
   depositWithheld: string;
   paidOn: (date: string) => string;
   expected: (amount: string) => string;
@@ -82,11 +81,9 @@ export const TEXT = texts<{
     depositDetail: {
       restituita: 'restituita',
       'da-restituire': 'da restituire',
-      mancante: 'attesa, non versata',
     },
     dayName: (day, month) => `${day === 1 ? '1°' : String(day)} ${month}`,
     since: (month) => `da ${month}`,
-    depositNotSet: 'Caparra non impostata',
     depositWithheld: 'Caparra trattenuta',
     paidOn: (date) => `versata ${date}`,
     expected: (amount) => `attesa ${amount}`,
@@ -158,11 +155,9 @@ export const TEXT = texts<{
     depositDetail: {
       restituita: 'returned',
       'da-restituire': 'to return',
-      mancante: 'expected, not paid',
     },
     dayName: (day, month) => `${String(day)} ${month}`,
     since: (month) => `from ${month}`,
-    depositNotSet: 'Deposit not set',
     depositWithheld: 'Deposit withheld',
     paidOn: (date) => `paid ${date}`,
     expected: (amount) => `expected ${amount}`,

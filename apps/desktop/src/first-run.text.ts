@@ -29,9 +29,10 @@ export const TEXT = texts({
         'Alcuni dati non sono come dice il registro: sincronizzazione in corso o incompleta, o un ' +
         'salvataggio interrotto. Aspetta che Dropbox finisca; se il messaggio resta, usa «Ripara».',
       'damaged-journal':
-        'Un file del registro è vuoto o rovinato. Aspetta che Dropbox finisca e ricontrolla; se il ' +
-        'messaggio resta, ripristina il file dalla cronologia delle versioni di Dropbox (non ' +
-        'cancellarlo).',
+        'Un file del registro è vuoto o rovinato. Aspetta che finisca la sincronizzazione e ' +
+        'ricontrolla; se il messaggio resta, ripristina il file, senza cancellarlo, da una versione ' +
+        'precedente (per esempio dalla cronologia delle versioni di Dropbox) o da una copia di ' +
+        'sicurezza.',
       'unreadable-files':
         'Alcuni file dei dati non si possono usare: sono vuoti o rovinati, di una forma che questa ' +
         'app non conosce, con un nome diverso dal loro id, oppure non si leggono ora (aperti in un ' +
@@ -45,7 +46,7 @@ export const TEXT = texts({
     noFolder: 'Scegli la cartella del gruppo.',
     notFound: 'Non trovo la cartella di Robin',
     notSaved: 'Non è stato possibile salvare. Riprova tra poco.',
-    noPicker: 'Non è stato possibile aprire la scelta della cartella.',
+    noPicker: 'Non è stato possibile aprire la scelta della cartella. Riprova tra poco.',
     anotherUser: 'Un altro utente',
     working: (who: string, n: number) => `${who} ${n === 1 ? 'sta' : 'stanno'} lavorando`,
     stepOf: (n: number, of: number, name: string) =>
@@ -63,7 +64,7 @@ export const TEXT = texts({
     back: 'Indietro',
     readOnlyTitle: 'Sola lettura',
     unreachable: 'Cartella non raggiungibile',
-    unreadable: 'Non è stato possibile leggere la cartella.',
+    unreadable: 'Non è stato possibile leggere la cartella. Riprova tra poco.',
     fileNotNow:
       'Un file della cartella non si può leggere ora: aspetta che finisca la sincronizzazione e riprova.',
     groupName: 'Nome del gruppo',
@@ -104,7 +105,7 @@ export const TEXT = texts({
     invalidTitle: 'Cartella non valida',
     invalid: 'Questa cartella non contiene un gruppo valido.',
     raise: 'Aggiorna i dati della cartella',
-    notRaised: 'Non è stato possibile aggiornare i dati della cartella.',
+    notRaised: 'Non è stato possibile aggiornare i dati della cartella. Riprova tra poco.',
     repair: 'Ripara',
     notRepaired:
       'Alcuni dati non si possono riparare da soli: il dato sul disco non è uno stato ' +
@@ -123,7 +124,7 @@ export const TEXT = texts({
     alreadyIn: (name: string) => `Sei già nel gruppo come «${name}».`,
     openRobin: 'Apri Robin',
     chooseWho: 'Scegli chi sei.',
-    notSavedShort: 'Non è stato possibile salvare.',
+    notSavedShort: 'Non è stato possibile salvare. Riprova tra poco.',
     notSavedIn: (name: string) =>
       `Non è stato possibile salvare. Sei già nel gruppo come «${name}»: ` +
       'riprova con «Apri Robin».',
@@ -153,9 +154,9 @@ export const TEXT = texts({
         'Some data are not as the change log says: syncing in progress or incomplete, or an ' +
         'interrupted save. Wait for Dropbox to finish; if the message persists, use «Repair».',
       'damaged-journal':
-        'A file of the change log is empty or damaged. Wait for Dropbox to finish and check again; if the ' +
-        'message persists, restore the file from the version history of Dropbox (do not ' +
-        'delete it).',
+        'A file of the change log is empty or damaged. Wait for the sync to finish and check ' +
+        'again; if the message persists, restore the file, without deleting it, from an earlier ' +
+        'version (for example from the version history of Dropbox) or from a backup.',
       'unreadable-files':
         'Some data files cannot be used: they are empty or damaged, of a form this ' +
         'app does not know, with a name different from their id, or they cannot be read now (open in ' +
@@ -169,7 +170,7 @@ export const TEXT = texts({
     noFolder: 'Choose the group folder.',
     notFound: 'Robin cannot find its folder',
     notSaved: 'The change could not be saved. Try again in a moment.',
-    noPicker: 'The folder choice could not be opened.',
+    noPicker: 'The folder choice could not be opened. Try again in a moment.',
     anotherUser: 'Another user',
     working: (who: string, n: number) => `${who} ${n === 1 ? 'is' : 'are'} working`,
     stepOf: (n: number, of: number, name: string) => `STEP ${String(n)} OF ${String(of)} · ${name}`,
@@ -186,7 +187,7 @@ export const TEXT = texts({
     back: 'Back',
     readOnlyTitle: 'Read-only',
     unreachable: 'Folder cannot be reached',
-    unreadable: 'The folder could not be read.',
+    unreadable: 'The folder could not be read. Try again in a moment.',
     fileNotNow:
       'A file of the folder cannot be read now: wait for the sync to finish and try again.',
     groupName: 'Group name',
@@ -227,7 +228,7 @@ export const TEXT = texts({
     invalidTitle: 'Folder not valid',
     invalid: 'This folder does not hold a valid group.',
     raise: 'Upgrade the folder data',
-    notRaised: 'The folder data could not be refreshed.',
+    notRaised: 'The folder data could not be refreshed. Try again in a moment.',
     repair: 'Repair',
     notRepaired:
       'Some data cannot be repaired by themselves: the data on the disk is not a state ' +
@@ -246,7 +247,7 @@ export const TEXT = texts({
     alreadyIn: (name: string) => `You are already in the group as «${name}».`,
     openRobin: 'Open Robin',
     chooseWho: 'Choose who you are.',
-    notSavedShort: 'The change could not be saved.',
+    notSavedShort: 'The change could not be saved. Try again in a moment.',
     notSavedIn: (name: string) =>
       `The change could not be saved. You are already in the group as «${name}»: ` +
       'try again with «Open Robin».',

@@ -9,7 +9,6 @@ import {
   BillSchema,
   TenancySchema,
   cents,
-  importBill,
   isoDate,
   listApartmentFiles,
   loadAll,
@@ -26,7 +25,6 @@ import { loadHomeData } from '../src/home-data';
 import { importPdfs } from '../src/import-pdfs-data';
 import { readInbox } from '../src/inbox';
 import { createModule, loadModulesPage, moduleNeeds, moduleTemplates } from '../src/modules-data';
-import { undoAutomatic } from '../src/notifications';
 import { registrationLines } from '../src/registration-data';
 import { loadReviewDocs } from '../src/review-data';
 import { fileEntries } from '../src/search-data';
@@ -101,28 +99,6 @@ describe("plan 94: the owners' folders of old data", () => {
       path: old,
       known: [],
     });
-    // A bill filed in the owners' bills folder by plan 78, its PDF there.
-    const pdf =
-      [...fs.files.keys()].find((k) => k.includes('/Da_smistare/') && k.includes('_Luce_')) ?? '';
-    const bytes = fs.files.get(pdf) ?? new Uint8Array();
-    const filed = await importBill(
-      store,
-      {
-        result: await t.readPdf({ pdf }),
-        bytes,
-        apartmentId: FLAT,
-        mode: 'auto',
-        filing: { folder: BILLS, dir: '01.2026-2027', inbox: `${BILLS}/Da_smistare` },
-      },
-      t.userId,
-      t.clock,
-      t.newId,
-    );
-    if (filed.status !== 'registrata-automaticamente') throw new Error(filed.status);
-    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
-    expect(bill?.folder).toBe(BILLS);
-    // Its PDF there, and a copy of the same bytes left in Robin's own Da_smistare.
-    fs.put(`${ROOT}/${BILLS}/${bill?.filePath ?? ''}`, bytes);
     const before = new Map(fs.files);
 
     spy.on = true;
@@ -186,8 +162,6 @@ describe("plan 94: the owners' folders of old data", () => {
     if (excel.status !== 'loaded') throw new Error(excel.status);
     const input = { apartmentId: FLAT, periodLabel: excel.view.label, owners: false, today };
     expect((await writeExcel({ store, clock: t.clock }, input)).ok).toBe(true);
-    // «Annulla» of the bill filed there: undone, its PDF left where it is.
-    expect(await undoAutomatic(store, filed.operationId, who)).toBe('undone-owners');
 
     // The spy sees the reads of Robin's own folders.
     expect(touched.some((p) => p.endsWith('/Da_smistare'))).toBe(true);

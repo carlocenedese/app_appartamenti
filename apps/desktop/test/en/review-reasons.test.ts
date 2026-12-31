@@ -55,6 +55,9 @@ describe('every check of the core in English (plan 106, R591)', () => {
       },
       { what: 'duplicate-number', supplier: 'Gas One', number: '7' },
       { what: 'file-name' },
+      { what: 'amount-not-positive' },
+      { what: 'date-far-ahead', field: 'periodEnd' },
+      { what: 'date-far-ahead', field: 'issueDate' },
       { what: 'tari-months', from: m('2026-01'), to: m('2026-04') },
       {
         what: 'tari-months',
@@ -76,5 +79,17 @@ describe('every check of the core in English (plan 106, R591)', () => {
       expect(line, about.what).not.toBe(ITALIAN);
       expect(line, about.what).not.toMatch(/\b(il|la|di|del|della|non|sono)\b/);
     }
+  });
+
+  it('an implausible bill says what to check (user1, 30 Dec 2026)', () => {
+    expect(said({ what: 'amount-not-positive' })).toEqual([
+      'Amount zero or negative: check it on the PDF. If it is right (for example a credit note), confirm.',
+    ]);
+    expect(said({ what: 'date-far-ahead', field: 'periodEnd' })).toEqual([
+      'The end of the period is more than 12 months in the future: check the date on the PDF.',
+    ]);
+    expect(said({ what: 'date-far-ahead', field: 'issueDate' })).toEqual([
+      'The issue date is more than 12 months in the future: check the date on the PDF.',
+    ]);
   });
 });

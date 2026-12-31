@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Tools -->
-<!-- FONTE: 64efc7668abb62ef -->
+<!-- FONTE: 8ec9d2ae287b9e4a -->
 
 # App updates
 
@@ -23,7 +23,7 @@ When: you want Robin to check by itself.
 1. In the **Updates** card turn on the **Check at start** switch.
 2. To turn it off, press the switch again.
 
-What happens next: with the switch on, Robin checks once at every start. If there is a new version, a notice «Robin … is available» with the version appears at the top of every page, with the **Update** button. The notice stays while Robin is open. With the switch off, the row says «Update check turned off.» and **Check now** is turned off too: Robin does not connect to the internet. If it cannot save your choice, it says «The change could not be saved.» and leaves the switch as it was.
+What happens next: with the switch on, Robin checks once at every start. If there is a new version, a notice «Robin … is available» with the version appears at the top of every page, with the **Update** button. The notice stays while Robin is open. With the switch off, the row says «Update check turned off.» and **Check now** is turned off too: Robin does not connect to the internet. If it cannot save your choice, it says «The change could not be saved. Try again in a moment.» and leaves the switch as it was.
 
 The very first time you open Robin on a computer the automatic check does not start by itself, so that you see the switch first: **Check now** works anyway. From the next starts, if the switch is on, Robin checks.
 

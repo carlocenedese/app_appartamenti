@@ -4,7 +4,8 @@
  * motivo», and under the table the effect of the confirmation of the transfer chosen: the months
  * it pays (R4) and the payer remembered. A transfer between two accounts of the group is confirmed
  * with its purpose in the same place (plan 47), and an outgoing is classified there (plan 48) or
- * registered as paid to a tenant (plan 54). The
+ * registered as paid to a tenant (plan 54). Above the table, the rows an import set aside, each
+ * with «Tieni» and «Escludi» (audit BANK-1). The
  * view formats; movements-data.ts reads and writes.
  */
 import { TRANSFER_LEG_DAYS, formatEuro } from '@bollette/core';
@@ -20,6 +21,7 @@ import type {
   ConfirmResult,
   MissingDocument,
   MovementRow,
+  SetAsideRow,
   TenantPaymentChoice,
   TenantPaymentKind,
 } from './movements-data';
@@ -45,6 +47,9 @@ export interface MovementsInput {
   missing?: readonly MissingDocument[];
   /** R515 (review N2): the fee rows of bills of a closed period, held: a notice with no action. */
   held?: readonly MissingDocument[];
+  /** Audit BANK-1: the rows an import set aside, each to keep or to exclude with `onDecide`. */
+  setAside?: readonly SetAsideRow[];
+  onDecide?: (row: SetAsideRow, decision: 'keep' | 'exclude') => Promise<ConfirmResult>;
   /** The months of a transfer for a tenant (R4, plan 33). */
   monthsFor: (
     row: MovementRow,
@@ -170,21 +175,127 @@ function missingNotice(missing: readonly MissingDocument[]): HTMLElement[] {
   return noticeOf(TEXT.missingLabel, 'mancanti-info', TEXT.missing(missing.length), missing);
 }
 
+/**
+ * «Righe messe da parte» (audit BANK-1; user1, 30 Dec 2026): the rows an import held, each with
+ * the stored movement it looks like, and «Tieni» or «Escludi». What they are and how a mistake
+ * is repaired is behind the «i» of its title; that neither action has an «Annulla» stays in
+ * sight, as every warning of the moment of acting (R542); a refusal is said on its row. Nothing,
+ * title included, without rows.
+ */
+function setAsideList(input: MovementsInput): HTMLElement[] {
+  const { setAside = [], onDecide } = input;
+  if (setAside.length === 0 || onDecide === undefined) return [];
+  const box = el('section', 'set-aside');
+  box.setAttribute('aria-label', TEXT.setAsideLabel);
+  const [, dateHead, movementHead, amountHead, , actionHead] = TEXT.head;
+  const headRow = el('tr');
+  for (const [label, cls] of [
+    [dateHead, ''],
+    [movementHead, ''],
+    [amountHead, 'num'],
+    [actionHead, 'visually-hidden-th'],
+  ] as const) {
+    const th = el('th', cls);
+    th.scope = 'col';
+    th.append(cls === 'visually-hidden-th' ? el('span', 'visually-hidden', label) : label);
+    headRow.append(th);
+  }
+  const head = el('thead');
+  head.append(headRow);
+  const body = el('tbody');
+  // Every decision rewrites the record of its statement: one at a time, the others wait.
+  const buttons: HTMLButtonElement[] = [];
+  const hold = (on: boolean): void => {
+    for (const b of buttons) b.disabled = on;
+  };
+  for (const row of setAside) {
+    const what = el('td');
+    const like = row.reason === 'pending' ? TEXT.setAsidePending : TEXT.setAsideTwins(row.twins);
+    // A refusal under the words of its row, where a sentence has room (the actions do not wrap).
+    const problem = el('p', 'field-error');
+    problem.setAttribute('role', 'alert');
+    what.append(
+      el('span', 'list-title', row.description),
+      el('span', 'list-detail', TEXT.accountOf(row.apartmentName)),
+      ...(like === '' ? [] : [el('span', 'list-detail', like)]),
+      problem,
+    );
+    const action = el('td', 'action');
+    for (const [decision, label, name, done] of [
+      ['keep', TEXT.keep, TEXT.keepOf, TEXT.kept],
+      ['exclude', TEXT.excludeRow, TEXT.excludeSetAsideOf, TEXT.setAsideExcluded],
+    ] as const) {
+      const button = el('button', 'btn-link row-action', label);
+      button.type = 'button';
+      button.setAttribute(
+        'aria-label',
+        name(day(row.date), formatEuro(row.amount), row.description),
+      );
+      button.addEventListener('click', () => {
+        hold(true);
+        problem.textContent = '';
+        const again = (text: string): void => {
+          hold(false);
+          button.focus();
+          problem.textContent = text;
+        };
+        onDecide(row, decision).then(
+          (result) => {
+            if (result.status !== 'done') {
+              again(refusal(result.reason));
+              return;
+            }
+            // No «Annulla» in the message: a decision has none («i»).
+            input.toast(done);
+            input.onDone();
+          },
+          (error: unknown) => again(readOnlyText(error) ?? TEXT.notSaved),
+        );
+      });
+      buttons.push(button);
+      action.append(button);
+    }
+    const amount = el('td', 'num');
+    amount.append(amountCell(row.amount));
+    const tr = el('tr');
+    tr.append(el('td', 'date', day(row.date)), what, amount, action);
+    body.append(tr);
+  }
+  const table = el('table', 'table movements-table');
+  table.append(head, body);
+  const wrap = el('div', 'table-wrap');
+  wrap.append(table);
+  box.append(
+    withInfo(
+      el('span', 'list-title', TEXT.setAsideLabel),
+      'messe-da-parte-info',
+      TEXT.setAsideInfo,
+    ),
+    el('p', 'muted', TEXT.setAsideUndo),
+    wrap,
+  );
+  return [box];
+}
+
 export function renderMovements(outlet: HTMLElement, input: MovementsInput): void {
   const { rows } = input;
+  const aside = setAsideList(input);
   const notice = [
     ...missingNotice(input.missing ?? []),
     ...noticeOf(TEXT.heldLabel, 'trattenute-info', TEXT.held, input.held ?? []),
+    ...aside,
   ];
   const selected = new Set<string>();
   const problem = el('p', 'banner-error');
   problem.setAttribute('role', 'alert');
 
   if (rows.length === 0) {
-    // Nothing to do: Robin sleeps, as in «Documenti» (R573).
+    // Nothing to do: Robin sleeps, as in «Documenti» (R573); not over rows set aside to decide.
     outlet.replaceChildren(
       ...notice,
-      robinBox('sleep', el('h2', '', REVIEW.nothing), el('p', 'muted', TEXT.nothing)),
+      ...(aside.length > 0
+        ? []
+        : [robinBox('sleep', el('h2', '', REVIEW.nothing), el('p', 'muted', TEXT.nothing))]),
     );
     return;
   }

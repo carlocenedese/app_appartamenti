@@ -4,6 +4,7 @@ import type { ApartmentsInput } from '../src/apartments';
 import type { ApartmentFacts } from '../src/home-data';
 import type { HomeModel } from '../src/home-model';
 import type { Cents, YearMonth } from '@bollette/core';
+import apartmentsCss from '../src/apartments.css?raw';
 import { infoText } from './helpers/info';
 
 const ym = (month: string) => month as YearMonth;
@@ -283,5 +284,16 @@ describe('what there is to do, on hover (R570)', () => {
     render({ state: { kind: 'ready', model: withTodo() }, view: 'tabella' });
     const sign = outlet.querySelector('td.state [title]') as HTMLElement;
     expect(sign.title).toBe('2 cose da fare: Scadenze: 1 da pagare');
+  });
+});
+
+describe('the tables of «Appartamenti» and «Storico» at 1280 (VISUAL-10)', () => {
+  it('wrap their words instead of scrolling sideways; only amounts keep their line', () => {
+    // The period of an apartment and the details of a period of «Storico» kept one line each.
+    expect(apartmentsCss).not.toMatch(
+      /\.apartments-table \.list-(detail|title-plain)[^{]*\{\s*white-space: nowrap;/,
+    );
+    // A long title of a column of amounts («Flat-rate contribution») takes two lines.
+    expect(apartmentsCss).toMatch(/\.shell \.history-table thead \.num \{\s*white-space: normal;/);
   });
 });

@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: First steps -->
-<!-- FONTE: 51a703a3cb706c73 -->
+<!-- FONTE: 5324d8c52fc85720 -->
 
 # Apartments and utilities
 
@@ -86,7 +86,7 @@ Tenants are added from the **Tenants** section of the apartment, with **Add tena
 
 When: notices that apply to more than one apartment, like a shared TARI (waste tax), or the codes of the electricity and gas utilities (POD and PDR) with which Robin recognises the bills of an apartment.
 
-The codes are not written: Robin learns them. When you confirm a bill in «To review», its POD or PDR become codes of the apartment (see [Bills](05-bollette.md)). From then on, the next bill of a trusted supplier, read without doubts, is recorded by itself.
+The codes are not written: Robin learns them. When you confirm a bill in «To review», its POD or PDR become codes of the apartment (see [Bills](05-bollette.md)). From then on, the next bill of a trusted supplier, read without doubts, is recorded by itself. The exceptions are the bills that always wait, such as a credit note: see «Have Robin read a bill» in [Bills](05-bollette.md).
 
 To see or remove them:
 

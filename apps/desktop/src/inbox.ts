@@ -146,7 +146,8 @@ export interface RegisteredByItself {
  * folder cannot take (a «:», a Windows name), never read; `no-reader`, the PDF reader cannot start
  * at all. The others are registered: `later`, for the trash at a reading after the wait;
  * `occupied` and `empty`, another file or an empty one in its place in Bollette; `owners`, filed in a folder of the owners; `no-place`, the
- * record names no place; `read-only`, nothing is moved in this folder; `not-moved`, it failed.
+ * record names no place; `read-only`, nothing is moved in this folder; `not-moved`, it failed;
+ * `busy`, another program holds the PDF open (Windows), nothing was put in Bollette.
  */
 export type LeftWhy =
   | 'later'
@@ -156,6 +157,7 @@ export type LeftWhy =
   | 'no-place'
   | 'read-only'
   | 'not-moved'
+  | 'busy'
   | 'duplicate'
   | 'unreadable'
   | 'excel'
@@ -385,7 +387,7 @@ async function readAll(input: InboxInput, report: InboxReport): Promise<boolean>
         leftovers.push({ name, path, fileHash, apartmentName: apartment.name });
       } else {
         if (moved === 'reserved-left') entry.emptyFileAt = filed;
-        await left(name, 'not-moved');
+        await left(name, moved === 'busy' ? 'busy' : 'not-moved');
       }
     }
   }
@@ -501,6 +503,7 @@ async function clearLeftovers(
       if (moved === 'moved') report.filed += 1;
       if (moved === 'moved' || moved === 'missing') return undefined;
       if (moved === 'reserved-left') report.emptyFiles.push(filed);
+      if (moved === 'busy') return 'busy';
       if (moved !== 'file-exists') return 'not-moved';
       return (await store.readBytes(filed)).length === 0 ? 'empty' : 'occupied';
     };
@@ -560,6 +563,7 @@ const LEFT_ORDER: readonly LeftWhy[] = [
   'no-reader',
   'bad-name',
   'not-moved',
+  'busy',
   'occupied',
   'empty',
   'owners',

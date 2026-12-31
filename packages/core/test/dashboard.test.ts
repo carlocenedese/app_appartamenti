@@ -165,6 +165,65 @@ describe('loadDashboard', () => {
     });
   });
 
+  it('counts the rows an import set aside that still wait for a person (audit BANK-1)', async () => {
+    const s = await store();
+    const put = (kind: string, record: { id: string } & Record<string, unknown>) =>
+      s.writeJsonAtomic(recordPath(kind, record.id), { ...base, ...record });
+    const movements = async () => {
+      const result = await loadDashboard(s, { today: isoDate('2026-11-17') });
+      if (result.status !== 'computed') throw new Error(result.status);
+      return result.apartments.map((a) => a.counts['movimento-senza-uso'] ?? 0);
+    };
+    expect(await movements()).toEqual([0, 1]);
+    await put('account', {
+      id: 'acc-1',
+      apartmentId: 'apt-1',
+      label: 'Conto',
+      bankProfileId: 'bp',
+    });
+    const held = (row: number, id: string, extra: Record<string, unknown> = {}) => ({
+      row,
+      reason: 'possible-duplicate',
+      transaction: {
+        ...base,
+        id,
+        // The apartment of the account counts, not the one written in the row.
+        apartmentId: 'apt-2',
+        accountId: 'acc-1',
+        date: '2026-11-02',
+        amount: -1234,
+        description: 'ADDEBITO DIRETTO RIF 1',
+        statementHash: 'S2',
+      },
+      ...extra,
+    });
+    const statement = (id: string, extra: Record<string, unknown> = {}) =>
+      put('statement', {
+        id,
+        accountId: 'acc-1',
+        bankProfileId: 'bp',
+        fileName: 'e.csv',
+        suggestedPath: 'e.csv',
+        from: '2026-11-01',
+        to: '2026-11-30',
+        periodSource: 'file',
+        rowCount: 5,
+        transactionIds: [],
+        held: [
+          held(2, 'tx-waits'),
+          held(3, 'tx-not-booked', { reason: 'pending' }),
+          // Decided, or its movement is live (written by another statement): nothing to decide.
+          held(4, 'tx-excluded', { decision: 'exclude' }),
+          held(5, 'tx-free'),
+        ],
+        ...extra,
+      });
+    await statement('st-held');
+    // A statement undone asks nothing.
+    await statement('st-undone', { deleted: true });
+    expect(await movements()).toEqual([2, 1]);
+  });
+
   it('adds the taxes of a year when asked, refuses a bad year', async () => {
     const s = await store();
     const result = await loadDashboard(s, { today: isoDate('2026-01-10'), taxYear: '2026' });

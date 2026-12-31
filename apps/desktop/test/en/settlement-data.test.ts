@@ -104,7 +104,7 @@ describe('the words of «Conguaglio» in English', () => {
       'Robin could not replace the Excel: it may be open in another program. Close it and try again; the one before is already in _app/excel_versioni.',
     );
     expect(excelText({ status: 'failed', reason: 'failed' }).text).toBe(
-      'The Excel could not be created.',
+      'The Excel could not be created. Try again.',
     );
   });
 

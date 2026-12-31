@@ -27,7 +27,8 @@ export type Refusal =
   | 'transaction-used'
   | 'class-has-dependents'
   | 'invalid-matches'
-  | 'inconsistent-store';
+  | 'inconsistent-store'
+  | 'not-decidable';
 
 /** A full stop at the end, not a second one after a name like «Giulia R.». */
 const sentence = (text: string): string => (text.endsWith('.') ? text : `${text}.`);
@@ -55,6 +56,23 @@ export const TEXT = texts<{
   missing: (n: number) => string;
   heldLabel: string;
   held: string;
+  /** Audit BANK-1: the rows an import set aside; what they are and what the two actions do. */
+  setAsideLabel: string;
+  setAsideInfo: readonly string[];
+  /** In sight, at the moment of acting: neither action has an «Annulla»; the repairs are in the «i». */
+  setAsideUndo: string;
+  /**
+   * The stored movements a row looks like, in the bank's words, one a person excluded said so;
+   * empty without any.
+   */
+  setAsideTwins: (twins: readonly { description: string; excluded: boolean }[]) => string;
+  setAsidePending: string;
+  keep: string;
+  /** With the bank's words: rows that look alike share day and amount. */
+  keepOf: (date: string, amount: string, description: string) => string;
+  excludeSetAsideOf: (date: string, amount: string, description: string) => string;
+  kept: string;
+  setAsideExcluded: string;
   nothing: string;
   selected: (n: number) => string;
   reason: string;
@@ -320,8 +338,9 @@ export const TEXT = texts<{
         'Il movimento è collegato a una tassa, a una scadenza pagata o a un recupero: prima va tolto quel collegamento.',
       'invalid-matches': 'Le somme non tornano con gli altri abbinamenti di questa bolletta.',
       'inconsistent-store': 'La cartella va controllata: per ora non si scrive.',
+      'not-decidable': 'Questa riga non è più da decidere: ricarica la pagina.',
     },
-    notConfirmed: 'Non è stato possibile confermare.',
+    notConfirmed: 'Non è stato possibile confermare. Riprova tra poco.',
     confirmFailed: 'Non è stato possibile confermare. Riprova tra poco.',
     meaning: (label, effect) => `«${label}»: ${effect.charAt(0).toLowerCase()}${effect.slice(1)}`,
     required: (label) => `${label} *`,
@@ -332,6 +351,27 @@ export const TEXT = texts<{
         : `${String(n)} uscite classificate «Utenze» o «Condominio» non hanno ancora la loro bolletta o rata: non contano nel conguaglio finché il documento non arriva ed è abbinato.`,
     heldLabel: 'Commissioni di periodi chiusi',
     held: 'Commissione di una bolletta di un periodo chiuso: non contata.',
+    setAsideLabel: 'Righe messe da parte',
+    setAsideInfo: [
+      'Importando un estratto, Robin ha messo da parte queste righe: hanno lo stesso conto, giorno e importo di un movimento che ha già, oppure la banca le segna ancora come prenotate.',
+      '«Tieni»: è un altro movimento, e Robin lo registra. «Escludi»: è lo stesso movimento, e la riga non viene registrata.',
+      'Tenuta per errore: escludi il movimento che la riga ha scritto, con «Escludi con motivo» e il motivo «Doppione»; se è già abbinato o classificato, prima annulla quella conferma da Cronologia.',
+      'Esclusa per errore: annulla l’importazione dell’estratto da Cronologia e importalo di nuovo; se dei suoi movimenti sono già confermati, prima vanno annullate quelle conferme. Anche un estratto successivo con la stessa riga la riporta qui.',
+    ],
+    setAsideUndo: '«Tieni» ed «Escludi» non hanno «Annulla».',
+    setAsideTwins: (twins) =>
+      twins.length === 0
+        ? ''
+        : `Già in Robin, stesso giorno e importo: ${twins
+            .map((t) => (t.excluded ? `${t.description} (escluso)` : t.description))
+            .join(' · ')}`,
+    setAsidePending: 'Riga ancora prenotata dalla banca.',
+    keep: 'Tieni',
+    keepOf: (date, amount, description) => `Tieni la riga del ${date} di ${amount}: ${description}`,
+    excludeSetAsideOf: (date, amount, description) =>
+      `Escludi la riga del ${date} di ${amount}: ${description}`,
+    kept: 'Riga tenuta: il movimento è stato registrato.',
+    setAsideExcluded: 'Riga esclusa.',
     nothing: 'Nessun movimento da rivedere qui.',
     selected: (n) =>
       n === 0
@@ -491,7 +531,7 @@ export const TEXT = texts<{
     aboutPayer: 'Informazioni sul pagante',
     payerInfo:
       'Né il nome né l’importo portano a un inquilino. Scegli chi è; se non è nella lista, aggiungilo prima nell’appartamento.',
-    monthsFailed: 'Non è stato possibile leggere i mesi.',
+    monthsFailed: 'Non è stato possibile leggere i mesi. Premi «Annulla» e riprova tra poco.',
     monthsInfo:
       'Robin propone i mesi scoperti, dal più vecchio. Puoi cambiarli prima di confermare.',
     confirmProposal: 'Conferma la proposta',
@@ -626,8 +666,9 @@ export const TEXT = texts<{
         'The transaction is linked to a tax, to a paid due date or to a recovery: that link must be removed first.',
       'invalid-matches': 'The sums do not add up with the other matches of this bill.',
       'inconsistent-store': 'The folder needs checking: nothing is written for now.',
+      'not-decidable': 'This row no longer needs a decision: reload the page.',
     },
-    notConfirmed: 'It could not be confirmed.',
+    notConfirmed: 'It could not be confirmed. Try again in a moment.',
     confirmFailed: 'It could not be confirmed. Try again in a moment.',
     meaning: (label, effect) => `«${label}»: ${effect.charAt(0).toLowerCase()}${effect.slice(1)}`,
     required: (label) => `${label} *`,
@@ -638,6 +679,27 @@ export const TEXT = texts<{
         : `${String(n)} outgoings classified «Utilities» or «Building fees» do not have their bill or instalment yet: they do not count in the settlement until the document arrives and is matched.`,
     heldLabel: 'Bank fees of closed periods',
     held: 'Bank fee of a bill of a closed period: not counted.',
+    setAsideLabel: 'Rows set aside',
+    setAsideInfo: [
+      'While importing a bank statement, Robin set these rows aside: they have the same account, day and amount as a transaction it already has, or the bank still marks them as pending.',
+      '«Keep»: it is another transaction, and Robin records it. «Exclude»: it is the same transaction, and the row is not recorded.',
+      'Kept by mistake: exclude the transaction the row wrote, with «Exclude with reason» and the reason «Duplicate»; if it is already matched or classified, first undo that confirmation from History.',
+      'Excluded by mistake: undo the import of the bank statement from History and import it again; if some of its transactions are already confirmed, those confirmations must be undone first. A later bank statement with the same row also brings it back here.',
+    ],
+    setAsideUndo: '«Keep» and «Exclude» have no «Undo».',
+    setAsideTwins: (twins) =>
+      twins.length === 0
+        ? ''
+        : `Already in Robin, same day and amount: ${twins
+            .map((t) => (t.excluded ? `${t.description} (excluded)` : t.description))
+            .join(' · ')}`,
+    setAsidePending: 'Row still pending at the bank.',
+    keep: 'Keep',
+    keepOf: (date, amount, description) => `Keep the row of ${date} for ${amount}: ${description}`,
+    excludeSetAsideOf: (date, amount, description) =>
+      `Exclude the row of ${date} for ${amount}: ${description}`,
+    kept: 'Row kept: the transaction has been recorded.',
+    setAsideExcluded: 'Row excluded.',
     nothing: 'No transactions to review here.',
     selected: (n) =>
       n === 0
@@ -800,7 +862,7 @@ export const TEXT = texts<{
     aboutPayer: 'About the payer',
     payerInfo:
       'Neither the name nor the amount leads to a tenant. Choose who it is; if they are not in the list, add them to the apartment first.',
-    monthsFailed: 'The months could not be read.',
+    monthsFailed: 'The months could not be read. Press «Cancel» and try again in a moment.',
     monthsInfo:
       'Robin proposes the months not yet paid, oldest first. You can change them before confirming.',
     confirmProposal: 'Confirm the proposal',

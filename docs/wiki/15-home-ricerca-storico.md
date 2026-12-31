@@ -78,7 +78,7 @@ Quando serve: vuoi vedere come sono andati gli anni passati di un appartamento.
 1. Apri «Appartamenti», scegli l'appartamento e premi «Storico».
 2. La tabella ha una riga per ogni periodo di conguaglio cominciato, il più recente per primo: «Periodo», «Stato», «Inquilini», «Incassato», «Costi», «Forfait», «Conguaglio» e «Cedolare ripartita». Gli importi sono quelli della scheda «Conguaglio»; la cedolare compare solo a periodo finito. «Incassato» conta solo gli affitti, come la cedolare: niente forfait e mai la caparra, e ogni affitto va nel mese a cui si riferisce. Per questo può essere diverso dall'«Incassato» della pagina «Affitti e pagamenti», che comprende anche il forfait. Il nome del periodo è un collegamento alla sua scheda «Conguaglio».
 3. Lo stato dice a che punto è: «Saldato da tutti», «Saldato, resta un conguaglio supplementare», «Inviato, saldi da ricevere o da rendere», «Chiuso, da inviare», «Finito, da chiudere», «Riaperto, da chiudere di nuovo», «In corso, calcolo provvisorio».
-4. Premi «Bollette (4)» sotto il periodo per vedere le sue bollette, con le colonne «Data», «Bolletta», «Mesi» e «Importo». Premi il titolo di una bolletta per vedere «Documento» (apre il PDF) e «Collega il PDF» (vedi [Bollette](05-bollette.md)). In un periodo chiuso «Collega il PDF» non c'è.
+4. Premi «Bollette (4)» sotto il periodo per vedere le sue bollette, con le colonne «Data», «Bolletta», «Mesi» e «Importo». Premi il titolo di una bolletta per vedere le icone del suo PDF: quella del file «PDF» lo apre («Apri il PDF»), quella del file con il «+» ne collega uno («Collega il PDF»; vedi [Bollette](05-bollette.md)). In un periodo chiuso «Collega il PDF» non c'è.
 
 In alto, subito sotto la riga dei pulsanti, se ci sono bollette che non cadono in nessun periodo, la sezione «Bollette fuori da ogni annualità registrata» avvisa: non entrano in nessun conguaglio, controlla le date o i contratti.
 
@@ -87,7 +87,7 @@ In alto, subito sotto la riga dei pulsanti, se ci sono bollette che non cadono i
 Quando serve: vuoi mettere due anni uno accanto all'altro.
 
 1. Nella sezione «Confronta due annualità» scegli «Annualità A» e «Annualità B».
-2. Leggi le due colonne: «Per tipologia» (luce, gas, acqua…), poi «Calcolati da Robin» (Costi, Forfait, Conguaglio) e, per le annualità importate, «Dal file importato».
+2. Leggi le due colonne: «Per tipologia» (luce, gas, acqua…), poi «Calcolati da Robin» (Costi, Forfait, Conguaglio) e, per le annualità importate, «Dal file importato». Sotto ogni annualità di Robin c'è scritto «Per tipologia: a carico degli inquilini»: gli importi per tipologia sono la parte degli inquilini e possono essere più bassi delle righe del foglio «Bollette» dell'Excel. Il perché è nella «i» accanto al titolo.
 
 Robin non calcola nessuna differenza: le due colonne si leggono una accanto all'altra.
 

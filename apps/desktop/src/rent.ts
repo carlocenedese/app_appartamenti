@@ -7,7 +7,7 @@
  * Left out until the core has them: reminder, the transfer to check (plan 36).
  */
 import { addMonths, formatEuro } from '@bollette/core';
-import type { DepositStatus, YearMonth } from '@bollette/core';
+import type { Cents, DepositStatus, YearMonth } from '@bollette/core';
 import { failure, placeholder } from './home';
 import type { HomeState } from './home';
 import { legendItems } from './apartments';
@@ -58,6 +58,18 @@ export const DEPOSIT_SIGNS: Record<DepositStatus, Signed> = {
   // To set: up to the person, as the Home counts it (R415).
   'non-impostata': ['todo', TEXT.deposits['non-impostata']],
 };
+
+/**
+ * The deposit of a row, drawn the same in «Affitti» and in «Inquilini» (VISUAL-11): the sign of
+ * its state, then the amount. The word of the state is on the sign and in the legend of the
+ * column, never beside it.
+ */
+export function depositMark(status: DepositStatus, amount?: Cents, papers = false): HTMLElement {
+  const node = el('span', 'deposit-mark');
+  node.append(signOf(status === 'versata' && papers ? DEPOSIT_PAPERS : DEPOSIT_SIGNS[status]));
+  if (amount !== undefined) node.append(formatEuro(amount));
+  return node;
+}
 
 function figure(label: string, value: string, late = false): HTMLElement {
   const box = el('div', 'figure');
@@ -145,16 +157,10 @@ function table(grid: RentGrid): { node: HTMLElement; monthsLegend: HTMLElement }
       el('span', 'list-detail', row.room === undefined ? detail : `${row.room} · ${detail}`),
     );
     const deposit = el('td', 'deposit');
-    const sign = signOf(
-      row.deposit.status === 'versata' && row.deposit.papers === true
-        ? DEPOSIT_PAPERS
-        : DEPOSIT_SIGNS[row.deposit.status],
+    // The word of the sign is in the legend of the column (audit A25).
+    deposit.append(
+      depositMark(row.deposit.status, row.deposit.amount, row.deposit.papers === true),
     );
-    // The sign alone: its word is in the legend of the column (audit A25).
-    deposit.append(sign);
-    if (row.deposit.amount !== undefined) {
-      deposit.append(el('span', 'list-detail', formatEuro(row.deposit.amount)));
-    }
     tr.append(who, deposit);
     for (const state of row.months) {
       const td = el('td', 'month');

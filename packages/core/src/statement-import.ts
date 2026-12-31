@@ -272,6 +272,14 @@ export async function importStatement(
 }
 
 /**
+ * The held rows of `statement` that still wait for a person (`resolveHeld`): no decision yet,
+ * and their movement is not among the `live` ones (another statement wrote it, or a later file
+ * brought it booked). One definition for the list of the rows and for the count of the dashboard.
+ */
+export const undecidedHeld = (statement: Statement, live: ReadonlySet<string>): Statement['held'] =>
+  statement.held.filter((h) => h.decision === undefined && !live.has(h.transaction.id));
+
+/**
  * The decision of a person on a held row (`row` is the row of the file). `keep` writes the
  * movement; `exclude` writes none. Either way the decision is recorded in the statement, in one
  * operation. A row that is not held, or already decided, throws `RangeError`.

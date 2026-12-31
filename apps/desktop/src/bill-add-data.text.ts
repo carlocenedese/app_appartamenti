@@ -27,7 +27,7 @@ export const TEXT = texts<{
     blocked: 'La cartella va controllata: per ora non si può scrivere.',
     taken: 'Questo PDF è già di un’altra bolletta.',
     notCopied:
-      'Robin non ha potuto copiare il PDF nella cartella Bollette dell’appartamento: niente è stato salvato.',
+      'Robin non ha potuto copiare il PDF nella cartella Bollette dell’appartamento: niente è stato salvato. Riprova tra poco.',
     linkNotThere:
       'Robin non ha potuto copiare il PDF: la bolletta risulta collegata a un PDF che non è nella cartella Bollette dell’appartamento. Annulla il collegamento da Cronologia e riprova.',
     notThere:
@@ -65,7 +65,7 @@ export const TEXT = texts<{
     blocked: 'The folder needs checking: nothing can be written for now.',
     taken: 'This PDF already belongs to another bill.',
     notCopied:
-      'Robin could not copy the PDF into the apartment’s Bollette folder: nothing was saved.',
+      'Robin could not copy the PDF into the apartment’s Bollette folder: nothing was saved. Try again in a moment.',
     linkNotThere:
       'Robin could not copy the PDF: the bill is linked to a PDF that is not in the apartment’s Bollette folder. Undo the link from History and try again.',
     notThere:

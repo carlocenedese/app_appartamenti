@@ -80,7 +80,9 @@ describe('«Inquilini» in English', () => {
     );
     const rows = [...outlet.querySelectorAll('tbody tr')];
     expect(rows[1]?.textContent).toContain('from Dec 2025');
-    expect(rows[1]?.textContent).toContain('expected, not paid');
+    // Not paid: the sign of «Rents and payments», not words beside the amount (VISUAL-11).
+    expect(rows[1]?.querySelector('.deposit-mark [title="Deposit not paid"]')).not.toBeNull();
+    expect(rows[1]?.textContent).not.toContain('not paid');
     expect(rows[1]?.textContent).toContain('2 notes');
     expect(rows[2]?.textContent).toContain('1 note');
     expect(rows[2]?.querySelector('[title="Deposit not set"]')).not.toBeNull();

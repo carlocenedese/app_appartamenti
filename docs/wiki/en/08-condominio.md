@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Property and taxes -->
-<!-- FONTE: 7c43689520c2f1ef -->
+<!-- FONTE: 75f025464f9210f2 -->
 
 # Building fees
 
@@ -9,7 +9,7 @@ The «Building fees» tab is one of the sections of every apartment: open it fro
 
 ## What you see in the tab
 
-At the top there is the «Financial year» selector (for example «Financial year 2026-27») with the from–to dates of the financial year, and on the right the «Add instalment» and «Add document» buttons.
+At the top there is the «Financial year» selector (for example «Financial year 2026-27») with the from–to dates of the financial year, and on the right the «Add instalment» and «Add budget or final accounts» buttons.
 
 Below there are three boxes:
 
@@ -35,7 +35,7 @@ The «of which owner» and «Settlement» columns appear only if at least one in
 
 The statuses of an instalment are: «Paid», «Different amount», «To verify», «Charged twice», «Overdue, no debit found» and «Scheduled». An instalment goes into the settlement when its debit is in the bank statement.
 
-Below the table, «Item-by-item details» lists the items of the document, each with its tenants' share. At the bottom there are two boxes, one under the other: «Building manager» (name and contact details, if they are in the contacts) and the «Final accounts» of the financial year.
+Below the table, «Item-by-item details» lists the items of the document, each with its tenants' share. At the bottom there are two boxes, one under the other: «Building manager» (name and contact details; if it is not there yet, you add it from there) and the «Final accounts» of the financial year.
 
 At the bottom of the tab is the «Suppliers» part (see below).
 
@@ -65,10 +65,10 @@ If the «Add instalment» button is not there, the month in which the financial 
 When: the building manager sends you the budget or the final accounts for the financial year.
 
 1. Open the «Building fees» tab.
-2. Press «Add document».
+2. Press «Add budget or final accounts».
 3. Choose the «Document»: «Budget» or «Final accounts».
 4. Write the «Financial year», the «Total for the unit» (such as 1.240,00) and, if the document gives it, the «Tenants’ share».
-5. Press «Add document».
+5. Press «Add budget or final accounts».
 
 What happens next: the three boxes at the top are updated. In the «Final accounts» box, when there are both the budget and the final accounts, you see the «Difference from the budget» and the tenants' share. Robin only says who the difference goes to, following the rule written in the apartment («to the owner» or «to the tenants»): it writes nothing here.
 
@@ -86,6 +86,17 @@ What happens next: an instalment that is «Overdue, no debit found» or «Charge
 An expense paid by the owner that the tenants must pay back. The recovery goes into the settlement only when the expense is paid.
 
 Today this operation has no screen of its own in the «Building fees» tab: ask whoever looks after Robin. The Home and the closing of the settlement tell you when a recovery is waiting for the payment.
+
+## Add the building manager
+
+When: you want the name and contact details of the building manager in the tab.
+
+1. Open the apartment's «Building fees» tab and scroll down to the «Building manager» box.
+2. Press «+ Add building manager»: the button is there while the box says «Not in the contacts yet.».
+3. Write the «Name» and, if you have them, «Phone» and «Email».
+4. Press «Save».
+
+What happens next: the box shows the building manager with its contact details. With «⋯» on its row choose «Edit» to change it or «Remove» to remove it: «Remove» does not ask for confirmation, and it is undone with «Undo» in the message or from «History» (see [Undo and repair](13-annullare-e-riparare.md)). A building manager added from here belongs to this apartment: if it also looks after another apartment, add it there too. If the row says «also …» with the names of other apartments, it is the same contact for all of them: «Edit» and «Remove» change it and remove it there too.
 
 ## Suppliers
 

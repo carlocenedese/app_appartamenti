@@ -461,6 +461,20 @@ describe('the window does not scroll as a whole', () => {
   });
 });
 
+describe('the names of the side bar (VISUAL-8)', () => {
+  it('are read whole: a long one takes a second line, never an ellipsis', () => {
+    // «Due dates and payments» and «Balance between accounts» were cut at 240 px.
+    const label = /\n\.nav-label \{[^}]*\}/.exec(shellCss)?.[0] ?? '';
+    expect(label).not.toBe('');
+    expect(label).not.toMatch(/nowrap|ellipsis|overflow: hidden/);
+    // One line keeps the height of Figma; two make the row taller.
+    const item = /\n\.shell \.nav-item \{[^}]*\}/.exec(shellCss)?.[0] ?? '';
+    expect(item).toMatch(/\n {2}min-height: var\(--barra-voce\);/);
+    expect(item).not.toMatch(/\n {2}height:/);
+    expect(item).toMatch(/\n {2}font-size: var\(--tipo-voce\);/);
+  });
+});
+
 describe('selectorTarget (#67)', () => {
   it('keeps the tab inside an apartment, drops tenant and period; the list off an apartment', () => {
     const at = (route: Route) => selectorTarget(route, 'a2');

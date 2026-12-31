@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Tools -->
-<!-- FONTE: 4c313c5b36cd0d75 -->
+<!-- FONTE: 43672d9771abd44b -->
 
 # Home, Search, Past periods and Settings
 
@@ -79,7 +79,7 @@ When: you want to see how the past years of an apartment went.
 1. Open «Apartments», choose the apartment and press «Past periods».
 2. The table has one row for each settlement period that has started, the most recent first: «Period», «Status», «Tenants», «Received», «Costs», «Flat-rate contribution», «Settlement» and «Cedolare secca share». The amounts are those of the «Settlement» tab; the cedolare secca (flat-rate tax on rent) appears only once the period is over. «Received» counts only the rents, like the cedolare secca: no flat-rate contribution and never the deposit, and each rent goes into the month it refers to. That is why it can differ from the «Received» of the «Rents and payments» page, which also includes the flat-rate contribution. The name of the period is a link to its «Settlement» tab.
 3. The status says how far it has got: «Paid in full by everyone», «Paid in full, a supplementary settlement is left», «Sent, balances to receive or to refund», «Closed, to send», «Finished, to close», «Reopened, to close again», «In progress, provisional calculation».
-4. Press «Bills (4)» under the period to see its bills, with the columns «Date», «Bill», «Months» and «Amount». Press the title of a bill to see «Document» (opens the PDF) and «Link the PDF» (see [Bills](05-bollette.md)). In a closed period «Link the PDF» is not there.
+4. Press «Bills (4)» under the period to see its bills, with the columns «Date», «Bill», «Months» and «Amount». Press the title of a bill to see the icons of its PDF: the «PDF» file icon opens it («Open the PDF»), the file icon with the «+» links one («Link the PDF»; see [Bills](05-bollette.md)). In a closed period «Link the PDF» is not there.
 
 At the top, right under the row of buttons, if there are bills that fall in no period, the «Bills outside every recorded lease year» section warns you: they go into no settlement, check the dates or the contracts.
 
@@ -88,7 +88,7 @@ At the top, right under the row of buttons, if there are bills that fall in no p
 When: you want to put two years side by side.
 
 1. In the «Compare two lease years» section choose «Lease year A» and «Lease year B».
-2. Read the two columns: «By type» (electricity, gas, water…), then «Calculated by Robin» (Costs, Flat-rate contribution, Settlement) and, for the imported lease years, «From the imported file».
+2. Read the two columns: «By type» (electricity, gas, water…), then «Calculated by Robin» (Costs, Flat-rate contribution, Settlement) and, for the imported lease years, «From the imported file». Under each lease year of Robin it says «By type: charged to the tenants»: the amounts by type are the tenants' part and can be lower than the rows of the «Bollette» sheet of the Excel. The «i» next to the title says why.
 
 Robin calculates no difference: the two columns are read side by side.
 

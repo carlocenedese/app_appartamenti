@@ -26,7 +26,7 @@ import type { ExtractionResult } from '@bollette/core';
 import { inboxIsEmpty, inboxLeft, inboxMessage, inboxWarnings, readInbox } from '../src/inbox';
 import type { InboxResult, Seen } from '../src/inbox';
 import { assessFolder } from '../src/folder-data';
-import { canUndo, recentOperations, undoAll, undoAutomatic } from '../src/notifications';
+import { canUndo, recentOperations, undoAll, undoAutomatic, undoText } from '../src/notifications';
 import { renderReview } from '../src/review';
 import { confirmDoc, dismissDoc, loadReviewDocs, registerTrustedDocs } from '../src/review-data';
 import { TauriStore } from '../src/tauri-store';
@@ -418,6 +418,25 @@ describe('readInbox, the hard cases', () => {
     expect(result.registered[0]?.filedTo).toBeUndefined();
   });
 
+  it('NATIVE-2: a PDF open in another program stays in Da_smistare, with what to do', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const held = Object.assign(Object.create(store) as TauriStore, {
+      moveFiled: () => Promise.resolve('busy' as const),
+    });
+    const result = await readInbox({ store: held, readPdf, profileId: 'u-1', clock, newId });
+    // Registered all the same, as for any PDF that did not move; nothing is left in Bollette.
+    expect(result.registered).toHaveLength(1);
+    expect(result.registered[0]?.filedTo).toBeUndefined();
+    expect(result.registered[0]?.emptyFileAt).toBeUndefined();
+    expect(result.skipped).toEqual([
+      { file: 'bolletta.pdf', apartmentName: 'Appartamento Uno', why: 'busy' },
+    ]);
+    expect(inboxLeft(result)).toEqual([
+      '1 PDF già registrato resta in Da_smistare: è aperto in un altro programma. Chiudilo e premi «Controlla Da_smistare». bolletta.pdf (Appartamento Uno).',
+    ]);
+    expect(inboxWarnings(result)).toEqual([]);
+  });
+
   it('stops, keeping the report, when the folder stops answering', async () => {
     await putPdf('bolletta.pdf', '%PDF luce ottobre');
     // A second apartment, read after the first: its folder no longer answers.
@@ -568,6 +587,19 @@ describe('recentOperations and undoAutomatic', () => {
     expect(await undoAutomatic(half, read.registered[0]?.operationId ?? '', who)).toBe(
       'undone-empty-left',
     );
+  });
+
+  it('NATIVE-2: says that the PDF is open in another program when it could not go back', async () => {
+    await putPdf('bolletta.pdf', '%PDF luce ottobre');
+    const read = await run();
+    const held = Object.assign(Object.create(store) as TauriStore, {
+      moveFiled: () => Promise.resolve('busy' as const),
+    });
+    const undo = (id: string) => undoAutomatic(held, id, who);
+    expect(await undoAll(undo, [read.registered[0]?.operationId ?? ''])).toEqual({
+      text: 'Registrazione annullata. Il PDF è aperto in un altro programma ed è rimasto nella cartella della bolletta: chiudilo e spostalo tu in Da_smistare.',
+      wrote: true,
+    });
   });
 
   it('undoes an old bill whose path holds another file, its PDF still in Da_smistare (R502)', async () => {
@@ -729,6 +761,33 @@ describe('loadReviewDocs, confirmDoc and dismissDoc', () => {
       'undone',
     );
     expect(fs.files.has(`${INBOX}/dubbio.pdf`)).toBe(true);
+  });
+
+  it('a credit note of a trusted supplier waits, says why, and a person confirms it as read', async () => {
+    // Decided by user1 on 30 Dec 2026: an amount of zero or less never goes in by itself.
+    await putPdf('nota.pdf', '%PDF nota di credito');
+    const read = readings.get(`${INBOX}/nota.pdf`);
+    if (read === undefined) throw new Error('no reading');
+    readings.set(`${INBOX}/nota.pdf`, {
+      ...read,
+      fields: { ...read.fields, amount: field(cents(-6300)) as typeof read.fields.amount },
+    });
+    expect(await run()).toMatchObject({ waiting: 1, registered: [] });
+    const [doc] = await loadReviewDocs(io());
+    if (doc === undefined) throw new Error('no doc');
+    expect(doc.reasons.map((r) => r.message)).toEqual([
+      'Importo zero o negativo: controllalo sul PDF. Se è giusto (per esempio una nota di credito), conferma.',
+    ]);
+    // Not among «Registra le N» (R568): the supplier is trusted, this bill is not.
+    expect(doc.trusted).toBeUndefined();
+    expect(await confirmDoc(io(), doc, { apartmentId: 'apt-1', corrections: {} })).toMatchObject({
+      status: 'saved',
+      moved: true,
+    });
+    expect((await loadAll(store, 'bill', BillSchema)).records.map((b) => b.amount)).toEqual([
+      -6300,
+    ]);
+    expect(await pendingDocuments(store)).toEqual([]);
   });
 
   it('warns after a confirmation when a bill of the same type and period is there (plan 87)', async () => {
@@ -1039,6 +1098,16 @@ describe('R568: «Registra quelle dei fornitori fidati»', () => {
     await profile('confermato');
   };
 
+  it('NATIVE-2: counts the PDFs open in another program among those that stayed', async () => {
+    await waitThenTrust();
+    const held = Object.assign(Object.create(store) as TauriStore, {
+      moveFiled: () => Promise.resolve('busy' as const),
+    });
+    const result = await registerTrustedDocs({ ...io(), store: held }, await loadReviewDocs(io()));
+    expect(result).toMatchObject({ registered: 2, notMoved: 2, busy: 2 });
+    expect(result.emptyFiles).toBeUndefined();
+  });
+
   it('marks only what the trusted supplier would register by itself, writing nothing', async () => {
     await waitThenTrust();
     const before = (await readJournal(store)).operations.length;
@@ -1319,6 +1388,18 @@ describe('R610: what is left in Da_smistare', () => {
     const result = await readInbox({ store: half, readPdf, ...who });
     expect(result.skipped).toMatchObject([{ why: 'not-moved' }]);
     expect(inboxWarnings(result)[0]).toContain('Togli a mano il file vuoto in');
+  });
+
+  it('NATIVE-2: a leftover open in another program stays, said as such, and leaves no empty file', async () => {
+    await putBack();
+    fs.files.delete(underBollette()[0] ?? '');
+    const held = Object.assign(Object.create(store) as TauriStore, {
+      moveFiled: () => Promise.resolve('busy' as const),
+    });
+    const result = await readInbox({ store: held, readPdf, ...who });
+    expect(result.skipped).toMatchObject([{ file: 'copia.pdf', why: 'busy' }]);
+    expect(result.emptyFiles).toEqual([]);
+    expect(inboxLeft(result)?.[0]).toContain('è aperto in un altro programma');
   });
 
   it('waits ten minutes from when this computer first saw it, by its own notes (I2)', async () => {
@@ -1608,6 +1689,40 @@ describe('R610: what is left in Da_smistare', () => {
     expect(trash).not.toHaveBeenCalled();
     expect(move).not.toHaveBeenCalled();
     untouched();
+  });
+
+  it('undoes a bill filed in a folder of the owners and leaves its PDF there (before plan 94)', async () => {
+    const op = await putBack();
+    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
+    if (bill === undefined) throw new Error('no bill');
+    // As an app between plans 78 and 94 wrote it: by hand, in the record and in its operation.
+    const path = recordPath('bill', bill.id);
+    const places = { folder: 'Proprietari/Bollette', inbox: 'Proprietari/Da_smistare' };
+    await store.writeJsonAtomic(path, { ...((await store.readJson(path)) as object), ...places });
+    for (const name of await store.list('_app/journal')) {
+      const file = `_app/journal/${name}`;
+      const operation = (await store.readJson(file)) as {
+        changes: { path: string; after: object }[];
+      };
+      await store.writeJsonAtomic(file, {
+        ...operation,
+        changes: operation.changes.map((c) =>
+          c.path === path ? { ...c, after: { ...c.after, ...places } } : c,
+        ),
+      });
+    }
+    expect(await assessFolder(store)).toEqual([]);
+    const filed = `${ROOT}/${places.folder}/${bill.filePath ?? ''}`;
+    fs.put(filed, text);
+    const move = vi.spyOn(store, 'moveFiled');
+    const undone = await undoAutomatic(store, op, who);
+    expect(undone).toBe('undone-owners');
+    expect(undoText(undone)).toBe(
+      'Registrazione annullata. Il PDF resta nella tua cartella delle bollette, dove era archiviato: Robin non la usa più.',
+    );
+    expect(move).not.toHaveBeenCalled();
+    expect(fs.files.has(filed)).toBe(true);
+    expect((await loadAll(store, 'bill', BillSchema)).records).toEqual([]);
   });
 
   it('lists a PDF of a bill registered from another file, and other files, once per reason', async () => {
@@ -2065,6 +2180,25 @@ describe('audit fixes (import)', () => {
     expect(result).toMatchObject({ status: 'saved', moved: false });
     const note = result.status === 'saved' ? (result.note ?? '') : '';
     expect(note).toMatch(/^Togli a mano il file vuoto in .+\/Bollette\/.+\.pdf\.$/);
+  });
+
+  it('NATIVE-2: «Conferma» and «Registra le N» say that the PDF is open in another program', async () => {
+    await putPdf('dubbio.pdf', '%PDF dubbio', 'da-confermare');
+    await run();
+    const [doc] = await loadReviewDocs(io());
+    if (doc === undefined) throw new Error('no doc');
+    const held = Object.assign(Object.create(store) as TauriStore, {
+      moveFiled: () => Promise.resolve('busy' as const),
+    });
+    const result = await confirmDoc({ ...io(), store: held }, doc, {
+      apartmentId: 'apt-1',
+      corrections: {},
+    });
+    expect(result).toMatchObject({
+      status: 'saved',
+      moved: false,
+      note: 'Il PDF è aperto in un altro programma: chiudilo e premi «Controlla Da_smistare».',
+    });
   });
 
   it('NATIVE-1: a reader that cannot start is said once, not as unreadable PDFs', async () => {

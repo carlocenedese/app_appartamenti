@@ -12,6 +12,9 @@ import { DEMO_REVIEW } from '../src/demo-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
+// Each test draws the whole app: 1 s here is over the 5 s limit on a loaded Linux or Windows runner.
+vi.setConfig({ testTimeout: 20_000 });
+
 // The frame inside the app (plan 97): the folder, the settings and the updater are in memory.
 const hoisted = vi.hoisted(() => ({
   /** The reading of Da_smistare at start, when a test holds it; the real one otherwise. */
@@ -31,6 +34,8 @@ const hoisted = vi.hoisted(() => ({
   reviewDocs: undefined as (() => Promise<unknown>) | undefined,
   /** The movements cannot be read. */
   movementsFail: false,
+  /** The rows an import set aside, in place of those of the folder when a test gives some. */
+  setAside: [] as unknown[],
   /** What «Importa da un’altra cartella» picks, or null when the dialog is cancelled. */
   pdfs: null as unknown,
   /** How many times the PDF dialog opened. */
@@ -71,7 +76,15 @@ vi.mock('../src/movements-data', async (importOriginal) => {
   return {
     ...real,
     loadMovementsPage: (...args: Parameters<typeof real.loadMovementsPage>) =>
-      hoisted.movementsFail ? Promise.reject(new Error('disk')) : real.loadMovementsPage(...args),
+      hoisted.movementsFail
+        ? Promise.reject(new Error('disk'))
+        : real
+            .loadMovementsPage(...args)
+            .then((page) =>
+              page === 'refused' || hoisted.setAside.length === 0
+                ? page
+                : { ...page, setAside: hoisted.setAside as typeof page.setAside },
+            ),
   };
 });
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
@@ -186,6 +199,7 @@ beforeEach(async () => {
   hoisted.reviewDocs = undefined;
   hoisted.review = undefined;
   hoisted.movementsFail = false;
+  hoisted.setAside = [];
   hoisted.pdfs = null;
   hoisted.picks = 0;
   document.body.replaceChildren();
@@ -388,6 +402,74 @@ describe('showShellDemo: the top selector (#67)', () => {
   });
 });
 
+describe('showShellDemo: «Condominio», the keyboard after a write (review I1 of d30/admin)', () => {
+  it('stays on the card «Amministratore» after its writes, on «Fornitori» after one of its own', async () => {
+    // The reading at start finds nothing: the frame is not drawn again under the test.
+    hoisted.inbox = () =>
+      Promise.resolve({
+        status: 'read',
+        registered: [],
+        waiting: 0,
+        trashed: 0,
+        filed: 0,
+        emptyFiles: [],
+        skipped: [],
+      });
+    history.replaceState(null, '', '/?prova#/appartamenti/demo-1/condominio');
+    await showShellDemo(true);
+    const card = (): HTMLElement => {
+      const found = [...document.querySelectorAll<HTMLElement>('section.card')].find(
+        (c) => c.querySelector(':scope > h3')?.textContent === 'Amministratore',
+      );
+      if (found === undefined) throw new Error('no card');
+      return found;
+    };
+    const suppliers = (): HTMLElement => {
+      const found = document.querySelector<HTMLElement>('.condo-suppliers');
+      if (found === null) throw new Error('no suppliers');
+      return found;
+    };
+    const remove = (within: HTMLElement): void => {
+      within.querySelector<HTMLButtonElement>('.row-menu-button')?.click();
+      [...within.querySelectorAll<HTMLButtonElement>('.row-menu-item')]
+        .find((b) => b.textContent === 'Togli')
+        ?.click();
+    };
+    await vi.waitFor(() => expect(card().textContent).toContain('Studio Ferri'));
+    const frame = document.querySelector('main');
+    // Read again in place: never the grey boxes of a page that loads.
+    const drawn: string[] = [];
+    const watch = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof HTMLElement) drawn.push(node.className);
+        }
+      }
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+
+    remove(card());
+    await vi.waitFor(() => expect(card().textContent).toContain('Non è ancora nella rubrica.'));
+    expect(document.activeElement).toBe(card().querySelector('h3'));
+
+    card().querySelector<HTMLButtonElement>('button')?.click();
+    const name = document.querySelector<HTMLInputElement>('#amm-nome');
+    if (name === null) throw new Error('no panel');
+    name.value = 'Studio Prova';
+    name.closest('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    await vi.waitFor(() => expect(card().textContent).toContain('Studio Prova'));
+    expect(document.activeElement).toBe(card().querySelector('h3'));
+
+    remove(suppliers());
+    await vi.waitFor(() => expect(suppliers().textContent).toContain('Nessun contatto.'));
+    expect(document.activeElement).toBe(suppliers().querySelector('h2'));
+    watch.disconnect();
+    expect(drawn.filter((name) => name.includes('placeholder'))).toEqual([]);
+    // The whole frame was never drawn again in between: the focus above is the tab's own.
+    expect(document.querySelector('main')).toBe(frame);
+  });
+});
+
 describe('showShellDemo: «Nuovo contratto» (choice 5, R602)', () => {
   it('is in the Inquilini bar, right of «Aggiungi inquilino», not in the head, and opens the renewal', async () => {
     history.replaceState(null, '', '/?prova#/appartamenti/demo-1/inquilini');
@@ -519,6 +601,182 @@ describe('showShellDemo: «Nuovo contratto» (choice 5, R602)', () => {
     shown.remove();
     await vi.waitFor(() => expect(draws).toBeGreaterThan(0));
     watch.disconnect();
+  });
+});
+
+describe('showShellDemo: a panel opens under what opens it (VISUAL-9)', () => {
+  const barButton = (text: string): HTMLButtonElement | undefined =>
+    [...document.querySelectorAll<HTMLButtonElement>('.settlement-bar > button')].find(
+      (b) => b.textContent === text,
+    );
+  const bar = (): Element | null => document.querySelector('main > .page > .settlement-bar');
+  const panels = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.over-panel')];
+  /** The panel with this title, once it is open. */
+  const opened = async (title: RegExp): Promise<HTMLElement> => {
+    await vi.waitFor(() =>
+      expect(document.querySelector('.over-panel h2')?.textContent).toMatch(title),
+    );
+    return panels()[0] as HTMLElement;
+  };
+  /** «Inquilini» of the trial folder, with a reading at start that finds nothing. */
+  const tenantsTab = async (): Promise<void> => {
+    hoisted.inbox = () =>
+      Promise.resolve({
+        status: 'read',
+        registered: [],
+        waiting: 0,
+        trashed: 0,
+        filed: 0,
+        emptyFiles: [],
+        skipped: [],
+      });
+    history.replaceState(null, '', '/?prova#/appartamenti/demo-1/inquilini');
+    await showShellDemo(true);
+    await vi.waitFor(() => expect(barButton('Nuovo contratto')).toBeDefined());
+  };
+  /** Another lease year: the tab is drawn again, with a new bar. */
+  const otherYear = async (): Promise<void> => {
+    const before = bar();
+    const year = before?.querySelector('select');
+    const other = [...(year?.options ?? [])].find((o) => !o.selected);
+    if (year == null || other === undefined) throw new Error('no other lease year');
+    year.value = other.value;
+    year.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => {
+      expect(bar()).not.toBeNull();
+      expect(bar()).not.toBe(before);
+    });
+    expect(bar()?.querySelector('select')?.value).toBe(other.value);
+  };
+
+  it.each([
+    ['Aggiungi inquilino', /^Aggiungi inquilino$/],
+    ['Nuovo contratto', /^Nuovo contratto · /],
+  ])('«%s» opens right after the bar and before the table', async (name, title) => {
+    await tenantsTab();
+    barButton(name)?.click();
+    const panel = await opened(title);
+    expect(bar()?.nextElementSibling).toBe(panel);
+    const list = document.querySelector('main > .page > :is(.table-wrap, .empty-state)');
+    if (list === null) throw new Error('no list');
+    expect(panel.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(document.activeElement).toBe(panel.querySelector('h2'));
+  });
+
+  it('stays open under the new bar, with what was typed, when the lease year changes; a reading that waits for it still waits (R605)', async () => {
+    let release = (): void => undefined;
+    hoisted.inbox = () =>
+      new Promise((resolve) => {
+        release = () =>
+          resolve({
+            status: 'read',
+            registered: [],
+            waiting: 1,
+            trashed: 0,
+            filed: 0,
+            emptyFiles: [],
+            skipped: [],
+          });
+      });
+    history.replaceState(null, '', '/?prova#/appartamenti/demo-1/inquilini');
+    await showShellDemo(true);
+    await vi.waitFor(() => expect(barButton('Aggiungi inquilino')).toBeDefined());
+    barButton('Aggiungi inquilino')?.click();
+    const panel = await opened(/^Aggiungi inquilino$/);
+    const field = panel.querySelector<HTMLInputElement>('input:not([type=checkbox])');
+    if (field === null) throw new Error('no field');
+    field.value = 'scritto a metà';
+    // The drawings of the frame from now on (each puts a new skip link).
+    let draws = 0;
+    const frame = document.body.firstElementChild;
+    if (frame === null) throw new Error('no frame');
+    const watch = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof HTMLElement && node.classList.contains('skip')) draws += 1;
+        }
+      }
+    });
+    watch.observe(frame, { childList: true });
+    // The reading at start finds something while the panel is open: the frame waits for it.
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(draws).toBe(0);
+    const changed = otherYear();
+    // Also while the tab reads the other year: never out of the page, or the frame would be
+    // drawn again and the panel lost.
+    expect(panel.isConnected).toBe(true);
+    await changed;
+    expect(panels()).toEqual([panel]);
+    expect(bar()?.nextElementSibling).toBe(panel);
+    expect([field.isConnected, field.value]).toEqual([true, 'scritto a metà']);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(draws).toBe(0);
+    watch.disconnect();
+  });
+
+  it('closed with «Annulla», it does not come back when the tab is drawn again; the focus goes back to its button', async () => {
+    await tenantsTab();
+    const opener = barButton('Aggiungi inquilino');
+    opener?.focus();
+    opener?.click();
+    const panel = await opened(/^Aggiungi inquilino$/);
+    expect(bar()?.nextElementSibling).toBe(panel);
+    [...panel.querySelectorAll('button')].find((b) => b.textContent === 'Annulla')?.click();
+    expect(panels()).toEqual([]);
+    expect(document.activeElement).toBe(opener);
+    await otherYear();
+    expect(panels()).toEqual([]);
+  });
+
+  it('left open on another tab, it is not there on the way back', async () => {
+    await tenantsTab();
+    barButton('Aggiungi inquilino')?.click();
+    await opened(/^Aggiungi inquilino$/);
+    location.hash = '#/appartamenti/demo-1/affitti';
+    await vi.waitFor(() => expect(barButton('Nuovo contratto')).toBeUndefined());
+    expect(panels()).toEqual([]);
+    location.hash = '#/appartamenti/demo-1/inquilini';
+    await vi.waitFor(() => expect(barButton('Nuovo contratto')).toBeDefined());
+    await otherYear();
+    expect(panels()).toEqual([]);
+  });
+
+  it('a second panel takes the place of the first: one panel, under the bar, also after a drawing', async () => {
+    await tenantsTab();
+    barButton('Aggiungi inquilino')?.click();
+    await opened(/^Aggiungi inquilino$/);
+    barButton('Nuovo contratto')?.click();
+    const second = await opened(/^Nuovo contratto · /);
+    expect(panels()).toEqual([second]);
+    expect(bar()?.nextElementSibling).toBe(second);
+    await otherYear();
+    expect(panels()).toEqual([second]);
+    expect(bar()?.nextElementSibling).toBe(second);
+  });
+
+  it('the pencil of the head, above the tab, keeps its panel over the tab, not under the bar of «Inquilini»', async () => {
+    await tenantsTab();
+    document.querySelector<HTMLButtonElement>('.apartment-head .head-edit button')?.click();
+    const panel = await opened(/^Modifica/);
+    const page = (): Element | null => document.querySelector('main > .page');
+    expect(page()?.previousElementSibling).toBe(panel);
+    expect(panel.previousElementSibling?.classList.contains('tabs')).toBe(true);
+    await otherYear();
+    expect(panels()).toEqual([panel]);
+    expect(page()?.previousElementSibling).toBe(panel);
+  });
+
+  it('the pencil of a tenant, in the head of the page, opens its panel right under that head', async () => {
+    await tenantsTab();
+    document.querySelector<HTMLAnchorElement>('.tenants-table a[href*="/inquilini/"]')?.click();
+    const pencil = (): HTMLButtonElement | null =>
+      document.querySelector('.tenant-head .head-edit button');
+    await vi.waitFor(() => expect(pencil()).not.toBeNull());
+    pencil()?.click();
+    const panel = await opened(/^Modifica/);
+    expect(document.querySelector('main > .page > .tenant-head')?.nextElementSibling).toBe(panel);
+    expect(document.activeElement).toBe(panel.querySelector('h2'));
   });
 });
 
@@ -1271,6 +1529,28 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
   });
   const off = () => rescan()?.getAttribute('aria-disabled') === 'true';
   const tip = () => rescan()?.parentElement?.querySelector('[role="tooltip"]')?.textContent;
+  const settled = () => new Promise((done) => setTimeout(done, 30));
+  // Read through a function: the compiler does not see the drawing that sets it.
+  const drawn = () => hoisted.notifications;
+  /** «Annulla» of a row of Cronologia, answered with `result`. */
+  const undoFrom = async (page: string, result: string): Promise<void> => {
+    hoisted.undo = () => Promise.resolve(result);
+    hoisted.notifications = undefined;
+    location.hash = page;
+    await vi.waitFor(() => expect(hoisted.notifications).toBeDefined());
+    await drawn()?.onUndo('op-apt');
+  };
+  /** Robin open and the start read, then a registration undone from Cronologia: its PDF is back. */
+  async function undone(first: unknown = read(0)) {
+    const inbox = vi.fn(() => Promise.resolve(first));
+    hoisted.inbox = inbox;
+    await open();
+    await vi.waitFor(() => expect(inbox).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    await undoFrom('#/cronologia', 'undone');
+    document.querySelector('.toast-region')?.replaceChildren();
+    return inbox;
+  }
   async function open(before?: () => Promise<void>): Promise<void> {
     await group();
     await commitChange(
@@ -1334,6 +1614,25 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     raise()?.click();
     await vi.waitFor(() => expect(inbox).toHaveBeenCalledOnce());
     await vi.waitFor(() => expect(toastText()).toContain('spostati nel Cestino'));
+  });
+
+  it('a damaged file of the change log is set aside from its banner, and the folder is writable again (STORE-4)', async () => {
+    hoisted.inbox = vi.fn(() => Promise.resolve(read(0)));
+    const name = '20261113T100100000Z-u9-zzz.json';
+    // Not an operation. (Not an empty file: these tests load the modules again for each test, and
+    // the error of a file that does not parse is then of another copy of the core's class.)
+    await open(() => Promise.resolve(fs.put(`${ROOT}/_app/journal/${name}`, '{}')));
+    const aside = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('.banner button')].find(
+        (b) => b.textContent === 'Metti da parte',
+      );
+    await vi.waitFor(() => expect(aside()).toBeDefined());
+    aside()?.click();
+    await vi.waitFor(() => expect(document.querySelector('.banner-problem')).toBeNull());
+    expect(toastText()).toContain('File messo da parte.');
+    // Moved, not deleted.
+    expect(fs.files.has(`${ROOT}/_app/journal/${name}`)).toBe(false);
+    expect(fs.files.has(`${ROOT}/_app/journal-danneggiati/${name}`)).toBe(true);
   });
 
   it('is off while every Da_smistare is empty, and on when a PDF arrives and Robin is back in front', async () => {
@@ -1589,6 +1888,129 @@ describe('showShellDemo: «Controlla Da_smistare» (R583)', () => {
     // The press during the reading at start did nothing.
     expect(inbox).toHaveBeenCalledOnce();
   });
+
+  it('reads Da_smistare when «Da rivedere» is next opened after an undo brought a PDF back, never between the undos (VISUAL-12)', async () => {
+    fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
+    const inbox = vi.fn(() => Promise.resolve<unknown>(read(1)));
+    hoisted.inbox = inbox;
+    await open();
+    // The reading of the start.
+    await vi.waitFor(() => expect(inbox).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    // Two registrations undone in a row from Cronologia: the PDFs are back, nothing is read.
+    await undoFrom('#/cronologia', 'undone');
+    await drawn()?.onUndo('op-apt');
+    await settled();
+    expect(inbox).toHaveBeenCalledTimes(1);
+    // «Da rivedere» opened: one reading, as its button would start, and what it found is said.
+    document.querySelector('.toast-region')?.replaceChildren();
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(inbox).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(toastText()).toContain('1 documento nuovo.'));
+    // Once: the page drawn again with the new data, and opened again, reads nothing more.
+    await settled();
+    location.hash = '#/cronologia';
+    await settled();
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(rescan()).not.toBeNull());
+    await settled();
+    expect(inbox).toHaveBeenCalledTimes(2);
+    // An undo that brings no PDF back to Da_smistare leaves «Da rivedere» as it is.
+    for (const result of ['undone-change', 'undone-not-moved', 'refused']) {
+      await undoFrom('#/cronologia', result);
+      location.hash = '#/da-rivedere';
+      await vi.waitFor(() => expect(rescan()).not.toBeNull());
+      await settled();
+    }
+    expect(inbox).toHaveBeenCalledTimes(2);
+  }, 20_000);
+
+  it('reads it also when «Da rivedere» is opened on «Movimenti» (review M1)', async () => {
+    const inbox = await undone(read(1));
+    location.hash = '#/movimenti';
+    await vi.waitFor(() => expect(inbox).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(toastText()).toContain('1 documento nuovo.'));
+  });
+
+  it('does not read it again after an import from another folder has read Da_smistare (review M2)', async () => {
+    const inbox = await undone(read(1));
+    hoisted.pdfs = {
+      files: [{ name: 'altra.pdf', bytes: new TextEncoder().encode('%PDF altra') }],
+      unreadable: 0,
+    };
+    location.hash = '#/appartamenti/apt-1/bollette';
+    const importOther = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent === 'Importa da un’altra cartella',
+      );
+    await vi.waitFor(() => expect(importOther()).toBeDefined());
+    importOther()?.click();
+    await vi.waitFor(() => expect(toastText()).toContain('1 documento nuovo.'));
+    expect(inbox).toHaveBeenCalledTimes(2);
+    // The import is over: «Da rivedere» would read now, if something were still to read.
+    await settled();
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(rescan()).not.toBeNull());
+    await settled();
+    expect(inbox).toHaveBeenCalledTimes(2);
+  });
+
+  it('says nothing when the reading nobody asked for found nothing; the button still says so (review M2)', async () => {
+    fs.put(`${INBOX}/nuova.pdf`, new TextEncoder().encode('%PDF nuova'));
+    const inbox = await undone();
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(inbox).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(rescan()?.hasAttribute('aria-busy')).toBe(false));
+    await settled();
+    expect(toastText()).toBe('');
+    rescan()?.click();
+    await vi.waitFor(() => expect(toastText()).toContain('Nessun documento nuovo.'));
+    expect(inbox).toHaveBeenCalledTimes(3);
+    // What that reading did is still said, without the count.
+    await undoFrom('#/cronologia', 'undone');
+    document.querySelector('.toast-region')?.replaceChildren();
+    inbox.mockImplementation(() => Promise.resolve({ ...read(0), trashed: 1 }));
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(toastText()).toContain('Cestino'));
+    expect(toastText()).not.toContain('Nessun documento nuovo.');
+  });
+
+  it('tries again at the next opening when that reading failed, never while the page stays (review M3)', async () => {
+    const inbox = await undone();
+    // The reading stops: the data are read and the page drawn again, and it is not tried again.
+    let release = (): void => undefined;
+    inbox.mockImplementation(
+      () => new Promise((resolve) => (release = () => resolve({ ...read(0), status: 'refused' }))),
+    );
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(inbox).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(rescan()).not.toBeNull());
+    const before = rescan();
+    release();
+    await vi.waitFor(() => expect(rescan()).not.toBe(before));
+    await vi.waitFor(() => expect(rescan()).not.toBeNull());
+    await settled();
+    expect(inbox).toHaveBeenCalledTimes(2);
+    // The next opening tries. It fails: the person is told, and the opening after it tries again.
+    inbox.mockImplementation(() => Promise.reject(new Error('EIO')));
+    location.hash = '#/cronologia';
+    await settled();
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() =>
+      expect(toastText()).toContain('Robin non è riuscito a leggere Da_smistare.'),
+    );
+    await settled();
+    expect(inbox).toHaveBeenCalledTimes(3);
+    // Read at last, once.
+    inbox.mockImplementation(() => Promise.resolve(read(1)));
+    location.hash = '#/movimenti';
+    await vi.waitFor(() => expect(toastText()).toContain('1 documento nuovo.'));
+    await settled();
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(rescan()).not.toBeNull());
+    await settled();
+    expect(inbox).toHaveBeenCalledTimes(4);
+  }, 20_000);
 });
 
 // UI audit B 8: an import from another folder says how many documents are new, as «Controlla
@@ -1737,6 +2159,51 @@ describe('«Da rivedere» while it loads, and when the movements fail (UI audit 
     hoisted.review = { documents: 0, movements: 5 };
     found();
     await vi.waitFor(() => expect(chip()).toBe('5'));
+  });
+
+  it('the chip of «Movimenti» counts the rows an import set aside, listed on the page (audit BANK-1)', async () => {
+    // Invented: one row held as a possible duplicate, and no movement to review.
+    hoisted.setAside = [
+      {
+        statementId: 'st-1',
+        row: 2,
+        reason: 'possible-duplicate',
+        apartmentName: 'Appartamento A',
+        date: '2026-10-10',
+        amount: -5000,
+        description: 'SDD GAS SPA',
+        twins: [{ description: 'SDD LUCE SRL', excluded: false }],
+      },
+    ];
+    // The dashboard counts the row too (review I2): the tab says 1 before it is opened, and
+    // still 1, not 2, once its list is read.
+    hoisted.review = { documents: 0, movements: 1 };
+    await at('/#/da-rivedere');
+    const tab = () => document.querySelector('nav.tabs a[data-tab="movimenti"]');
+    await vi.waitFor(() => expect(tab()?.querySelector('.review-count')?.textContent).toBe('1'));
+    location.hash = '#/movimenti';
+    await vi.waitFor(() =>
+      expect(
+        document.querySelectorAll('main [aria-label="Righe messe da parte"] tbody tr'),
+      ).toHaveLength(1),
+    );
+    expect(tab()?.querySelector('.review-count')?.textContent).toBe('1');
+    // Rows to decide: Robin does not sleep over them.
+    expect(document.querySelector('main .empty-state')).toBeNull();
+    // Decided, the list is read again and the chip goes with the row.
+    hoisted.setAside = [];
+    hoisted.review = { documents: 0, movements: 0 };
+    location.hash = '#/da-rivedere';
+    await vi.waitFor(() => expect(document.querySelector('.rescan-button')).not.toBeNull());
+    location.hash = '#/movimenti';
+    await vi.waitFor(() => {
+      expect(document.querySelector('nav.tabs [aria-current="page"]')?.textContent).toBe(
+        'Movimenti',
+      );
+      expect(document.querySelector('main .empty-state')).not.toBeNull();
+    });
+    expect(document.querySelector('main [aria-label="Righe messe da parte"]')).toBeNull();
+    expect(tab()?.querySelector('.review-count')).toBeNull();
   });
 
   it('says a movement list that cannot be read with «Riprova», as the other pages', async () => {

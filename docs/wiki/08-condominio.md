@@ -8,7 +8,7 @@ La scheda «Condominio» è una delle sezioni di ogni appartamento: aprila da «
 
 ## Cosa vedi nella scheda
 
-In alto c'è il selettore «Esercizio» (per esempio «Esercizio 2026-27») con le date da – a dell'esercizio, e a destra i pulsanti «Aggiungi rata» e «Aggiungi documento».
+In alto c'è il selettore «Esercizio» (per esempio «Esercizio 2026-27») con le date da – a dell'esercizio, e a destra i pulsanti «Aggiungi rata» e «Aggiungi preventivo o consuntivo».
 
 Sotto trovi tre riquadri:
 
@@ -34,7 +34,7 @@ Le colonne «di cui proprietà» e «Conguaglio» compaiono solo se almeno una r
 
 Gli stati di una rata sono: «Pagata», «Importo diverso», «Da verificare», «Addebitata due volte», «Scaduta senza addebito» e «In programma». Una rata entra nel conguaglio quando il suo addebito è nell'estratto conto.
 
-Sotto la tabella, «Dettagli voce per voce» elenca le voci del documento, ciascuna con la sua quota conduttore. In fondo ci sono due riquadri, uno sotto l'altro: «Amministratore» (nome e recapiti, se sono nella rubrica) e «Consuntivo» dell'esercizio.
+Sotto la tabella, «Dettagli voce per voce» elenca le voci del documento, ciascuna con la sua quota conduttore. In fondo ci sono due riquadri, uno sotto l'altro: «Amministratore» (nome e recapiti; se non c'è ancora, lo aggiungi da lì) e «Consuntivo» dell'esercizio.
 
 In fondo alla scheda c'è la parte «Fornitori» (vedi sotto).
 
@@ -64,10 +64,10 @@ Se il pulsante «Aggiungi rata» non c'è, manca il mese in cui comincia l'eserc
 Quando serve: l'amministratore ti manda il preventivo o il consuntivo dell'esercizio.
 
 1. Apri la scheda «Condominio».
-2. Premi «Aggiungi documento».
+2. Premi «Aggiungi preventivo o consuntivo».
 3. Scegli il «Documento»: «Preventivo» o «Consuntivo».
 4. Scrivi l'«Esercizio», il «Totale dell’unità» (come 1.240,00) e, se il documento la dà, la «Quota conduttore».
-5. Premi «Aggiungi documento».
+5. Premi «Aggiungi preventivo o consuntivo».
 
 Cosa succede dopo: i tre riquadri in alto si aggiornano. Nel riquadro «Consuntivo», quando ci sono sia il preventivo sia il consuntivo, vedi la «Differenza col preventivo» e la quota conduttore. Robin dice solo a chi va la differenza, secondo la regola scritta nell'appartamento («al proprietario» o «agli inquilini»): qui non scrive nulla.
 
@@ -85,6 +85,17 @@ Cosa succede dopo: una rata «Scaduta senza addebito» o «Addebitata due volte�
 Una spesa pagata dalla proprietà che gli inquilini devono rimborsare. Il recupero entra nel conguaglio solo quando la spesa è pagata.
 
 Questa operazione oggi non ha una schermata dedicata nella scheda «Condominio»: chiedi a chi gestisce Robin. La Home e la chiusura del conguaglio ti dicono quando un recupero aspetta il pagamento.
+
+## Aggiungere l'amministratore
+
+Quando serve: vuoi avere nella scheda il nome e i recapiti dell'amministratore del condominio.
+
+1. Apri la scheda «Condominio» dell'appartamento e scorri fino al riquadro «Amministratore».
+2. Premi «+ Aggiungi amministratore»: il pulsante c'è finché il riquadro dice «Non è ancora nella rubrica.».
+3. Scrivi il «Nome» e, se li hai, «Telefono» ed «Email».
+4. Premi «Salva».
+
+Cosa succede dopo: il riquadro mostra l'amministratore con i suoi recapiti. Con «⋯» sulla sua riga scegli «Modifica» per cambiarlo o «Togli» per toglierlo: «Togli» non chiede conferma, e si annulla con «Annulla» nel messaggio o da «Cronologia» (vedi [Annullare e riparare](13-annullare-e-riparare.md)). Un amministratore aggiunto da qui è di questo appartamento: se segue anche un altro appartamento, aggiungilo anche lì. Se la riga dice «anche …» con i nomi di altri appartamenti, è lo stesso contatto per tutti: «Modifica» e «Togli» lo cambiano e lo tolgono anche lì.
 
 ## Fornitori
 

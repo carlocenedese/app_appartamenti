@@ -38,7 +38,9 @@ import {
   addCondoDocument,
   addCondoRate,
   loadCondoPage,
+  removeAdministrator,
   removeSupplier,
+  saveAdministrator,
   saveSupplier,
   setAutoRegister,
 } from './condo-data';
@@ -588,6 +590,13 @@ export async function showShellDemo(
     scanning = Promise.allSettled([scanning, run]);
     return run;
   };
+  // VISUAL-12: an undo brought a PDF back to Da_smistare. It is read when «Da rivedere» is next
+  // opened, as its button would; never after the undo itself, or the next undo would wait behind
+  // the reading of the PDFs (R621 e).
+  let inboxStale = false;
+  // That reading failed: tried again at the next page. Never by this page drawn again, which a
+  // reading that stops asks for itself: it would read without end.
+  let inboxRetry = false;
   // R583: whether every Da_smistare is empty, by the names alone; a folder only.
   let inboxEmpty: (() => Promise<boolean>) | undefined;
   // R583: the readings of Da_smistare under way (start, import, «Controlla Da_smistare»): the
@@ -724,7 +733,10 @@ export async function showShellDemo(
       undo = (id) => {
         // It may wait minutes for a reading of scans: said, or the button seems broken.
         if (readsUnderWay > 0) showToast(TEXT.undoWaits);
-        return alone(() => notes.undoAutomatic(store, id, who));
+        return alone(() => notes.undoAutomatic(store, id, who)).then((result) => {
+          if (result === 'undone') inboxStale = true;
+          return result;
+        });
       };
       // Newest first, as Cronologia asks; it stops at the first refusal and says it.
       undoInToast = notes.undoToast({
@@ -853,6 +865,7 @@ export async function showShellDemo(
       clock,
       newId,
       recheck,
+      move: (from, to) => store.moveFile(from, to),
     });
   }
 
@@ -1529,6 +1542,8 @@ export async function showShellDemo(
         const { importMessage, importPdfs } = await import('./import-pdfs-data');
         // After the reading under way: never a copy while Da_smistare is read (re-review m2).
         const report = await reading(alone(() => importPdfs(io.store, apartment, picked.files)));
+        // Its reading reads what an undo brought back too (review M2).
+        if (report.copied > 0) inboxStale = inboxRetry = false;
         const read = report.copied > 0 ? await reading(alone(scan)) : undefined;
         // How many now wait in «Da rivedere», as «Controlla Da_smistare» says (UI audit B 8).
         const said = read === undefined ? '' : scanSaid(read);
@@ -1578,26 +1593,30 @@ export async function showShellDemo(
     },
     { signal: listening.signal },
   );
-  const rescan = async (): Promise<void> => {
+  const rescan = async (unasked = false): Promise<void> => {
     // An import copies into Da_smistare and reads after: never a reading during the copy.
     // R565: no write offered while the folder is read-only (the button is off too).
     if (rescanning || importing || reasons.length > 0 || assessFailed) return;
     rescanning = true;
+    inboxStale = false;
     try {
       const result = await reading(alone(scan));
       if (result === undefined) return;
       const found = result.registered.length + result.waiting;
+      inboxRetry = unasked && result.status === 'refused';
       // As at the start: the data again only when something changed.
       if (found > 0 || result.status === 'refused') loadWhenFree();
       // The count in the message; what to look at, in the strip (choice 3, R603).
       const said = [
-        scanSaid(result),
+        // Nobody asked: «Nessun documento nuovo.» is not said, what the reading did is (review M2).
+        unasked && found === 0 ? (inboxMessage(result) ?? '') : scanSaid(result),
         warn(inboxWarnings(result), inboxLeft(result), result.saidBefore),
       ]
         .join(' ')
         .trim();
       if (said !== '') toast(said);
     } catch {
+      inboxRetry = unasked;
       toast(TEXT.scanFailed);
     } finally {
       rescanning = false;
@@ -1989,17 +2008,20 @@ export async function showShellDemo(
   // «Condominio»: the fiscal year chosen stays while Robin is open.
   const condoYear = new Map<string, string>();
   let condoTurn = 0;
-  /** `focus`: where the keyboard goes once drawn; «Fornitori» (R565) redraws in place. */
+  /**
+   * `focus`: where the keyboard goes once drawn; «Fornitori» (R565) and the card «Amministratore»
+   * redraw in place.
+   */
   const showCondo = (
     outlet: HTMLElement,
     apartmentId: string,
-    focus?: 'year' | 'suppliers',
+    focus?: 'year' | 'suppliers' | 'manager',
   ): void => {
     const mine = (condoTurn += 1);
     const draw = (state: CondoState): void => {
       if (mine === condoTurn && outlet.isConnected) renderCondo(outlet, state);
     };
-    if (focus !== 'suppliers') renderCondo(outlet, { kind: 'loading' });
+    if (focus === undefined || focus === 'year') renderCondo(outlet, { kind: 'loading' });
     const retry = (): void => showCondo(outlet, apartmentId);
     const io = settlementIo;
     const none = (): Promise<ActionOutcome> => Promise.resolve({ ok: false, text: DEV_ONLY });
@@ -2022,12 +2044,14 @@ export async function showShellDemo(
               autoRegister: io === undefined ? none : (id, on) => setAutoRegister(io, id, on),
               saveSupplier: io === undefined ? none : (input) => saveSupplier(io, input),
               removeSupplier: io === undefined ? none : (id) => removeSupplier(io, id),
+              saveAdministrator: io === undefined ? none : (input) => saveAdministrator(io, input),
+              removeAdministrator: io === undefined ? none : (id) => removeAdministrator(io, id),
               toast,
               reload: (esercizio) => {
                 if (esercizio !== undefined) condoYear.set(apartmentId, esercizio);
                 showCondo(outlet, apartmentId, 'year');
               },
-              refresh: () => showCondo(outlet, apartmentId, 'suppliers'),
+              refresh: (place) => showCondo(outlet, apartmentId, place ?? 'suppliers'),
             },
           });
         }
@@ -2251,12 +2275,35 @@ export async function showShellDemo(
     );
   };
 
+  // The open panel of `openOver`, the outlet of its tab and what it opens under.
+  let over: { panel: HTMLElement; outlet: HTMLElement; under: string | undefined } | undefined;
   /**
-   * «Modifica» and «Aggiungi inquilino» (plan 69): one panel at a time, over the screen of the tab,
-   * read from the folder when opened. Nothing without a folder to write to.
+   * Puts the open panel right after what holds its opener (VISUAL-9), or over the tab while that
+   * is not drawn. Called again after each drawing of the tab, which empties the outlet.
+   */
+  const placeOver = (): void => {
+    if (over === undefined) return;
+    const { panel, outlet, under } = over;
+    if (!outlet.isConnected) {
+      // Another page, or the frame drawn again after a save: the panel went with it.
+      over = undefined;
+      return;
+    }
+    const anchor = under === undefined ? null : outlet.querySelector(under);
+    // Not moved when already there: a move takes the focus away from a field inside it.
+    if (anchor === null) {
+      if (outlet.previousElementSibling !== panel) outlet.before(panel);
+    } else if (anchor.nextElementSibling !== panel) anchor.after(panel);
+  };
+  /**
+   * «Modifica», «Aggiungi inquilino» and «Nuovo contratto» (plan 69): one panel at a time, read
+   * from the folder when opened. `under`: what holds its opener inside the outlet (a selector), and
+   * the panel opens right after it; without one (an opener above the outlet) over the screen of
+   * the tab. Nothing without a folder to write to.
    */
   const openOver = <T>(
     outlet: HTMLElement,
+    under: string | undefined,
     read: (store: SettlementIo['store']) => Promise<T | undefined>,
     make: (choices: T, io: SettlementIo, close: () => void) => HTMLElement,
     gone = TEXT.apartmentGone,
@@ -2278,13 +2325,18 @@ export async function showShellDemo(
           return;
         }
         document.querySelector('.over-panel')?.remove();
+        // Forgotten at once: if `make` throws, a later drawing must not put the old panel back.
+        over = undefined;
         const back = document.activeElement;
         const panel = make(choices, io, () => {
+          // Closed for good: a later drawing of the tab does not put it back.
+          if (over?.panel === panel) over = undefined;
           panel.remove();
           if (back instanceof HTMLElement && back.isConnected) back.focus();
         });
         panel.classList.add('over-panel');
-        outlet.before(panel);
+        over = { panel, outlet, under };
+        placeOver();
         panel.querySelector<HTMLElement>('h2')?.focus();
       },
       () => {
@@ -2296,6 +2348,8 @@ export async function showShellDemo(
   const editApartment = (outlet: HTMLElement, apartmentId: string): void =>
     openOver(
       outlet,
+      // The pencil is in the head of the page, above the outlet.
+      undefined,
       (store) => editChoices(store, apartmentId),
       (choices, io, close) =>
         apartmentEditPanel(
@@ -2311,6 +2365,7 @@ export async function showShellDemo(
   const newContract = (outlet: HTMLElement, apartmentId: string): void =>
     openOver(
       outlet,
+      ':scope > .settlement-bar',
       (store) => editChoices(store, apartmentId),
       (choices, io, close) =>
         contractNewPanel(
@@ -2329,6 +2384,7 @@ export async function showShellDemo(
   const addTenantTo = (outlet: HTMLElement, apartmentId: string): void =>
     openOver(
       outlet,
+      ':scope > .settlement-bar',
       (store) => editChoices(store, apartmentId),
       (choices, io, close) =>
         tenantAddPanel(
@@ -2346,6 +2402,8 @@ export async function showShellDemo(
   const editTenant = (outlet: HTMLElement, apartmentId: string, tenantId: string): void =>
     openOver(
       outlet,
+      // The page of a tenant is not drawn again in place once shown: no `placeOver` there.
+      ':scope > .tenant-head',
       (store) => tenantEditChoices(store, apartmentId, tenantId),
       (choices, io, close) =>
         tenantEditPanel(
@@ -2366,9 +2424,13 @@ export async function showShellDemo(
   const showTenants = (outlet: HTMLElement, apartmentId: string, focusPeriod = false): void => {
     const mine = (tenantsTurn += 1);
     const draw = (state: TenantsState): void => {
-      if (mine === tenantsTurn && outlet.isConnected) renderTenants(outlet, state);
+      if (mine !== tenantsTurn || !outlet.isConnected) return;
+      renderTenants(outlet, state);
+      placeOver();
     };
     renderTenants(outlet, { kind: 'loading' });
+    // At once, not when the list is read: a panel out of the page does not hold a reading (R605).
+    placeOver();
     const retry = (): void => showTenants(outlet, apartmentId);
     tenants(apartmentId, tenantsPeriod.get(apartmentId)).then(
       (result) => {
@@ -2646,6 +2708,8 @@ export async function showShellDemo(
   let movementsScroll = 0;
   const showMovements = (outlet: HTMLElement, movement?: string): void => {
     const mine = (movementsTurn += 1);
+    // «Da rivedere» is this page too (review M1).
+    if (inboxStale) void rescan(true);
     const kept = movementsShown !== undefined;
     const content = movementsShown ?? el('div', 'page');
     movementsShown = content;
@@ -2813,7 +2877,8 @@ export async function showShellDemo(
         return;
       }
       const core = await import('@bollette/core');
-      counted(page.rows);
+      // The rows an import set aside wait for a person too (audit BANK-1).
+      counted([...page.rows, ...page.setAside]);
       renderMovements(content, {
         ...page,
         monthsFor: (row, tenantId) => m.monthsFor(io, row, tenantId),
@@ -2825,6 +2890,7 @@ export async function showShellDemo(
         onConfirmExpense: (row, choice) => m.confirmExpense(io, row, choice),
         onConfirmTenant: (row, choice) => m.confirmTenantPayment(io, row, choice),
         onExclude: (ids, reason, wrote) => m.excludeAll(io, ids, reason, wrote),
+        onDecide: (row, decision) => m.decideSetAside(io, row, decision),
         toast,
         onDone: () => {
           movementsFocus = true;
@@ -2843,6 +2909,7 @@ export async function showShellDemo(
   let reviewTurn = 0;
   const showReview = (outlet: HTMLElement): void => {
     const mine = (reviewTurn += 1);
+    if (inboxStale) void rescan(true);
     // The tabs already there while it reads, as in «Movimenti»: nothing moves when it arrives.
     outlet.replaceChildren(
       el('h1', '', pageTitle('da-rivedere')),
@@ -3220,6 +3287,8 @@ export async function showShellDemo(
   function newPage(): void {
     // The next opening of «Da rivedere» is a first opening.
     afterAction = false;
+    inboxStale ||= inboxRetry;
+    inboxRetry = false;
     movementsFocus = false;
     movementsShown = undefined;
     movementsScroll = 0;

@@ -607,6 +607,8 @@ export type UndoAutomaticResult =
   | 'undone-not-moved'
   /** Undone; the PDF stayed in its folder and an empty file of its name is left in Da_smistare. */
   | 'undone-empty-left'
+  /** Undone; the PDF stayed in its folder: another program holds it open (Windows). */
+  | 'undone-busy'
   /** The core refused: a payment found for it, a folder not consistent, a file of several bills. */
   | 'refused'
   /** What an automatic run wrote, cancelled: its movements back in «Da rivedere». */
@@ -1057,6 +1059,7 @@ export async function undoAutomatic(
     if (moved === 'not-the-file' || moved === 'missing' || moved === 'file-exists') {
       return (await holdsFile(store, inbox, fileHash)) ? 'undone' : 'undone-not-moved';
     }
+    if (moved === 'busy') return 'undone-busy';
     return moved === 'reserved-left' ? 'undone-empty-left' : 'undone-not-moved';
   } catch {
     // The registration is undone already: say where the PDF is, not «riprova».
@@ -1156,7 +1159,9 @@ export async function undoAll(
       }
       break;
     }
-    if (said === 'undone-not-moved' || said === 'undone-empty-left') left = said;
+    if (said === 'undone-not-moved' || said === 'undone-empty-left' || said === 'undone-busy') {
+      left = said;
+    }
     wrote = true;
   }
   return { text: undoText(left ?? said), wrote };

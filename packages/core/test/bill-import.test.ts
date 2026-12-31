@@ -17,6 +17,7 @@ import {
   pendingDocuments,
   readJournal,
   recordPath,
+  registeredPdf,
   undoBillImport,
 } from '../src/index';
 import type { ExtractionResult, ImportBillInput } from '../src/index';
@@ -156,6 +157,91 @@ describe('importBill', () => {
     );
     expect(confirmed).toMatchObject({ status: 'confermata', ids: ['c-1'] });
     expect(await pendingDocuments(store)).toEqual([]);
+  });
+
+  // Decided by user1 on 30 Dec 2026 (audit IMPORT-4): never by itself, never refused.
+  it.each([0, -6300])(
+    'an amount of %i from a trusted supplier waits for a person, who confirms it as read',
+    async (amount) => {
+      const { store, input, clock } = await setup();
+      const result = reading(input.result.fileHash, {
+        fields: { ...input.result.fields, amount: field(amount) },
+      });
+      const held = await importBill(store, { ...input, result }, 'user1', clock, ids('a'));
+      expect(held).toMatchObject({
+        status: 'da-rivedere',
+        codes: ['amount-not-positive'],
+        reasons: [
+          'Importo zero o negativo: controllalo sul PDF. Se è giusto (per esempio una nota di credito), conferma.',
+        ],
+        details: [{ kind: 'check', check: { about: { what: 'amount-not-positive' } } }],
+      });
+      expect((await loadAll(store, 'bill', BillSchema)).records).toEqual([]);
+
+      const confirmed = await importBill(
+        store,
+        { ...input, result, mode: 'manual' },
+        'user1',
+        clock,
+        ids('c'),
+      );
+      expect(confirmed).toMatchObject({ status: 'confermata', ids: ['c-1'] });
+      expect((await loadAll(store, 'bill', BillSchema)).records.map((b) => b.amount)).toEqual([
+        amount,
+      ]);
+      expect(await pendingDocuments(store)).toEqual([]);
+    },
+  );
+
+  it('a date more than 12 months after the day of the reading waits for a person', async () => {
+    const { store, input, clock } = await setup();
+    const ahead = (fields: Record<string, unknown>) =>
+      importBill(
+        store,
+        {
+          ...input,
+          result: reading(input.result.fileHash, { fields: { ...input.result.fields, ...fields } }),
+        },
+        'user1',
+        clock,
+        ids('a'),
+      );
+    // The clock of the tests says 17 Nov 2026.
+    expect(
+      await ahead({ periodStart: field('2027-11-01'), periodEnd: field('2027-12-17') }),
+    ).toMatchObject({ status: 'da-rivedere', codes: ['date-far-ahead'] });
+    expect(await ahead({ issueDate: field('2027-12-17') })).toMatchObject({
+      status: 'da-rivedere',
+      codes: ['date-far-ahead'],
+      reasons: ['La data di emissione è oltre 12 mesi nel futuro: controlla la data sul PDF.'],
+    });
+    expect(
+      await ahead({
+        issueDate: field('2027-11-17'),
+        periodStart: field('2027-10-01'),
+        periodEnd: field('2027-11-17'),
+      }),
+    ).toMatchObject({ status: 'registrata-automaticamente' });
+  });
+
+  it('a bill of two years ago inside a tenancy is still registered by itself', async () => {
+    const { store, input, clock } = await setup();
+    const tenancy = await store.readJson(recordPath('tenancy', 'ten-1'));
+    await store.writeJsonAtomic(recordPath('tenancy', 'ten-1'), {
+      ...(tenancy as object),
+      from: '2024-01',
+    });
+    const result = reading(input.result.fileHash, {
+      fields: {
+        ...input.result.fields,
+        issueDate: field('2024-12-05'),
+        dueDate: field('2024-12-27'),
+        periodStart: field('2024-10-01'),
+        periodEnd: field('2024-11-30'),
+      },
+    });
+    const old = await importBill(store, { ...input, result }, 'user1', clock, ids('a'));
+    expect(old).toMatchObject({ status: 'registrata-automaticamente', ids: ['a-1'] });
   });
 
   it('trusts the supplier once a person confirms its reading as read (R564)', async () => {
@@ -639,127 +725,135 @@ describe('billFileMove with a folder and an inbox (plan 78)', () => {
 
 const undoCtx = { who: 'user1', clock: () => '2026-12-08T10:00:00.000Z', newId: ids('u') };
 
-describe('importBill with filing (plan 78)', () => {
-  const filing = {
-    folder: 'Esempio/03.Bollette',
-    dir: '01.2026-2027/02.Elettricità',
-    inbox: 'Casa_Nord/Da_smistare',
-  };
-
-  it('files the bill under the folder given; the undo never moves it back (plan 94)', async () => {
+describe('the undo of a bill registered today', () => {
+  /** The bill registered, and where its PDF goes and comes back to. */
+  async function registered() {
     const { store, input, clock } = await setup();
-    const result = await importBill(store, { ...input, filing }, 'user1', clock, ids('a'));
-    expect(result.status).toBe('registrata-automaticamente');
+    await importBill(store, input, 'user1', clock, ids('a'));
     const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
-    expect(bill).toMatchObject({
-      folder: filing.folder,
-      inbox: filing.inbox,
-      filePath: expect.stringMatching(/^01\.2026-2027\/02\.Elettricità\/[^/]+\.pdf$/u),
-    });
-    // Filed in a folder of the owners before plan 94: the PDF is there, the undo leaves it.
-    store.putBytes(`${filing.folder}/${bill?.filePath}`, PDF);
+    const plan = billFileMove(
+      { name: 'Appartamento Uno' },
+      bill?.filePath ?? '',
+      bill?.originalName,
+    );
+    return { store, input, bill, plan };
+  }
+
+  it('is filed under the apartment, with no folder of its own', async () => {
+    const { bill } = await registered();
+    expect(bill?.filePath?.startsWith('Bollette/')).toBe(true);
+    expect(bill?.folder).toBeUndefined();
+    expect(bill?.inbox).toBeUndefined();
+  });
+
+  it('proposes to move its PDF back to Da_smistare', async () => {
+    const { store, plan } = await registered();
+    store.putBytes(plan.filed, PDF);
     const undone = await undoBillCommand(store, { bytes: PDF }, undoCtx, { details: false });
     expect(undone.body.status).toBe('undone');
-    expect(undone.move).toBeUndefined();
+    expect(undone.move).toEqual({ from: plan.filed, to: plan.inbox });
   });
 
   it('never proposes to move back a file Robin did not put there', async () => {
-    const { store, input, clock } = await setup();
-    await importBill(store, { ...input, filing }, 'user1', clock, ids('a'));
-    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
+    const { store, plan } = await registered();
     // The name was taken by another file: the move did not happen (file-exists).
-    store.putBytes(`${filing.folder}/${bill?.filePath}`, new TextEncoder().encode('%PDF altro'));
+    store.putBytes(plan.filed, new TextEncoder().encode('%PDF altro'));
     const undone = await undoBillCommand(store, { bytes: PDF }, undoCtx, { details: false });
     expect(undone.body.status).toBe('undone');
     expect(undone.move).toBeUndefined();
   });
 
   it('proposes no move when nothing is where the bill was filed', async () => {
-    const { store, input, clock } = await setup();
-    await importBill(store, { ...input, filing }, 'user1', clock, ids('a'));
-    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
-    const at = `${filing.folder}/${bill?.filePath}`;
-    expect(await holdsFile(store, at, input.result.fileHash)).toBe(false);
-    store.putBytes(at, PDF);
-    expect(await holdsFile(store, at, input.result.fileHash)).toBe(true);
-    store.delete(at);
+    const { store, input, plan } = await registered();
+    expect(await holdsFile(store, plan.filed, input.result.fileHash)).toBe(false);
+    store.putBytes(plan.filed, PDF);
+    expect(await holdsFile(store, plan.filed, input.result.fileHash)).toBe(true);
+    store.delete(plan.filed);
     const undone = await undoBillCommand(store, { bytes: PDF }, undoCtx, { details: false });
     expect(undone.body.status).toBe('undone');
     expect(undone.move).toBeUndefined();
   });
+});
 
-  it('without filing keeps the old path and no folder', async () => {
+describe('a bill of older data, filed in a folder of the owners (plan 94)', () => {
+  /**
+   * A bill as an app between plans 78 and 94 wrote it: `folder` and `inbox` put by hand in the
+   * record and in the operation that made it, since nothing writes them any more.
+   */
+  async function older() {
     const { store, input, clock } = await setup();
     await importBill(store, input, 'user1', clock, ids('a'));
     const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
-    expect(bill?.filePath?.startsWith('Bollette/')).toBe(true);
-    expect(bill?.folder).toBeUndefined();
-    expect(bill?.inbox).toBeUndefined();
+    if (bill === undefined) throw new Error('no bill');
+    // A bill of today is not one of the owners' folders.
+    expect(await registeredPdf(store, (r) => r.id === bill.id)).toMatchObject({ owners: false });
+    const path = recordPath('bill', bill.id);
+    const places = { folder: 'Esempio/03.Bollette', inbox: 'Esempio/03.Bollette/Da_smistare' };
+    await store.writeJsonAtomic(path, { ...((await store.readJson(path)) as object), ...places });
+    for (const name of await store.list('_app/journal')) {
+      const file = `_app/journal/${name}`;
+      const operation = (await store.readJson(file)) as {
+        changes: { path: string; after: object }[];
+      };
+      await store.writeJsonAtomic(file, {
+        ...operation,
+        changes: operation.changes.map((c) =>
+          c.path === path ? { ...c, after: { ...c.after, ...places } } : c,
+        ),
+      });
+    }
+    return { store, input, bill, places };
+  }
+
+  it('is told apart by its `folder`, which nothing writes any more', async () => {
+    const { store, bill, places } = await older();
+    expect(await registeredPdf(store, (r) => r.id === bill.id)).toMatchObject({
+      owners: true,
+      pdf: { filed: `${places.folder}/${bill.filePath ?? ''}` },
+    });
   });
 
-  it('refuses a TARI notice or an unsafe path before writing anything', async () => {
-    const { store, input, clock } = await setup();
-    const tari = reading(input.result.fileHash, { kind: 'tari', documentKind: 'tari' });
-    await expect(
-      importBill(store, { ...input, result: tari, filing }, 'u', clock, ids('a')),
-    ).rejects.toThrow(RangeError);
-    await expect(
-      importBill(store, { ...input, filing: { ...filing, dir: '../x' } }, 'u', clock, ids('a')),
-    ).rejects.toThrow(RangeError);
-    await expect(
-      importBill(store, { ...input, filing: { ...filing, inbox: '/abs' } }, 'u', clock, ids('a')),
-    ).rejects.toThrow(RangeError);
-    for (const part of ['folder', 'dir', 'inbox'] as const) {
-      await expect(
-        importBill(
-          store,
-          { ...input, filing: { ...filing, [part]: 'Elettricita\u0300' } },
-          'u',
-          clock,
-          ids('a'),
-        ),
-      ).rejects.toThrow('NFC');
-    }
+  it('is undone with its PDF left where it is, never moved', async () => {
+    const { store, input, bill } = await older();
+    // The same file also where a bill of today is filed: only `folder` keeps it from a move.
+    const plan = billFileMove({ name: 'Appartamento Uno' }, bill.filePath ?? '', bill.originalName);
+    store.putBytes(plan.filed, PDF);
+    expect(await holdsFile(store, plan.filed, input.result.fileHash)).toBe(true);
+    const undone = await undoBillCommand(store, { bytes: PDF }, undoCtx, { details: false });
+    expect(undone.body.status).toBe('undone');
+    expect(undone.move).toBeUndefined();
     expect((await loadAll(store, 'bill', BillSchema)).records).toEqual([]);
   });
 });
 
 describe('importBill never names a path another file holds (R502, plan 80)', () => {
-  const filing = {
-    folder: 'Esempio/03.Bollette',
-    dir: '01.2026-2027/02.Elettricità',
-    inbox: 'Casa_Nord/Da_smistare',
-  };
   const OTHER = new TextEncoder().encode('%PDF altro file');
   const apartment = { name: 'Appartamento Uno' };
 
   /** The path the bill gets with nothing in the way, from a store of its own. */
-  async function proposed(withFiling: boolean): Promise<string> {
+  async function proposed(): Promise<string> {
     const { store, input, clock } = await setup();
-    await importBill(store, withFiling ? { ...input, filing } : input, 'u', clock, ids('p'));
+    await importBill(store, input, 'u', clock, ids('p'));
     const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
     return bill?.filePath ?? '';
   }
-  const at = (filePath: string, withFiling: boolean) =>
-    billFileMove(apartment, filePath, undefined, withFiling ? filing : {}).filed;
+  const at = (filePath: string) => billFileMove(apartment, filePath).filed;
 
-  for (const withFiling of [true, false]) {
-    it(`takes the first free name «… (n).pdf» (${withFiling ? 'bills folder' : 'old place'})`, async () => {
-      const name = await proposed(withFiling);
-      const { store, input, clock } = await setup();
-      store.putBytes(at(name, withFiling), OTHER);
-      store.putBytes(at(name.replace(/\.pdf$/u, ' (2).pdf'), withFiling), OTHER);
-      await importBill(store, withFiling ? { ...input, filing } : input, 'u', clock, ids('a'));
-      const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
-      expect(bill?.filePath).toBe(name.replace(/\.pdf$/u, ' (3).pdf'));
-    });
-  }
+  it('takes the first free name «… (n).pdf»', async () => {
+    const name = await proposed();
+    const { store, input, clock } = await setup();
+    store.putBytes(at(name), OTHER);
+    store.putBytes(at(name.replace(/\.pdf$/u, ' (2).pdf')), OTHER);
+    await importBill(store, input, 'u', clock, ids('a'));
+    const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
+    expect(bill?.filePath).toBe(name.replace(/\.pdf$/u, ' (3).pdf'));
+  });
 
   it('keeps the name when the file there is this same PDF, or nothing is there', async () => {
-    const name = await proposed(true);
+    const name = await proposed();
     const same = await setup();
-    same.store.putBytes(at(name, true), PDF);
-    await importBill(same.store, { ...same.input, filing }, 'u', same.clock, ids('a'));
+    same.store.putBytes(at(name), PDF);
+    await importBill(same.store, same.input, 'u', same.clock, ids('a'));
     expect((await loadAll(same.store, 'bill', BillSchema)).records[0]?.filePath).toBe(name);
   });
 
@@ -769,7 +863,7 @@ describe('importBill never names a path another file holds (R502, plan 80)', () 
     const alone = await setup();
     await importBill(alone.store, { ...alone.input, result: part }, 'u', alone.clock, ids('p'));
     const name = (await loadAll(alone.store, 'bill', BillSchema)).records[0]?.filePath ?? '';
-    store.putBytes(at(name, false), OTHER);
+    store.putBytes(at(name), OTHER);
     await importBill(store, { ...input, result: part }, 'u', clock, ids('a'));
     expect((await loadAll(store, 'bill', BillSchema)).records[0]?.filePath).toBe(name);
   });
@@ -890,7 +984,7 @@ describe('importBill and the consumption alarm (plan 19, R330)', () => {
     );
   });
 
-  it('a credit note and a first year without history are registered, with no level', async () => {
+  it('a credit note has no level, and a first year without history is registered', async () => {
     const { store, input, clock } = await withHistory();
     await store.writeJsonAtomic(
       recordPath('consumptionSettings', 'soglie-consumi'),
@@ -907,10 +1001,9 @@ describe('importBill and the consumption alarm (plan 19, R330)', () => {
       },
     });
     const note = await importBill(store, { ...input, result: credit }, 'user1', clock, ids('a'));
-    expect(note).toMatchObject({ status: 'registrata-automaticamente' });
-    expect(
-      note.status === 'registrata-automaticamente' && note.consumption?.yearBefore?.differences,
-    ).toEqual([]);
+    // A credit note waits for a person (user1, 30 Dec 2026), for its amount only: no alarm.
+    expect(note).toMatchObject({ status: 'da-rivedere', codes: ['amount-not-positive'] });
+    expect(note.status === 'da-rivedere' && note.consumption?.yearBefore?.differences).toEqual([]);
 
     const fresh = await setup();
     await fresh.store.writeJsonAtomic(

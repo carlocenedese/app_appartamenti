@@ -120,12 +120,12 @@ describe('«Importa estratto conto» in English: the words change, the folder do
     expect(await fillNames(io(t))).toEqual({ ok: true, text: 'No names to read.' });
   });
 
-  it('counts the held rows as set aside, without promising a review (BANK-1)', () => {
+  it('counts the held rows as set aside, and says where they are decided (BANK-1)', () => {
     expect(TEXT.imported(3, 0, 1)).toBe(
-      'Bank statement imported: 3 new transactions and 1 row set aside. Rows set aside look like duplicates or are still pending: for now they cannot be reviewed in Robin.',
+      'Bank statement imported: 3 new transactions and 1 row set aside. Rows set aside look like duplicates or are still pending: decide in «To review · Transactions» whether to keep or exclude them.',
     );
     expect(TEXT.imported(0, 2, 2)).toBe(
-      'Bank statement imported: 0 new transactions, 2 already imported and 2 rows set aside. Rows set aside look like duplicates or are still pending: for now they cannot be reviewed in Robin.',
+      'Bank statement imported: 0 new transactions, 2 already imported and 2 rows set aside. Rows set aside look like duplicates or are still pending: decide in «To review · Transactions» whether to keep or exclude them.',
     );
   });
 
@@ -135,7 +135,7 @@ describe('«Importa estratto conto» in English: the words change, the folder do
       await importStatementFile(io(t), { name: 'x.xlsx', bytes: new Uint8Array(), table: 1 }),
     ).toEqual({
       ok: false,
-      text: 'Robin cannot read this file.',
+      text: 'Robin cannot read this file: try again, or choose another one.',
     });
   });
 

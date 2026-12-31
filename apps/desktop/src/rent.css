@@ -88,10 +88,16 @@
   display: block;
   font-weight: var(--peso-forte);
 }
-.rent-table th .list-detail,
-.rent-table .deposit .list-detail {
+.rent-table th .list-detail {
   display: block;
   font-weight: var(--peso-normale);
+  white-space: nowrap;
+}
+/* The deposit of a row, here and in «Inquilini» (`depositMark`): its sign, then the amount. */
+.deposit-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spazio-6);
   white-space: nowrap;
 }
 .shell .rent-table .month {

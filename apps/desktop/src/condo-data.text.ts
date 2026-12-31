@@ -25,6 +25,10 @@ export const TEXT = texts<{
   supplierSaved: (added: boolean) => string;
   apartmentGone: string;
   supplierRemoved: string;
+  /** The administrator of the card: the same messages as a supplier's. */
+  goneManager: string;
+  managerSaved: (added: boolean) => string;
+  managerRemoved: string;
 }>({
   it: {
     check: 'La cartella va controllata: per ora non si può scrivere.',
@@ -55,6 +59,9 @@ export const TEXT = texts<{
     supplierSaved: (added) => (added ? 'Fornitore aggiunto.' : 'Fornitore salvato.'),
     apartmentGone: 'Uno degli appartamenti non è più nel gruppo: ricarica la pagina.',
     supplierRemoved: 'Fornitore tolto.',
+    goneManager: 'Questo amministratore non c’è più.',
+    managerSaved: (added) => (added ? 'Amministratore aggiunto.' : 'Amministratore salvato.'),
+    managerRemoved: 'Amministratore tolto.',
   },
   en: {
     check: 'The folder needs checking: nothing can be written for now.',
@@ -90,5 +97,8 @@ export const TEXT = texts<{
     supplierSaved: (added) => (added ? 'Supplier added.' : 'Supplier saved.'),
     apartmentGone: 'One of the apartments is no longer in the group: reload the page.',
     supplierRemoved: 'Supplier removed.',
+    goneManager: 'This building manager is no longer there.',
+    managerSaved: (added) => (added ? 'Building manager added.' : 'Building manager saved.'),
+    managerRemoved: 'Building manager removed.',
   },
 });

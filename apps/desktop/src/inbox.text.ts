@@ -13,6 +13,8 @@ export const TEXT = texts<{
    */
   registered: (n: number, stayed: number, already?: number) => string;
   emptyFiles: (paths: readonly string[]) => string;
+  /** After «il PDF è rimasto in Da_smistare»: `n` of the `stayed` are open in another program. */
+  busy: (n: number, stayed?: number) => string;
   /** Each as `what (apartment)`. */
   samePeriod: (items: readonly string[]) => string;
   item: (what: string, apartment: string) => string;
@@ -53,6 +55,10 @@ export const TEXT = texts<{
     },
     emptyFiles: (paths) =>
       `${paths.length === 1 ? 'Togli a mano il file vuoto' : 'Togli a mano i file vuoti'} in ${list(paths)}.`,
+    busy: (n, stayed = n) =>
+      n === 1
+        ? `${stayed === 1 ? 'Il PDF' : 'Uno'} è aperto in un altro programma: chiudilo e premi «Controlla Da_smistare».`
+        : `${String(n)} PDF sono aperti in un altro programma: chiudili e premi «Controlla Da_smistare».`,
     samePeriod: (items) =>
       `Attenzione: c’è già una bolletta dello stesso tipo e dello stesso periodo per ${list(items)}: controlla in Bollette.`,
     item: (what, apartment) => `${what} (${apartment})`,
@@ -77,6 +83,10 @@ export const TEXT = texts<{
         n === 1
           ? '1 PDF già registrato è rimasto in Da_smistare: Robin non è riuscito a spostarlo.'
           : `${String(n)} PDF già registrati sono rimasti in Da_smistare: Robin non è riuscito a spostarli.`,
+      busy: (n) =>
+        n === 1
+          ? '1 PDF già registrato resta in Da_smistare: è aperto in un altro programma. Chiudilo e premi «Controlla Da_smistare».'
+          : `${String(n)} PDF già registrati restano in Da_smistare: sono aperti in un altro programma. Chiudili e premi «Controlla Da_smistare».`,
       occupied: (n) =>
         n === 1
           ? '1 PDF già registrato resta in Da_smistare: al suo posto in Bollette c’è un altro file.'
@@ -151,6 +161,10 @@ export const TEXT = texts<{
     },
     emptyFiles: (paths) =>
       `${paths.length === 1 ? 'Remove the empty file' : 'Remove the empty files'} in ${list(paths)} by hand.`,
+    busy: (n, stayed = n) =>
+      n === 1
+        ? `${stayed === 1 ? 'The PDF' : 'One'} is open in another program: close it and press «Check Da_smistare».`
+        : `${String(n)} PDFs are open in another program: close them and press «Check Da_smistare».`,
     samePeriod: (items) =>
       `Note: there is already a bill of the same type and the same period for ${list(items)}: check in Bills.`,
     item: (what, apartment) => `${what} (${apartment})`,
@@ -174,6 +188,10 @@ export const TEXT = texts<{
         n === 1
           ? '1 PDF already recorded stayed in Da_smistare: Robin could not move it.'
           : `${String(n)} PDFs already recorded stayed in Da_smistare: Robin could not move them.`,
+      busy: (n) =>
+        n === 1
+          ? '1 PDF already recorded stays in Da_smistare: it is open in another program. Close it and press «Check Da_smistare».'
+          : `${String(n)} PDFs already recorded stay in Da_smistare: they are open in another program. Close them and press «Check Da_smistare».`,
       occupied: (n) =>
         n === 1
           ? '1 PDF already recorded stays in Da_smistare: another file is in its place in Bollette.'

@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: a9bbe68d69053028 -->
+<!-- FONTE: 597bca958021569c -->
 
 # Reconciliation
 
@@ -9,7 +9,7 @@ Reconciliation brings together the transactions of the accounts and what Robin k
 
 Every time it opens, Robin matches the debits of bills and instalments by itself, records the rents it recognises, classifies the outgoings whose rule it remembers and recognises the internal transfers already confirmed other times. Then it says so with a message, for example «Robin matched a debit and recorded a rent payment by itself: you will find them in History.»
 
-If it cannot, the message is «Robin could not reconcile the transactions: look at the folder status.» See [Undo and repair](13-annullare-e-riparare.md).
+If it cannot, the message is «Robin could not match the transactions: look at the status of the folder.» See [Undo and repair](13-annullare-e-riparare.md).
 
 What Robin does by itself can be undone (see below). What is not certain waits for your confirmation, and does not go into the data until you give it.
 
@@ -17,7 +17,7 @@ What Robin does by itself can be undone (see below). What is not certain waits f
 
 When: you have imported a bank statement (see [Accounts and bank statements](04-conti-ed-estratti.md)) and want to know what is waiting.
 
-1. In the menu on the left open «To review» and then the «Transactions» tab. Next to the word «Transactions» a number says how many transactions are waiting for your confirmation: until you confirm them, they do not go into the data.
+1. In the menu on the left open «To review» and then the «Transactions» tab. Next to the word «Transactions» a number says how many transactions are waiting for your confirmation, the rows set aside by an import included: until you confirm them, they do not go into the data.
 2. Read the list. The columns are «Date», «Transaction», «Amount» and «Robin’s proposal». Under the name there is the account («Appartamento A account»).
 
 Each row has a status sign in the «Robin’s proposal» column (the words of the signs are in the legend, the «i» of the column heading), and usually an action written as a link; if there is a second one, it is in the «⋯» menu of the row:
@@ -32,6 +32,8 @@ Each row has a status sign in the «Robin’s proposal» column (the words of th
 Beside the sign Robin writes the proposal, for example the tenant, «Outgoing» or «Internal transfer from … to …»; with more than two possible tenants it writes «Tenant to choose». Why the row is waiting you read by moving the mouse over the sign, or reaching it with Tab: for example «payer never seen before», «the month is already paid» or «the supplier is not in the description», and the names of the possible tenants. If there are no transactions, the page says «No transactions to review here.» Robin does not look at the bank's categories («Affitti incassati», «Bonifici ricevuti»): only what you confirm counts (the «i» next to the title reminds you).
 
 At the top two notices without buttons may appear; the «i» beside their title says what they mean. «Missing document» lists the outgoings classified «Utilities» or «Building fees» that do not have their bill or instalment yet: they do not count in the settlement until the document arrives and is matched. «Bank fees of closed periods» lists the bank fees of bills of a closed period, which are not counted.
+
+Also at the top, the list «Rows set aside» has the rows of a bank statement that look like duplicates or are still pending, each with «Keep» and «Exclude»: see [Accounts and bank statements](04-conti-ed-estratti.md).
 
 ## Confirm money received
 

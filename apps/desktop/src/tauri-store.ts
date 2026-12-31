@@ -48,13 +48,14 @@ export interface FsBackend {
   writeNew(path: string, bytes: Uint8Array): Promise<void>;
   /**
    * Plan 80 (R502): moves the PDF `from` to `to`, whose folder exists, only when its SHA-256 is
-   * `fileHash`, reading and moving in one step; never over another file.
+   * `fileHash`, reading and moving in one step; never over another file. `busy`: another program
+   * holds `from` open (Windows); nothing is created at `to`.
    */
   moveIfHash(
     from: string,
     to: string,
     fileHash: string,
-  ): Promise<'moved' | 'not-the-file' | 'file-exists' | 'reserved-left'>;
+  ): Promise<'moved' | 'not-the-file' | 'file-exists' | 'reserved-left' | 'busy'>;
   /**
    * R610: puts in the system trash the PDF `from` of a Da_smistare, only when its SHA-256 is
    * `fileHash` and the file filed at `kept`, another one, has the same; checked and trashed in one
@@ -403,13 +404,20 @@ export class TauriStore implements Store {
    * Plan 80 (R502): as `moveFile`, for the PDF of a bill: moved only when the file at `from` is
    * the PDF of `fileHash` (`not-the-file` otherwise), read and moved in one step by the backend.
    * The folders of `to` are made first, so a refused move may leave a new empty folder.
+   * `busy`: another program holds the PDF open (Windows): it stays at `from`, nothing is at `to`.
    */
   async moveFiled(
     from: string,
     to: string,
     fileHash: string,
   ): Promise<
-    'moved' | 'missing' | 'not-the-file' | 'file-exists' | 'bad-default-folder' | 'reserved-left'
+    | 'moved'
+    | 'missing'
+    | 'not-the-file'
+    | 'file-exists'
+    | 'bad-default-folder'
+    | 'reserved-left'
+    | 'busy'
   > {
     const source = await this.locate(from);
     if (!(await this.fs.exists(source.file))) return 'missing';

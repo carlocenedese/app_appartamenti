@@ -17,7 +17,7 @@
   --accento-premuto: #3730a3;
   --accento-su: #ffffff;
   --secondario-tenue: #e3e4f6;
-  --secondario-tenue-sopra: #e6e7f7;
+  --secondario-tenue-sopra: #d5d7f1;
   --barra-fondo: #e9eaf7;
   --barra-attiva: #d9dbf3;
   --barra-attiva-testo: #3730a3;
@@ -39,12 +39,7 @@
   --stato-in-ritardo-testo: #a3201a;
   --stato-in-ritardo-pieno: #c4271f;
   --stato-in-ritardo-fondo: #fbe7e5;
-  --stato-rimborso-testo: #3f4a5c;
-  --stato-rimborso-pieno: #56627a;
-  --stato-rimborso-fondo: #eceef2;
   --fuoco: #4338ca;
-  --simbolo-inchiostro: #4338ca;
-  --simbolo-accento: #e05a38;
   /* The mark as drawn in Figma for each theme (its white parts take the colour of the bar). */
   --simbolo-immagine: url('./assets/symbol-light.svg');
   /* Status signs (one shape per meaning) and the worried robin of the error screens. */
@@ -73,19 +68,11 @@
   --categoria-tari-segno: #6b5b3e;
   --categoria-condominio-fondo: #eef0f3;
   --categoria-condominio-segno: #475467;
-  --categoria-affitto-fondo: #e8eafd;
-  --categoria-affitto-segno: #3730a3;
   --categoria-banca-fondo: #e6f1f7;
   --categoria-banca-segno: #0b5c8a;
   --categoria-imposte-fondo: #f3eee7;
   --categoria-imposte-segno: #7a4b12;
 
-  --grafico-incassi-affitto: #3730a3;
-  --grafico-incassi-bollette: #a5b4fc;
-  --grafico-costi-bollette: #1e293b;
-  --grafico-condominio: #475569;
-  --grafico-imposte: #94a3b8;
-  --grafico-straordinarie: #cbd5e1;
   /* The illustrations of the welcome keep their colours in both themes (REGOLE §2): light ground. */
   --illustrazione-fondo: #ffffff;
   /* R566: the Robin bird of an avatar on its circle, nine colours; the breast white (orange for indaco). */
@@ -121,7 +108,6 @@
   --spazio-32: 32px;
   --spazio-40: 40px;
   --spazio-48: 48px;
-  --spazio-64: 64px;
 
   --raggio-piccolo: 8px;
   --raggio-medio: 10px;
@@ -144,7 +130,6 @@
   --tipo-titolo-1: calc(28px * var(--scala-testo));
   --tipo-titolo-2: calc(18px * var(--scala-testo));
   --tipo-titolo-3: calc(20px * var(--scala-testo));
-  --tipo-cifra-grande: calc(52px * var(--scala-testo));
   --tipo-cifra: calc(24px * var(--scala-testo));
   --tipo-corpo: calc(15px * var(--scala-testo));
   --tipo-voce: calc(14.5px * var(--scala-testo));
@@ -180,8 +165,8 @@
   --accento-sopra: #9ca2ff;
   --accento-premuto: #a9aeff;
   --accento-su: #0b1220;
-  --secondario-tenue: #1a2440;
-  --secondario-tenue-sopra: #172038;
+  --secondario-tenue: #27325f;
+  --secondario-tenue-sopra: #303d73;
   --barra-fondo: #070c16;
   --barra-attiva: #1a2440;
   --barra-attiva-testo: #ffffff;
@@ -202,12 +187,7 @@
   --stato-in-ritardo-testo: #ff8a80;
   --stato-in-ritardo-pieno: #f0635a;
   --stato-in-ritardo-fondo: #3a1917;
-  --stato-rimborso-testo: #b7c2d6;
-  --stato-rimborso-pieno: #8e9bb5;
-  --stato-rimborso-fondo: #1f283a;
   --fuoco: #a5abff;
-  --simbolo-inchiostro: #8e95ff;
-  --simbolo-accento: #c43917;
   --simbolo-immagine: url('./assets/symbol-dark.svg');
   --segno-in-regola: url('./assets/status-ok-dark.svg');
   --segno-da-fare: url('./assets/status-todo-dark.svg');
@@ -234,19 +214,11 @@
   --categoria-tari-segno: #d6c7a8;
   --categoria-condominio-fondo: #262b33;
   --categoria-condominio-segno: #cbd5e1;
-  --categoria-affitto-fondo: #23264a;
-  --categoria-affitto-segno: #a5b4fc;
   --categoria-banca-fondo: #11293a;
   --categoria-banca-segno: #7dd3fc;
   --categoria-imposte-fondo: #33281a;
   --categoria-imposte-segno: #e8c08a;
 
-  --grafico-incassi-affitto: #a5b4fc;
-  --grafico-incassi-bollette: #4f46e5;
-  --grafico-costi-bollette: #e2e8f0;
-  --grafico-condominio: #94a3b8;
-  --grafico-imposte: #475569;
-  --grafico-straordinarie: #334155;
   --illustrazione-fondo: #ffffff;
   /* R566: light birds on dark circles; the breast dark, as the ground. */
   --avatar-petto: #0b1220;

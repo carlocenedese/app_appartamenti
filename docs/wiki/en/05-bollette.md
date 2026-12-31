@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: f625cfca03e4f6e9 -->
+<!-- FONTE: 9d3a2215b5a0fc17 -->
 
 # Bills
 
@@ -36,7 +36,7 @@ To open the folder, in an apartment's «Bills» tab press «⋯» beside «Add b
 What happens next, two cases:
 
 - The reading passes all the checks and the apartment's codes match: Robin records the bill by itself and moves the PDF into the apartment's `Bollette` folder, in a subfolder by type and year of issue, for example `Bollette/Gas/2026/`. A message says «Robin recorded one bill by itself and moved its PDF: you will find it in History.» It can be undone from there (see below).
-- Something does not add up: the bill waits in «To review · Documents» (see below).
+- Something does not add up: the bill waits in «To review · Documents» (see below). A bill with an amount of zero or less (for example a credit note), or with the end of the period or the issue date more than 12 months in the future, always waits, even from a trusted supplier: the reason says what to check on the PDF; if it is right, confirm it.
 
 The same PDF put in twice is recognised and not recorded again. Robin never reads or moves a file whose name ends with `_archivio`. Robin learns the apartment's codes by itself: when you confirm a bill in «To review», its POD or PDR become codes of the apartment (see below and [Apartments and utilities](02-appartamenti-e-utenze.md)).
 
@@ -46,7 +46,7 @@ When Robin reads `Da_smistare` and finds the PDF of a bill already recorded:
 
 - if the same copy, identical, is in `Bollette`, it moves the one in `Da_smistare` to the computer's Trash (on Windows the Recycle Bin), but not at once: the first time it only points it out («1 PDF already recorded: Robin moves it to the Trash at the next reading, after 10 minutes.»), and it moves it at a reading made at least 10 minutes later, when you open Robin again or press «Check Da_smistare». This way, if two of you work on the folder, Dropbox has time to sync. The message then says, for example, «28 PDFs already recorded, moved to the Trash.» Robin never deletes the file: you can put it back from the Trash;
 - if the copy in `Bollette` is missing, it moves it there: «1 PDF already recorded, moved from Da_smistare to Bollette.»;
-- if it cannot (there is no Trash, as on some network drives, another file has the place in `Bollette`, the folder is read-only), the PDF stays where it is and Robin tells you.
+- if it cannot (there is no Trash, as on some network drives, another file has the place in `Bollette`, the folder is read-only), the PDF stays where it is and Robin tells you. On Windows a PDF open in another program does not move: Robin says that «it is open in another program»; close it and press «Check Da_smistare».
 
 What stays and Robin does not read or cannot file is in the yellow strip at the top of «To review», one line per reason: a recorded PDF that could not be moved, a PDF that may be of a bill already recorded but with a different file, a PDF that cannot be read, a file that does not end in `.pdf`, a folder. A file with a name Robin cannot read (for example with `:`, which the Mac puts in place of a `/` typed in the Finder) is not read: rename it as the strip says. If Robin cannot start the PDF reader it says so once, and the bills stay in `Da_smistare`. The message at the bottom points you to the strip only when there is something new since the last reading. An Excel file in `Da_smistare` is not read: a bank statement is imported in «Transactions» (see [Accounts and bank statements](04-conti-ed-estratti.md)). With more than three files, «Show the files» opens the names. Hidden files and those that end with `_archivio` are not in the list. A document waiting in «To review», or one you set aside with «Not a bill», stays in `Da_smistare`: Robin never puts it in the Trash. The same goes for a PDF with several documents, recorded in parts; these files are not in the list.
 
@@ -77,7 +77,7 @@ Other choices:
 
 What happens next: a message says «Bill saved in Appartamento A.» with «Undo». The PDF goes into the archive folder; if it could not be moved, the message says «the PDF stayed in Da_smistare». When nothing is left, the page says «Nothing to review», with Robin asleep. If the PDF is gone, Robin says «The PDF of this document is no longer in Da_smistare: it may have been removed or replaced. If the bill came again, it is another document to review: remove this one with «Not a bill».»
 
-If you confirmed the bill without changing any field, from then on Robin trusts its supplier: the next bill of the same supplier, if the reading is clean, it records by itself. A confirmation in which you corrected a field does not make the supplier trusted: until it is, Robin still asks. Trust applies to the supplier, so to all the apartments that receive its bills. To be always asked for confirmation, untick «Record automatically» on its row, in the «Building fees» tab, under «Suppliers» (see [Building fees](08-condominio.md)).
+If you confirmed the bill without changing any field, from then on Robin trusts its supplier: the next bill of the same supplier, if the reading is clean, it records by itself. The exceptions are the bills that always wait, such as a credit note (see «Have Robin read a bill» above). A confirmation in which you corrected a field does not make the supplier trusted: until it is, Robin still asks. Trust applies to the supplier, so to all the apartments that receive its bills. To be always asked for confirmation, untick «Record automatically» on its row, in the «Building fees» tab, under «Suppliers» (see [Building fees](08-condominio.md)).
 
 In every bill Robin looks for the POD (the form `IT001E…`) and the PDR (14 digits, only if «PDR» or «Punto di riconsegna» is written next to it), whatever the supplier. With every bill you confirm, even if you corrected a field, Robin learns the codes of its utility: the POD of the electricity, the PDR of the gas (the customer code only if the bill has neither POD nor PDR, and only if the supplier's profile can read it: today none does, so water bills and the others without POD or PDR teach nothing and always need confirming). It adds them to the apartment you chose, so from the next bill it recognises them. A code another apartment already has is not added: the bill is saved anyway. You find them, and remove them, in the apartment's «Edit», under «Utility codes» (see [Apartments and utilities](02-appartamenti-e-utenze.md)). «Undo» of the confirmation, from the message or from History, also removes the codes that confirmation had added; those the apartment already had stay.
 
@@ -183,7 +183,7 @@ When: Robin recorded a wrong bill, or you added a bill by hand by mistake.
 1. Open «History» in the menu on the left.
 2. Find the row of the bill: press «⋯» on the right of the row and choose «Undo». Right after the recording you can also press «Undo» in the message.
 
-What happens next: for a bill read by Robin the PDF goes back to `Da_smistare` («Undone: the bill is no longer recorded and its PDF is back in Da_smistare.»). If it does not go back by itself, the message says «move it yourself». For a bill written by hand the copies of the PDF made by Robin stay in the apartment's Bollette folder: remove them yourself if they are not needed. If a payment is already linked to the bill, Robin refuses. If the bill counts in a closed period, first reopen the period. Other ways to undo are in [Undo and repair](13-annullare-e-riparare.md).
+What happens next: for a bill read by Robin the PDF goes back to `Da_smistare` («Undone: the bill is no longer recorded and its PDF is back in Da_smistare.»): Robin reads it again as soon as you open «To review», where the bill waits for you to confirm it. If it does not go back by itself, the message says «move it yourself». For a bill written by hand the copies of the PDF made by Robin stay in the apartment's Bollette folder: remove them yourself if they are not needed. If a payment is already linked to the bill, Robin refuses. If the bill counts in a closed period, first reopen the period. Other ways to undo are in [Undo and repair](13-annullare-e-riparare.md).
 
 ## Related pages
 
