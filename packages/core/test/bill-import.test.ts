@@ -785,6 +785,8 @@ describe('a bill of older data, filed in a folder of the owners (plan 94)', () =
     await importBill(store, input, 'user1', clock, ids('a'));
     const [bill] = (await loadAll(store, 'bill', BillSchema)).records;
     if (bill === undefined) throw new Error('no bill');
+    // A bill of today is not one of the owners' folders.
+    expect(await registeredPdf(store, (r) => r.id === bill.id)).toMatchObject({ owners: false });
     const path = recordPath('bill', bill.id);
     const places = { folder: 'Esempio/03.Bollette', inbox: 'Esempio/03.Bollette/Da_smistare' };
     await store.writeJsonAtomic(path, { ...((await store.readJson(path)) as object), ...places });
