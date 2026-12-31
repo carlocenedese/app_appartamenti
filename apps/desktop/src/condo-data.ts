@@ -81,7 +81,8 @@ export interface CondoView {
   difference?: CondoDifference;
   rates: CondoRate[];
   totals: { rata: Cents; owner: Cents; previous: Cents; expected: Cents };
-  administrators: { id: string; name: string; phone?: string; email?: string }[];
+  /** `others`: the names of the other live apartments it is of, as a supplier's. */
+  administrators: { id: string; name: string; phone?: string; email?: string; others: string[] }[];
   /** Recoveries above the expense they come from (R198). */
   recoveryAbove: boolean;
   /** The apartment says when its fiscal year starts: without it an instalment has no months. */
@@ -205,6 +206,10 @@ export async function loadCondoPage(
       tolerant: true,
     });
     const difference = read.differences.find((d) => d.esercizio === esercizio);
+    const othersOf = (c: Contact): string[] =>
+      allApartments
+        .filter((a) => a.id !== apartmentId && c.apartmentIds.includes(a.id))
+        .map((a) => a.name);
     const ids = new Set(instalments.filter((i) => i.esercizio === esercizio).map((i) => i.id));
     return {
       status: 'loaded',
@@ -237,6 +242,7 @@ export async function loadCondoPage(
           name: c.name,
           ...(c.phone === undefined ? {} : { phone: c.phone }),
           ...(c.email === undefined ? {} : { email: c.email }),
+          others: othersOf(c),
         })),
         recoveryAbove: read.warnings.some((w) => ids.has(w.instalmentId)),
         canAddRate: apartment.condominioStart?.day === 1,
@@ -270,9 +276,7 @@ export async function loadCondoPage(
             ...(c.email === undefined ? {} : { email: c.email }),
             ...(c.notes === undefined ? {} : { notes: c.notes }),
             apartmentIds: c.apartmentIds,
-            others: allApartments
-              .filter((a) => a.id !== apartmentId && c.apartmentIds.includes(a.id))
-              .map((a) => a.name),
+            others: othersOf(c),
           }))
           .sort(
             (a, b) =>
@@ -473,7 +477,8 @@ export const saveSupplier = (io: SettlementIo, input: SupplierInput): Promise<Ac
       input.id === undefined
         ? undefined
         : (await loadAll(io.store, 'contact', ContactSchema)).records.find(
-            (c) => c.id === input.id,
+            // One that became an administrator meanwhile is as one gone.
+            (c) => c.id === input.id && c.role === 'fornitore',
           );
     if (input.id !== undefined && before === undefined)
       return { ok: false, text: GONE_SUPPLIER, gone: true };
@@ -511,9 +516,20 @@ export const saveSupplier = (io: SettlementIo, input: SupplierInput): Promise<Ac
     };
   });
 
+/**
+ * Whether no live contact `id` of `role` is there: removed meanwhile, or rewritten as the other
+ * kind by the command line. «Togli» answers as for one gone and writes nothing. A folder to check
+ * is left to `removeContact`, which says so.
+ */
+const noneOf = async (io: SettlementIo, id: string, role: Contact['role']): Promise<boolean> => {
+  const mine = await loadContacts(io.store, { role });
+  return mine.status === 'ok' && !mine.contacts.some((c) => c.id === id);
+};
+
 /** R565: «Togli», without asking (R82): undone from the message and from Cronologia. */
 export const removeSupplier = (io: SettlementIo, id: string): Promise<ActionOutcome> =>
   orNewer(async () => {
+    if (await noneOf(io, id, 'fornitore')) return { ok: false, text: GONE_SUPPLIER, gone: true };
     const result = await removeContact(io.store, id, io.profileId, io.clock, io.newId);
     if (result.status === 'removed')
       return { ok: true, text: TEXT.supplierRemoved, ...undoOf(result) };
@@ -544,7 +560,10 @@ export const saveAdministrator = (
     const before =
       id === undefined
         ? undefined
-        : (await loadAll(io.store, 'contact', ContactSchema)).records.find((c) => c.id === id);
+        : (await loadAll(io.store, 'contact', ContactSchema)).records.find(
+            // One that became a supplier meanwhile is as one gone.
+            (c) => c.id === id && c.role === 'amministratore',
+          );
     if (id !== undefined && before === undefined)
       return { ok: false, text: TEXT.goneManager, gone: true };
     const result = await saveContact(
@@ -581,6 +600,8 @@ export const saveAdministrator = (
 /** «Togli» of an administrator, as `removeSupplier`: the whole contact, undone the same way. */
 export const removeAdministrator = (io: SettlementIo, id: string): Promise<ActionOutcome> =>
   orNewer(async () => {
+    if (await noneOf(io, id, 'amministratore'))
+      return { ok: false, text: TEXT.goneManager, gone: true };
     const result = await removeContact(io.store, id, io.profileId, io.clock, io.newId);
     if (result.status === 'removed')
       return { ok: true, text: TEXT.managerRemoved, ...undoOf(result) };

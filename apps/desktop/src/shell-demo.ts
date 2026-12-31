@@ -1992,17 +1992,20 @@ export async function showShellDemo(
   // «Condominio»: the fiscal year chosen stays while Robin is open.
   const condoYear = new Map<string, string>();
   let condoTurn = 0;
-  /** `focus`: where the keyboard goes once drawn; «Fornitori» (R565) redraws in place. */
+  /**
+   * `focus`: where the keyboard goes once drawn; «Fornitori» (R565) and the card «Amministratore»
+   * redraw in place.
+   */
   const showCondo = (
     outlet: HTMLElement,
     apartmentId: string,
-    focus?: 'year' | 'suppliers',
+    focus?: 'year' | 'suppliers' | 'manager',
   ): void => {
     const mine = (condoTurn += 1);
     const draw = (state: CondoState): void => {
       if (mine === condoTurn && outlet.isConnected) renderCondo(outlet, state);
     };
-    if (focus !== 'suppliers') renderCondo(outlet, { kind: 'loading' });
+    if (focus === undefined || focus === 'year') renderCondo(outlet, { kind: 'loading' });
     const retry = (): void => showCondo(outlet, apartmentId);
     const io = settlementIo;
     const none = (): Promise<ActionOutcome> => Promise.resolve({ ok: false, text: DEV_ONLY });
@@ -2032,7 +2035,7 @@ export async function showShellDemo(
                 if (esercizio !== undefined) condoYear.set(apartmentId, esercizio);
                 showCondo(outlet, apartmentId, 'year');
               },
-              refresh: () => showCondo(outlet, apartmentId, 'suppliers'),
+              refresh: (place) => showCondo(outlet, apartmentId, place ?? 'suppliers'),
             },
           });
         }

@@ -39,8 +39,11 @@ export interface CondoActions {
   toast: (text: string, undo?: readonly string[]) => void;
   /** Reads the tab again, on `esercizio` when given. */
   reload: (esercizio?: string) => void;
-  /** R565: reads the tab again in place, after a write of «Fornitori». */
-  refresh: () => void;
+  /**
+   * R565: reads the tab again in place, after a write of «Fornitori»; with `manager`, after one of
+   * the card «Amministratore»: the keyboard goes back to the title of the part that wrote.
+   */
+  refresh: (place?: 'manager') => void;
   /** R565: «Registra da solo» of a supplier profile. */
   autoRegister: (profileId: string, on: boolean) => Promise<ActionOutcome>;
   saveSupplier: (input: SupplierInput) => Promise<ActionOutcome>;
@@ -64,9 +67,10 @@ export type CondoState =
       avatarOf?: AvatarOf;
       /**
        * `year`: the year was just chosen, the keyboard goes back to its selector; `suppliers`
-       * (R565): a write of «Fornitori», the keyboard goes back to its title.
+       * (R565): a write of «Fornitori», the keyboard goes back to its title; `manager`: a write of
+       * the card «Amministratore», the keyboard goes back to the title of the card.
        */
-      focus?: 'year' | 'suppliers';
+      focus?: 'year' | 'suppliers' | 'manager';
     };
 
 const STATES: Record<CondoView['rates'][number]['status'], Signed> = {
@@ -729,11 +733,14 @@ function managerCard(
   writable: boolean,
   /** Closes the panels open elsewhere, so one form is open at a time. */
   closeOthers: () => void,
-): { nodes: HTMLElement[]; close: () => void } {
+): { nodes: HTMLElement[]; title: HTMLElement; close: () => void } {
+  // After a write of the card the tab is read again with the keyboard on its title, not on
+  // «Fornitori».
+  const here: CondoActions = { ...actions, refresh: () => actions.refresh('manager') };
   const slot = el('div', 'payables-slot');
   const open = (row: Manager | undefined, opener: HTMLElement): void => {
     closeOthers();
-    const panel = managerPanel(view, actions, row, () => {
+    const panel = managerPanel(view, here, row, () => {
       slot.replaceChildren();
       opener.focus();
     });
@@ -741,7 +748,9 @@ function managerCard(
     panel.querySelector<HTMLElement>('h2')?.focus();
   };
   const card = el('section', 'card');
-  card.append(el('h3', '', TEXT.manager));
+  const title = el('h3', '', TEXT.manager);
+  title.tabIndex = -1;
+  card.append(title);
   // One from the app; several written by the command line are all listed.
   if (view.administrators.length === 0) {
     const add = el('button', 'btn btn-secondary', TEXT.addManager);
@@ -756,7 +765,10 @@ function managerCard(
   for (const a of view.administrators) {
     const row = el('div', 'bill-cell');
     const text = el('span', 'bill-text');
-    const contact = [a.phone, a.email].filter((v) => v !== undefined).join(' · ');
+    // The other apartments it is of, as a supplier row: «Modifica» and «Togli» act on all.
+    const contact = [a.phone, a.email, a.others.length === 0 ? undefined : TEXT.also(a.others)]
+      .filter((v) => v !== undefined)
+      .join(' · ');
     text.append(el('span', 'list-title-plain', a.name));
     if (contact !== '') text.append(el('span', 'list-detail', contact));
     row.append(categoryTile(TEXT.condo, 'condominium'), text);
@@ -765,17 +777,13 @@ function managerCard(
         rowMenu(a.name, [
           [TEXT.edit, (opener) => open(a, opener), 'edit'],
           // As a supplier (R82): asks nothing; «Annulla» in its message and in Cronologia.
-          [
-            TEXT.remove,
-            () => carry(gone(actions, actions.removeAdministrator(a.id)), actions),
-            'remove',
-          ],
+          [TEXT.remove, () => carry(gone(here, here.removeAdministrator(a.id)), here), 'remove'],
         ]),
       );
     }
     card.append(row);
   }
-  return { nodes: [card, slot], close: () => slot.replaceChildren() };
+  return { nodes: [card, slot], title, close: () => slot.replaceChildren() };
 }
 
 /** Draws the tab into `outlet`, replacing what was there. */
@@ -874,4 +882,5 @@ export function renderCondo(outlet: HTMLElement, state: CondoState): void {
   outlet.replaceChildren(...body);
   if (state.focus === 'year') bar.querySelector('select')?.focus();
   if (state.focus === 'suppliers') suppliers.section.querySelector<HTMLElement>('h2')?.focus();
+  if (state.focus === 'manager') manager.title.focus();
 }

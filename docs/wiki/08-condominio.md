@@ -95,7 +95,7 @@ Quando serve: vuoi avere nella scheda il nome e i recapiti dell'amministratore d
 3. Scrivi il «Nome» e, se li hai, «Telefono» ed «Email».
 4. Premi «Salva».
 
-Cosa succede dopo: il riquadro mostra l'amministratore con i suoi recapiti. Con «⋯» sulla sua riga scegli «Modifica» per cambiarlo o «Togli» per toglierlo: «Togli» non chiede conferma, e si annulla con «Annulla» nel messaggio o da «Cronologia» (vedi [Annullare e riparare](13-annullare-e-riparare.md)). Ogni appartamento ha il suo: se lo stesso amministratore segue un altro appartamento, aggiungilo anche lì.
+Cosa succede dopo: il riquadro mostra l'amministratore con i suoi recapiti. Con «⋯» sulla sua riga scegli «Modifica» per cambiarlo o «Togli» per toglierlo: «Togli» non chiede conferma, e si annulla con «Annulla» nel messaggio o da «Cronologia» (vedi [Annullare e riparare](13-annullare-e-riparare.md)). Un amministratore aggiunto da qui è di questo appartamento: se segue anche un altro appartamento, aggiungilo anche lì. Se la riga dice «anche …» con i nomi di altri appartamenti, è lo stesso contatto per tutti: «Modifica» e «Togli» lo cambiano e lo tolgono anche lì.
 
 ## Fornitori
 

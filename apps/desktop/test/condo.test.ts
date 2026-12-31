@@ -80,7 +80,7 @@ describe('loadCondoPage', () => {
     ]);
     expect(v.totals.expected).toBe(108600);
     // With its id: the card changes and removes it.
-    expect(v.administrators).toEqual([{ id: 'amm-1', name: 'Studio Ferri' }]);
+    expect(v.administrators).toEqual([{ id: 'amm-1', name: 'Studio Ferri', others: [] }]);
   });
 
   it('says which apartment is not there and which folder cannot be read', async () => {
@@ -585,6 +585,7 @@ describe('the administrator of the tab', () => {
       name: 'Studio Prova',
       phone: '333 000 0003',
       email: 'studio@example.com',
+      others: [],
     });
     const record = await io.store.readJson(recordPath('contact', made?.id ?? ''));
     expect(record).toMatchObject({ role: 'amministratore', apartmentIds: [FLAT] });
@@ -599,7 +600,9 @@ describe('the administrator of the tab', () => {
     expect(await undoAutomatic(io.store, saved?.id ?? '', io)).toBe('undone-new');
     expect((await view()).administrators).toEqual([]);
     expect(await undoAutomatic(io.store, taken?.id ?? '', io)).toBe('undone-removal');
-    expect((await view()).administrators).toEqual([{ id: 'amm-1', name: 'Studio Ferri' }]);
+    expect((await view()).administrators).toEqual([
+      { id: 'amm-1', name: 'Studio Ferri', others: [] },
+    ]);
   });
 
   it('«Modifica» keeps what the form does not show, and is undone', async () => {
@@ -619,6 +622,10 @@ describe('the administrator of the tab', () => {
       io.clock,
       io.newId,
     );
+    // The card says which other apartments it is of, as a supplier row (review M1).
+    expect((await view()).administrators).toMatchObject([
+      { id: 'amm-1', others: ['Corte degli Olmi 2'] },
+    ]);
     const input = {
       id: 'amm-1',
       apartmentId: FLAT,
@@ -648,10 +655,37 @@ describe('the administrator of the tab', () => {
     expect((await recentOperations(io.store))[0]?.id).toBe(edited?.id);
     expect(await undoAutomatic(io.store, edited?.id ?? '', io)).toBe('undone-change');
     expect((await view()).administrators).toEqual([
-      { id: 'amm-1', name: 'Studio Ferri', phone: '333 000 0004' },
+      { id: 'amm-1', name: 'Studio Ferri', phone: '333 000 0004', others: ['Corte degli Olmi 2'] },
     ]);
     // Removed meanwhile.
     expect(await saveAdministrator(io, { ...input, id: 'no' })).toEqual(GONE);
+  });
+
+  it('a contact that became the other kind is as one gone: nothing written (review M2)', async () => {
+    const { io, view } = await trial();
+    const files = () => io.store.list('_app/journal');
+    const before = {
+      journal: await files(),
+      supplier: await io.store.readJson(recordPath('contact', 'forn-1')),
+      manager: await io.store.readJson(recordPath('contact', 'amm-1')),
+    };
+    const goneSupplier = { ok: false, text: GONE_SUPPLIER, gone: true };
+    expect(await saveAdministrator(io, { id: 'forn-1', apartmentId: FLAT, name: 'x' })).toEqual(
+      GONE,
+    );
+    expect(await removeAdministrator(io, 'forn-1')).toEqual(GONE);
+    expect(
+      await saveSupplier(io, { id: 'amm-1', trade: 'altro', name: 'x', apartmentIds: [FLAT] }),
+    ).toEqual(goneSupplier);
+    expect(await removeSupplier(io, 'amm-1')).toEqual(goneSupplier);
+    expect(await files()).toEqual(before.journal);
+    expect(await io.store.readJson(recordPath('contact', 'forn-1'))).toEqual(before.supplier);
+    expect(await io.store.readJson(recordPath('contact', 'amm-1'))).toEqual(before.manager);
+    const v = await view();
+    expect([v.suppliers.map((s) => s.id), v.administrators.map((a) => a.id)]).toEqual([
+      ['forn-1'],
+      ['amm-1'],
+    ]);
   });
 
   it('is refused as the other writes of the tab', async () => {
@@ -860,6 +894,8 @@ describe('renderCondo: «Fornitori» (R565)', () => {
       apartmentIds: ['demo-2'],
     });
     expect(a.toast).toHaveBeenCalledWith('salvato', ['op-3']);
+    // Read again with the keyboard on «Fornitori», its own title (review I1).
+    expect(a.refresh).toHaveBeenCalledWith();
   });
 
   it('«⋯»: «Modifica» opens the form filled, «Togli» takes it away at once', async () => {
@@ -894,7 +930,7 @@ describe('renderCondo: «Fornitori» (R565)', () => {
     item('Togli')?.click();
     expect(b.removeSupplier).toHaveBeenCalledWith('forn-1');
     await vi.waitFor(() => expect(b.toast).toHaveBeenCalledWith('tolto', ['op-2']));
-    expect(b.refresh).toHaveBeenCalled();
+    expect(b.refresh).toHaveBeenCalledWith();
   });
 
   it('a supplier gone meanwhile: the tab is read again, for «Togli» and «Modifica»', async () => {
@@ -940,10 +976,15 @@ describe('renderCondo: «Amministratore»', () => {
     outlet = document.createElement('div');
     document.body.replaceChildren(outlet);
   });
-  const demo = (administrators?: CondoView['administrators']): CondoView => {
+  type Manager = CondoView['administrators'][number];
+  const demo = (
+    administrators?: (Omit<Manager, 'others'> & { others?: string[] })[],
+  ): CondoView => {
     const data = demoCondo(FLAT);
     if (data.status !== 'loaded') throw new Error(data.status);
-    return administrators === undefined ? data.view : { ...data.view, administrators };
+    return administrators === undefined
+      ? data.view
+      : { ...data.view, administrators: administrators.map((a) => ({ others: [], ...a })) };
   };
   const show = (view: CondoView, writable?: boolean) => {
     const a = {
@@ -1052,7 +1093,8 @@ describe('renderCondo: «Amministratore»', () => {
       email: 'studio@example.com',
     });
     done({ ok: true, text: 'salvato', undo: ['op-4'] });
-    await vi.waitFor(() => expect(a.refresh).toHaveBeenCalled());
+    // Read again with the keyboard on the card, not on «Fornitori» (review I1).
+    await vi.waitFor(() => expect(a.refresh).toHaveBeenCalledWith('manager'));
     expect(a.toast).toHaveBeenCalledWith('salvato', ['op-4']);
     expect(a.reload).not.toHaveBeenCalled();
   });
@@ -1108,7 +1150,28 @@ describe('renderCondo: «Amministratore»', () => {
     item('Togli')?.click();
     expect(b.removeAdministrator).toHaveBeenCalledWith('amm-1');
     await vi.waitFor(() => expect(b.toast).toHaveBeenCalledWith('tolto', ['op-5']));
-    expect(b.refresh).toHaveBeenCalled();
+    expect(b.refresh).toHaveBeenCalledWith('manager');
+  });
+
+  it('after a write of its own the keyboard is on the title of the card (review I1)', () => {
+    const view = demo();
+    renderCondo(outlet, { kind: 'ready', view, actions: show(view), focus: 'manager' });
+    expect(document.activeElement).toBe(card().querySelector('h3'));
+    expect(document.activeElement?.textContent).toBe('Amministratore');
+  });
+
+  it('one of several apartments says «anche …», as a supplier row (review M1)', () => {
+    show(
+      demo([
+        { id: 'amm-1', name: 'Studio Ferri', phone: '333 000 0004' },
+        { id: 'amm-2', name: 'Studio Prova', others: ['Appartamento due', 'Appartamento tre'] },
+      ]),
+    );
+    expect([...card().querySelectorAll('.list-detail')].map((d) => d.textContent)).toEqual([
+      // Of this apartment only: nothing more.
+      '333 000 0004',
+      'anche Appartamento due e Appartamento tre',
+    ]);
   });
 
   it('several written by the command line: each with its «⋯», none to add', () => {
@@ -1137,6 +1200,7 @@ describe('renderCondo: «Amministratore»', () => {
     item('Modifica')?.click();
     submit();
     await vi.waitFor(() => expect(a.refresh).toHaveBeenCalledTimes(2));
+    expect(a.refresh.mock.calls).toEqual([['manager'], ['manager']]);
   });
 
   it('read-only: nothing to press; a write the folder refuses says what to do', async () => {

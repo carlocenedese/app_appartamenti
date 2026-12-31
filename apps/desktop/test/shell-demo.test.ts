@@ -399,6 +399,75 @@ describe('showShellDemo: the top selector (#67)', () => {
   });
 });
 
+describe('showShellDemo: «Condominio», the keyboard after a write (review I1 of d30/admin)', () => {
+  it('stays on the card «Amministratore» after its writes, on «Fornitori» after one of its own', async () => {
+    // The reading at start finds nothing: the frame is not drawn again under the test.
+    hoisted.inbox = () =>
+      Promise.resolve({
+        status: 'read',
+        registered: [],
+        waiting: 0,
+        trashed: 0,
+        filed: 0,
+        emptyFiles: [],
+        skipped: [],
+      });
+    history.replaceState(null, '', '/?prova#/appartamenti/demo-1/condominio');
+    await showShellDemo(true);
+    const card = (): HTMLElement => {
+      const found = [...document.querySelectorAll<HTMLElement>('section.card')].find(
+        (c) => c.querySelector(':scope > h3')?.textContent === 'Amministratore',
+      );
+      if (found === undefined) throw new Error('no card');
+      return found;
+    };
+    const suppliers = (): HTMLElement => {
+      const found = document.querySelector<HTMLElement>('.condo-suppliers');
+      if (found === null) throw new Error('no suppliers');
+      return found;
+    };
+    const remove = (within: HTMLElement): void => {
+      within.querySelector<HTMLButtonElement>('.row-menu-button')?.click();
+      [...within.querySelectorAll<HTMLButtonElement>('.row-menu-item')]
+        .find((b) => b.textContent === 'Togli')
+        ?.click();
+    };
+    await vi.waitFor(() => expect(card().textContent).toContain('Studio Ferri'));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const frame = document.querySelector('main');
+    // Read again in place: never the grey boxes of a page that loads.
+    const drawn: string[] = [];
+    const watch = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof HTMLElement) drawn.push(node.className);
+        }
+      }
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+
+    remove(card());
+    await vi.waitFor(() => expect(card().textContent).toContain('Non è ancora nella rubrica.'));
+    expect(document.activeElement).toBe(card().querySelector('h3'));
+
+    card().querySelector<HTMLButtonElement>('button')?.click();
+    const name = document.querySelector<HTMLInputElement>('#amm-nome');
+    if (name === null) throw new Error('no panel');
+    name.value = 'Studio Prova';
+    name.closest('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    await vi.waitFor(() => expect(card().textContent).toContain('Studio Prova'));
+    expect(document.activeElement).toBe(card().querySelector('h3'));
+
+    remove(suppliers());
+    await vi.waitFor(() => expect(suppliers().textContent).toContain('Nessun contatto.'));
+    expect(document.activeElement).toBe(suppliers().querySelector('h2'));
+    watch.disconnect();
+    expect(drawn.filter((name) => name.includes('placeholder'))).toEqual([]);
+    // The whole frame was never drawn again in between: the focus above is the tab's own.
+    expect(document.querySelector('main')).toBe(frame);
+  });
+});
+
 describe('showShellDemo: «Nuovo contratto» (choice 5, R602)', () => {
   it('is in the Inquilini bar, right of «Aggiungi inquilino», not in the head, and opens the renewal', async () => {
     history.replaceState(null, '', '/?prova#/appartamenti/demo-1/inquilini');

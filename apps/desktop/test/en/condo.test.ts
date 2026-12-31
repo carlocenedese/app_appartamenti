@@ -122,8 +122,15 @@ describe('«Condominio» in English', () => {
       'Actions: Studio Ferri',
     );
     expect(texts('section.card .row-menu-item')).toEqual(['Edit', 'Remove']);
+    expect(card()?.querySelector('.list-detail')).toBeNull();
     card()?.querySelector<HTMLButtonElement>('.row-menu-item')?.click();
     expect(outlet.querySelector('[role=dialog] h2')?.textContent).toBe('Edit · Studio Ferri');
+    // One of several apartments says so, as a supplier row.
+    show({
+      ...demo(),
+      administrators: [{ id: 'amm-1', name: 'Studio Ferri', others: ['Appartamento due'] }],
+    });
+    expect(card()?.querySelector('.list-detail')?.textContent).toBe('also Appartamento due');
   });
 
   it('the panels of a document and of an instalment', () => {

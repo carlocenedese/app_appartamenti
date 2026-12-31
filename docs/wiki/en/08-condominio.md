@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Property and taxes -->
-<!-- FONTE: 5e85856b5aa4af8f -->
+<!-- FONTE: 75f025464f9210f2 -->
 
 # Building fees
 
@@ -96,7 +96,7 @@ When: you want the name and contact details of the building manager in the tab.
 3. Write the «Name» and, if you have them, «Phone» and «Email».
 4. Press «Save».
 
-What happens next: the box shows the building manager with its contact details. With «⋯» on its row choose «Edit» to change it or «Remove» to remove it: «Remove» does not ask for confirmation, and it is undone with «Undo» in the message or from «History» (see [Undo and repair](13-annullare-e-riparare.md)). Each apartment has its own: if the same building manager looks after another apartment, add it there too.
+What happens next: the box shows the building manager with its contact details. With «⋯» on its row choose «Edit» to change it or «Remove» to remove it: «Remove» does not ask for confirmation, and it is undone with «Undo» in the message or from «History» (see [Undo and repair](13-annullare-e-riparare.md)). A building manager added from here belongs to this apartment: if it also looks after another apartment, add it there too. If the row says «also …» with the names of other apartments, it is the same contact for all of them: «Edit» and «Remove» change it and remove it there too.
 
 ## Suppliers
 
