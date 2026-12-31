@@ -12,10 +12,13 @@
   letter-spacing: 0;
   text-transform: none;
 }
-/* Nothing in a row breaks across lines: the table scrolls instead (Figma, minimum 970). */
-.shell .tenants-table th,
+/* A long name and a long column title wrap, so the table fits at 1280 in both languages
+   (VISUAL-10); amounts and dates keep their line. */
 .shell .tenants-table td {
   white-space: nowrap;
+}
+.shell .tenants-table thead .num {
+  white-space: normal;
 }
 /* The icon columns are narrower, so the column «Documenti» (plan 82) fits at 1280 (R498). */
 .shell .tenants-table th.state,
@@ -61,6 +64,12 @@
   z-index: 1;
   box-shadow: inset -1px 0 var(--neutri-filo);
 }
+/* At the smallest window the cells are tight, as in «Storico», before the table scrolls. */
+@media (max-width: 1200px) {
+  .shell .tenants .tenants-table :is(th, td) {
+    padding-inline: var(--spazio-4);
+  }
+}
 /* The whole row opens the page of its tenant (tenants.ts). */
 .tenants-table tr.clickable {
   cursor: pointer;
@@ -95,9 +104,4 @@
 .tenants-registration .list-detail {
   flex: 1;
   color: var(--testo-secondario);
-}
-
-/* R548: the sign of a deposit paid, before its amount. */
-.tenants-table .list-title-plain > .sign {
-  margin-right: var(--spazio-6);
 }

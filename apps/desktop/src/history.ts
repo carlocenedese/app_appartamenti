@@ -24,6 +24,7 @@ import type { PeriodChoice, SettlementData, SettlementView } from './settlement-
 import { routeHash } from './shell';
 import { legendOf, signOf } from './signs';
 import type { Signed } from './signs';
+import { iconAction, tipAction } from './icon-action';
 import { tabInfo, withInfo } from './info-tip';
 import { button, day, el, italian, monthName, monthRange, th } from './view-util';
 import { TEXT } from './history.text';
@@ -75,7 +76,7 @@ export type HistoryState =
       apartmentId: string;
       rows: readonly HistoryRow[];
       outOfPeriods?: readonly OutOfPeriodBill[];
-      /** Plan 88: «Documento» and «Collega il PDF» of a bill opened; absent outside the app. */
+      /** Plan 88: the PDF and «Collega il PDF» of a bill opened; absent outside the app. */
       openDocument?: (document: FiledDocument) => void;
       link?: (bill: Pick<BillRow, 'id'>) => void;
       /** Plan 96: the list of a period as Bollette reads it, read when its row is opened. */
@@ -205,28 +206,37 @@ const headCells = (...labels: [string, string?][]): HTMLElement => {
   return thead;
 };
 
-/** A bill of a period: its title opens «Documento» or «Collega il PDF», when there is one. */
+/**
+ * The two actions of a bill as the icons of «Bollette», with the house tooltip and their whole
+ * name for a screen reader (owner rule of 21 Dec 2026, audit SCREENS-5): `open` its PDF, `pick`
+ * one to link. Absent: not offered.
+ */
+function billActions(title: string, open?: () => void, pick?: () => void): HTMLElement[] {
+  const actions: HTMLElement[] = [];
+  if (open !== undefined) actions.push(iconAction('pdf', TEXT.documentOf(title), open));
+  if (pick !== undefined) {
+    const glyph = el('span', 'icon icon-file-plus');
+    actions.push(tipAction(glyph, TEXT.linkOf(title), TEXT.link, pick));
+  }
+  return actions;
+}
+
+/** A bill of a period: its title opens the icons of its PDF and of «Collega il PDF», if any. */
 function billTitleCell(
   row: BillRow,
   { openDocument, link }: Actions,
   closed: boolean,
 ): HTMLElement {
   const title = billTitle(row);
-  const buttons: HTMLElement[] = [];
   const { document } = row;
-  if (document !== undefined && openDocument !== undefined) {
-    const open = button(TEXT.document, () => openDocument(document));
-    open.className = 'btn btn-small btn-secondary';
-    open.setAttribute('aria-label', TEXT.documentOf(title));
-    buttons.push(open);
-  }
-  // A closed or sent period, and a bill a closing counted, stay read only: only what opens.
-  if (row.linkable === true && !closed && row.locked === undefined && link !== undefined) {
-    const pick = button(TEXT.link, () => link(row));
-    pick.className = 'btn btn-small btn-secondary';
-    pick.setAttribute('aria-label', TEXT.linkOf(title));
-    buttons.push(pick);
-  }
+  const buttons = billActions(
+    title,
+    document === undefined || openDocument === undefined ? undefined : () => openDocument(document),
+    // A closed or sent period, and a bill a closing counted, stay read only: only what opens.
+    row.linkable === true && !closed && row.locked === undefined && link !== undefined
+      ? () => link(row)
+      : undefined,
+  );
   const text = el('span', 'bill-text');
   if (buttons.length === 0) text.append(el('span', 'list-title-plain', title));
   else {
@@ -428,7 +438,7 @@ function table(
 
 /**
  * Plan 88 (answer 3 of user1, 9 Dec 2026): a bill of the list opens (click, Enter) on its details,
- * with «Documento» or «Collega il PDF» as secondary buttons inside, never on the row itself.
+ * with the actions of its PDF inside, never on the row itself; icons since 30 Dec 2026.
  */
 function outsideRow(b: OutOfPeriodBill, actions: Actions): HTMLElement {
   // A bill without a supplier is named by its kind, as Bollette names it.
@@ -455,18 +465,15 @@ function outsideRow(b: OutOfPeriodBill, actions: Actions): HTMLElement {
   const buttons = el('div', 'out-of-period-actions');
   const { openDocument, link } = actions;
   const { document } = b;
-  if (document !== undefined && openDocument !== undefined) {
-    const open = button(TEXT.document, () => openDocument(document));
-    open.className = 'btn btn-small btn-secondary';
-    open.setAttribute('aria-label', TEXT.documentOf(title));
-    buttons.append(open);
-  }
-  if (b.linkable === true && link !== undefined) {
-    const pick = button(TEXT.link, () => link(b));
-    pick.className = 'btn btn-small btn-secondary';
-    pick.setAttribute('aria-label', TEXT.linkOf(title));
-    buttons.append(pick);
-  }
+  buttons.append(
+    ...billActions(
+      title,
+      document === undefined || openDocument === undefined
+        ? undefined
+        : () => openDocument(document),
+      b.linkable === true && link !== undefined ? () => link(b) : undefined,
+    ),
+  );
   if (buttons.childElementCount > 0) detail.append(buttons);
   row.addEventListener('click', () => {
     detail.hidden = !detail.hidden;
@@ -575,7 +582,8 @@ function sideHead(side: Side): HTMLElement {
     );
     if (view === undefined) th.append(detailOf(SIGNS.unknown[1]));
     else {
-      // Review I1: what Robin's amount of a kind is, as the Conguaglio tab names it.
+      // Decision 4 of user1 (30 Dec 2026, audit MONEY-2): a kind of Robin is the tenants' part,
+      // so the Excel row of the same bills can be higher; the «i» of the section says why.
       th.append(detailOf(TEXT.byTypeRobin));
       if (view.step.state === 'provisional') th.append(detailOf(TEXT.provisional));
     }
@@ -754,7 +762,10 @@ function compare(rows: readonly HistoryRow[], past: readonly PastRow[] = []): HT
   draw();
   const section = el('section', 'history-compare');
   section.append(
-    withInfo(el('h2', '', TEXT.compare), 'compare-info', [TEXT.compareInfo(past.length > 0)]),
+    withInfo(el('h2', '', TEXT.compare), 'compare-info', [
+      TEXT.compareInfo(past.length > 0),
+      ...(rows.length > 0 ? [TEXT.byTypeInfo] : []),
+    ]),
     filters,
     wrap,
   );

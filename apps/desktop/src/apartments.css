@@ -122,12 +122,8 @@
 .list-title-plain {
   display: block;
 }
-/* Only the name wraps (down to 140 px); the rest keeps its line and the table scrolls (05b). */
-.apartments-table .card-note,
-.apartments-table .list-detail,
-.apartments-table .list-title-plain {
-  white-space: nowrap;
-}
+/* Words wrap, here and in «Storico», so the table never scrolls sideways at 1280; only the
+   amounts keep their line (`.num`, VISUAL-10). */
 .shell .apartments-table .state {
   text-align: center;
   white-space: nowrap;
@@ -368,7 +364,8 @@
     padding-inline: var(--spazio-4);
   }
 }
-.shell .history-table thead th:last-child {
+/* A long title of amounts («Cedolare ripartita», «Flat-rate contribution») takes two lines. */
+.shell .history-table thead .num {
   white-space: normal;
 }
 .history-table .list-detail {
@@ -392,10 +389,6 @@
   font: inherit;
   font-size: var(--tipo-piccolo);
   cursor: pointer;
-}
-/* A long «Non nel file: …» wraps, so the imported table and its bills fit at 1024 px. */
-.shell .past-annualita .history-table .list-detail {
-  white-space: normal;
 }
 .shell .history-table tbody tr.history-bills-row:hover {
   background: none;
