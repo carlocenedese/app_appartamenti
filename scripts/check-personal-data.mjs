@@ -29,9 +29,16 @@
 //                      home folder of a user (/Users/<name>, /home/<name>, C:\Users\<name>) other
 //                      than the placeholders user1, user2, <nome>, x.
 //   address            A house number after an apartment name (Berchet, Lovarini, Pulci):
-//                      "Berchet 901", "Pulci 902a", "Lovarini_903". Years ("Berchet 2024-25") and
-//                      amounts ("Berchet 90,03 €") are not house numbers. The bare names are fine.
+//                      "Berchet 901", "Pulci 902a", "Lovarini_903". Years ("Berchet 2024-25"),
+//                      amounts ("Berchet 90,03 €") and counts ("Berchet 3 su 4") are not house
+//                      numbers. The bare names are fine.
 //                      The house numbers in the examples, here and in the test, are invented.
+//
+// Text carried as base64 in a `data:` URI is read too: an SVG embedded in a page, JSON, plain
+// text (types text/*, image/svg+xml, application/…json, …xml, …javascript, or no type). The
+// decoded text goes through the same checks, embedded URIs included, and each finding is
+// reported on the line of the URI as "<kind> in base64 data URI". Binary types (png, jpeg,
+// woff, …) are not decoded. Names drawn as shapes or pixels cannot be found.
 //
 // Addresses and private paths are not checked in the files that define them (NAME_CHECK_FILES):
 // their tests spell examples. Names are checked there too.
@@ -195,10 +202,18 @@ const DETECTORS = [
   },
   {
     kind: 'address',
-    // 1-3 digits and an optional letter, not the start of a year or of an amount.
-    pattern: /\b(?:Berchet|Lovarini|Pulci)[ _]\d{1,3}[a-z]?\b(?![.,]\d)/gi,
+    // 1-3 digits and an optional letter, not the start of a year, of an amount or of a count
+    // ("3 su 4").
+    pattern: /\b(?:Berchet|Lovarini|Pulci)[ _]\d{1,3}[a-z]?\b(?![.,]\d| su \d)/gi,
   },
 ];
+
+// A base64 data URI whose type is text. Params such as `;charset=utf-8` may come before `;base64`.
+// shortcut: a payload broken by spaces or line breaks is read up to the break, percent-encoded
+// (non-base64) URIs are not decoded; upgrade if such a file ever enters the repository.
+const TEXT_DATA_URI =
+  /data:(?:text\/[\w.+-]+|image\/svg\+xml|application\/[\w.+-]*(?:json|xml|javascript))?(?:;[\w-]+=[\w.+-]+)*;base64,([A-Za-z0-9+/=]+)/gi;
+const EMBEDDED = ' in base64 data URI';
 
 function lineOf(text, index) {
   let line = 1;
@@ -209,7 +224,8 @@ function lineOf(text, index) {
 /**
  * Looks for personal-data lookalikes in a piece of text. `allowed` holds the normalised
  * fictitious example codes that must be ignored, `names` the fingerprints of the names to flag.
- * Returns `{ kind, line, value }` in text order.
+ * Returns `{ kind, line, value }` in text order; what is found inside a base64 data URI has the
+ * line of the URI and a kind that ends with " in base64 data URI".
  */
 export function scanText(rawText, allowed = new Set(), names = NAME_FINGERPRINTS) {
   const text = rawText.normalize('NFC'); // NFC never touches line breaks: lines stay the same
@@ -232,6 +248,21 @@ export function scanText(rawText, allowed = new Set(), names = NAME_FINGERPRINTS
       if (allowed.has(normalizeCode(value))) continue;
       found.set(`${kind}:${index}`, { index, kind, line: lineOf(text, index), value });
     }
+  }
+  for (const match of text.matchAll(TEXT_DATA_URI)) {
+    const index = match.index;
+    const line = lineOf(text, index);
+    // Buffer never throws on malformed base64: it decodes what it can.
+    const decoded = Buffer.from(match[1], 'base64').toString('utf8');
+    scanText(decoded, allowed, names).forEach(({ kind, value }, position) => {
+      // One key per finding: the hits of an image all share the index of its URI.
+      found.set(`data:${index}:${position}`, {
+        index,
+        kind: kind.endsWith(EMBEDDED) ? kind : kind + EMBEDDED,
+        line,
+        value,
+      });
+    });
   }
   return [...found.values()]
     .sort((a, b) => a.index - b.index)

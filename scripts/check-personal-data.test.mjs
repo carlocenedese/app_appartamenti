@@ -55,6 +55,18 @@ const README_WITH_EXAMPLES = [
 
 const kinds = (text, allowed) => scanText(text, allowed, TEST_NAMES).map((finding) => finding.kind);
 
+// A data URI with the text in base64, as a page embeds an image. Built at run time, like the codes.
+const dataUri = (text, type = 'image/svg+xml') =>
+  `data:${type};base64,${Buffer.from(text).toString('base64')}`;
+const SVG_WITH_NAME = [
+  '<svg xmlns="http://www.w3.org/2000/svg">',
+  '<rect width="10" height="10"/>',
+  '<text>',
+  'Buongiorno, Zorbaldo',
+  '</text>',
+  '</svg>',
+].join('\n');
+
 describe('scanText', () => {
   it('flags an Italian IBAN, spaced or compact', () => {
     expect(kinds(`conto ${EXAMPLE_IBAN}`)).toEqual(['IBAN']);
@@ -201,6 +213,9 @@ describe('scanText', () => {
         'Berchet 2024-25, Pulci 2020-21, Berchet 90,03 €, Pulci 1.234,56 €, Berchet: 5, Berchet_Nord',
       ),
     ).toEqual([]);
+    // "3 su 4" counts tenants, it is not a house number; a number before another word still is.
+    expect(kinds('Berchet 3 su 4 · Lovarini 2 su 2, PULCI 12 SU 13')).toEqual([]);
+    expect(kinds('Berchet 3 sul retro, Pulci 4 su richiesta')).toEqual(['address', 'address']);
   });
 
   it('skips the codes in the allowed set, compared without spaces and ignoring case', () => {
@@ -209,6 +224,60 @@ describe('scanText', () => {
       kinds(`${EXAMPLE_IBAN} ${EXAMPLE_CF} ${EXAMPLE_POD} PDR ${EXAMPLE_PDR}`, allowed),
     ).toEqual([]);
     expect(kinds(`${UNLISTED_IBAN} ${UNLISTED_CF}`, allowed)).toEqual(['IBAN', 'codice fiscale']);
+  });
+
+  it('reads the text of a base64 data URI and reports it on the line of the URI', () => {
+    const page = `<html>\n<body>\n<img alt="" src="${dataUri(SVG_WITH_NAME)}">\n</body>\n</html>`;
+    // The name is on line 4 of the image, the image on line 3 of the page.
+    expect(scanText(page, new Set(), TEST_NAMES)).toEqual([
+      { kind: 'person name in base64 data URI', line: 3, value: 'Zorbaldo' },
+    ]);
+    // A page kept on one long line: every image is on line 1.
+    expect(scanText(page.replaceAll('\n', ' '), new Set(), TEST_NAMES)).toEqual([
+      { kind: 'person name in base64 data URI', line: 1, value: 'Zorbaldo' },
+    ]);
+    expect(kinds(`<img src="${dataUri(SVG_WITH_NAME.replace('Zorbaldo', 'user1'))}">`)).toEqual([]);
+  });
+
+  it('runs every check on the text of a data URI and keeps each finding', () => {
+    const svg = `<svg><text>Zorbaldo e QUINTILIA</text><text>${UNLISTED_IBAN}</text></svg>`;
+    expect(kinds(`a\n<img src="${dataUri(svg)}">`)).toEqual([
+      'person name in base64 data URI',
+      'person name in base64 data URI',
+      'IBAN in base64 data URI',
+    ]);
+    const json = JSON.stringify({ taxCode: UNLISTED_CF });
+    for (const type of [
+      'application/json',
+      'text/plain;charset=utf-8',
+      'application/ld+json',
+      '',
+    ]) {
+      expect(kinds(`url(${dataUri(json, type)})`)).toEqual(['codice fiscale in base64 data URI']);
+    }
+    const allowed = new Set([EXAMPLE_IBAN_COMPACT]);
+    expect(kinds(`<img src="${dataUri(`<svg>${EXAMPLE_IBAN}</svg>`)}">`, allowed)).toEqual([]);
+  });
+
+  it('reads an image embedded in an embedded image', () => {
+    const outer = `<svg><image href="${dataUri(SVG_WITH_NAME)}"/></svg>`;
+    expect(scanText(`uno\n<img src="${dataUri(outer)}">`, new Set(), TEST_NAMES)).toEqual([
+      { kind: 'person name in base64 data URI', line: 2, value: 'Zorbaldo' },
+    ]);
+  });
+
+  it('does not decode binary types', () => {
+    for (const type of ['image/png', 'image/jpeg', 'font/woff2', 'application/octet-stream']) {
+      expect(kinds(`<img src="${dataUri(SVG_WITH_NAME, type)}">`)).toEqual([]);
+    }
+  });
+
+  it('does not throw on malformed base64 and reads what can be read', () => {
+    expect(kinds('<img src="data:image/svg+xml;base64,@@@***">')).toEqual([]);
+    expect(kinds('<img src="data:image/svg+xml;base64,">')).toEqual([]);
+    expect(kinds('<img src="data:image/svg+xml;base64,====">')).toEqual([]);
+    const unpadded = dataUri('<svg>Zorbaldo</svg>').replace(/=+$/, '');
+    expect(kinds(`<img src="${unpadded}!!">`)).toEqual(['person name in base64 data URI']);
   });
 });
 
@@ -386,6 +455,28 @@ describe('scanFiles and the command line', { timeout: 60_000 }, () => {
     const result = runCheck(root);
     expect(result.status).toBe(1);
     expect(result.stderr + result.stdout).not.toContain(UNLISTED_CF);
+  });
+
+  it('reports a name inside an embedded image with the file and the line of the image', () => {
+    const root = makeRepo({ 'docs/page.html': `<html>\n<img src="${dataUri(SVG_WITH_NAME)}">\n` });
+    const { findings } = scanFiles(root, ['docs/page.html'], TEST_NAMES);
+    expect(findings).toEqual([
+      {
+        file: 'docs/page.html',
+        line: 2,
+        kind: 'person name in base64 data URI',
+        value: 'Zorbaldo',
+      },
+    ]);
+  });
+
+  it('fails with exit code 1 on a code inside an embedded image, without echoing the whole code', () => {
+    const svg = `<svg><text>${UNLISTED_IBAN}</text></svg>`;
+    const root = trackedRepo({ 'page.html': `<html>\n<img src="${dataUri(svg)}">\n` });
+    const result = runCheck(root);
+    expect(result.status).toBe(1);
+    expect(result.stderr + result.stdout).toContain('page.html:2: IBAN in base64 data URI');
+    expect(result.stderr + result.stdout).not.toContain(UNLISTED_IBAN);
   });
 
   it('ignores untracked files: only what git tracks can reach the repository', () => {
