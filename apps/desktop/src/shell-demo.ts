@@ -2325,6 +2325,8 @@ export async function showShellDemo(
           return;
         }
         document.querySelector('.over-panel')?.remove();
+        // Forgotten at once: if `make` throws, a later drawing must not put the old panel back.
+        over = undefined;
         const back = document.activeElement;
         const panel = make(choices, io, () => {
           // Closed for good: a later drawing of the tab does not put it back.
