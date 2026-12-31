@@ -111,7 +111,8 @@ export const TEXT = texts<{
     documentsGo: { before: 'I documenti vanno in ', after: '.' },
     prepareDeposit: 'Prepara il modulo caparra',
     notSaved: 'Non è stato possibile salvare. Riprova tra poco.',
-    unreadable: 'La cartella ora non si legge: controlla che Dropbox sia raggiungibile.',
+    unreadable:
+      'La cartella ora non si legge: forse è stata spostata o rinominata, oppure Dropbox non è raggiungibile.',
     noForms: 'Nessun modulo nella cartella.',
     signed: (file, on) =>
       `Firmato: ${file !== undefined ? `sì (${file})` : on !== undefined ? `sì (ricevuto il ${on})` : 'manca'}`,
@@ -224,7 +225,8 @@ export const TEXT = texts<{
     documentsGo: { before: 'The documents go in ', after: '.' },
     prepareDeposit: 'Prepare the deposit form',
     notSaved: 'The change could not be saved. Try again in a moment.',
-    unreadable: 'The folder cannot be read now: check that Dropbox can be reached.',
+    unreadable:
+      'The folder cannot be read now: it may have been moved or renamed, or Dropbox cannot be reached.',
     noForms: 'No forms in the folder.',
     signed: (file, on) =>
       `Signed: ${file !== undefined ? `yes (${file})` : on !== undefined ? `yes (received on ${on})` : 'missing'}`,

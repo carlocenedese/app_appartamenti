@@ -156,8 +156,8 @@ export const NEXT_STEP_SENTENCES: readonly (readonly [string, string, string, st
   [
     'tenant.text.ts unreadable',
     TENANT.unreadable,
-    'La cartella ora non si legge: controlla che Dropbox sia raggiungibile.',
-    'The folder cannot be read now: check that Dropbox can be reached.',
+    'La cartella ora non si legge: forse è stata spostata o rinominata, oppure Dropbox non è raggiungibile.',
+    'The folder cannot be read now: it may have been moved or renamed, or Dropbox cannot be reached.',
   ],
   [
     'first-run.text.ts noPicker',
