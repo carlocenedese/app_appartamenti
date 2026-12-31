@@ -12,6 +12,9 @@ import { DEMO_REVIEW } from '../src/demo-data';
 import { TauriStore } from '../src/tauri-store';
 import { MemoryFs } from './helpers/memory-fs';
 
+// Each test draws the whole app: 1 s here is over the 5 s limit on a loaded Linux or Windows runner.
+vi.setConfig({ testTimeout: 20_000 });
+
 // The frame inside the app (plan 97): the folder, the settings and the updater are in memory.
 const hoisted = vi.hoisted(() => ({
   /** The reading of Da_smistare at start, when a test holds it; the real one otherwise. */
