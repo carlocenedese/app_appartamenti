@@ -363,16 +363,22 @@ function mask(value) {
   return `${compact.slice(0, 2)}***${compact.slice(-2)}`;
 }
 
-/** What the output shows of a finding: a masked code, and nothing at all of a person name. */
+/**
+ * What the output shows of a finding: a masked code, and nothing at all of a person name or of a
+ * private path, whose account folder may be a name.
+ */
 function shown({ kind, value }) {
-  return kind.startsWith('person name') ? '<name>' : mask(value);
+  if (kind.startsWith('person name')) return '<name>';
+  return kind.startsWith('private path') ? '<path>' : mask(value);
 }
 
 /**
  * The path with every code found in it masked and every name replaced, so a file name can be
  * printed safely. `names` as in `scanText`.
  */
-export function maskPath(path, names = NAME_FINGERPRINTS) {
+export function maskPath(rawPath, names = NAME_FINGERPRINTS) {
+  // As `scanText` reads it: a path stored decomposed would not hold the value found.
+  const path = rawPath.normalize('NFC');
   const hits = scanText(path, undefined, names);
   // Longest first, so a code that contains another one is masked as a whole.
   hits.sort((a, b) => b.value.length - a.value.length);

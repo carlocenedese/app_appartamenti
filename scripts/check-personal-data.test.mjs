@@ -400,6 +400,11 @@ describe('maskPath', () => {
   it('does not show a person name in a path, not even in part', () => {
     expect(maskPath('note di Zorbaldo/FRASCONI.txt', TEST_NAMES)).toBe('note di <name>/<name>.txt');
   });
+
+  it('masks a name in a path stored decomposed (NFD), as git on Linux may store it', () => {
+    const accented = new Set([wordFingerprint('Zòrbaldo')]);
+    expect(maskPath('d/Zòrbaldo.md'.normalize('NFD'), accented)).toBe('d/<name>.md');
+  });
 });
 
 describe('describeFinding', () => {
@@ -411,6 +416,14 @@ describe('describeFinding', () => {
     );
     expect(describeFinding({ ...name, file: 'Zorbaldo/Quintilia.txt', line: 0 }, TEST_NAMES)).toBe(
       '<name>/<name>.txt (file name): person name <name>',
+    );
+  });
+
+  it('shows nothing of a private path, which may hold the name of an account', () => {
+    const path = { file: 'docs/a.md', line: 1, kind: 'private path', value: '/Users/zorbaldo/x' };
+    expect(describeFinding(path, TEST_NAMES)).toBe('docs/a.md:1: private path <path>');
+    expect(describeFinding({ ...path, kind: 'private path in base64 data URI' }, TEST_NAMES)).toBe(
+      'docs/a.md:1: private path in base64 data URI <path>',
     );
   });
 
