@@ -764,7 +764,7 @@ function compare(rows: readonly HistoryRow[], past: readonly PastRow[] = []): HT
   section.append(
     withInfo(el('h2', '', TEXT.compare), 'compare-info', [
       TEXT.compareInfo(past.length > 0),
-      ...(rows.length > 0 ? [TEXT.byTypeInfo] : []),
+      ...(rows.some((row) => row.view !== undefined) ? [TEXT.byTypeInfo] : []),
     ]),
     filters,
     wrap,

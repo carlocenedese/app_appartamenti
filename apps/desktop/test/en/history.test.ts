@@ -131,7 +131,7 @@ describe('«Storico» in English (Past periods)', () => {
     );
     // Why it differs from the Excel is behind the «i» of the title, not in sight.
     expect(outlet.querySelector('.history-compare [role=tooltip]')?.textContent).toContain(
-      'For the lease years of Robin, the amounts by type are the part charged to the tenants. The rows of the Bollette sheet of the Excel for the tenants can be higher: they also hold the bank fees and what stays with the owners, such as the months without tenants.',
+      'For the lease years of Robin, the amounts by type are the part charged to the tenants. The amounts of the Bollette sheet of the Excel for the tenants can be higher: they also hold the bank fees and what stays with the owners, such as the months without tenants.',
     );
     // With imported lease years only there is nothing of Robin to explain.
     renderHistory(outlet, {

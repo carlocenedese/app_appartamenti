@@ -358,6 +358,22 @@
   letter-spacing: 0;
   text-transform: none;
 }
+/* Above 1200 px the months of a period stay on one line: the columns are closer to pay for it,
+   the two edges of the table keep their room. */
+@media (min-width: 1201px) {
+  .shell .history-table > :is(thead, tbody) > tr:not(.history-bills-row) > :is(th, td) {
+    padding-inline: var(--spazio-8);
+  }
+  .shell .history-table > :is(thead, tbody) > tr:not(.history-bills-row) > :first-child {
+    padding-left: var(--spazio-16);
+  }
+  .shell .history-table > :is(thead, tbody) > tr:not(.history-bills-row) > :last-child {
+    padding-right: var(--spazio-16);
+  }
+  .history-table tbody th[scope='row'] > .list-detail {
+    white-space: nowrap;
+  }
+}
 /* Seven columns at 1024 px without scrolling. */
 @media (max-width: 1200px) {
   .shell .history-table :is(th, td) {
@@ -402,6 +418,10 @@
 .history-bills .past-missing {
   color: var(--testo-secondario);
   font-style: italic;
+}
+/* An amount outside a column of amounts keeps its line too. */
+.history-bills .bill-crossing {
+  white-space: nowrap;
 }
 .shell .history-bill-open {
   padding: 0;

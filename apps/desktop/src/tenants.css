@@ -4,7 +4,7 @@
  * the signs from home.css. Loaded only with the frame.
  */
 .shell .tenants-table th[scope='row'] {
-  padding: var(--spazio-12) var(--spazio-16);
+  padding: var(--spazio-12);
   border-top: 1px solid var(--neutri-filo);
   background: var(--neutri-superficie);
   color: var(--testo-primario);
@@ -19,6 +19,17 @@
 }
 .shell .tenants-table thead .num {
   white-space: normal;
+}
+/* A title with its «i» stays on one line: only the long title of amounts gives width back. */
+.shell .tenants-table thead th:not(.num) {
+  white-space: nowrap;
+}
+/* Tighter cells and room for a first name with its initial: only a long name wraps. */
+.shell .tenants-table :is(th, td) {
+  padding-inline: var(--spazio-12);
+}
+.tenants-table .tenant-name {
+  min-width: 5rem;
 }
 /* The icon columns are narrower, so the column «Documenti» (plan 82) fits at 1280 (R498). */
 .shell .tenants-table th.state,

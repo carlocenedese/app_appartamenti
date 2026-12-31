@@ -146,7 +146,7 @@ export const TEXT = texts<{
     item: 'Voce',
     byTypeRobin: 'Per tipologia: a carico degli inquilini',
     byTypeInfo:
-      'Per le annualità di Robin gli importi per tipologia sono la parte a carico degli inquilini. Le righe del foglio Bollette dell’Excel per gli inquilini possono essere più alte: hanno anche le commissioni della banca e quello che resta alla proprietà, come i mesi senza inquilini.',
+      'Per le annualità di Robin gli importi per tipologia sono la parte a carico degli inquilini. Gli importi del foglio Bollette dell’Excel per gli inquilini possono essere più alti: hanno anche le commissioni della banca e quello che resta alla proprietà, come i mesi senza inquilini.',
     byTypeFile: 'Per tipologia: Importo (dal file)',
     provisional: 'calcolo provvisorio',
     counted: (n) => (n === 1 ? '1 voce contata' : `${String(n)} voci contate`),
@@ -232,7 +232,7 @@ export const TEXT = texts<{
     item: 'Item',
     byTypeRobin: 'By type: charged to the tenants',
     byTypeInfo:
-      'For the lease years of Robin, the amounts by type are the part charged to the tenants. The rows of the Bollette sheet of the Excel for the tenants can be higher: they also hold the bank fees and what stays with the owners, such as the months without tenants.',
+      'For the lease years of Robin, the amounts by type are the part charged to the tenants. The amounts of the Bollette sheet of the Excel for the tenants can be higher: they also hold the bank fees and what stays with the owners, such as the months without tenants.',
     byTypeFile: 'By type: Amount (from the file)',
     provisional: 'provisional calculation',
     counted: (n) => `${String(n)} ${n === 1 ? 'item' : 'items'} counted`,
