@@ -5,7 +5,6 @@
  */
 import { TEXT as BILL_ADD } from '../../src/bill-add.text';
 import { TEXT as BILL_ADD_DATA } from '../../src/bill-add-data.text';
-import { TEXT as CONDO_DATA } from '../../src/condo-data.text';
 import { TEXT as FIRST_RUN } from '../../src/first-run.text';
 import { TEXT as FOLDER_FILES } from '../../src/folder-files-data.text';
 import { TEXT as MODULES_DATA } from '../../src/modules-data.text';
@@ -194,11 +193,5 @@ export const NEXT_STEP_SENTENCES: readonly (readonly [string, string, string, st
     VIEW_UTIL.notSaved,
     'Non è stato possibile salvare. Riprova tra poco.',
     'The change could not be saved. Try again in a moment.',
-  ],
-  [
-    'condo-data.text.ts negative (new)',
-    CONDO_DATA.negative,
-    'Una rata ordinaria non può avere un importo negativo: scrivi un importo, anche 0,00.',
-    'An ordinary instalment cannot have a negative amount: write an amount, 0,00 too.',
   ],
 ];

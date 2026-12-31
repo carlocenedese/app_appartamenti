@@ -384,8 +384,7 @@ export const addCondoRate = (io: SettlementIo, input: NewCondoRate): Promise<Act
       input.rateIndex <= input.rateCount &&
       instalmentOwnerShare({ ...rest, kind: 'condominio' } as Instalment) > input.rata
     ) {
-      // Refused all the same; below zero the owner's share is not what is wrong.
-      return { ok: false, text: input.rata < 0 ? TEXT.negative : TEXT.ownerAbove };
+      return { ok: false, text: TEXT.ownerAbove };
     }
     const there = (await loadAll(io.store, 'instalment', InstalmentSchema)).records.some(
       (i) =>
