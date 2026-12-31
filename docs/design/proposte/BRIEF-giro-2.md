@@ -1,7 +1,7 @@
 # Brief del secondo giro: otto nuove proposte (11-18)
 
 Il primo giro (01-10, tag git `design-giro-1`) resta intatto: **non toccare le cartelle 01-10,
-`BRIEF.md`, `CONCILIO-giro-1.md`, `index.html`, `confronto.html`**. Leggi `BRIEF.md` (contesto
+`BRIEF.md`, `CONCILIO-giro-1.md`, `index.html`, `../confronto-vesti-grafiche.html`**. Leggi `BRIEF.md` (contesto
 dell'app, schermate, formato) e `CONCILIO-giro-1.md` (regole emerse): valgono anche qui, con le
 modifiche sotto.
 
