@@ -135,7 +135,7 @@ describe('«Importa estratto conto» in English: the words change, the folder do
       await importStatementFile(io(t), { name: 'x.xlsx', bytes: new Uint8Array(), table: 1 }),
     ).toEqual({
       ok: false,
-      text: 'Robin cannot read this file.',
+      text: 'Robin cannot read this file: try again, or choose another one.',
     });
   });
 

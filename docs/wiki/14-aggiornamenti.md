@@ -22,7 +22,7 @@ Quando serve: vuoi che Robin controlli da solo.
 1. Nella scheda **Aggiornamenti** accendi l'interruttore **Controlla all'avvio**.
 2. Per spegnerlo, premi di nuovo l'interruttore.
 
-Cosa succede dopo: con l'interruttore acceso, Robin controlla una volta a ogni avvio. Se c'è una versione nuova, in cima a ogni pagina compare un avviso «È disponibile Robin» con la versione, e il pulsante **Aggiorna**. L'avviso resta finché Robin è aperto. Con l'interruttore spento, la riga dice «Controllo degli aggiornamenti disattivato.» e anche **Controlla ora** è spento: Robin non si collega a internet. Se non riesce a salvare la tua scelta, ti dice «Non è stato possibile salvare.» e lascia l'interruttore com'era.
+Cosa succede dopo: con l'interruttore acceso, Robin controlla una volta a ogni avvio. Se c'è una versione nuova, in cima a ogni pagina compare un avviso «È disponibile Robin» con la versione, e il pulsante **Aggiorna**. L'avviso resta finché Robin è aperto. Con l'interruttore spento, la riga dice «Controllo degli aggiornamenti disattivato.» e anche **Controlla ora** è spento: Robin non si collega a internet. Se non riesce a salvare la tua scelta, ti dice «Non è stato possibile salvare. Riprova tra poco.» e lascia l'interruttore com'era.
 
 La primissima volta che apri Robin su un computer il controllo automatico non parte da solo, per lasciarti vedere l'interruttore prima: **Controlla ora** funziona comunque. Dai prossimi avvii, se l'interruttore è acceso, Robin controlla.
 

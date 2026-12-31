@@ -51,7 +51,7 @@ export const TEXT = texts<{
       'row-outside-period':
         'Una riga è fuori dal periodo scritto nell’estratto: il file sembra modificato.',
     },
-    unreadable: 'Robin non riesce a leggere questo file.',
+    unreadable: 'Robin non riesce a leggere questo file: riprova, o scegline un altro.',
     notAList: 'Il file non è una «Lista operazioni» della banca che Robin sa leggere.',
     noAccount: 'L’estratto non dice il suo conto: Robin non può importarlo.',
     badIban: 'L’IBAN non è valido: controllalo.',
@@ -98,7 +98,7 @@ export const TEXT = texts<{
       'row-outside-period':
         'A row is outside the period written in the bank statement: the file seems to have been changed.',
     },
-    unreadable: 'Robin cannot read this file.',
+    unreadable: 'Robin cannot read this file: try again, or choose another one.',
     notAList: 'The file is not a bank «Lista operazioni» that Robin can read.',
     noAccount: 'The bank statement does not say its account: Robin cannot import it.',
     badIban: 'The IBAN is not valid: check it.',

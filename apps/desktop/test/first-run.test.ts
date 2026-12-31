@@ -2129,7 +2129,9 @@ describe('renderFirstRun: «Non trovo» and the known groups (plan 104)', () => 
     pickFolder.mockRejectedValueOnce(new Error('no dialog'));
     search.click();
     await vi.waitFor(() =>
-      expect(alert()).toBe('Non è stato possibile aprire la scelta della cartella.'),
+      expect(alert()).toBe(
+        'Non è stato possibile aprire la scelta della cartella. Riprova tra poco.',
+      ),
     );
     expect(document.activeElement).toBe(search);
     expect(saved).toBe(before);

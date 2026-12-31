@@ -205,9 +205,9 @@ export const TEXT = texts<{
       'replace-failed':
         "Robin non ha potuto sostituire l'Excel: forse è aperto in un altro programma. Chiudilo e riprova; la versione di prima è già in _app/excel_versioni.",
     },
-    excelFailed: "Non è stato possibile creare l'Excel.",
+    excelFailed: 'Non è stato possibile creare l’Excel. Riprova.',
     newer: 'Alcuni dati sono di una versione più nuova di Robin: aggiorna Robin.',
-    messageFailed: 'Non è stato possibile salvare il messaggio.',
+    messageFailed: 'Non è stato possibile salvare il messaggio. Riprova tra poco.',
     messageSaved: (path) => `Messaggio salvato in ${path}.`,
     messageExists: "Il messaggio di oggi c'è già: spostalo o rinominalo per farne uno nuovo.",
     interrupted: 'La scrittura si è interrotta: cancella il file a metà e riprova.',
@@ -311,9 +311,9 @@ export const TEXT = texts<{
       'replace-failed':
         'Robin could not replace the Excel: it may be open in another program. Close it and try again; the one before is already in _app/excel_versioni.',
     },
-    excelFailed: 'The Excel could not be created.',
+    excelFailed: 'The Excel could not be created. Try again.',
     newer: 'Some data are from a newer version of Robin: update Robin.',
-    messageFailed: 'The message could not be saved.',
+    messageFailed: 'The message could not be saved. Try again in a moment.',
     messageSaved: (path) => `Message saved in ${path}.`,
     messageExists: 'Today’s message already exists: move or rename it to make a new one.',
     interrupted: 'Writing stopped: delete the half-written file and try again.',

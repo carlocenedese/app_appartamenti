@@ -45,7 +45,7 @@ Solo i termini dove c'è una scelta vera. La tabella sotto usa già l'opzione co
   L'articolo si tiene dove l'italiano lo ha e la frase resta corta («Reopen the settlement»).
 - **Tu:** la persona è «you» («Choose who you are.»). Mai «the user».
 - **Robin:** parla di sé con il suo nome dove l'italiano lo fa: «Robin ha registrato…» →
-  «Robin recorded…», «Robin non riesce a leggere questo file.» → «Robin cannot read this file.»
+  «Robin recorded…», «Robin non riesce a leggere questo file…» → «Robin cannot read this file…»
 - **Niente punti esclamativi**, niente «please», niente «oops» o «sorry»: si dice che cosa è
   successo e che cosa fare.
 - **Forme intere negli avvisi** («cannot», «do not»); le contrazioni vanno bene solo nella Guida.

@@ -200,6 +200,8 @@ describe('the money writes of «Tasse e stime» in English', () => {
     expect(DATA.exportRefused('newer-data', '2026')).toBe(
       'Some data are from a newer version of Robin: update Robin.',
     );
-    expect(DATA.exportRefused(undefined, '2026')).toBe('The file could not be created.');
+    expect(DATA.exportRefused(undefined, '2026')).toBe(
+      'The file could not be created. Try again in a moment.',
+    );
   });
 });

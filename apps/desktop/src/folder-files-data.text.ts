@@ -20,7 +20,7 @@ export const TEXT = texts<{
     renamed: 'File rinominato.',
     missing: 'Il file non c’è più.',
     taken: 'C’è già un file con questo nome.',
-    failed: 'Non è stato possibile rinominare il file.',
+    failed: 'Non è stato possibile rinominare il file. Riprova tra poco.',
     renamedNoUndo: 'File rinominato. Non si potrà annullare.',
     emptyLeft: (name) =>
       `Non è stato possibile rinominare il file (forse è aperto in un altro programma). È rimasto un file vuoto con il nome nuovo, «${name}»: toglilo tu e riprova.`,
@@ -32,7 +32,7 @@ export const TEXT = texts<{
     renamed: 'File renamed.',
     missing: 'The file is no longer there.',
     taken: 'There is already a file with this name.',
-    failed: 'The file could not be renamed.',
+    failed: 'The file could not be renamed. Try again in a moment.',
     renamedNoUndo: 'File renamed. It cannot be undone.',
     emptyLeft: (name) =>
       `The file could not be renamed (it may be open in another program). An empty file with the new name, «${name}», was left: remove it yourself and try again.`,

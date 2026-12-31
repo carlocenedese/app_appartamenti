@@ -281,7 +281,7 @@ describe('renderUpdatesPanel', () => {
     await flush();
     expect(toggle().checked).toBe(true);
     expect(toggle().disabled).toBe(false);
-    expect(status()).toBe('Non è stato possibile salvare.');
+    expect(status()).toBe('Non è stato possibile salvare. Riprova tra poco.');
   });
 
   it('never saves the switch over a file that does not read: the group folder is in it (R610)', async () => {
@@ -292,7 +292,7 @@ describe('renderUpdatesPanel', () => {
     await flush();
     expect(saved).toBe('{"folder":"/Dropbox/Gru');
     expect(toggle().checked).toBe(true);
-    expect(status()).toBe('Non è stato possibile salvare.');
+    expect(status()).toBe('Non è stato possibile salvare. Riprova tra poco.');
   });
 
   it('saves the switch without losing the other machine settings', async () => {

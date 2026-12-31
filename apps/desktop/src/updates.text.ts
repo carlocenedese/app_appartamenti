@@ -12,7 +12,7 @@ export const TEXT = texts({
     installError:
       "Non è stato possibile installare l'aggiornamento. L'app resta com'era: riprova più tardi.",
     restartError: "Aggiornamento installato: chiudi e riapri l'app.",
-    saveError: 'Non è stato possibile salvare.',
+    saveError: 'Non è stato possibile salvare. Riprova tra poco.',
     atStart: "Controlla all'avvio",
     atStartInfo:
       'Robin cerca una versione nuova a ogni avvio. È la sua unica connessione a internet.',
@@ -33,7 +33,7 @@ export const TEXT = texts({
     installing: 'Downloading and installing…',
     installError: 'The update could not be installed. The app stays as it was: try again later.',
     restartError: 'Update installed: close and reopen the app.',
-    saveError: 'The change could not be saved.',
+    saveError: 'The change could not be saved. Try again in a moment.',
     atStart: 'Check at start',
     atStartInfo:
       'Robin looks for a new version at every start. It is its only connection to the internet.',

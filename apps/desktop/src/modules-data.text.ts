@@ -76,7 +76,7 @@ export const TEXT = texts<{
       `Nel modello ci sono segnaposto che questo modulo non conosce${fields.length === 0 ? '' : `: ${list(fields)}`}.`,
     badValue: (fields) =>
       `Un dato ha caratteri che il modulo non può contenere${fields.length === 0 ? '' : `: ${list(fields)}`}.`,
-    failed: 'Non è stato possibile preparare il modulo.',
+    failed: 'Non è stato possibile preparare il modulo. Riprova tra poco.',
     saved: (path) => `Modulo salvato in ${path}.`,
     titles: {
       promessa: 'Cauzione e impegno (promessa di contratto)',
@@ -145,7 +145,7 @@ export const TEXT = texts<{
       `The template has placeholders this form does not know${fields.length === 0 ? '' : `: ${list(fields)}`}.`,
     badValue: (fields) =>
       `A value has characters the form cannot contain${fields.length === 0 ? '' : `: ${list(fields)}`}.`,
-    failed: 'The form could not be prepared.',
+    failed: 'The form could not be prepared. Try again in a moment.',
     saved: (path) => `Form saved in ${path}.`,
     titles: {
       promessa: 'Deposit and commitment (contract promise)',

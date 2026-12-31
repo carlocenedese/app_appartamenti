@@ -49,7 +49,7 @@ export const TEXT = texts<{
             ? `Il conguaglio ${label} è cambiato dopo la riapertura: chiudilo di nuovo con «Chiudi il conguaglio» nella scheda Conguaglio.`
             : `Il conguaglio ${label} è cambiato dopo la chiusura: riaprilo con «Riapri il conguaglio» nella scheda Conguaglio.`,
     stale: "Un'altra persona ha cambiato questa utenza. Ricarica e riprova.",
-    notSaved: 'Non è stato possibile salvare.',
+    notSaved: 'Non è stato possibile salvare. Riprova tra poco.',
     readOnly: (raise) =>
       `La cartella è in sola lettura: premi «${raise}» nell’avviso in alto, poi riprova.`,
   },
@@ -90,7 +90,7 @@ export const TEXT = texts<{
             ? `The ${label} settlement changed after it was reopened: close it again with «Close the settlement» in the Settlement tab.`
             : `The ${label} settlement changed after it was closed: reopen it with «Reopen the settlement» in the Settlement tab.`,
     stale: 'Someone else changed this utility. Reload and try again.',
-    notSaved: 'The change could not be saved.',
+    notSaved: 'The change could not be saved. Try again in a moment.',
     readOnly: (raise) =>
       `The folder is read-only: press «${raise}» in the notice at the top, then try again.`,
   },

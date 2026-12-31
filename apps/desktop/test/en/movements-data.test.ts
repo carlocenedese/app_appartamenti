@@ -88,7 +88,7 @@ describe('movements data in English', () => {
       'Robin recognised 2 transactions by itself: you will find them in History.',
     );
     expect(reconcileMessage('refused')).toBe(
-      'Robin could not reconcile the transactions: look at the status of the folder.',
+      'Robin could not match the transactions: look at the status of the folder.',
     );
   });
 

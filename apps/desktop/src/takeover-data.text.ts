@@ -56,17 +56,18 @@ export const TEXT = texts<{
       'missing-rate': 'Manca il tasso legale di un anno della presenza.',
       'no-period': 'Nessun periodo di conguaglio comprende l’ultimo mese.',
       'ambiguous-period': 'Più periodi di conguaglio comprendono l’ultimo mese.',
-      'settlement-error': 'Il conguaglio del periodo di uscita non si può calcolare ora.',
+      'settlement-error':
+        'Il conguaglio del periodo di uscita non si può calcolare: controlla contratti, inquilini e rate.',
       'already-returned': 'La caparra è già stata restituita.',
     },
-    statementFailed: 'Il prospetto non si può calcolare ora.',
+    statementFailed: 'Il prospetto non si può calcolare ora: riprova tra poco.',
     keepRefused: {
       'inconsistent-store': 'La cartella va controllata: per ora non si può scrivere.',
       'no-deposit': 'Nessuna caparra versata e confermata: non c’è niente da restituire.',
       'already-returned': 'La caparra è già stata restituita.',
       'future-date': 'La data non può essere dopo oggi.',
     },
-    keepFailed: 'Non si può registrare ora.',
+    keepFailed: 'Non si può registrare ora: riprova tra poco.',
     kept: (settlement) =>
       `Caparra registrata come restituita a € 0,00.${settlement === undefined ? '' : ` ${settlement}`} Si annulla da Cronologia.`,
     check: 'La cartella va controllata: per ora non si può scrivere.',
@@ -108,17 +109,18 @@ export const TEXT = texts<{
       'missing-rate': 'The statutory interest rate of a year of the stay is missing.',
       'no-period': 'No settlement period includes the last month.',
       'ambiguous-period': 'More than one settlement period includes the last month.',
-      'settlement-error': 'The settlement of the exit period cannot be calculated now.',
+      'settlement-error':
+        'The settlement of the exit period cannot be calculated: check the contracts, the tenants and the instalments.',
       'already-returned': 'The deposit has already been returned.',
     },
-    statementFailed: 'The statement cannot be calculated now.',
+    statementFailed: 'The statement cannot be calculated now: try again in a moment.',
     keepRefused: {
       'inconsistent-store': 'The folder needs checking: nothing can be written for now.',
       'no-deposit': 'No deposit paid and confirmed: there is nothing to return.',
       'already-returned': 'The deposit has already been returned.',
       'future-date': 'The date cannot be after today.',
     },
-    keepFailed: 'It cannot be recorded now.',
+    keepFailed: 'It cannot be recorded now: try again in a moment.',
     kept: (settlement) =>
       `Deposit recorded as returned at € 0,00.${settlement === undefined ? '' : ` ${settlement}`} It can be undone from History.`,
     check: 'The folder needs checking: nothing can be written for now.',

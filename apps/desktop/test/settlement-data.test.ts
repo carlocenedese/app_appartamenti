@@ -1653,7 +1653,7 @@ describe('words of the tab', () => {
       'Manca la scheda di un inquilino del periodo: aggiungila e riprova.',
     );
     expect(excelText({ status: 'failed', reason: 'failed' }).text).toBe(
-      "Non è stato possibile creare l'Excel.",
+      'Non è stato possibile creare l’Excel. Riprova.',
     );
     vi.restoreAllMocks();
   });

@@ -1,5 +1,5 @@
 <!-- ARGOMENTO: Bills and bank -->
-<!-- FONTE: 225834f116d10ba0 -->
+<!-- FONTE: 9d3a2215b5a0fc17 -->
 
 # Bills
 
@@ -183,7 +183,7 @@ When: Robin recorded a wrong bill, or you added a bill by hand by mistake.
 1. Open «History» in the menu on the left.
 2. Find the row of the bill: press «⋯» on the right of the row and choose «Undo». Right after the recording you can also press «Undo» in the message.
 
-What happens next: for a bill read by Robin the PDF goes back to `Da_smistare` («Undone: the bill is no longer recorded and its PDF is back in Da_smistare.»). If it does not go back by itself, the message says «move it yourself». For a bill written by hand the copies of the PDF made by Robin stay in the apartment's Bollette folder: remove them yourself if they are not needed. If a payment is already linked to the bill, Robin refuses. If the bill counts in a closed period, first reopen the period. Other ways to undo are in [Undo and repair](13-annullare-e-riparare.md).
+What happens next: for a bill read by Robin the PDF goes back to `Da_smistare` («Undone: the bill is no longer recorded and its PDF is back in Da_smistare.»): Robin reads it again as soon as you open «To review», where the bill waits for you to confirm it. If it does not go back by itself, the message says «move it yourself». For a bill written by hand the copies of the PDF made by Robin stay in the apartment's Bollette folder: remove them yourself if they are not needed. If a payment is already linked to the bill, Robin refuses. If the bill counts in a closed period, first reopen the period. Other ways to undo are in [Undo and repair](13-annullare-e-riparare.md).
 
 ## Related pages
 

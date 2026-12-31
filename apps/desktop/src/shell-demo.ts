@@ -590,6 +590,13 @@ export async function showShellDemo(
     scanning = Promise.allSettled([scanning, run]);
     return run;
   };
+  // VISUAL-12: an undo brought a PDF back to Da_smistare. It is read when «Da rivedere» is next
+  // opened, as its button would; never after the undo itself, or the next undo would wait behind
+  // the reading of the PDFs (R621 e).
+  let inboxStale = false;
+  // That reading failed: tried again at the next page. Never by this page drawn again, which a
+  // reading that stops asks for itself: it would read without end.
+  let inboxRetry = false;
   // R583: whether every Da_smistare is empty, by the names alone; a folder only.
   let inboxEmpty: (() => Promise<boolean>) | undefined;
   // R583: the readings of Da_smistare under way (start, import, «Controlla Da_smistare»): the
@@ -726,7 +733,10 @@ export async function showShellDemo(
       undo = (id) => {
         // It may wait minutes for a reading of scans: said, or the button seems broken.
         if (readsUnderWay > 0) showToast(TEXT.undoWaits);
-        return alone(() => notes.undoAutomatic(store, id, who));
+        return alone(() => notes.undoAutomatic(store, id, who)).then((result) => {
+          if (result === 'undone') inboxStale = true;
+          return result;
+        });
       };
       // Newest first, as Cronologia asks; it stops at the first refusal and says it.
       undoInToast = notes.undoToast({
@@ -1532,6 +1542,8 @@ export async function showShellDemo(
         const { importMessage, importPdfs } = await import('./import-pdfs-data');
         // After the reading under way: never a copy while Da_smistare is read (re-review m2).
         const report = await reading(alone(() => importPdfs(io.store, apartment, picked.files)));
+        // Its reading reads what an undo brought back too (review M2).
+        if (report.copied > 0) inboxStale = inboxRetry = false;
         const read = report.copied > 0 ? await reading(alone(scan)) : undefined;
         // How many now wait in «Da rivedere», as «Controlla Da_smistare» says (UI audit B 8).
         const said = read === undefined ? '' : scanSaid(read);
@@ -1581,26 +1593,30 @@ export async function showShellDemo(
     },
     { signal: listening.signal },
   );
-  const rescan = async (): Promise<void> => {
+  const rescan = async (unasked = false): Promise<void> => {
     // An import copies into Da_smistare and reads after: never a reading during the copy.
     // R565: no write offered while the folder is read-only (the button is off too).
     if (rescanning || importing || reasons.length > 0 || assessFailed) return;
     rescanning = true;
+    inboxStale = false;
     try {
       const result = await reading(alone(scan));
       if (result === undefined) return;
       const found = result.registered.length + result.waiting;
+      inboxRetry = unasked && result.status === 'refused';
       // As at the start: the data again only when something changed.
       if (found > 0 || result.status === 'refused') loadWhenFree();
       // The count in the message; what to look at, in the strip (choice 3, R603).
       const said = [
-        scanSaid(result),
+        // Nobody asked: «Nessun documento nuovo.» is not said, what the reading did is (review M2).
+        unasked && found === 0 ? (inboxMessage(result) ?? '') : scanSaid(result),
         warn(inboxWarnings(result), inboxLeft(result), result.saidBefore),
       ]
         .join(' ')
         .trim();
       if (said !== '') toast(said);
     } catch {
+      inboxRetry = unasked;
       toast(TEXT.scanFailed);
     } finally {
       rescanning = false;
@@ -2654,6 +2670,8 @@ export async function showShellDemo(
   let movementsScroll = 0;
   const showMovements = (outlet: HTMLElement, movement?: string): void => {
     const mine = (movementsTurn += 1);
+    // «Da rivedere» is this page too (review M1).
+    if (inboxStale) void rescan(true);
     const kept = movementsShown !== undefined;
     const content = movementsShown ?? el('div', 'page');
     movementsShown = content;
@@ -2853,6 +2871,7 @@ export async function showShellDemo(
   let reviewTurn = 0;
   const showReview = (outlet: HTMLElement): void => {
     const mine = (reviewTurn += 1);
+    if (inboxStale) void rescan(true);
     // The tabs already there while it reads, as in «Movimenti»: nothing moves when it arrives.
     outlet.replaceChildren(
       el('h1', '', pageTitle('da-rivedere')),
@@ -3230,6 +3249,8 @@ export async function showShellDemo(
   function newPage(): void {
     // The next opening of «Da rivedere» is a first opening.
     afterAction = false;
+    inboxStale ||= inboxRetry;
+    inboxRetry = false;
     movementsFocus = false;
     movementsShown = undefined;
     movementsScroll = 0;
