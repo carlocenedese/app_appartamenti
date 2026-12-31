@@ -1158,6 +1158,8 @@ describe('renderCondo: «Amministratore»', () => {
     renderCondo(outlet, { kind: 'ready', view, actions: show(view), focus: 'manager' });
     expect(document.activeElement).toBe(card().querySelector('h3'));
     expect(document.activeElement?.textContent).toBe('Amministratore');
+    // A real WebView focuses a title only when it has a tabindex (re-review of R627).
+    expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
   });
 
   it('one of several apartments says «anche …», as a supplier row (review M1)', () => {
