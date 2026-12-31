@@ -242,7 +242,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile --filter desktop...
           pnpm --filter desktop build
-          for folder in python seed-profiles ocr-data; do
+          for folder in python ocr-data; do
             mkdir -p "apps/desktop/src-tauri/resources/$folder"
             touch "apps/desktop/src-tauri/resources/$folder/.placeholder"
           done
@@ -263,3 +263,44 @@ jobs:
       - name: Check Rust licences
         if: steps.changes.outputs.rust == 'true'
         run: cargo deny --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --config deny.toml check licenses
+
+  # Pull requests only: the Python that the installer bundles still installs. The release build
+  # (build.yml, on a tag) puts python/requirements.txt into the python-build-standalone interpreter
+  # of python/runtime.json with wheels only and without resolving dependencies; the pip of the job
+  # check accepts source packages and resolves them. A bump with no wheel for that interpreter, or
+  # with a new sub-dependency, would fail only at the tag. The steps run only when those files or
+  # the script change; otherwise the job is green at once. Windows only, to spare macOS minutes:
+  # the macOS bundle is still first built at the tag.
+  python-bundle:
+    name: python bundle
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The base branch too, to see what the pull request changes.
+          fetch-depth: 0
+
+      - name: Look for changes to what the bundle is made of
+        id: changes
+        shell: bash
+        # The list first, then grep: with pipefail, grep -q closing the pipe early could fail it.
+        run: |
+          changed=$(git diff --name-only "origin/$GITHUB_BASE_REF...HEAD")
+          if grep -qE '^python/(requirements[^/]*\.txt|runtime\.json)$|^scripts/(bundle-python|ocr-data)\.mjs$' <<< "$changed"; then
+            echo bundle=true >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install Node.js
+        if: steps.changes.outputs.bundle == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      # Ends with `python -I -m bollette_pdf --version` run by the bundled interpreter.
+      - name: Bundle the Python interpreter
+        if: steps.changes.outputs.bundle == 'true'
+        run: node scripts/bundle-python.mjs
